@@ -43,6 +43,53 @@ def edit(projects, project, line, prop="margin-left", pixels=24, **options):
     )
 
 
+def test_booking_canvas_edits_only_the_literal_public_page_text(tmp_path):
+    projects = AppProjects(tmp_path)
+    created = projects.create("Porch & Paper", template="booking", lang="es",
+                              items=[{"id": "mesa", "title": "Paper table", "category": "Patio"}])
+    project_id = created["id"]
+    filename = "public/index.html"
+    page = created["files"][filename].replace(
+        '<p id="description" hidden></p>',
+        '<p id="intro">A literal welcome</p>\n    <p id="description" hidden><span>Generated fallback</span></p>',
+    )
+    project = projects.update(project_id, {filename: page}, created["revision"])
+
+    def position(text):
+        lines = page[:page.index(text)].split("\n")
+        return f"{filename}:{len(lines)}:{len(lines[-1]) + 1}"
+
+    try:
+        opening, runtime = projects.preview_runtime(project_id)
+        with urlopen(runtime + "/", timeout=5) as response:
+            assert response.read().decode("utf-8") == page
+        title = position("<h1>")
+        intro = position('<p id="intro">')
+        blocked = position("<span>Generated fallback")
+        for route in ("/", "/index.html"):
+            assert projects.source_count(project_id, title, route)["same_vsrc_count"] == 1
+            assert projects.source_count(project_id, intro, route)["same_vsrc_count"] == 1
+            assert projects.source_count(project_id, blocked, route)["same_vsrc_count"] == 0
+
+        change = {"kind": "text", "index": 0, "original": "Porch & Paper", "value": "Porch < Paper"}
+        plan = projects.canvas_edit(project_id, title, "h1", project["revision"], change,
+                                    operation="plan", project_fields=True)
+        assert plan["target"] == {"kind": "text", "file": filename}
+        result = projects.canvas_edit(project_id, title, "h1", project["revision"], change, project_fields=True)
+        assert result["changed"]
+        current = projects.get(project_id)
+        assert current["files"] == {**project["files"], filename: page.replace(
+            "<h1>Porch &amp; Paper</h1>", "<h1>Porch &lt; Paper</h1>")}
+        assert current["preview"]["revision"] == result["revision"]
+        assert current["preview"]["session"] == opening["session"]
+        with urlopen(opening["url"], timeout=5) as response:
+            rendered = response.read().decode("utf-8")
+        assert f'<h1 data-vsrc="{title}">Porch &lt; Paper</h1>' in rendered
+        assert projects.undo(**result["undo"]["arguments"])["files"] == project["files"]
+    finally:
+        projects.close()
+
+
 def test_canvas_edit_emits_the_agent_actor_only_for_a_change(opened, monkeypatch):
     projects, project = opened
     presence = []

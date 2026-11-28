@@ -1,5 +1,6 @@
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 from urllib.request import urlopen
 from zipfile import ZipFile
@@ -25,13 +26,17 @@ def test_booking_export_has_the_same_page_as_the_owned_preview(tmp_path):
         assert sha256(Path(export["path"]).read_bytes()).hexdigest() == export["sha256"]
         with ZipFile(export["path"]) as archive:
             page = archive.read("public/index.html")
+            assert page == project["files"]["public/index.html"].encode("utf-8")
             assert b'<html lang="es">' in page
             assert "Carta de la ría" in page.decode()
             assert json.loads(archive.read("website.json"))["form"]["fields"]["item"] == "estuary"
         with urlopen(preview["url"], timeout=5) as response:
             scripts = ("app-bridge.js", *(name for name in PREVIEW_SCRIPTS if (SCRIPT_DIR / name).is_file()))
             expected = inject_scripts(page.decode("utf-8"), scripts, preview["revision"], preview["session"])
-            assert response.read().decode("utf-8") == expected
+            rendered = response.read().decode("utf-8")
+            without_positions, positions = re.subn(r' data-vsrc="public/index\.html:\d+:\d+"', "", rendered)
+            assert positions
+            assert without_positions == expected
         with pytest.raises(ValueError, match="unique"):
             projects.create("Duplicate", template="booking", items=ITEMS * 2)
     finally:

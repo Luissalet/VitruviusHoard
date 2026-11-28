@@ -7,7 +7,7 @@ import json
 import re
 from urllib.parse import unquote, urljoin, urlsplit
 
-from .app_source_map import SourceMapError, _HTML, _SPACE, edit_source, project_text_field, source_position, source_tag
+from .app_source_map import BOOKING_PUBLIC_PAGE, SourceMapError, _HTML, _SPACE, edit_source, project_text_field, source_position, source_tag
 from .app_template_data import template_data_changes
 
 
@@ -327,6 +327,9 @@ def _project_field_plan(files, field, change):
 
 def plan_canvas_edit(files, html, route, vsrc, expected_tag, change, root_font_px, *, project_fields=False):
     filename, line, column = source_position(vsrc)
+    if filename == BOOKING_PUBLIC_PAGE and change["kind"] != "text":
+        raise _error("Edit the booking page styles in Applications.",
+                     "Edita los estilos de la portada de Reservas en Aplicaciones.")
     source = files.get(filename)
     if source is None:
         raise _error("Open the current preview; the source file has changed.",
@@ -338,7 +341,7 @@ def plan_canvas_edit(files, html, route, vsrc, expected_tag, change, root_font_p
         raise _error("This source position is missing from the preview page. Select the element again.",
                      "La posición ya no aparece en la página. Vuelve a seleccionar el elemento.")
     if change["kind"] == "text":
-        field = project_text_field(source, tag, change["index"]) if project_fields else None
+        field = (project_text_field(source, tag, change["index"]) if project_fields and filename != BOOKING_PUBLIC_PAGE else None)
         if field:
             changes, target = _project_field_plan(files, field, change)
             return changes, target, [], None, occurrences

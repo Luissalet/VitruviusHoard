@@ -12,8 +12,9 @@ from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from itertools import accumulate
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
+from .app_source_map import annotate_booking_text
 from .hoard_link.app_bridge import BRIDGE_JS
 from .hoard_link.guard import DEV_ORIGINS, check_request
 from .transfer_assistant.reply import NDJSON, ReplyError
@@ -93,6 +94,7 @@ class PreviewProxy:
         self.session = uuid.uuid4().hex[:16]  # one per opening of the preview (the proxy lives until it is stopped)
         self.voice_revision = ""
         self.text_edits = ("", ())
+        self.booking_home: tuple[str, bytes] | None = None
         voice = self.voice = TransferVoice(form_chat=form_chat, directory=voice_directory)
         scripts = {"app-bridge.js": BRIDGE_JS.encode("utf-8")}
         for name in PREVIEW_SCRIPTS:
@@ -199,7 +201,12 @@ class PreviewProxy:
                     charset = response.headers.get_content_charset() or "utf-8"
                     try:
                         proof_revision, text_edits = proxy.text_edits
-                        payload = inject_scripts(payload.decode(charset), tuple(scripts), revision, proxy.session,
+                        source = payload.decode(charset)
+                        # The runtime may be from a saved project. Map only the exact authored home it served.
+                        if (response.status == 200 and unquote(path) in ("/", "/index.html")
+                                and proxy.booking_home == (revision, payload)):
+                            source = annotate_booking_text(source)
+                        payload = inject_scripts(source, tuple(scripts), revision, proxy.session,
                                                  text_edits=text_edits if proof_revision == revision else ()).encode(charset)
                     except (UnicodeError, LookupError):
                         pass

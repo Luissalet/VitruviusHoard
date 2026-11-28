@@ -22,6 +22,7 @@ _ATTRIBUTE = re.compile(
 )
 _ATTRIBUTE_NAME = re.compile(r"""[^\s"'<>/=\x00]+""")
 _MAP_ATTRIBUTES = {"data-vsrc", "data-vgen"}
+BOOKING_PUBLIC_PAGE = "public/index.html"
 
 
 class SourceMapError(ValueError):
@@ -263,6 +264,21 @@ def render_template(root, path, values):
     return _apply(source, edits)
 
 
+def annotate_booking_text(source):
+    """Map literal text in the booking home, leaving the script-owned subtrees alone."""
+    parsed = _HTML(source)
+    generated = set()
+    edits = []
+    for tag in parsed.tags:
+        attrs = dict(tag.attrs)
+        if ("data-label" in attrs or attrs.get("id") in {"catalogue", "description", "results", "confirmation"}
+                or tag.parent and tag.parent[1] in generated):
+            generated.add(tag.start)
+        elif tag.name not in _TEXT_ONLY and _direct_text_spans(source, tag):
+            edits.append(_annotation(tag, parsed.location(BOOKING_PUBLIC_PAGE, tag.start)))
+    return _apply(source, edits)
+
+
 def first_changed_source(filename, old, new):
     """Find the first edited opening tag or owning literal text node in the old HTML."""
     offset = next((i for i, (a, b) in enumerate(zip(old, new)) if a != b), min(len(old), len(new)))
@@ -286,13 +302,13 @@ def source_position(vsrc):
     if match:
         filename, line, column = match.groups()
         path = PurePosixPath(filename)
-        if (filename == "layout.html" or
+        if (filename in ("layout.html", BOOKING_PUBLIC_PAGE) or
                 path.parts[:1] == ("pages",) and path.suffix == ".html" and
                 filename == path.as_posix() and ".." not in path.parts and
                 "\\" not in filename and ":" not in filename):
             return filename, int(line), int(column)
-    raise SourceMapError("Expected a source position in layout.html or pages/**/*.html",
-                         "Se esperaba una posición en layout.html o pages/**/*.html")
+    raise SourceMapError("Expected a source position in layout.html, pages/**/*.html or public/index.html",
+                         "Se esperaba una posición en layout.html, pages/**/*.html o public/index.html")
 
 
 def _generated(marker):

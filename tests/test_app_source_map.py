@@ -136,11 +136,15 @@ def test_ambiguous_stale_and_generated_changes_are_rejected(source, column, tag,
         edit_source(source, 1, column, tag, change)
 
 
-@pytest.mark.parametrize("value", ["pages/../layout.html:1:1", "/layout.html:1:1", "server.py:1:1",
+@pytest.mark.parametrize("value", ["pages/../layout.html:1:1", "/layout.html:1:1", "server.py:1:1", "public/other.html:1:1",
                                   "pages\\index.html:1:1", "pages//index.html:1:1", "layout.html:0:1"])
 def test_source_positions_are_limited_to_rendered_templates(value):
     with pytest.raises(ValueError, match="source position"):
         source_position(value)
+
+
+def test_source_position_accepts_the_public_booking_home():
+    assert source_position("public/index.html:4:6") == ("public/index.html", 4, 6)
 
 
 def test_source_position_accepts_nested_unicode_path():

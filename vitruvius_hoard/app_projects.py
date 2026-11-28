@@ -32,7 +32,7 @@ from . import app_critique_loop
 from .app_revision_events import RevisionEvents, revision_change
 from .app_runtime import validate_spec
 from .app_source_map import removed_form_control
-from .app_source_map import SourceMapError, edit_source, first_changed_source, source_count, source_position, text_edit_proofs
+from .app_source_map import BOOKING_PUBLIC_PAGE, SourceMapError, edit_source, first_changed_source, source_count, source_position, text_edit_proofs
 from .booking import TEMPLATE as BOOKING_TEMPLATE, site_files
 from .hoard_link.agentkit import AppError
 from .hoard_link.atomic import write_json_atomic
@@ -1115,6 +1115,8 @@ class AppProjects:
             candidate["url"] = proxy.url
             proxy.voice_revision = selected if has_voice else ""
             proxy.text_edits = (selected, text_edits)
+            public_page = project["files"].get(BOOKING_PUBLIC_PAGE) if project.get("template") == "booking" else None
+            proxy.booking_home = (selected, public_page.encode("utf-8")) if public_page is not None else None
             proxy.backend = (urlsplit(candidate["runtime_url"]).port, selected)
             self.processes[id] = candidate
             if previous:

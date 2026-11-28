@@ -333,7 +333,7 @@
       || !doc.querySelector('form#reservation[action="/api/forms"]')) return null;
     if (element.closest('[data-label], #results, #confirmation')) return 'copy';
     if (element.closest('#catalogue, #description')) return 'data';
-    return 'page';
+    return null;
   }
 
   function formatHandleValue(pixels) { return Math.round(pixels) + ' px'; }
@@ -597,7 +597,6 @@
         pageCount: count => (count === 1 ? 'Affects 1 element' : 'Affects ' + count + ' elements') + ' on this page.',
         shared: 'This stylesheet is shared. The change can also affect other pages.',
         bookingText: {
-          page: 'Read-only home page text. Edit public/index.html in Applications.',
           copy: 'Text generated for this language. Edit public/assets/booking.js in Applications.',
           data: 'Text from booking data. Edit the catalogue data in public/index.html in Applications.',
         },
@@ -615,7 +614,6 @@
         pageCount: count => (count === 1 ? 'Afecta a 1 elemento' : 'Afecta a ' + count + ' elementos') + ' en esta página.',
         shared: 'La hoja de estilos es compartida. El cambio puede afectar también a otras páginas.',
         bookingText: {
-          page: 'Texto de portada, de solo lectura. Edita public/index.html en Aplicaciones.',
           copy: 'Texto generado según el idioma. Edita public/assets/booking.js en Aplicaciones.',
           data: 'Texto de los datos de Reservas. Edita los datos del catálogo en public/index.html en Aplicaciones.',
         },
@@ -930,7 +928,7 @@
         if (next) observer.observe(next);
       }
       if (waitingFor && waitingFor === meta.content) waitingFor = null;
-      if (!next || !locateHandles(next)) {
+      if (!next || source(next).startsWith('public/index.html:') || !locateHandles(next)) {
         for (const handle of handles) handle.hidden = true;
         return;
       }
