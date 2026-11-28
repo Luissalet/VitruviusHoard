@@ -22,20 +22,29 @@ def test_source_tools_return_small_receipts_and_preserve_full_source(services, m
     with monkeypatch.context() as patched:
         patched.setattr(projects, "create", lambda **_kwargs: full)
         creation = call("app_project_create", name="Work Board")
-        assert as_json(call("app_project_create", name="Work Board", include_files=True)) == as_json(full)
+        created_bulk = call("app_project_create", name="Work Board", include_files=True)
+        created_full = call("app_project_create", name="Work Board", include_all_files=True)
+        assert created_full["files"] == full["files"]
+        assert created_full["omitted_files"] == []
 
     read = call("app_project_get", id=id)
     assert creation["undo"] == full["undo"]
     assert read["file_manifest"] == creation["file_manifest"]
     assert read["selected_revision"] == creation["revision"]
     assert "files" not in creation and "files" not in read
+    assert creation["omitted_files"] == read["omitted_files"] == read["file_manifest"]
     assert {entry["path"] for entry in read["file_manifest"]} == set(full["files"])
     bulk = call("app_project_get", id=id, include_files=True)
     assert bulk["file_manifest"] == read["file_manifest"]
+    assert created_bulk["files"] == bulk["files"]
+    assert created_bulk["omitted_files"] == bulk["omitted_files"] == [
+        entry for entry in bulk["file_manifest"] if entry["path"] not in bulk["files"]
+    ]
     assert set(full["files"]) - set(bulk["files"]) == {"Dockerfile", "LICENSE", "server.py"}
     assert bulk.get("history") == projects.get(id).get("history")
     single = call("app_project_get", id=id, file_paths=["server.py"], include_files=True)
     assert single["files"] == {"server.py": full["files"]["server.py"]}
+    assert single["omitted_files"] == [entry for entry in single["file_manifest"] if entry["path"] != "server.py"]
     with pytest.raises(AppError) as miss:
         call("app_project_get", id=id, file_paths=["../server.py"])
     assert miss.value.status == 404

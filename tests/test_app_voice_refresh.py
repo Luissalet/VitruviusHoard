@@ -21,7 +21,7 @@ def project_with_old_assistant(services):
     files["assets/transfer-assistant/project-notes.txt"] = "Project-owned source"
     files[ENTRY] = LEGACY
     return call_tool(services, "app_project_create", {
-        "name": "Voice update fixture", "template": "custom", "files": files, "include_files": True,
+        "name": "Voice update fixture", "template": "custom", "files": files, "include_all_files": True,
     })
 
 

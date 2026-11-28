@@ -1,4 +1,5 @@
 """Archive follows source history without deleting projects, records or exports."""
+from hashlib import sha256
 import json
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -15,8 +16,9 @@ def test_edit_then_undo_then_archive_keeps_source_records_and_export(services):
         return call_tool(services, tool, args)
 
     projects = services.app_projects
-    original = call("app_project_create", name="Archive round trip", include_files=True)
+    original = call("app_project_create", name="Archive round trip", include_all_files=True)
     id = original["id"]
+    editable_sources = call("app_project_get", id=id, include_files=True)["files"]
     source = original["files"]["pages/index.html"]
     column = source.index("<h2>Current records") + 1
     preview = call("app_project_preview", id=id)
@@ -54,7 +56,21 @@ def test_edit_then_undo_then_archive_keeps_source_records_and_export(services):
         recovered = call(reversal["tool"], **reversal["arguments"])
         assert recovered["changed"] and not recovered["archived"]
         assert call("app_project_list", archived=True)["projects"] == []
-        assert call("app_project_get", id=id, include_files=True)["files"] == original["files"]
+        # Bulk read keeps the manifest complete but omits shared source bodies.
+        round_trip = call("app_project_get", id=id, include_files=True)
+        assert round_trip["selected_revision"] == original["revision"]
+        assert round_trip["files"] == editable_sources
+        expected_manifest = []
+        for path, text in sorted(original["files"].items()):
+            source_bytes = text.encode("utf-8")
+            expected_manifest.append({"path": path, "bytes": len(source_bytes),
+                                      "sha256": sha256(source_bytes).hexdigest()})
+        assert round_trip["file_manifest"] == expected_manifest
+        package = call("app_project_get", id=id, include_all_files=True)
+        assert package["files"] == original["files"]
+        assert package["file_manifest"] == expected_manifest
+        assert package["omitted_files"] == original["omitted_files"] == []
+        assert round_trip["omitted_files"] == [entry for entry in expected_manifest if entry["path"] not in editable_sources]
         historical = call("app_project_get", id=id, revision=edit["revision"], include_files=True)
         assert "Edited records" in historical["files"]["pages/index.html"]
         assert projects.status(id)["state"] == "stopped"

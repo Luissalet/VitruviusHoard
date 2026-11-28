@@ -217,7 +217,8 @@ class AppCreateArgs(BaseModel):
 
 
 class AppCreateToolArgs(AppCreateArgs):
-    include_files: StrictBool = Field(False, description="Return the full saved project, including all source files.")
+    include_files: StrictBool = Field(False, description="Include editable sources and history. Omitted files are listed with bytes and SHA-256.")
+    include_all_files: StrictBool = Field(False, description="Return the complete package, including shared source files and history.")
 
 
 class AppIdArgs(BaseModel):
@@ -226,7 +227,8 @@ class AppIdArgs(BaseModel):
 
 
 class AppProjectGetArgs(AppIdArgs):
-    include_files: StrictBool = Field(False, description="Include editable sources and history, excluding shared runtime and assistant assets.")
+    include_files: StrictBool = Field(False, description="Include editable sources and history. Omitted files are listed with bytes and SHA-256.")
+    include_all_files: StrictBool = Field(False, description="Return the complete package with history when file_paths is absent.")
     file_paths: list[Annotated[str, Field(min_length=1, max_length=512)]] | None = Field(
         None, min_length=1, max_length=16, description="Exact paths from file_manifest. Return only those files, including shared files when requested."
     )
@@ -843,7 +845,7 @@ def run_app_project_create(services: Services, args: AppCreateArgs, *, author=No
     receipt = None
     if args.art_direction_study_id:
         receipt = services.alternatives.art_direction_receipt(args.art_direction_study_id)
-    return services.app_projects.create(**args.model_dump(exclude={"art_direction_study_id", "include_files"}),
+    return services.app_projects.create(**args.model_dump(exclude={"art_direction_study_id", "include_files", "include_all_files"}),
                                         art_direction=receipt, author=author or {"kind": "agent"})
 
 
@@ -862,12 +864,13 @@ def project_tool_author(actor: CanvasActor | None = None) -> dict:
 
 def run_app_project_create_tool(services: Services, args: AppCreateToolArgs) -> dict:
     project = run_app_project_create(services, args, author=project_tool_author())
-    return project if args.include_files else source_summary(project)
+    return project_source(project, include_files=args.include_files, include_all_files=args.include_all_files)
 
 
 def run_app_project_get(services: Services, args: AppProjectGetArgs) -> dict:
     project = services.app_projects.get(args.id, args.revision)
-    return project_source(project, include_files=args.include_files, file_paths=args.file_paths)
+    return project_source(project, include_files=args.include_files, include_all_files=args.include_all_files,
+                          file_paths=args.file_paths)
 
 
 def run_app_project_update(services: Services, args: AppUpdateArgs) -> dict:
@@ -1033,13 +1036,16 @@ TOOLS: list[Tool] = [
         "Use template='static-page' for a standalone page without a records interface. Supply files to save authored source in one call.\n"
         "Para una página suelta usa static-page. Si ya tienes el código fuente, pásalo en files al crear el proyecto.\n"
         "For a new custom design, pass the decided art-direction study from the brief.\n"
-        "Pass include_files=true to return the full saved source. Usa include_files=true para recibir el código guardado.",
+        "include_files=true sends editable sources. include_all_files=true sends the complete package. "
+        "omitted_files lists paths, byte sizes and SHA-256 hashes of sources left out. Usa include_all_files=true para el paquete completo.",
         AppCreateToolArgs, ann(False, False, True), run_app_project_create_tool, capped=False),
     Tool("app_project_list", "List active or archived projects and their revisions. Listar aplicaciones activas o archivadas.",
         AppProjectListArgs, ann(True), lambda services, args: {"projects": services.app_projects.list(args.archived)}, capped=False),
     Tool("app_project_get", "Read an application revision and file manifest. Leer revisión y lista de archivos.\n"
         "For a local edit, request only the current preview source via file_paths (e.g. ['pages/index.html']). "
-        "Pide solo el archivo actual con file_paths. include_files=true omits shared sources unless named explicitly.",
+        "Pide solo el archivo actual con file_paths. include_files=true sends editable sources. "
+        "include_all_files=true sends the complete package if file_paths is absent. "
+        "omitted_files lists paths, byte sizes and SHA-256 hashes of sources left out.",
         AppProjectGetArgs, ann(True), run_app_project_get, capped=False),
     Tool("app_project_refresh_voice_assistant",
          "Update embedded voice assistant assets with undo. Actualizar el asistente de voz incrustado con deshacer.",

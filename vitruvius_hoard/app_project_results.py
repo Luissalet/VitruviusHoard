@@ -28,21 +28,24 @@ def source_summary(project, *, changed_paths=None):
     return summary
 
 
-def project_source(project, *, include_files=False, file_paths=None):
-    if file_paths is None and not include_files:
-        return source_summary(project)
+def project_source(project, *, include_files=False, include_all_files=False, file_paths=None):
+    summary = source_summary(project)
     files = project["files"]
     if file_paths is not None:
         for path in file_paths:
             if path not in files:
                 raise LookupError(f"Project source file not found: {path}")
-        return {**source_summary(project), "files": {path: files[path] for path in file_paths}}
-    shared = SHARED_SOURCE_PATHS
-    if files.get("server.py", "").startswith(RUNTIME_HEADER):
-        shared = shared | {"server.py"}
-    return {**project, **source_summary(project), "files": {
-        path: source for path, source in files.items() if path not in shared
-    }}
+        summary["files"] = {path: files[path] for path in file_paths}
+    elif include_all_files:
+        summary = {**project, **summary}
+    elif include_files:
+        shared = SHARED_SOURCE_PATHS
+        if files.get("server.py", "").startswith(RUNTIME_HEADER):
+            shared = shared | {"server.py"}
+        summary = {**project, **summary, "files": {path: text for path, text in files.items() if path not in shared}}
+    sent = summary.get("files", {})
+    summary["omitted_files"] = [entry for entry in summary["file_manifest"] if entry["path"] not in sent]
+    return summary
 
 
 def turn_source(project, path):

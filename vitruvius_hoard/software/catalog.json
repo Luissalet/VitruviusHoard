@@ -1330,7 +1330,7 @@
   },
   {
     "name": "app_project_create",
-    "description": "Create an editable application project. Crear aplicación.\nUse template='static-page' for a standalone page without a records interface. Supply files to save authored source in one call.\nPara una página suelta usa static-page. Si ya tienes el código fuente, pásalo en files al crear el proyecto.\nFor a new custom design, pass the decided art-direction study from the brief.\nPass include_files=true to return the full saved source. Usa include_files=true para recibir el código guardado.",
+    "description": "Create an editable application project. Crear aplicación.\nUse template='static-page' for a standalone page without a records interface. Supply files to save authored source in one call.\nPara una página suelta usa static-page. Si ya tienes el código fuente, pásalo en files al crear el proyecto.\nFor a new custom design, pass the decided art-direction study from the brief.\ninclude_files=true sends editable sources. include_all_files=true sends the complete package. omitted_files lists paths, byte sizes and SHA-256 hashes of sources left out. Usa include_all_files=true para el paquete completo.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1451,8 +1451,14 @@
         },
         "include_files": {
           "default": false,
-          "description": "Return the full saved project, including all source files.",
+          "description": "Include editable sources and history. Omitted files are listed with bytes and SHA-256.",
           "title": "Include Files",
+          "type": "boolean"
+        },
+        "include_all_files": {
+          "default": false,
+          "description": "Return the complete package, including shared source files and history.",
+          "title": "Include All Files",
           "type": "boolean"
         }
       },
@@ -1489,7 +1495,7 @@
   },
   {
     "name": "app_project_get",
-    "description": "Read an application revision and file manifest. Leer revisión y lista de archivos.\nFor a local edit, request only the current preview source via file_paths (e.g. ['pages/index.html']). Pide solo el archivo actual con file_paths. include_files=true omits shared sources unless named explicitly.",
+    "description": "Read an application revision and file manifest. Leer revisión y lista de archivos.\nFor a local edit, request only the current preview source via file_paths (e.g. ['pages/index.html']). Pide solo el archivo actual con file_paths. include_files=true sends editable sources. include_all_files=true sends the complete package if file_paths is absent. omitted_files lists paths, byte sizes and SHA-256 hashes of sources left out.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -1517,8 +1523,14 @@
         },
         "include_files": {
           "default": false,
-          "description": "Include editable sources and history, excluding shared runtime and assistant assets.",
+          "description": "Include editable sources and history. Omitted files are listed with bytes and SHA-256.",
           "title": "Include Files",
+          "type": "boolean"
+        },
+        "include_all_files": {
+          "default": false,
+          "description": "Return the complete package with history when file_paths is absent.",
+          "title": "Include All Files",
           "type": "boolean"
         },
         "file_paths": {
