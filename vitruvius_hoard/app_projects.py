@@ -1065,7 +1065,7 @@ class AppProjects:
             if self._voice_directory is None:
                 self._voice_directory = VoiceDirectory()
             if has_voice:
-                self._voice_directory.refresh()
+                self._voice_directory.refresh(speculative=True)
             root = self._directory(id)
             text_edits = self._preview_text_edits(root, project)
             run = root / "runs" / uuid.uuid4().hex

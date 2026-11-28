@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import logging
 import os
 from pathlib import Path
-from threading import Event, Lock, Thread
+from threading import Condition, Thread
 from time import monotonic
 
 import httpx
@@ -87,8 +87,8 @@ def _lookup(row, url, *, token_file=""):
 
 class VoiceDirectory:
     def __init__(self):
-        self._lock = Lock()
-        self._ready = Event()
+        self._state = Condition()
+        self._ready = False
         self._refreshing = False
         self._refresh_at = self._retry_at = float("-inf")
         self._apps = {}
@@ -112,28 +112,30 @@ class VoiceDirectory:
         app = self.app(DICTATION_APP)
         return app.url if app else None
 
-    def prepare(self):
-        """Discover once before using an empty directory, then refresh the snapshot in the background."""
-        with self._lock:
-            initial = not self._ready.is_set()
-            first = initial and not self._refreshing
-            if first:
-                self._refreshing = True
-        if first:
-            self._load()
-        elif initial:
-            self._ready.wait()
-        else:
-            self.refresh()
+    def prepare(self, *, timeout=None):
+        """Wait for the initial snapshot, retrying a failed speculative lookup on demand."""
+        deadline = monotonic() + timeout if timeout is not None else None
+        with self._state:
+            while not self._ready:
+                remaining = deadline - monotonic() if deadline is not None else None
+                if remaining is not None and remaining <= 0:
+                    return
+                if not self._refreshing:
+                    self._start_load(speculative=False)
+                self._state.wait(remaining)
+        self.refresh()
 
-    def refresh(self, *, failed=False):
-        with self._lock:
+    def refresh(self, *, failed=False, speculative=False):
+        with self._state:
             if self._refreshing or monotonic() < (self._retry_at if failed else self._refresh_at):
                 return
-            self._refreshing = True
-        Thread(target=self._load, name="transfer-voice-discovery", daemon=True).start()
+            self._start_load(speculative=speculative)
 
-    def _load(self):
+    def _start_load(self, *, speculative):
+        Thread(target=self._load, args=(speculative,), name="transfer-voice-discovery", daemon=True).start()
+        self._refreshing = True
+
+    def _load(self, speculative):
         apps = dict(self._apps)
         rows = None
         try:
@@ -157,15 +159,21 @@ class VoiceDirectory:
                     apps[app_id] = found
             self._apps = apps
         finally:
-            with self._lock:
+            with self._state:
                 self._refreshing = False
                 self._retry_at = monotonic() + RETRY_S
                 self._refresh_at = monotonic() + (REFRESH_S if rows is not None else RETRY_S)
-                self._ready.set()
+                # Only a real request consumes the cold lookup if the catalogue is unavailable.
+                self._ready = self._ready or rows is not None or not speculative
+                self._state.notify_all()
 
     def _call(self, app_id, path, args, *, timeout, agent=False, trace=None):
-        if not self._ready.is_set() and self.app(app_id) is None:
-            self.prepare()
+        if not self._ready and self.app(app_id) is None:
+            deadline = monotonic() + timeout
+            self.prepare(timeout=timeout)
+            timeout = deadline - monotonic()
+            if timeout <= 0:
+                return VoiceCall(reason="boltagon_timeout")
         app = self.app(app_id)
         if app is None:
             self.refresh(failed=True)

@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 from threading import Event
+from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
 import httpx
@@ -134,6 +135,86 @@ def test_voice_previews_discover_early_and_share_routes_across_openings(services
         for project in (plain, transfer, form):
             preview(project, "stop")
 
+
+
+def test_first_dictation_recovers_after_failed_preview_discovery(services, monkeypatch):
+    monkeypatch.delenv("BOLTAGON_URL", raising=False)
+    monkeypatch.delenv("CYRANO_URL", raising=False)
+    monkeypatch.setattr(voice_directory.family, "_hub", lambda: "http://127.0.0.1:9")
+    recovered, warmed = Event(), Event()
+    statuses, requests = [], []
+    load = voice_directory.VoiceDirectory._load
+
+    def catalogue(url, **settings):
+        assert url == "http://127.0.0.1:9/api/apps"
+        status = 200 if recovered.is_set() else 503
+        statuses.append(status)
+        return status, {"apps": [{"id": voice_directory.DICTATION_APP, "url": ORIGIN}]} if status == 200 else {}
+
+    def voice_request(url, path, **settings):
+        assert url == ORIGIN
+        requests.append(path)
+        if path == "/api/agent/tools":
+            return httpx.Response(200, json={"tools": [{"name": voice.SPEECH_TOOL}]})
+        assert path == "/api/speech/transcribe"
+        assert settings["arguments"]["audio"]["data_base64"] == "c3ludGhldGlj"
+        return httpx.Response(200, json={"text": "Cuarenta"})
+
+    def observe_load(self, *args, **kwargs):
+        try:
+            return load(self, *args, **kwargs)
+        finally:
+            warmed.set()
+
+    monkeypatch.setattr(voice_directory, "fetch", catalogue)
+    monkeypatch.setattr(voice_directory, "_request", voice_request)
+    monkeypatch.setattr(voice_directory.VoiceDirectory, "_load", observe_load)
+    project = call_tool(services, "app_project_create", {
+        "name": "Form fixture", "template": "custom", "files": {FORM_ENTRY: "// Form assistant fixture"},
+    })
+    preview = {"id": project["id"], "operation": "start"}
+    try:
+        opened = call_tool(services, "app_project_preview", preview)
+        assert warmed.wait(2)
+        assert statuses == [503] and requests == []
+        recovered.set()
+
+        request = Request(opened["url"] + voice.VOICE_PREFIX + "transcribe",
+                          data=b"synthetic", headers={"Content-Type": "audio/wav"})
+        own = build_opener(ProxyHandler({}))
+        try:
+            response = own.open(request, timeout=8)
+        except HTTPError as error:
+            response = error
+        with response:
+            result = json.load(response)
+            assert (response.status, result.get("text")) == (200, "Cuarenta"), result
+        assert statuses == [503, 200]
+        assert requests == ["/api/agent/tools", "/api/speech/transcribe"]
+    finally:
+        call_tool(services, "app_project_preview", {**preview, "operation": "stop"})
+
+
+def test_dictation_can_time_out_while_discovery_is_still_in_progress(loopback, monkeypatch):
+    relay, _, calls, _, _ = loopback
+    discover = voice_directory._hub_apps
+    entered, release = Event(), Event()
+
+    def delayed_discovery():
+        entered.set()
+        assert release.wait(5)
+        return discover()
+
+    monkeypatch.setattr(voice_directory, "_hub_apps", delayed_discovery)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(relay.directory.dictation, voice.SPEECH_TOOL, {}, timeout=0.05)
+        try:
+            assert entered.wait(1)
+            assert pending.result(timeout=1).reason == "boltagon_timeout"
+            assert not calls
+        finally:
+            release.set()
+    relay.directory.prepare()
 
 
 def test_first_typed_turn_discovers_voice_without_a_capabilities_request(loopback):
