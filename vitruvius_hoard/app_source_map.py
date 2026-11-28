@@ -164,6 +164,35 @@ def _form_controls(source):
     return list(forms.values())
 
 
+def _anonymous_form_pairs(before, after):
+    def changed(forms, opposite):
+        matches = Counter(frozenset(controls.items()) for controls in opposite)
+        remaining = []
+        for position, controls in enumerate(forms, 1):
+            signature = frozenset(controls.items())
+            if matches[signature]:
+                matches[signature] -= 1
+            else:
+                remaining.append((position, controls, {name for _, name in controls if name}))
+        return remaining
+
+    old_forms = changed(before, after)
+    new_forms = changed(after, before)
+    if len(old_forms) == len(new_forms) == 1:
+        position, old, _ = old_forms[0]
+        yield str(position), old, new_forms[0][1]
+        return
+
+    matches = [(old_pos, new_pos, old, new)
+               for old_pos, old, old_names in old_forms
+               for new_pos, new, new_names in new_forms if old_names & new_names]
+    old_counts = Counter(old_pos for old_pos, _, _, _ in matches)
+    new_counts = Counter(new_pos for _, new_pos, _, _ in matches)
+    for old_pos, new_pos, old, new in matches:
+        if old_counts[old_pos] == new_counts[new_pos] == 1:
+            yield str(old_pos), old, new
+
+
 def removed_form_control(before, after):
     """Return the first lost control in a retained literal form, if any."""
     before_forms, after_forms = _form_controls(before), _form_controls(after)
@@ -176,8 +205,7 @@ def removed_form_control(before, after):
     old_named, old_anonymous = grouped(before_forms)
     new_named, new_anonymous = grouped(after_forms)
     retained = [(key[1], controls, new_named[key]) for key, controls in old_named.items() if key in new_named]
-    if len(old_anonymous) == len(new_anonymous):
-        retained.extend((str(i), old, new) for i, (old, new) in enumerate(zip(old_anonymous, new_anonymous), 1))
+    retained.extend(_anonymous_form_pairs(old_anonymous, new_anonymous))
     for form, old, new in retained:
         missing = old - new
         for kind, name in missing:

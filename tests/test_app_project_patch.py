@@ -255,6 +255,29 @@ def test_agent_patch_keeps_a_named_field_when_adding_another_field_of_the_same_t
     assert response.json()["name"] == "name"
 
 
+@pytest.mark.parametrize("swap", [False, True])
+def test_agent_patch_matches_anonymous_forms_without_relying_on_order_or_count(client, swap):
+    path = "pages/index.html"
+    registration = f"<form>{FORM_FIELD}{FORM_BUTTON}</form>"
+    newsletter = '<form><input type="email" name="newsletter"><button type="button">Preferences</button></form>'
+    old = registration + newsletter if swap else registration
+    new = newsletter + registration if swap else registration.replace(FORM_BUTTON, EXTRA_FIELD) + newsletter
+    projects = client.svc.app_projects
+    project = projects.create("Registration and newsletter", files={path: "<h1>Workshop</h1>" + old})
+    before = projects.get(project["id"])
+
+    response = patch(client, before, [replacement(path, old, new)])
+
+    if swap:
+        assert response.status_code == 200, response.text
+        assert projects.get(project["id"])["files"][path] == "<h1>Workshop</h1>" + new
+    else:
+        assert response.status_code == 400, response.text
+        assert response.json()["code"] == "form_control_removed"
+        assert response.json()["control"] == "submit"
+        assert projects.get(project["id"]) == before
+
+
 def test_agent_patch_ignores_hidden_template_buttons_and_keeps_other_controls(client):
     project = registration_project(client, button='<template><button>Ejemplo</button></template>')
     path = "pages/index.html"
