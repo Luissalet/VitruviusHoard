@@ -73,6 +73,8 @@ def fake_app(monkeypatch, tmp_path, modules=(copilot, where), *, panel_js=PANEL)
             return httpx.Response(200, json={"contract_version": "1.0"})
         if request.method == "GET" and path == "/api/hoard-copilot/panel.js":
             return httpx.Response(200, text=panel_js, headers={"content-type": "application/javascript"})
+        if request.method == "POST" and path == "/api/chat_stream":
+            return httpx.Response(200, json={"ok": True})
         if request.method == "GET" and path == CONVERSATION:
             return httpx.Response(200, json={"session_id": SESSION, "name": state["name"]})
         if request.method == "PATCH" and path == RENAME:
@@ -325,5 +327,98 @@ def test_failed_stop_releases_the_composer(monkeypatch, tmp_path, outcome):
             chat.get_by_role("button", name="Enviar").click()
             page.wait_for_function("window.recovery.turns === 2")
             playwright.expect(notice).not_to_be_visible()
+        finally:
+            browser.close()
+
+
+TURN_PANEL = """
+customElements.define('faustus-chat', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({mode: 'open'});
+    this.status = document.createElement('p');
+    this.status.setAttribute('role', 'status');
+    const submit = document.createElement('button');
+    submit.textContent = 'Send test turn';
+    submit.onclick = async () => {
+      this.status.textContent = this.locale === 'es' ? 'Preparando el trabajo…' : 'Preparing the work…';
+      this.dispatchEvent(new CustomEvent('faustus:turn-start'));
+      const response = await this.fetch(location.origin + '/api/chat_stream', {
+        method: 'POST', headers: {'content-type': 'application/json'},
+        body: JSON.stringify({context: await this.contextProvider(), message: 'Change the button'}),
+      });
+      this.dataset.ready = String(response.ok);
+    };
+    root.append(this.status, submit);
+  }
+  emit(detail) { this.dispatchEvent(new CustomEvent('faustus:event', {detail})); }
+  finish() {
+    this.status.textContent = '';
+    this.dispatchEvent(new CustomEvent('faustus:turn-end'));
+  }
+});
+"""
+
+
+@pytest.mark.skipif(os.getenv("VITRUVIUS_BROWSER_TESTS") != "1", reason="Set VITRUVIUS_BROWSER_TESTS=1 for the Chrome test")
+@pytest.mark.parametrize("locale", ["es", "en"])
+def test_inline_conversation_tracks_tools_and_visible_reply(monkeypatch, tmp_path, locale):
+    playwright = pytest.importorskip("playwright.sync_api")
+    client, _ = fake_app(monkeypatch, tmp_path, panel_js=TURN_PANEL)
+    preparing, applying, waiting, writing = {
+        "es": ("Preparando el trabajo…", "Herramienta en curso…",
+               "Paso terminado. El agente sigue trabajando…", "Respondiendo…"),
+        "en": ("Preparing the work…", "Running a tool…",
+               "Step finished. The agent is still working…", "Replying…"),
+    }[locale]
+
+    def respond(route):
+        request = route.request
+        if not request.url.startswith(HOST + "/"):
+            return route.abort()
+        response = client.request(request.method, request.url, content=request.post_data_buffer,
+                                  headers=request.headers)
+        return route.fulfill(status=response.status_code, headers=dict(response.headers), body=response.content)
+
+    with playwright.sync_playwright() as instance:
+        browser = instance.chromium.launch(channel="chrome", headless=True, args=[
+            "--headless=new", "--disable-gpu", "--mute-audio", "--disable-background-networking",
+        ])
+        try:
+            page = browser.new_page()
+            page.route("**/*", respond)
+            page.add_init_script("""
+              window.messages = new Map();
+              addEventListener('hoard:copilot-conversation', event => messages.set(event.detail.id, event.detail));
+            """)
+            page.goto(HOST)
+            page.locator("html").evaluate("(element, lang) => { element.lang = lang; }", locale)
+            page.get_by_role("button", name="Abrir conversación").click()
+            chat = page.locator("faustus-chat")
+            chat.get_by_role("button", name="Send test turn").click()
+            playwright.expect(chat).to_have_attribute("data-ready", "true")
+            playwright.expect(page.get_by_text(preparing, exact=True)).to_be_visible()
+
+            def emit(kind, **data):
+                chat.evaluate("(element, detail) => element.emit(detail)", dict(type=kind, **data))
+
+            emit("tool_start", tool="app_project_patch")
+            started = page.get_by_text(applying, exact=True).is_visible()
+            emit("tool_output", tool="app_project_patch", exit_code=0)
+            finished = page.get_by_text(waiting, exact=True).is_visible()
+            stale = page.get_by_text(preparing, exact=True).is_visible()
+            emit("delta", delta="PRIVATE", thinking=True)
+            emit("delta", delta="Initial ", thinking=False)
+            emit("delta", delta="answer", thinking=False)
+            responding = page.get_by_text(writing, exact=True).is_visible()
+            initial = page.evaluate("[...messages.values()].filter(row => row.role === 'assistant')")
+            emit("response_replace", text="Final answer.")
+            final = page.evaluate("[...messages.values()].filter(row => row.role === 'assistant')")
+            chat.evaluate("element => element.finish()")
+            assert not page.get_by_text(writing, exact=True).is_visible()
+            assert (started, finished, stale, responding) == (True, True, False, True), (started, finished, stale, responding, final)
+            assert len(initial) == len(final) == 1
+            assert initial[0]["text"] == "Initial answer"
+            assert final[0]["text"] == "Final answer." and final[0]["id"] == initial[0]["id"]
+            assert final[0]["projectId"] == "fixture-project"
         finally:
             browser.close()

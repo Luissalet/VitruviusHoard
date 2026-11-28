@@ -157,6 +157,7 @@ LAUNCHER_JS = r"""
     .hoard-copilot header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;
       border-bottom:1px solid rgba(127,127,127,.25)}
     .hoard-copilot header button{background:transparent;border:0;color:inherit;font-size:20px;line-height:1;cursor:pointer;padding:2px 6px}
+    .hoard-copilot .hoard-copilot-progress{margin:0;padding:8px 12px;border-top:1px solid rgba(127,127,127,.25)}
     .hoard-copilot .hoard-copilot-body{flex:1;min-height:0;display:flex}
     .hoard-copilot faustus-chat{flex:1;min-height:0;border:0;border-radius:0 0 12px 12px}
     .hoard-copilot [role=alert]{margin:10px 12px;color:#ffb4a8}
@@ -300,28 +301,38 @@ LAUNCHER_JS = r"""
   }
 
   let turnSequence = 0;
-  const textEvents = new Set(['text', 'text_delta', 'assistant_delta', 'assistant_text', 'content_block_delta']);
+  const textEvents = new Set(['delta', 'text', 'text_delta', 'assistant_delta', 'assistant_text', 'content_block_delta']);
   const textBoundaries = new Set(['tool_input', 'tool_start', 'tool_call', 'tool_use', 'tool_output', 'tool_result', 'text_end', 'message_stop']);
 
-  function publishConversation(turn, role, text, speaker) {
-    const part = role === 'user' ? 'request' : turn.part;
+  function publishConversation(turn, role, text, speaker, part = turn.part) {
+    const suffix = role === 'user' ? 'request' : part;
     window.dispatchEvent(new CustomEvent('hoard:copilot-conversation', {
-      detail: { projectId: turn.projectId, id: 'copilot:' + turn.id + ':' + part, role, text, speaker },
+      detail: { projectId: turn.projectId, id: 'copilot:' + turn.id + ':' + suffix, role, text, speaker },
     }));
   }
 
   function recordAssistantText(turn, event) {
-    if (!turn || (event.role && event.role !== 'assistant')) return;
+    if (!turn || event.thinking || (event.role && event.role !== 'assistant')) return false;
     if (textBoundaries.has(event.type)) {
       if (turn.text) { turn.part++; turn.text = ''; }
-      return;
+      return false;
+    }
+    if (event.type === 'response_replace') {
+      const text = messageText(event);
+      if (!text.trim()) return false;
+      const part = turn.lastAssistantPart ?? turn.part;
+      if (part === turn.part) turn.text = text;
+      turn.lastAssistantPart = part;
+      publishConversation(turn, 'assistant', text, event.actor?.name || turn.speaker, part);
+      return true;
     }
     const full = event.type === 'assistant_message' || event.type === 'message' && event.message?.role === 'assistant';
-    if (!full && !textEvents.has(event.type)) return;
-    if (event.type === 'content_block_delta' && event.delta?.type !== 'text_delta') return;
+    if (!full && !textEvents.has(event.type)) return false;
+    if (event.type === 'content_block_delta' && event.delta?.type !== 'text_delta') return false;
+    if (event.type === 'delta' && typeof event.delta !== 'string') return false;
     const delta = typeof event.delta === 'string' ? event.delta : event.delta?.text;
     const text = typeof delta === 'string' ? delta : messageText(event.message || event);
-    if (!text) return;
+    if (!text) return false;
     if (full) {
       if (turn.text && !text.startsWith(turn.text)) turn.part++;
       turn.text = text;
@@ -330,8 +341,51 @@ LAUNCHER_JS = r"""
     } else {
       turn.text += text;
     }
-    if (turn.text.trim()) publishConversation(turn, 'assistant', turn.text, event.actor?.name);
+    const visible = Boolean(turn.text.trim());
+    if (visible) {
+      turn.lastAssistantPart = turn.part;
+      turn.speaker = event.actor?.name || turn.speaker;
+      publishConversation(turn, 'assistant', turn.text, turn.speaker);
+    }
     if (full) { turn.part++; turn.text = ''; }
+    return visible;
+  }
+
+  const workLabels = {
+    es: { tool: 'Herramienta en curso…', finished: 'Paso terminado. El agente sigue trabajando…', reply: 'Respondiendo…' },
+    en: { tool: 'Running a tool…', finished: 'Step finished. The agent is still working…', reply: 'Replying…' },
+  };
+  const preparationLabel = /^(?:Preparando el trabajo|Preparing (?:the )?work)(?:…|\.{3})$/;
+
+  function workProgress(element) {
+    let phase = '';
+    let masked;
+    function render() {
+      if (panel !== element) return;
+      const progress = conversationControls.progress;
+      const label = (workLabels[lang()] || workLabels.en)[phase] || '';
+      if (progress.textContent !== label) progress.textContent = label;
+      progress.hidden = !label;
+      const root = element.shadowRoot || element;
+      // The embedded chat owns its other notices, including queue, failures and reconnects.
+      const stale = label ? [...root.querySelectorAll('[role=status], [aria-live]')].find(
+        node => (node === masked || !node.hidden) && preparationLabel.test(node.textContent.trim()),
+      ) : undefined;
+      if (stale === masked) return;
+      if (masked) masked.hidden = false;
+      masked = stale;
+      if (masked) masked.hidden = true;
+    }
+    const observer = new MutationObserver(render);
+    return (next) => {
+      if (next === phase) return;
+      if (!phase && next) observer.observe(element.shadowRoot || element, {
+        subtree: true, childList: true, characterData: true,
+      });
+      if (!next) observer.disconnect();
+      phase = next;
+      render();
+    };
   }
 
   function showDestination(value) {
@@ -393,6 +447,10 @@ LAUNCHER_JS = r"""
     const destination = document.createElement('p');
     destination.setAttribute('role', 'status');
     destination.hidden = true;
+    const progress = document.createElement('p');
+    progress.className = 'hoard-copilot-progress';
+    progress.setAttribute('role', 'status');
+    progress.hidden = true;
     const rename = document.createElement('details');
     rename.hidden = true;
     const summary = document.createElement('summary');
@@ -463,7 +521,7 @@ LAUNCHER_JS = r"""
         save.disabled = false;
       }
     });
-    return { root, destination, rename, field, notice, stopNotice };
+    return { root, destination, progress, rename, field, notice, stopNotice };
   }
 
   function stopErrorFrame(message) {
@@ -497,6 +555,7 @@ LAUNCHER_JS = r"""
     let requestProject = '';
     let turn;
     let activeTurn;
+    const progress = workProgress(element);
     const onTurn = (body) => {
       const projectId = projectKey(body.context) || projectKey(body.hoard_context) || requestProject;
       const text = requestText(body);
@@ -562,7 +621,12 @@ LAUNCHER_JS = r"""
     // Keep the panel and turn mounted; hosts only reload their own saved views.
     element.addEventListener('faustus:event', (event) => {
       const detail = event.detail || {};
-      recordAssistantText(turn, detail);
+      const replying = recordAssistantText(turn, detail);
+      if (busy && turn) {
+        if (detail.type === 'tool_start') progress('tool');
+        else if (detail.type === 'tool_output') progress('finished');
+        else if (replying) progress('reply');
+      }
       if (detail.type !== 'tool_output') return;
       window.dispatchEvent(new CustomEvent('hoard:copilot-change', { detail }));
       try {
@@ -571,7 +635,9 @@ LAUNCHER_JS = r"""
         if (typeof refresh === 'function') Promise.resolve(refresh.call(host, detail)).catch(() => {});
       } catch { /* a host refresh must never interrupt the turn */ }
     });
+    element.addEventListener('faustus:error', () => progress(''));
     element.addEventListener('faustus:turn-end', (event) => {
+      progress('');
       activeTurn = undefined;
       busy = false;
       turn = undefined;
@@ -775,7 +841,7 @@ LAUNCHER_JS = r"""
     const body = document.createElement('div');
     body.className = 'hoard-copilot-body';
     conversationControls = makeConversationControls();
-    aside.append(header, conversationControls.root, body);
+    aside.append(header, conversationControls.root, body, conversationControls.progress);
     stopKeys(aside);
     // Escape closes the panel (inside an app dialog it stays for the dialog; the chat may claim it first).
     aside.addEventListener('keydown', (event) => {
