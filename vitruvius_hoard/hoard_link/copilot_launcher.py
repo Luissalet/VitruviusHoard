@@ -103,7 +103,7 @@ LAUNCHER_JS = r"""
         }
       }
       if (onTurn && request.method === 'POST' && isChatTurn) {
-        if (envelope.body) onTurn(envelope.body);
+        if (envelope.body) await onTurn(envelope.body);
         else if (envelope.content_type?.startsWith('multipart/form-data')) {
           try {
             const data = await new Response(bytes, {
@@ -118,7 +118,7 @@ LAUNCHER_JS = r"""
                 try { body[field] = JSON.parse(data.get(field)); } catch { /* the chat still handles its own payload */ }
               }
             }
-            onTurn(body);
+            await onTurn(body);
           } catch { /* an attachment must never prevent the native chat from sending */ }
         }
       }
@@ -388,6 +388,91 @@ LAUNCHER_JS = r"""
     };
   }
 
+  const cutReasons = new Map([
+    ['timeout', 'time'], ['time_limit', 'time'], ['deadline_exceeded', 'time'], ['timed_out', 'time'],
+    ['rounds_exhausted', 'rounds'], ['max_rounds', 'rounds'], ['round_limit', 'rounds'], ['max_rounds_reached', 'rounds'],
+    ['budget_exhausted', 'limit'], ['cancelled', 'stopped'], ['canceled', 'stopped'],
+    ['aborted', 'stopped'], ['user_stopped', 'stopped'],
+  ]);
+
+  function cutoff(detail) {
+    if (detail?.type === 'harness_check' && detail.reason === 'turn_wall_clock_ceiling') return 'time';
+    for (const value of [detail?.reason, detail?.code, detail?.finish_reason, detail?.status, detail?.type]) {
+      if (cutReasons.has(value)) return cutReasons.get(value);
+    }
+    return '';
+  }
+
+  function canvasIsOpen(projectId) {
+    return /^[a-f0-9]{16}$/.test(projectId) && routeOf().split('?')[0] === '/canvas/' + projectId;
+  }
+
+  function canvasSummary() {
+    return conversationControls?.summaryNotice;
+  }
+
+  function clearCanvasSummary(output) {
+    if (!output) return;
+    output.hidden = true;
+    output.textContent = '';
+    delete output.dataset.projectId;
+  }
+
+  async function canvasTurnHistory(projectId) {
+    try {
+      const response = await fetch('/design/api/app-projects/' + encodeURIComponent(projectId), {
+        headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(1000),
+      });
+      if (!response.ok) return null;
+      const project = await response.json();
+      return project.id === projectId && Array.isArray(project.history) ? project.history : null;
+    } catch { return null; }
+  }
+
+  function trackCanvasTurn(turn, event) {
+    if (!turn?.journal || turn.closed) return;
+    if (!event.type || ['harness_check', 'done', 'turn_end', 'error'].includes(event.type) || cutReasons.has(event.type)) {
+      turn.cutoff = cutoff(event) || turn.cutoff;
+    }
+    const { type, tool, call_id: id } = event;
+    if (typeof tool !== 'string' || !tool) return;
+    if (type === 'tool_start') {
+      if (!id || !turn.pending.some(step => step.id === id)) turn.pending.push({ tool, id });
+    } else if (type === 'tool_output') {
+      if (id && turn.completed.has(id)) return;
+      if (id) turn.completed.add(id);
+      const exact = id ? turn.pending.findIndex(step => step.id === id) : -1;
+      // The embedded component forwards the tool name but can omit the ID on the start.
+      const index = exact >= 0 ? exact : turn.pending.findIndex(step => step.tool === tool && (!id || !step.id));
+      if (index >= 0) turn.pending.splice(index, 1);
+    }
+  }
+
+  function closureText(before, after, pending, reason, es) {
+    const headings = es
+      ? { time: 'El turno alcanzó el límite de tiempo.', rounds: 'El turno alcanzó el límite de rondas.',
+          limit: 'El turno alcanzó un límite.', stopped: 'El turno se detuvo.', empty: 'El turno terminó sin respuesta final.' }
+      : { time: 'The turn reached the time limit.', rounds: 'The turn reached the round limit.',
+          limit: 'The turn reached a limit.', stopped: 'The turn was stopped.', empty: 'The turn ended without a final reply.' };
+    let saved = es ? 'Guardado durante el turno: sin datos verificables.' : 'Saved during the turn: verification unavailable.';
+    if (before && after) {
+      const known = new Set(before.map(entry => entry?.id));
+      const changes = after.filter(entry => entry?.id && !known.has(entry.id) && entry.author?.kind === 'agent');
+      const files = [...new Set(changes.flatMap(entry =>
+        Array.isArray(entry.files) ? entry.files.filter(file => typeof file === 'string' && file).map(file => file.slice(0, 120)) : []
+      ))].slice(0, 3);
+      const count = changes.length;
+      saved = es ? 'Guardado durante el turno: ' + count + (count === 1 ? ' revisión' : ' revisiones')
+        : 'Saved during the turn: ' + count + (count === 1 ? ' revision' : ' revisions');
+      if (files.length) saved += (es ? ' en ' : ' in ') + files.join(', ');
+      saved += '.';
+    }
+    const unconfirmed = es
+      ? 'Sin confirmar: ' + (pending ? pending + (pending === 1 ? ' paso y ' : ' pasos y ') : '') + 'la finalización del encargo.'
+      : 'Unconfirmed: ' + (pending ? pending + (pending === 1 ? ' step and ' : ' steps and ') : '') + 'completion of the request.';
+    return headings[reason || 'empty'] + ' ' + saved + ' ' + unconfirmed;
+  }
+
   function showDestination(value) {
     if (!conversationControls || typeof value !== 'string') return;
     const es = lang() === 'es';
@@ -471,7 +556,11 @@ LAUNCHER_JS = r"""
     const stopNotice = document.createElement('p');
     stopNotice.setAttribute('role', 'alert');
     stopNotice.hidden = true;
-    root.append(destination, stopNotice, rename, notice);
+    const summaryNotice = document.createElement('p');
+    summaryNotice.setAttribute('role', 'status');
+    summaryNotice.dataset.copilotTurnSummary = '';
+    summaryNotice.hidden = true;
+    root.append(destination, stopNotice, rename, notice, summaryNotice);
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -521,7 +610,7 @@ LAUNCHER_JS = r"""
         save.disabled = false;
       }
     });
-    return { root, destination, progress, rename, field, notice, stopNotice };
+    return { root, destination, progress, rename, field, notice, stopNotice, summaryNotice };
   }
 
   function stopErrorFrame(message) {
@@ -556,13 +645,36 @@ LAUNCHER_JS = r"""
     let turn;
     let activeTurn;
     const progress = workProgress(element);
+    let latestTurnId;
+    async function closeCanvasTurn(active, reason) {
+      if (!active?.journal || active.closed) return;
+      active.closed = true;
+      if (!reason && active.hasReply) return;
+      const [before, after] = await Promise.all([active.journal, canvasTurnHistory(active.projectId)]);
+      const es = lang() === 'es';
+      const text = closureText(before, after, active.pending.length, reason, es);
+      if (panel === element && latestTurnId === active.id && canvasIsOpen(active.projectId)) {
+        const output = canvasSummary();
+        output.dataset.projectId = active.projectId;
+        output.textContent = text;
+        output.hidden = false;
+      }
+      publishConversation(active, 'assistant', text, es ? 'Estado del turno' : 'Turn status', 'closure');
+    }
     const onTurn = (body) => {
       const projectId = projectKey(body.context) || projectKey(body.hoard_context) || requestProject;
       const text = requestText(body);
       if (!projectId || !text) return;
-      if (turn?.projectId === projectId && turn.request === text) return;
+      if (!turn?.closed && turn?.projectId === projectId && turn.request === text) return;
       turn = { projectId, request: text, id: ++turnSequence, part: 0, text: '' };
+      latestTurnId = turn.id;
+      clearCanvasSummary(canvasSummary());
       publishConversation(turn, 'user', text);
+      if (!canvasIsOpen(projectId)) return;
+      turn.pending = [];
+      turn.completed = new Set();
+      turn.journal = canvasTurnHistory(projectId);
+      return turn.journal;
     };
     const stopUnavailable = (stopping) => {
       if (!stopping || stopping !== activeTurn || stopping.warning || panel !== element) return;
@@ -588,10 +700,16 @@ LAUNCHER_JS = r"""
       }
       const current = activeTurn;
       if (request.method === 'POST' && /^\/api\/chat\/stop\/[^/]+$/.test(path)) {
+        const stopping = turn;
+        if (current) current.stopRequested = true;
         const signal = AbortSignal.any([request.signal, AbortSignal.timeout(STOP_WAIT_MS)]);
         try {
           const response = await relayFetch(request, { signal });
-          if (!response.ok || (await response.clone().json()).stopped !== true) stopUnavailable(current);
+          if (response.ok && (await response.clone().json()).stopped === true) {
+            void closeCanvasTurn(stopping, stopping?.cutoff || 'stopped');
+          } else {
+            stopUnavailable(current);
+          }
           return response;
         } catch (error) {
           stopUnavailable(current);
@@ -621,7 +739,9 @@ LAUNCHER_JS = r"""
     // Keep the panel and turn mounted; hosts only reload their own saved views.
     element.addEventListener('faustus:event', (event) => {
       const detail = event.detail || {};
+      trackCanvasTurn(turn, detail);
       const replying = recordAssistantText(turn, detail);
+      if (replying) turn.hasReply = true;
       if (busy && turn) {
         if (detail.type === 'tool_start') progress('tool');
         else if (detail.type === 'tool_output') progress('finished');
@@ -635,12 +755,20 @@ LAUNCHER_JS = r"""
         if (typeof refresh === 'function') Promise.resolve(refresh.call(host, detail)).catch(() => {});
       } catch { /* a host refresh must never interrupt the turn */ }
     });
-    element.addEventListener('faustus:error', () => progress(''));
+    element.addEventListener('faustus:error', (event) => {
+      progress('');
+      trackCanvasTurn(turn, event.detail || {});
+    });
     element.addEventListener('faustus:turn-end', (event) => {
       progress('');
+      const ending = activeTurn;
+      const finished = turn;
+      const reason = finished?.cutoff || cutoff(event.detail);
       activeTurn = undefined;
       busy = false;
       turn = undefined;
+      // A local Stop only counts as confirmed after its POST explicitly acknowledges it.
+      if (!ending?.stopRequested || (reason && reason !== 'stopped')) void closeCanvasTurn(finished, reason);
       window.dispatchEvent(new CustomEvent('hoard:copilot-turn-end', { detail: event.detail || {} }));
       try { window.hoardCopilot && typeof window.hoardCopilot.onTurnEnd === 'function' && window.hoardCopilot.onTurnEnd(event.detail || {}); }
       catch { /* the app's refresh must never break the panel */ }
@@ -690,6 +818,8 @@ LAUNCHER_JS = r"""
 
   let checkTimer = 0;
   function schedule() {
+    const output = canvasSummary();
+    if (output?.dataset.projectId && !canvasIsOpen(output.dataset.projectId)) clearCanvasSummary(output);
     clearTimeout(checkTimer);
     checkTimer = setTimeout(() => { checkProject().catch(() => {}); }, 250);
   }

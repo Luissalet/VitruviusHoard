@@ -50,7 +50,7 @@ PAGE = """
 def fake_app(monkeypatch, tmp_path, modules=(copilot, where), *, panel_js=PANEL):
     relay, placement = modules
     state = {"online": {PC, SPARK}, "name": "Título inicial", "rename_status": 200, "patches": [],
-             "delays": {}, "probes": [], "cancelled": []}
+             "delays": {}, "probes": [], "cancelled": [], "history": []}
     document = {"location": "sparks", "node": "Spark 3", "urls": {"faustus": SPARK}, "job": {"running": False}}
     monkeypatch.setattr(placement, "current", lambda hub=None: document)
 
@@ -75,6 +75,8 @@ def fake_app(monkeypatch, tmp_path, modules=(copilot, where), *, panel_js=PANEL)
             return httpx.Response(200, text=panel_js, headers={"content-type": "application/javascript"})
         if request.method == "POST" and path == "/api/chat_stream":
             return httpx.Response(200, json={"ok": True})
+        if request.method == "POST" and path == "/api/chat/stop/" + SESSION:
+            return httpx.Response(200, json={"stopped": True})
         if request.method == "GET" and path == CONVERSATION:
             return httpx.Response(200, json={"session_id": SESSION, "name": state["name"]})
         if request.method == "PATCH" and path == RENAME:
@@ -96,6 +98,10 @@ def fake_app(monkeypatch, tmp_path, modules=(copilot, where), *, panel_js=PANEL)
     @app.get("/")
     def page():
         return HTMLResponse(PAGE)
+
+    @app.get("/design/api/app-projects/{project_id}")
+    def history(project_id: str):
+        return {"id": project_id, "history": state["history"]}
 
     return TestClient(app, base_url=HOST), state
 
@@ -420,5 +426,120 @@ def test_inline_conversation_tracks_tools_and_visible_reply(monkeypatch, tmp_pat
             assert initial[0]["text"] == "Initial answer"
             assert final[0]["text"] == "Final answer." and final[0]["id"] == initial[0]["id"]
             assert final[0]["projectId"] == "fixture-project"
+        finally:
+            browser.close()
+
+
+TURN_PROJECT = "abcdef0123456789"
+CLOSURE_PANEL = """
+customElements.define('faustus-chat', class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const root = this.attachShadow({mode: 'open'});
+    const send = document.createElement('button');
+    send.textContent = 'Enviar encargo';
+    send.onclick = async () => {
+      this.controller = new AbortController();
+      this.dispatchEvent(new CustomEvent('faustus:turn-start'));
+      await this.fetch(location.origin + '/api/chat_stream', {
+        method: 'POST', signal: this.controller.signal, headers: {'content-type': 'application/json'},
+        body: JSON.stringify({context: await this.contextProvider(), message: 'Change the title and colour'}),
+      });
+      this.dataset.started = 'true';
+    };
+    const stop = document.createElement('button');
+    stop.textContent = 'Detener';
+    stop.onclick = async () => {
+      const result = await this.fetch(location.origin + '/api/chat/stop/session-fixture', {method: 'POST'});
+      this.dataset.stopped = String((await result.json()).stopped);
+      this.controller.abort();
+    };
+    root.append(send, stop);
+  }
+  emit(type, detail) { this.dispatchEvent(new CustomEvent(type, {detail})); }
+});
+"""
+
+
+@pytest.mark.skipif(os.getenv("VITRUVIUS_BROWSER_TESTS") != "1", reason="Set VITRUVIUS_BROWSER_TESTS=1 for the Chrome test")
+@pytest.mark.parametrize("cut,locale,heading", [
+    ("time", "es", "El turno alcanzó el límite de tiempo."),
+    ("rounds", "en", "The turn reached the round limit."),
+    ("stop", "es", "El turno se detuvo."),
+    ("normal", "es", None),
+])
+def test_canvas_closes_a_cut_turn_from_saved_history(monkeypatch, tmp_path, cut, locale, heading):
+    playwright = pytest.importorskip("playwright.sync_api")
+    client, state = fake_app(monkeypatch, tmp_path, panel_js=CLOSURE_PANEL)
+    older = {"id": "previous", "revision": "old", "author": {"kind": "agent"}, "files": ["old.html"]}
+    state["history"].append(older)
+
+
+    def respond(route):
+        request = route.request
+        if request.url == HOST + "/":
+            return route.fulfill(status=200, content_type="text/html", body=PAGE.replace("fixture-project", TURN_PROJECT))
+        if not request.url.startswith(HOST + "/"):
+            return route.abort()
+        response = client.request(request.method, request.url, content=request.post_data_buffer, headers=request.headers)
+        return route.fulfill(status=response.status_code, headers=dict(response.headers), body=response.content)
+
+    with playwright.sync_playwright() as instance:
+        browser = instance.chromium.launch(channel="chrome", headless=True, args=[
+            "--headless=new", "--mute-audio", "--disable-gpu", "--disable-background-networking",
+        ])
+        try:
+            page = browser.new_page()
+            page.route("**/*", respond)
+            page.add_init_script("""
+              window.closures = [];
+              addEventListener('hoard:copilot-conversation', ({detail}) => {
+                if (detail.id.endsWith(':closure')) closures.push(detail);
+              });
+            """)
+            page.goto(f"{HOST}/#/canvas/{TURN_PROJECT}")
+            page.locator("html").evaluate("(node, lang) => { node.lang = lang; }", locale)
+            page.get_by_role("button", name="Abrir conversación").click()
+            chat = page.locator("faustus-chat")
+            chat.get_by_role("button", name="Enviar encargo").click()
+            playwright.expect(chat).to_have_attribute("data-started", "true")
+            state["history"] += [
+                {"id": "saved", "revision": "new", "author": {"kind": "agent"}, "files": ["pages/index.html"]},
+                {"id": "person", "revision": "person", "author": {"kind": "person"}, "files": ["not-the-agent.html"]},
+            ]
+
+            def emit(type_, **detail):
+                chat.evaluate("(element, args) => element.emit(...args)", [type_, detail])
+
+            emit("faustus:event", type="tool_start", tool="app_project_patch")
+            emit("faustus:event", type="tool_output", tool="app_project_patch", call_id="saved", exit_code=0)
+            emit("faustus:event", type="tool_start", tool="app_project_canvas_edit")
+            if cut == "stop":
+                chat.get_by_role("button", name="Detener", exact=True).click()
+                playwright.expect(chat).to_have_attribute("data-stopped", "true")
+            elif cut == "time":
+                emit("faustus:event", type="harness_check", status="advisory", reason="turn_wall_clock_ceiling")
+            elif cut == "rounds":
+                emit("faustus:event", type="delta", delta="The title was updated.")
+                emit("faustus:event", type="rounds_exhausted", rounds=3)
+            else:
+                emit("faustus:event", type="delta", delta="Aquí está la respuesta.", thinking=False)
+            emit("faustus:turn-end", reason="done")
+            if heading is None:
+                assert page.evaluate("closures") == []
+                return
+            summary = page.locator("[data-copilot-turn-summary]")
+            playwright.expect(summary).to_be_visible(timeout=5000)
+            text = summary.inner_text()
+            assert heading in text and "pages/index.html" in text
+            assert "old.html" not in text and "not-the-agent.html" not in text
+            assert ("1 paso" if locale == "es" else "1 step") in text
+            assert ("Sin confirmar" if locale == "es" else "Unconfirmed") in text
+            messages = page.evaluate("closures")
+            assert len(messages) == 1
+            assert messages[0]["projectId"] == TURN_PROJECT and messages[0]["text"] == text
+            if cut == "time":
+                page.evaluate("history.pushState({}, '', '#/canvas/0123456789abcdef')")
+                playwright.expect(summary).to_be_hidden(timeout=3000)
         finally:
             browser.close()
