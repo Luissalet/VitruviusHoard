@@ -26,6 +26,8 @@ Agent source revisions preserve the count of each control type and named field i
 
 `app_project_update` accepts a file patch and `expected_revision`; unchanged files are preserved. Disjoint edits merge across newer revisions. A conflicting edit to the same file reports the affected path and preserves both the current saved revision and the caller's draft. Earlier revisions remain readable/exportable. The UI retains drafts while switching files, revisions and projects, and keeps edits made after an asynchronous save started.
 
+When saving a source file, Applications shows HTML validation errors in the interface language. The source editor passes `ui_lang` (`en` or `es`) to `PUT /api/app-projects/{id}`. The HTTP route defaults to English.
+
 Project creation and source edits return an `app_project_undo` call. Use it while the recorded update is still current. Undoing a source edit restores the earlier source and retains both revisions. The creation receipt only applies while the project has had no saved source edits. If you save a revision and then undo it, the history stays and the creation receipt cannot be used to retire the project.
 
 ### Archive and restore

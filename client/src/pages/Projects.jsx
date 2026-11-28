@@ -159,7 +159,7 @@ export default function Projects({ param }) {
     const captured = { id: project.id, file, source, revision: project.selected_revision, key: draftKey };
     loadSequence.current++; setBusy("save");
     try {
-      const data = await api.appProjectUpdate(captured.id, { files: { [captured.file]: captured.source }, expected_revision: captured.revision });
+      const data = await api.appProjectUpdate(captured.id, { files: { [captured.file]: captured.source }, expected_revision: captured.revision }, lang);
       if (currentId.current !== captured.id) return;
       loadSequence.current++;
       if (activeView.current.revision === captured.revision) setProject(data);

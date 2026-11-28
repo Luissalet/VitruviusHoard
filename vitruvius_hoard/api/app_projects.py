@@ -207,9 +207,9 @@ def project_events(request: Request, id: str, revision: str | None = None):
 
 
 @router.put("/{id}")
-def project_update(request: Request, id: str, body: AppUpdateArgs):
+def project_update(request: Request, id: str, body: AppUpdateArgs, ui_lang: Literal["en", "es"] = "en"):
     return execute(lambda: services(request).app_projects.update(
-        id, body.files, body.expected_revision, examples=body.examples, tokens_id=body.tokens_id))
+        id, body.files, body.expected_revision, examples=body.examples, tokens_id=body.tokens_id, lang=ui_lang))
 
 
 @router.post("/{id}/undo-change")

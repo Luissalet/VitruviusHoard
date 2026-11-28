@@ -257,6 +257,25 @@ def test_update_conflict_and_path_preserve_existing_source(tmp_path):
     assert projects.get(id)["files"] == current["files"]
 
 
+@pytest.mark.parametrize(("ui_lang", "project_lang", "message"), [
+    ("es", "en", "Revisa el cierre del HTML en pages/index.html, línea 1."),
+    ("en", "es", "Check the HTML closing tags in pages/index.html, line 1."),
+])
+def test_source_save_uses_the_interface_language_for_invalid_html(client, ui_lang, project_lang, message):
+    projects = client.svc.app_projects
+    project = projects.create("Atlas workshop", template="static-page", lang=project_lang)
+    project_id = project["id"]
+    before = projects.get(project_id)
+    response = client.put(f"/api/app-projects/{project_id}", params={"ui_lang": ui_lang}, json={
+        "expected_revision": before["revision"], "files": {"pages/index.html": "<h1>Atlas</h1></section>"},
+    })
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "invalid_html"
+    assert response.json()["error"] == message
+    assert projects.get(project_id) == before
+
+
 def test_actual_record_updates_keep_independent_fields(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
     store = Records(tmp_path / "records.db")
