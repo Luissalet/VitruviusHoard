@@ -151,18 +151,21 @@ def _form_controls(source):
         owners[tag.start] = owner
         kind = _control_kind(tag.name, attrs)
         if kind:
-            controls.append((owner, attrs.get("form"), kind))
+            explicit_owner = (attrs["form"] or "") if "form" in attrs else None
+            controls.append((owner, explicit_owner, kind, attrs.get("name")))
 
-    for owner, explicit_owner, kind in controls:
+    for owner, explicit_owner, kind, name in controls:
         if explicit_owner is not None:
             owner = ids.get(explicit_owner)
         if owner in forms:
-            forms[owner][1][kind] += 1
+            forms[owner][1][(kind, None)] += 1
+            if name:
+                forms[owner][1][(kind, name)] += 1
     return list(forms.values())
 
 
 def removed_form_control(before, after):
-    """Return the first lost control type in a retained literal form, if any."""
+    """Return the first lost control in a retained literal form, if any."""
     before_forms, after_forms = _form_controls(before), _form_controls(after)
     def grouped(forms):
         counts = Counter(key for key, _ in forms)
@@ -177,8 +180,12 @@ def removed_form_control(before, after):
         retained.extend((str(i), old, new) for i, (old, new) in enumerate(zip(old_anonymous, new_anonymous), 1))
     for form, old, new in retained:
         missing = old - new
+        for kind, name in missing:
+            if name:
+                return form, kind, name
         if missing:
-            return form, next(iter(missing))
+            kind, _ = next(iter(missing))
+            return form, kind, None
     return None
 
 

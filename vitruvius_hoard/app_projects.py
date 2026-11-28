@@ -755,13 +755,17 @@ class AppProjects:
             missing = removed_form_control(source, updated)
             if not missing:
                 continue
-            form, control = missing
+            form, control, name = missing
             label_en, label_es = _FORM_CONTROL_LABELS.get(control, ("field", "campo"))
+            details = {"file": filename, "form": form, "control": control}
+            if name:
+                label_en += f" named {name}"
+                label_es += f" llamado {name}"
+                details["name"] = name
             en = f"The edit removes a {label_en} from form {form} in {filename}. Keep the control and try again."
             es = f"La edición elimina un {label_es} del formulario {form} en {filename}. Conserva el control y vuelve a intentarlo."
             message = {"en": en, "es": es}.get(lang, f"{es} / {en}")
-            raise AppError("form_control_removed", message,
-                           details={"file": filename, "form": form, "control": control})
+            raise AppError("form_control_removed", message, details=details)
 
     def update(self, id, files, expected_revision, *, actor=None, target=None, examples=None, tokens_id=None,
                author=None, target_presentation=None, lang=None):

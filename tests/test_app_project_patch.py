@@ -247,6 +247,14 @@ def test_agent_patch_can_switch_button_element_or_move_it_outside_its_form(clien
     assert response.json()["revision"] != project["revision"]
 
 
+def test_agent_patch_keeps_a_named_field_when_adding_another_field_of_the_same_type(client):
+    project = registration_project(client)
+    response = patch(client, project, [replacement("pages/index.html", FORM_FIELD, EXTRA_FIELD)])
+    assert response.status_code == 400, response.text
+    assert response.json()["code"] == "form_control_removed"
+    assert response.json()["name"] == "name"
+
+
 def test_agent_patch_ignores_hidden_template_buttons_and_keeps_other_controls(client):
     project = registration_project(client, button='<template><button>Ejemplo</button></template>')
     path = "pages/index.html"
