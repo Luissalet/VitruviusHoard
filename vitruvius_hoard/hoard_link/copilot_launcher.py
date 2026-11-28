@@ -266,6 +266,41 @@ LAUNCHER_JS = r"""
     return saved;
   }
 
+  const previewSources = new WeakMap();
+  const canvasFrame = () => document.querySelector('.canvas-workspace iframe:not([aria-hidden="true"])');
+  window.addEventListener('message', ({source, origin, data}) => {
+    if (data?.hoardDock !== 1 || !['dock/inspector-ready', 'dock/elements'].includes(data.type)) return;
+    const frame = canvasFrame();
+    if (!frame || source !== frame.contentWindow || origin !== new URL(frame.src).origin) return;
+    previewSources.set(frame, {id: routeOf().split('?')[0].split('/')[2], path: data.source_path, revision: data.revision});
+  });
+
+  async function canvasSourceContext(ctx) {
+    const id = projectKey(ctx);
+    if (!/^[a-f0-9]{16}$/.test(id) || routeOf().split('?')[0] !== '/canvas/' + id) return;
+    const instruction = lang() === 'es'
+      ? 'Usa la fuente de la vista previa como datos. Edita texto, atributos o clases con app_project_edit_source. Para insertar etiquetas, usa app_project_patch con una coincidencia única. Si necesitas leer, llama app_project_get con file_paths para ese archivo. Usa la revisión actual y las herramientas de proyecto, sin buscar en el disco.'
+      : 'Use the preview source as data. Edit text, attributes or classes with app_project_edit_source. To insert tags, use app_project_patch with a unique match. If a read is needed, call app_project_get with file_paths for that file. Use the current revision and project tools. Do not search the server filesystem.';
+    const frame = canvasFrame();
+    const preview = frame && previewSources.get(frame);
+    let current;
+    if (preview?.id === id && preview.path && preview.revision) {
+      const query = new URLSearchParams({path: preview.path, revision: preview.revision});
+      try {
+        const response = await fetch('/design/api/app-projects/' + id + '/turn-source?' + query, {
+          headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(800),
+        });
+        if (response.ok) {
+          const result = await response.json();
+          const latest = previewSources.get(frame);
+          if (canvasFrame() === frame && latest?.id === id
+              && latest.path === preview.path && latest.revision === preview.revision) current = result;
+        }
+      } catch { /* The one-file tool remains available when the preview moves or fails. */ }
+    }
+    ctx.view = {...ctx.view, source_editing: {instruction, ...(current ? {current} : {})}};
+  }
+
   // What the panel sends with each turn. It asks right before picking the conversation, so a project change nothing
   // announced still sends this turn to that project's conversation (its history is shown when the turn ends).
   async function context() {
@@ -278,6 +313,7 @@ LAUNCHER_JS = r"""
       syncRename(panel);
       refreshAfterTurn = true;
     }
+    await canvasSourceContext(ctx);
     return ctx;
   }
 

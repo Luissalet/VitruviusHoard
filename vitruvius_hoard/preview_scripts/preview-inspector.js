@@ -395,7 +395,10 @@
   // Live cards first, then the expired ones: they stay in the list, flagged, until the person removes them.
   const active = () => mode || commenting;
   const exposesSelection = () => !canvasHost || active();
-  const snapshot = () => ({mode, comment_mode: commenting, page: pageId(), revision: revision(), selection: [...selected.map(describe), ...expired]});
+  const sourcePath = () => document.querySelector('[data-vsrc^="pages/"]')?.getAttribute('data-vsrc')
+    ?.match(/^(pages\/.+\.html):\d+:\d+$/)?.[1] || null;
+  const snapshot = () => ({mode, comment_mode: commenting, page: pageId(), revision: revision(),
+    source_path: sourcePath(), selection: [...selected.map(describe), ...expired]});
   // A clip of the element (an SVG foreignObject drawn to a canvas), made once, off the report path; the list is reported again when it is ready.
   let clipTimer = 0;
   function wantClip(element) {
@@ -1348,7 +1351,7 @@
       rows.push({id, tag: tagOf(element), text: compact(text || '').slice(0, 96), depth,
         selected: exposesSelection() && selected.includes(element)});
     }
-    const payload = {page: pageId(), revision: revision(), items: rows, total: elements.length};
+    const payload = {page: pageId(), revision: revision(), source_path: sourcePath(), items: rows, total: elements.length};
     const key = JSON.stringify(payload);
     if (key !== listKey) { listKey = key; post('dock/elements', payload); }
   }

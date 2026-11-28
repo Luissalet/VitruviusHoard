@@ -16,6 +16,7 @@ from ..agent_tools import (
 )
 from ..app_creation import ProjectCreationError
 from ..app_projects import templates
+from ..app_project_results import turn_source
 from ..preview_inspector import StaleSelection, inspector_script, read_selection, write_selection
 from ..hoard_link.agentkit import AppError
 from ..preview_comments import list_comments
@@ -195,6 +196,12 @@ async def revision_stream(projects, id, baseline):
         except LookupError:
             # An archived project closes its stream.
             return
+
+
+@router.get("/{id}/turn-source")
+def project_turn_source(request: Request, id: str, path: str = Query(max_length=512),
+                        revision: str = Query(max_length=80)):
+    return execute(lambda: turn_source(services(request).app_projects.get(id, revision), path))
 
 
 @router.get("/{id}/events")

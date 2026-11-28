@@ -2,6 +2,14 @@
 
 from hashlib import sha256
 
+from .transfer_assistant import ASSET_ROOT, ASSETS, FORM_ROOT, FORM_ASSETS
+
+
+TURN_SOURCE_LIMIT = 4096
+SHARED_SOURCE_PATHS = {"Dockerfile", "LICENSE", *(ASSET_ROOT + name for name in ASSETS),
+                       *(FORM_ROOT + name for name in FORM_ASSETS)}
+RUNTIME_HEADER = '"""Standalone application runtime, copied into exported projects.'
+
 
 def source_summary(project, *, changed_paths=None):
     keys = ("id", "name", "template", "revision", "selected_revision", "updated_ts", "source_sha256",
@@ -18,6 +26,33 @@ def source_summary(project, *, changed_paths=None):
     else:
         summary["file_manifest"] = entries
     return summary
+
+
+def project_source(project, *, include_files=False, file_paths=None):
+    if file_paths is None and not include_files:
+        return source_summary(project)
+    files = project["files"]
+    if file_paths is not None:
+        for path in file_paths:
+            if path not in files:
+                raise LookupError(f"Project source file not found: {path}")
+        return {**source_summary(project), "files": {path: files[path] for path in file_paths}}
+    shared = SHARED_SOURCE_PATHS
+    if files.get("server.py", "").startswith(RUNTIME_HEADER):
+        shared = shared | {"server.py"}
+    return {**project, **source_summary(project), "files": {
+        path: source for path, source in files.items() if path not in shared
+    }}
+
+
+def turn_source(project, path):
+    files = project["files"]
+    if not (path.startswith("pages/") and path.endswith(".html") and path in files):
+        raise LookupError("Preview source page not found")
+    content = files[path]
+    size = len(content.encode("utf-8"))
+    return {"id": project["id"], "path": path, "revision": project["selected_revision"],
+            "bytes": size, **({"source": content} if size <= TURN_SOURCE_LIMIT else {})}
 
 
 def render_summary(render):

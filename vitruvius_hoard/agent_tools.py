@@ -14,7 +14,7 @@ from .assay import DEFAULT_TIMEOUT_S as PAGE_CHECK_TIMEOUT_S
 from .critique import DEFAULT_TIMEOUT_S as CRITIQUE_TIMEOUT_S, TIMEOUT_DESCRIPTION as CRITIQUE_TIMEOUT_DESCRIPTION
 from .transfer_assistant import assistant_assets
 from .app_canvas import project_tool_caller
-from .app_project_results import render_summary, source_summary
+from .app_project_results import project_source, render_summary, source_summary
 from .app_projects import templates as app_templates
 from .app_source_map import source_position
 from .app_template_data import edit_project_template_data
@@ -226,7 +226,10 @@ class AppIdArgs(BaseModel):
 
 
 class AppProjectGetArgs(AppIdArgs):
-    include_files: StrictBool = Field(False, description="Return all source files and history for the selected revision.")
+    include_files: StrictBool = Field(False, description="Include editable sources and history, excluding shared runtime and assistant assets.")
+    file_paths: list[Annotated[str, Field(min_length=1, max_length=512)]] | None = Field(
+        None, min_length=1, max_length=16, description="Exact paths from file_manifest. Return only those files, including shared files when requested."
+    )
 
 
 class CanvasActor(BaseModel):
@@ -864,7 +867,7 @@ def run_app_project_create_tool(services: Services, args: AppCreateToolArgs) -> 
 
 def run_app_project_get(services: Services, args: AppProjectGetArgs) -> dict:
     project = services.app_projects.get(args.id, args.revision)
-    return project if args.include_files else source_summary(project)
+    return project_source(project, include_files=args.include_files, file_paths=args.file_paths)
 
 
 def run_app_project_update(services: Services, args: AppUpdateArgs) -> dict:
@@ -1035,7 +1038,8 @@ TOOLS: list[Tool] = [
     Tool("app_project_list", "List active or archived projects and their revisions. Listar aplicaciones activas o archivadas.",
         AppProjectListArgs, ann(True), lambda services, args: {"projects": services.app_projects.list(args.archived)}, capped=False),
     Tool("app_project_get", "Read an application revision and file manifest. Leer revisión y lista de archivos.\n"
-        "Pass include_files=true for full source and history.",
+        "For a local edit, request only the current preview source via file_paths (e.g. ['pages/index.html']). "
+        "Pide solo el archivo actual con file_paths. include_files=true omits shared sources unless named explicitly.",
         AppProjectGetArgs, ann(True), run_app_project_get, capped=False),
     Tool("app_project_refresh_voice_assistant",
          "Update embedded voice assistant assets with undo. Actualizar el asistente de voz incrustado con deshacer.",
@@ -1055,7 +1059,8 @@ TOOLS: list[Tool] = [
             author=project_tool_author(),
         ), capped=False),
     Tool("app_project_edit_source", "Edit literal HTML by source position with undo. Editar un elemento por su posición.\n"
-        "Returns changed file metadata. Pass include_files=true for full source.",
+        "Use the current file's vsrc, tag and expected_revision for text, attribute or class edits. "
+        "Usa app_project_patch para insertar o eliminar etiquetas. Returns changed file metadata.",
         AppSourceEditToolArgs, ann(False, False, True), run_app_project_edit_source, capped=False),
     Tool("app_project_edit_template_data", "Edit project template text with undo. Editar texto de plantilla con deshacer.\n"
         "Pass name and/or description to change {{name}} and {{description}} as literal project data.\n"

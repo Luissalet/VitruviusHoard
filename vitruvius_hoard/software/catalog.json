@@ -1489,7 +1489,7 @@
   },
   {
     "name": "app_project_get",
-    "description": "Read an application revision and file manifest. Leer revisión y lista de archivos.\nPass include_files=true for full source and history.",
+    "description": "Read an application revision and file manifest. Leer revisión y lista de archivos.\nFor a local edit, request only the current preview source via file_paths (e.g. ['pages/index.html']). Pide solo el archivo actual con file_paths. include_files=true omits shared sources unless named explicitly.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -1517,9 +1517,29 @@
         },
         "include_files": {
           "default": false,
-          "description": "Return all source files and history for the selected revision.",
+          "description": "Include editable sources and history, excluding shared runtime and assistant assets.",
           "title": "Include Files",
           "type": "boolean"
+        },
+        "file_paths": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Exact paths from file_manifest. Return only those files, including shared files when requested.",
+          "title": "File Paths"
         }
       },
       "title": "AppProjectGetArgs",
@@ -1964,7 +1984,7 @@
   },
   {
     "name": "app_project_edit_source",
-    "description": "Edit literal HTML by source position with undo. Editar un elemento por su posición.\nReturns changed file metadata. Pass include_files=true for full source.",
+    "description": "Edit literal HTML by source position with undo. Editar un elemento por su posición.\nUse the current file's vsrc, tag and expected_revision for text, attribute or class edits. Usa app_project_patch para insertar o eliminar etiquetas. Returns changed file metadata.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,

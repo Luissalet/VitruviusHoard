@@ -1,7 +1,11 @@
 from hashlib import sha256
 import json
 
+import pytest
+
 from vitruvius_hoard.agent_tools import AppCreateArgs, call_tool, run_app_project_create
+from vitruvius_hoard.app_project_results import turn_source
+from vitruvius_hoard.hoard_link.agentkit import AppError
 
 
 def as_json(result):
@@ -26,7 +30,15 @@ def test_source_tools_return_small_receipts_and_preserve_full_source(services, m
     assert read["selected_revision"] == creation["revision"]
     assert "files" not in creation and "files" not in read
     assert {entry["path"] for entry in read["file_manifest"]} == set(full["files"])
-    assert as_json(call("app_project_get", id=id, include_files=True)) == as_json(projects.get(id))
+    bulk = call("app_project_get", id=id, include_files=True)
+    assert bulk["file_manifest"] == read["file_manifest"]
+    assert set(full["files"]) - set(bulk["files"]) == {"Dockerfile", "LICENSE", "server.py"}
+    assert bulk.get("history") == projects.get(id).get("history")
+    single = call("app_project_get", id=id, file_paths=["server.py"], include_files=True)
+    assert single["files"] == {"server.py": full["files"]["server.py"]}
+    with pytest.raises(AppError) as miss:
+        call("app_project_get", id=id, file_paths=["../server.py"])
+    assert miss.value.status == 404
 
     path = "pages/index.html"
     column = full["files"][path].index("<h2>Current records") + 1
@@ -43,9 +55,9 @@ def test_source_tools_return_small_receipts_and_preserve_full_source(services, m
     assert "Registros de edición" in current["files"][path]
     assert edit["changed_files"] == [{"path": path, "bytes": len(contents), "sha256": sha256(contents).hexdigest()}]
     assert "files" not in edit
-    assert as_json(call("app_project_get", id=id, revision=creation["revision"], include_files=True)) == as_json(
-        projects.get(id, creation["revision"])
-    )
+    historical = call("app_project_get", id=id, revision=creation["revision"], file_paths=[path])
+    assert historical["selected_revision"] == creation["revision"]
+    assert historical["files"] == {path: full["files"][path]}
 
     repeated = {**edit_args, "expected_revision": edit["revision"]}
     noop = call("app_project_edit_source", **repeated)
@@ -66,3 +78,24 @@ def test_source_tools_return_small_receipts_and_preserve_full_source(services, m
     full_edit = call("app_project_edit_source", **edit_args, include_files=True)
     assert full_edit["files"] == current["files"] and full_edit["undo"]["tool"] == "app_project_undo"
     assert saved == [as_json(full_edit)]
+
+
+def test_shared_assistant_files_are_opt_in_and_preview_context_is_byte_bounded(services):
+    path = "pages/index.html"
+    shared = "assets/voice-assistant/form.js"
+    project = run_app_project_create(services, AppCreateArgs(
+        name="Contact form", template="static-page",
+        files={path: "<h1>Contacto</h1>", shared: "// Shared form assistant",
+               "assets/voice-assistant/custom.js": "// Authored extension"},
+    ))
+    id, rev = project["id"], project["revision"]
+    bulk = call_tool(services, "app_project_get", {"id": id, "include_files": True})
+    assert shared in {entry["path"] for entry in bulk["file_manifest"]}
+    assert shared not in bulk["files"] and "assets/voice-assistant/custom.js" in bulk["files"]
+    exact = call_tool(services, "app_project_get", {"id": id, "file_paths": [shared]})
+    assert exact["files"] == {shared: project["files"][shared]}
+    assert turn_source(project, path)["source"] == project["files"][path]
+    large = {**project, "files": {path: "á" * 2049}}
+    assert turn_source(large, path) == {"id": id, "path": path, "revision": rev, "bytes": 4098}
+    with pytest.raises(LookupError):
+        turn_source(project, shared)
