@@ -2,14 +2,16 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 from threading import Event
+from urllib.request import ProxyHandler, Request, build_opener
 
 import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from vitruvius_hoard.agent_tools import call_tool
 from vitruvius_hoard.hoard_link.agentkit import make_agent_router
-from vitruvius_hoard.transfer_assistant import ASSETS, ENTRY, assistant_assets
+from vitruvius_hoard.transfer_assistant import ASSETS, ENTRY, FORM_ENTRY, assistant_assets
 from vitruvius_hoard.transfer_assistant import voice, voice_directory, voice_trace
 
 
@@ -77,6 +79,61 @@ def loopback(monkeypatch, tmp_path):
     monkeypatch.setattr(voice_directory, "_request", request)
     monkeypatch.setattr(voice, "_cache_phrases", lambda _: {})
     return voice.TransferVoice(), reads, calls, tools, reject_discovery
+
+
+def test_voice_previews_discover_early_and_share_routes_across_openings(services, loopback, monkeypatch):
+    _, reads, calls, _, _ = loopback
+    discover = voice_directory._hub_apps
+    entered, release = Event(), Event()
+
+    def delayed_discovery():
+        entered.set()
+        assert release.wait(5)
+        return discover()
+
+    monkeypatch.setattr(voice_directory, "_hub_apps", delayed_discovery)
+    own = build_opener(ProxyHandler({}))
+
+    def preview(project, operation="start"):
+        return call_tool(services, "app_project_preview", {"id": project["id"], "operation": operation})
+
+    def transcribe(opened):
+        request = Request(opened["url"] + voice.VOICE_PREFIX + "transcribe",
+                          data=b"synthetic audio", headers={"Content-Type": "audio/webm"})
+        with own.open(request, timeout=5) as result:
+            assert json.load(result)["text"] == "Cuarenta"
+        with own.open(opened["url"], timeout=5) as result:
+            return result.headers["X-Vitruvius-Session"]
+
+    plain = call_tool(services, "app_project_create", {"name": "Plain board"})
+    transfer = call_tool(services, "app_project_create", {
+        "name": "Transfer fixture", "template": "custom", "files": assistant_assets()["files"],
+    })
+    form = call_tool(services, "app_project_create", {
+        "name": "Form fixture", "template": "custom", "files": {FORM_ENTRY: "// Form assistant fixture"},
+    })
+    try:
+        preview(plain)
+        assert not entered.is_set()
+        first = preview(transfer)
+        assert entered.wait(2), "Opening a voice preview must start discovery before any voice request"
+        with own.open(first["url"], timeout=2) as result:
+            assert result.status == 200
+        assert not reads
+        release.set()
+        first_session = transcribe(first)
+        preview(transfer, "stop")
+
+        reopened_session = transcribe(preview(transfer))
+        other_session = transcribe(preview(form))
+        assert len({first_session, reopened_session, other_session}) == 3
+        assert reads == ["directory"]
+        assert [path for _, path, _ in calls] == ["/api/agent/tools"] * 3 + ["/api/speech/transcribe"] * 3
+    finally:
+        release.set()
+        for project in (plain, transfer, form):
+            preview(project, "stop")
+
 
 
 def test_first_typed_turn_discovers_voice_without_a_capabilities_request(loopback):

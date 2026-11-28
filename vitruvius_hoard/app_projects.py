@@ -38,6 +38,7 @@ from .hoard_link.atomic import write_json_atomic
 from .preview_inspector import MAX_TEXT, presentation_fields
 from .static_page import TEMPLATE as STATIC_PAGE_TEMPLATE, page_files as static_page_files
 from .transfer_assistant.embedded import embedded_assistant_assets
+from .transfer_assistant.voice_directory import VoiceDirectory
 from .transfer_assistant import ENTRY as TRANSFER_ASSISTANT_ENTRY
 from .transfer_assistant import FORM_ENTRY, form_assistant_files
 
@@ -259,6 +260,7 @@ class AppProjects:
         self.lock = threading.RLock()
         self.processes = {}
         self.proxies = {}
+        self._voice_directory = None
         self.host_port = host_port
         self.token_name = token_name or (lambda _: None)
         self.form_chat = form_chat
@@ -1059,6 +1061,11 @@ class AppProjects:
                 self.prepare_form_chat()
             if status["state"] == "running" and status["revision"] == selected:
                 return status
+            has_voice = TRANSFER_ASSISTANT_ENTRY in project["files"] or FORM_ENTRY in project["files"]
+            if self._voice_directory is None:
+                self._voice_directory = VoiceDirectory()
+            if has_voice:
+                self._voice_directory.refresh()
             root = self._directory(id)
             text_edits = self._preview_text_edits(root, project)
             run = root / "runs" / uuid.uuid4().hex
@@ -1066,13 +1073,15 @@ class AppProjects:
             try:
                 proxy = self.proxies.get(id)
                 if proxy is None:
-                    proxy = self.proxies[id] = PreviewProxy(self.host_port, form_chat=self.form_chat)
+                    proxy = self.proxies[id] = PreviewProxy(
+                        self.host_port, form_chat=self.form_chat, voice_directory=self._voice_directory,
+                    )
             except Exception:
                 self._close_process(candidate)
                 raise
             previous = self.processes.get(id)
             candidate["url"] = proxy.url
-            proxy.voice_revision = selected if {TRANSFER_ASSISTANT_ENTRY, FORM_ENTRY} & project["files"].keys() else ""
+            proxy.voice_revision = selected if has_voice else ""
             proxy.text_edits = (selected, text_edits)
             proxy.backend = (urlsplit(candidate["runtime_url"]).port, selected)
             self.processes[id] = candidate

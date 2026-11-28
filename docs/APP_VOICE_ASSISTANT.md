@@ -23,7 +23,7 @@ Use field titles and optional `aliases` in the page’s language to give Boltago
 
 Open the project through `app_project_preview` and use **Speak** or type in the panel. Vitruvius takes the current values from the form each turn. It applies validated, cited values through the controls’ usual input and change events. The panel asks about missing or unclear fields. A correction such as “no, mejor cincuenta” can revise the most recently changed field. Set `allow_submit` to enable native form submission after a separate “I confirm” or “sí, confirmo” turn and successful form validation. The project owns submission and its result.
 
-On a new preview, Vitruvius discovers the voice service as part of the first request and reuses the discovered route for later turns. The same behaviour applies to assistants already saved in projects.
+Opening an owned preview with an assistant starts voice service discovery in the background. New previews reuse routes already discovered by the running Vitruvius process. A voice request can still wait if the first discovery is in progress. The same behaviour applies to assistants already saved in projects, with no change to their files.
 
 In Canvas and Applications, the embedded preview can request microphone access for the origin serving the project. The panel explains when it is checking the service, waiting for microphone permission, transcribing or processing an instruction. **Cancel request** returns the panel to **Speak**. If access is denied, allow the microphone in the browser’s site permissions and choose **Speak** again. You can type while permission is pending or denied.
 
