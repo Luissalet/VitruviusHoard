@@ -192,3 +192,76 @@ def test_no_effective_change_has_zero_bytes_and_no_undo(client, project):
     assert not receipt["changed"] and receipt["bytes"] == 0 and receipt["changed_files"] == []
     assert "undo" not in receipt
     assert client.svc.app_projects.get(project["id"]) == project
+
+
+FORM_FIELD = '<label>Nombre <input name="name"></label>'
+FORM_BUTTON = '<button>Enviar inscripción</button>'
+EXTRA_FIELD = '<label>Ciudad <input name="city"></label>'
+
+
+def registration_project(client, *, button=FORM_BUTTON, suffix=""):
+    return client.svc.app_projects.create("Taller de papel", files={
+        "pages/index.html": f'<h1>Taller de papel</h1><form id="enrol">{FORM_FIELD}{button}</form>{suffix}',
+    })
+
+
+def test_agent_patch_keeps_the_form_button_when_adding_a_field(client):
+    projects = client.svc.app_projects
+    project = registration_project(client)
+    path = "pages/index.html"
+    projects.preview(project["id"])
+    current = projects.get(project["id"])
+    cursor, _, _ = projects.revision_cursor(project["id"], current["revision"])
+
+    response = patch(client, current, [replacement(path, FORM_BUTTON, EXTRA_FIELD)], lang="es")
+
+    assert response.status_code == 400, response.text
+    assert response.json()["code"] == "form_control_removed"
+    assert response.json()["file"] == path
+    assert response.json()["form"] == "enrol"
+    assert "enviar" in response.json()["error"]
+    assert projects.get(project["id"]) == current
+    assert projects.revision_cursor(project["id"], current["revision"])[0] == cursor
+
+
+def test_agent_update_cannot_move_the_button_to_an_unrelated_form(client):
+    project = registration_project(client, suffix='<form id="other"></form>')
+    path = "pages/index.html"
+    source = project["files"][path].replace(FORM_BUTTON, "").replace(
+        '<form id="other">', '<form id="other">' + FORM_BUTTON,
+    )
+    response = call(client, "app_project_update", {"id": project["id"], "files": {path: source},
+                                                   "expected_revision": project["revision"]})
+    assert response.status_code == 400, response.text
+    assert response.json()["code"] == "form_control_removed"
+    assert response.json()["form"] == "enrol"
+
+
+def test_agent_patch_can_switch_button_element_or_move_it_outside_its_form(client):
+    project = registration_project(client)
+    response = patch(client, project, [
+        replacement("pages/index.html", FORM_BUTTON, EXTRA_FIELD),
+        replacement("pages/index.html", "</form>", '</form><input type="submit" form="enrol" value="Enviar">'),
+    ])
+    assert response.status_code == 200, response.text
+    assert response.json()["revision"] != project["revision"]
+
+
+def test_agent_patch_ignores_hidden_template_buttons_and_keeps_other_controls(client):
+    project = registration_project(client, button='<template><button>Ejemplo</button></template>')
+    path = "pages/index.html"
+    response = patch(client, project, [replacement(path, FORM_FIELD, "")], lang="en")
+    assert response.status_code == 400, response.text
+    assert response.json()["control"] == "input:text"
+    assert "text field" in response.json()["error"]
+    response = patch(client, project, [replacement(path, "<button>Ejemplo</button>", "")])
+    assert response.status_code == 200, response.text
+
+
+def test_person_can_remove_a_button_from_a_form(client):
+    project = registration_project(client)
+    path = "pages/index.html"
+    revised = client.svc.app_projects.update(project["id"], {
+        path: project["files"][path].replace(FORM_BUTTON, ""),
+    }, project["revision"])
+    assert FORM_BUTTON not in revised["files"][path]

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from bisect import bisect_right
+from collections import Counter
 from dataclasses import dataclass, field
 from html import escape, unescape
 from html.parser import HTMLParser
@@ -117,6 +118,68 @@ class _HTML(HTMLParser):
 
     def handle_charref(self, name):
         self._entity("&#" + name)
+
+
+def _control_kind(tag, attrs):
+    kind = (attrs.get("type") or "").lower()
+    if tag == "button":
+        return kind if kind in {"reset", "button"} else "submit"
+    if tag == "input":
+        if kind in {"submit", "image", "reset", "button"}:
+            return "submit" if kind == "image" else kind
+        return None if kind == "hidden" else "input:" + (kind or "text")
+    return tag if tag in {"select", "textarea"} else None
+
+
+def _form_controls(source):
+    forms, ids, owners = {}, {}, {}
+    controls, inert = [], set()
+    for tag in _HTML(source).tags:
+        parent = tag.parent[1] if tag.parent else None
+        if tag.name in {"template", "noscript"} or parent in inert:
+            inert.add(tag.start)
+            continue
+        attrs = dict(tag.attrs)
+        owner = owners.get(parent)
+        if tag.name == "form" and owner is None:
+            owner = tag.start
+            form_id, form_name = attrs.get("id"), attrs.get("name")
+            if form_id:
+                ids.setdefault(form_id, owner)
+            key = ("id", form_id) if form_id else ("name", form_name) if form_name else None
+            forms[owner] = (key, Counter())
+        owners[tag.start] = owner
+        kind = _control_kind(tag.name, attrs)
+        if kind:
+            controls.append((owner, attrs.get("form"), kind))
+
+    for owner, explicit_owner, kind in controls:
+        if explicit_owner is not None:
+            owner = ids.get(explicit_owner)
+        if owner in forms:
+            forms[owner][1][kind] += 1
+    return list(forms.values())
+
+
+def removed_form_control(before, after):
+    """Return the first lost control type in a retained literal form, if any."""
+    before_forms, after_forms = _form_controls(before), _form_controls(after)
+    def grouped(forms):
+        counts = Counter(key for key, _ in forms)
+        unique = {key: controls for key, controls in forms if key is not None and counts[key] == 1}
+        anonymous = [controls for key, controls in forms if key is None]
+        return unique, anonymous
+
+    old_named, old_anonymous = grouped(before_forms)
+    new_named, new_anonymous = grouped(after_forms)
+    retained = [(key[1], controls, new_named[key]) for key, controls in old_named.items() if key in new_named]
+    if len(old_anonymous) == len(new_anonymous):
+        retained.extend((str(i), old, new) for i, (old, new) in enumerate(zip(old_anonymous, new_anonymous), 1))
+    for form, old, new in retained:
+        missing = old - new
+        if missing:
+            return form, next(iter(missing))
+    return None
 
 
 def _apply(source, edits):

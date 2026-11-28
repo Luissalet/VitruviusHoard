@@ -31,6 +31,7 @@ from .app_preview import PreviewProxy
 from . import app_critique_loop
 from .app_revision_events import RevisionEvents, revision_change
 from .app_runtime import validate_spec
+from .app_source_map import removed_form_control
 from .app_source_map import SourceMapError, edit_source, first_changed_source, source_count, source_position, text_edit_proofs
 from .booking import TEMPLATE as BOOKING_TEMPLATE, site_files
 from .hoard_link.agentkit import AppError
@@ -49,6 +50,14 @@ _LEGACY_STARTER_RUNTIMES = {
     "a8eb8d4b158b8147d374880480f02e74e1218c9b0e0a54e0ffaa5facca855ca9",
 }
 _PROJECT_SCAFFOLD_FILES = {"project.json", "layout.html", "pages/index.html"}
+_FORM_CONTROL_LABELS = {
+    "submit": ("submit button", "botón de enviar"),
+    "reset": ("reset button", "botón de restablecer"),
+    "button": ("button", "botón"),
+    "select": ("select field", "campo de selección"),
+    "textarea": ("multiline field", "campo de varias líneas"),
+    "input:text": ("text field", "campo de texto"),
+}
 
 _TEMPLATES = [
     {"id": "work-board", "name": "Work board", "name_es": "Tablero de trabajo", "accent": "#355c7d", "fields": [
@@ -475,7 +484,7 @@ class AppProjects:
             target = {**(target or {}), "vsrc": vsrc}
             presentation = self._edit_presentation(tag, change) if change["kind"] == "text" else None
             return self.update(id, {filename: updated}, expected_revision, actor=actor,
-                               target=target, author=author, target_presentation=presentation)
+                               target=target, author=author, target_presentation=presentation, lang=lang)
 
     def canvas_scale(self, id, revision, path="/", root_font_px=16):
         with self.lock:
@@ -737,6 +746,23 @@ class AppProjects:
             saved = self.update(id, changes, expected_revision, actor=actor, author=author, lang=lang) if changes else current
             return saved, sorted(changes)
 
+    @staticmethod
+    def _check_form_controls(previous, changes, lang):
+        for filename, updated in changes.items():
+            source = previous.get(filename)
+            if source is None or source == updated or PurePosixPath(filename).suffix.lower() != ".html":
+                continue
+            missing = removed_form_control(source, updated)
+            if not missing:
+                continue
+            form, control = missing
+            label_en, label_es = _FORM_CONTROL_LABELS.get(control, ("field", "campo"))
+            en = f"The edit removes a {label_en} from form {form} in {filename}. Keep the control and try again."
+            es = f"La edición elimina un {label_es} del formulario {form} en {filename}. Conserva el control y vuelve a intentarlo."
+            message = {"en": en, "es": es}.get(lang, f"{es} / {en}")
+            raise AppError("form_control_removed", message,
+                           details={"file": filename, "form": form, "control": control})
+
     def update(self, id, files, expected_revision, *, actor=None, target=None, examples=None, tokens_id=None,
                author=None, target_presentation=None, lang=None):
         with self.lock:
@@ -775,6 +801,8 @@ class AppProjects:
             if author is None:
                 author = ({"kind": "agent", "id": actor.get("id", "agent"), "name": actor.get("name")}
                           if actor else {"kind": "person"})
+            if author.get("kind") == "agent":
+                self._check_form_controls(current["files"], files, lang)
             details = self._change_details(current, merged, target, examples, tokens_id)
             history_details = {**details, "target_presentation": target_presentation} if target_presentation else details
             root, index = self._load_index(id)
