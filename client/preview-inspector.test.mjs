@@ -11,7 +11,7 @@ context.globalThis = context;
 vm.runInNewContext(source, context);
 const { selectorFor, describeElement, reconcile, anchorOf, gate, escapeCss, formatHandleValue, formatOutlineLabel, outlineLabelPosition, bookingTextKind } = context.VitruviusInspectorCore;
 
-test("the booking notice applies only to translations and catalogue data", () => {
+test("the booking notice distinguishes unmapped home text from generated text", () => {
   const data = 'script#catalogue-data[type="application/json"]';
   const form = 'form#reservation[action="/api/forms"]';
   const kindAt = (visibleAncestor, ...markers) => bookingTextKind({
@@ -19,7 +19,7 @@ test("the booking notice applies only to translations and catalogue data", () =>
     closest: selectors => selectors.split(", ").includes(visibleAncestor) ? {} : null,
   });
 
-  assert.equal(kindAt("h1", data, form), null);
+  assert.equal(kindAt("h1", data, form), "page");
   assert.equal(kindAt("[data-label]", data, form), "copy");
   assert.equal(kindAt("#confirmation", data, form), "copy");
   assert.equal(kindAt("#catalogue", data, form), "data");
