@@ -40,6 +40,7 @@ class _Tag:
     top_level: bool
     parent: tuple[str, int] | None
     text: list[tuple[int, int]] = field(default_factory=list)
+    end: int | None = None
 
 
 class _HTML(HTMLParser):
@@ -88,6 +89,9 @@ class _HTML(HTMLParser):
     def handle_endtag(self, tag):
         for index in range(len(self.stack) - 1, -1, -1):
             if self.stack[index].name == tag:
+                close = self.source.find(">", self._offset())
+                if close >= 0:
+                    self.stack[index].end = close + 1
                 del self.stack[index:]
                 break
 
@@ -132,7 +136,7 @@ def _control_kind(tag, attrs):
     return tag if tag in {"select", "textarea"} else None
 
 
-def _form_controls(source):
+def _form_controls(source, fragments=None):
     forms, ids, owners = {}, {}, {}
     controls, inert = [], set()
     for tag in _HTML(source).tags:
@@ -153,15 +157,21 @@ def _form_controls(source):
         kind = _control_kind(tag.name, attrs)
         if kind:
             explicit_owner = (attrs["form"] or "") if "form" in attrs else None
-            controls.append((owner, explicit_owner, kind, attrs.get("name")))
+            raw = source[tag.start:tag.end] if fragments is not None and tag.end is not None else tag.raw
+            controls.append((owner, explicit_owner, kind, attrs.get("name"), raw))
 
-    for owner, explicit_owner, kind, name in controls:
+    for owner, explicit_owner, kind, name, raw in controls:
         if explicit_owner is not None:
             owner = ids.get(explicit_owner)
         if owner in forms:
-            forms[owner][1][(kind, None)] += 1
+            bucket = forms[owner][1]
+            bucket[(kind, None)] += 1
             if name:
-                forms[owner][1][(kind, name)] += 1
+                bucket[(kind, name)] += 1
+            if fragments is not None:
+                fragments.setdefault((id(bucket), kind, None), []).append(raw)
+                if name:
+                    fragments.setdefault((id(bucket), kind, name), []).append(raw)
     return list(forms.values())
 
 
@@ -194,9 +204,10 @@ def _anonymous_form_pairs(before, after):
             yield str(old_pos), old, new
 
 
-def removed_form_control(before, after):
+def removed_form_control(before, after, *, with_fragment=False):
     """Return the first lost control in a retained literal form, if any."""
-    before_forms, after_forms = _form_controls(before), _form_controls(after)
+    fragments = {} if with_fragment else None
+    before_forms, after_forms = _form_controls(before, fragments), _form_controls(after, fragments)
     def grouped(forms):
         counts = Counter(key for key, _ in forms)
         unique = {key: controls for key, controls in forms if key is not None and counts[key] == 1}
@@ -209,12 +220,14 @@ def removed_form_control(before, after):
     retained.extend(_anonymous_form_pairs(old_anonymous, new_anonymous))
     for form, old, new in retained:
         missing = old - new
-        for kind, name in missing:
-            if name:
-                return form, kind, name
         if missing:
-            kind, _ = next(iter(missing))
-            return form, kind, None
+            kind, name = next((key for key in missing if key[1]), next(iter(missing)))
+            control = (form, kind, name)
+            if not with_fragment:
+                return control
+            previous = Counter(fragments.get((id(old), kind, name), ()))
+            current = Counter(fragments.get((id(new), kind, name), ()))
+            return (*control, next(iter(previous - current), None))
     return None
 
 
@@ -557,6 +570,25 @@ def text_edit_proofs(filename, selected, neighbors, edits, read_source, *, bindi
             if binding is not None or text != new_text:
                 proofs.append((revision, position, tag, new_position, parent, new_parent))
     return proofs
+
+
+def sample_source_edit(source, file):
+    """Provide a positional example from a real, editable element in this file."""
+    parsed = _HTML(source)
+    for tag in parsed.tags:
+        if tag.name in _RAW or any(name == "data-vgen" for name, _ in tag.attrs):
+            continue
+        line = bisect_right(parsed.lines, tag.start)
+        column = tag.start - parsed.lines[line - 1] + 1
+        name = "data-edit-example"
+        new_value = "example" if dict(tag.attrs).get(name) != "example" else "edited"
+        change = {"kind": "attribute", "name": name, "value": new_value}
+        try:
+            if edit_source(source, line, column, tag.name, change) != source:
+                return {"vsrc": f"{file}:{line}:{column}", "tag": tag.name, "change": change}
+        except SourceMapError:
+            continue
+    return None
 
 
 def edit_source(source, line, column, expected_tag, change):

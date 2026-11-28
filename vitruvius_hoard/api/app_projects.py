@@ -5,7 +5,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from .deps import services
@@ -202,6 +202,22 @@ async def revision_stream(projects, id, baseline):
 def project_turn_source(request: Request, id: str, path: str = Query(max_length=512),
                         revision: str = Query(max_length=80)):
     return execute(lambda: turn_source(services(request).app_projects.get(id, revision), path))
+
+
+class EditTurnBody(BaseModel):
+    turn: str = Field(pattern=r"^[a-f0-9-]{36}$")
+    lang: Literal["es", "en"]
+    active: bool = True
+
+
+@router.post("/{id}/edit-turn")
+def bind_edit_turn(request: Request, id: str, body: EditTurnBody):
+    return execute(lambda: services(request).app_projects.bind_edit_turn(id, body.turn, body.lang, body.active))
+
+
+@router.get("/{id}/edit-rejections")
+def project_edit_rejections(request: Request, id: str, turn: str | None = Query(None, max_length=36)):
+    return execute(lambda: services(request).app_projects.edit_rejections(id, turn))
 
 
 @router.get("/{id}/events")

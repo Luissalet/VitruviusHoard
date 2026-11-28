@@ -69,9 +69,14 @@ def test_source_tools_return_small_receipts_and_preserve_full_source(services, m
     assert historical["files"] == {path: full["files"][path]}
 
     repeated = {**edit_args, "expected_revision": edit["revision"]}
-    noop = call("app_project_edit_source", **repeated)
-    assert not noop["changed"] and noop["changed_files"] == [] and "undo" not in noop
-    assert as_json(call("app_project_edit_source", **repeated, include_files=True)) == as_json(current)
+    for include_files in (False, True):
+        with pytest.raises(AppError) as noop:
+            call("app_project_edit_source", **repeated, include_files=include_files)
+        assert noop.value.code == "no_source_change"
+        example = noop.value.details["example"]
+        assert example["id"] == id and example["expected_revision"] == edit["revision"]
+        assert example["vsrc"].startswith(path + ":")
+    assert as_json(projects.get(id)) == as_json(current)
     restored = call(edit["undo"]["tool"], **edit["undo"]["arguments"])
     assert restored["files"] == full["files"]
 

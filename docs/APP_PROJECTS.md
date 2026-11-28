@@ -163,6 +163,15 @@ The owned preview maps each served opening tag in `layout.html` and `pages/**/*.
 
 `app_project_edit_source` takes id, vsrc, tag, `expected_revision` and a change. Use the revision from the preview that supplied the selection. A mismatch in revision, tag or position requires a fresh selection. The receipt reports the saved revision, preview status, and each changed file's path, UTF-8 byte length and SHA-256 in `changed_files`. A material edit includes an undo call. An identical edit returns `changed: false` and an empty `changed_files` list. Pass `include_files: true` for the full saved project with source contents.
 
+### Rejected agent edits
+
+A positional edit that would leave the source unchanged returns `no_source_change`. For a stale or mismatched source position, the tool returns `source_position`. When the file has an editable element, the error includes an example for that file and its current revision. A rejected patch can report `preserve_fragment` for a form control or `closest_literal` for a missing match.
+
+Canvas binds the interface language at the beginning of a conversation turn. Rejected writes to a known project go to its separate diagnostic journal. Use the read-only `GET /api/app-projects/{id}/edit-rejections` to inspect it. It keeps up to two rotating generations of at most 32 entries each. Requested replacement snippets are limited to the first 300 characters of each value and the first 64 replacements per call. The revision history and undo sequence exclude diagnostic events.
+
+After three consecutive rejected source edits, the tool tells the agent to conclude the turn. The panel can request a stop when the live stream supplies the run ID and the three results can be matched to the journal. A missing acknowledgement is shown as an unconfirmed stop.
+
+
 - `{"kind":"text","value":"New label"}` replaces a single direct literal text node, preserving surrounding source indentation.
 - `{"kind":"attribute","name":"aria-label","value":"New label"}` sets a literal attribute. A null value removes it.
 - `{"kind":"class","operation":"add","value":"emphasis"}` adds one class. Use remove to remove it.

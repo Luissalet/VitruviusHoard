@@ -220,6 +220,7 @@ def test_agent_patch_keeps_the_form_button_when_adding_a_field(client):
     assert response.json()["file"] == path
     assert response.json()["form"] == "enrol"
     assert "enviar" in response.json()["error"]
+    assert response.json()["preserve_fragment"] == FORM_BUTTON
     assert projects.get(project["id"]) == current
     assert projects.revision_cursor(project["id"], current["revision"])[0] == cursor
 
@@ -296,3 +297,35 @@ def test_person_can_remove_a_button_from_a_form(client):
         path: project["files"][path].replace(FORM_BUTTON, ""),
     }, project["revision"])
     assert FORM_BUTTON not in revised["files"][path]
+
+
+def test_canvas_rejections_keep_turn_language_and_leave_source_history_untouched(client):
+    project = registration_project(client)
+    id = project["id"]
+    revision = project["revision"]
+    turn = "45110000-0000-4000-8000-000000000001"
+    api = f"/api/app-projects/{id}"
+    assert client.post(api + "/edit-turn", json={"turn": turn, "lang": "es"}).json()["active"]
+    path = "pages/index.html"
+
+    removed = patch(client, project, [replacement(path, FORM_FIELD, EXTRA_FIELD)], lang="en").json()
+    assert removed["code"] == "form_control_removed" and removed["error"].startswith("La edición")
+    assert removed["preserve_fragment"] == '<input name="name">'
+    absent = patch(client, project, [replacement(path, "Taller de papal", "Otro")]).json()
+    assert absent["code"] == "literal_match" and absent["occurrences"] == 0
+    assert absent["closest_literal"] == "Taller de papel"
+    again = patch(client, project, [replacement(path, "Taller de papal", "Otro")]).json()
+    assert again["retry_limit_reached"] is True
+    assert again["hint"].startswith("Detén este turno")
+    rows = client.get(api + "/edit-rejections", params={"turn": turn}).json()["rejections"]
+    assert [row["id"] for row in rows] == [error["rejection_id"] for error in (removed, absent, again)]
+    assert [row["consecutive"] for row in rows] == [1, 2, 3]
+    assert rows[0]["replacements"] == [replacement(path, FORM_FIELD, EXTRA_FIELD)]
+    assert client.svc.app_projects.get(id)["revisions"] == [revision]
+
+    saved = patch(client, project, [replacement(path, FORM_FIELD, FORM_FIELD + EXTRA_FIELD)]).json()
+    assert saved["changed"]
+    retry = patch(client, {**project, "revision": saved["revision"]},
+                  [replacement(path, "Taller de papal", "Otro")]).json()
+    assert "retry_limit_reached" not in retry
+    assert client.get(api + "/edit-rejections", params={"turn": turn}).json()["rejections"][-1]["consecutive"] == 1

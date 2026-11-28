@@ -454,6 +454,29 @@ LAUNCHER_JS = r"""
     delete output.dataset.projectId;
   }
 
+  async function bindEditTurn(turn, active) {
+    if (!turn.editTrace) return false;
+    try {
+      const response = await fetch('/design/api/app-projects/' + turn.projectId + '/edit-turn', {
+        method: 'POST', headers: {'Content-Type': 'application/json', ...APP_HEADERS},
+        credentials: 'same-origin', signal: AbortSignal.timeout(800),
+        body: JSON.stringify({turn: turn.editTrace, lang: turn.editLang, active}),
+      });
+      return response.ok && (await response.json()).active === active;
+    } catch { return false; }
+  }
+
+  async function readEditRejections(turn) {
+    if (!turn.editTrace) return [];
+    try {
+      const response = await fetch('/design/api/app-projects/' + turn.projectId + '/edit-rejections?turn=' + turn.editTrace, {
+        headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(800),
+      });
+      if (response.ok) return (await response.json()).rejections || [];
+    } catch { /* The journal remains readable if a poll fails. */ }
+    return [];
+  }
+
   async function canvasTurnHistory(projectId) {
     try {
       const response = await fetch('/design/api/app-projects/' + encodeURIComponent(projectId), {
@@ -682,6 +705,47 @@ LAUNCHER_JS = r"""
     let activeTurn;
     const progress = workProgress(element);
     let latestTurnId;
+    async function showEditRejections(observed, transport, detail) {
+      const rows = await readEditRejections(observed);
+      const es = observed.editLang === 'es';
+      const output = typeof detail.output === 'string' ? detail.output : JSON.stringify(detail.output || {});
+      const rejectionId = output.match(/"rejection_id"\s*:\s*"([a-f0-9]{32})"/)?.[1];
+      for (const row of rows) {
+        if (observed.editSeen.has(row.id)) continue;
+        observed.editSeen.add(row.id);
+        const attempted = es ? 'El asistente intentó ' : 'The assistant tried ';
+        const rejected = es ? ' y la edición se rechazó: ' : ' and the edit was rejected: ';
+        const limit = row.consecutive === 3
+          ? (es ? ' Se alcanzaron tres rechazos seguidos.' : ' Three consecutive rejections were reached.')
+          : '';
+        const text = attempted + row.tool + (row.file ? ' (' + row.file + ')' : '') + rejected + row.message + limit;
+        publishConversation(observed, 'assistant', text, es ? 'Edición rechazada' : 'Edit rejected', 'rejection:' + row.id);
+      }
+      if (turn !== observed || activeTurn !== transport || observed.limitShown) return;
+      const confirmed = rows.find(row => row.id === rejectionId);
+      if (!confirmed) {
+        observed.editStreak = 0;
+        return;
+      }
+      if (observed.editCounted.has(rejectionId)) return;
+      observed.editCounted.add(rejectionId);
+      observed.editStreak += 1;
+      const third = observed.editStreak >= 3 && confirmed.consecutive >= 3;
+      if (!third) return;
+      observed.limitShown = true;
+      const note = es ? 'Tres ediciones seguidas fueron rechazadas. Revisa el último motivo antes de continuar.'
+        : 'Three edits in a row were rejected. Review the last reason before continuing.';
+      publishConversation(observed, 'assistant', note, es ? 'Estado del turno' : 'Turn status', 'rejection-limit');
+      // Only a confirmed run ID plus a matching tool receipt may stop a remote turn.
+      if (!transport?.runId || !element.session) return;
+      transport.rejectStop = true;
+      const path = ['', 'api', 'chat', 'stop', encodeURIComponent(element.session)].join('/');
+      try {
+        await element.fetch(location.origin + path, {
+          method: 'POST', headers: {'X-Odysseus-Run-Id': transport.runId},
+        });
+      } catch { /* Stop recovery reports a missing acknowledgement. */ }
+    }
     async function closeCanvasTurn(active, reason) {
       if (!active?.journal || active.closed) return;
       active.closed = true;
@@ -710,7 +774,13 @@ LAUNCHER_JS = r"""
       turn.pending = [];
       turn.completed = new Set();
       turn.journal = canvasTurnHistory(projectId);
-      return turn.journal;
+      turn.editTrace = globalThis.crypto?.randomUUID?.();
+      turn.editLang = lang() === 'es' ? 'es' : 'en';
+      turn.editSeen = new Set();
+      turn.editCounted = new Set();
+      turn.editStreak = 0;
+      turn.editQueue = Promise.resolve();
+      return Promise.all([turn.journal, bindEditTurn(turn, true)]);
     };
     const stopUnavailable = (stopping) => {
       if (!stopping || stopping !== activeTurn || stopping.warning || panel !== element) return;
@@ -742,6 +812,11 @@ LAUNCHER_JS = r"""
         try {
           const response = await relayFetch(request, { signal });
           if (response.ok && (await response.clone().json()).stopped === true) {
+            if (current?.rejectStop && stopping) {
+              const text = stopping.editLang === 'es' ? 'El turno se detuvo tras tres ediciones rechazadas.'
+                : 'The turn stopped after three rejected edits.';
+              publishConversation(stopping, 'assistant', text, stopping.editLang === 'es' ? 'Estado del turno' : 'Turn status', 'rejection-stopped');
+            }
             void closeCanvasTurn(stopping, stopping?.cutoff || 'stopped');
           } else {
             stopUnavailable(current);
@@ -753,6 +828,8 @@ LAUNCHER_JS = r"""
         }
       }
       const response = await relayFetch(request, {}, onTurn);
+      const runId = response.headers.get('X-Odysseus-Run-Id');
+      if (current && runId && (path === CHAT_PATH || resume)) current.runId = runId;
       if (current && current === activeTurn && response.ok && response.body
           && response.headers.get('Content-Type')?.startsWith('text/event-stream')) {
         return observeTurn(response, current);
@@ -784,6 +861,11 @@ LAUNCHER_JS = r"""
         else if (replying) progress('reply');
       }
       if (detail.type !== 'tool_output') return;
+      if (turn?.editTrace && typeof detail.tool === 'string' && /^app_project_(patch|edit_source|update|canvas_edit|edit_template_data)$/.test(detail.tool)) {
+        const observed = turn;
+        const transport = activeTurn;
+        observed.editQueue = observed.editQueue.then(() => showEditRejections(observed, transport, detail));
+      }
       window.dispatchEvent(new CustomEvent('hoard:copilot-change', { detail }));
       try {
         const host = window.hoardCopilot;
@@ -803,6 +885,10 @@ LAUNCHER_JS = r"""
       activeTurn = undefined;
       busy = false;
       turn = undefined;
+      if (finished?.editTrace) {
+        void showEditRejections(finished, ending, {});
+        void bindEditTurn(finished, false);
+      }
       // A local Stop only counts as confirmed after its POST explicitly acknowledges it.
       if (!ending?.stopRequested || (reason && reason !== 'stopped')) void closeCanvasTurn(finished, reason);
       window.dispatchEvent(new CustomEvent('hoard:copilot-turn-end', { detail: event.detail || {} }));

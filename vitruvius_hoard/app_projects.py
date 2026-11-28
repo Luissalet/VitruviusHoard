@@ -16,6 +16,7 @@ import time
 import uuid
 import zipfile
 from collections import defaultdict
+from difflib import SequenceMatcher
 from contextlib import closing, contextmanager
 from functools import cache
 from http.client import HTTPConnection, HTTPException
@@ -31,7 +32,7 @@ from .app_preview import PreviewProxy
 from . import app_critique_loop
 from .app_revision_events import RevisionEvents, revision_change
 from .app_runtime import validate_spec
-from .app_source_map import removed_form_control
+from .app_source_map import removed_form_control, sample_source_edit
 from .app_source_map import BOOKING_PUBLIC_PAGE, SourceMapError, edit_source, first_changed_source, source_count, source_position, text_edit_proofs
 from .booking import TEMPLATE as BOOKING_TEMPLATE, site_files
 from .hoard_link.agentkit import AppError
@@ -267,6 +268,7 @@ class AppProjects:
         self.root = Path(data_dir) / "app-projects"
         self.root.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
+        self._edit_turns = {}
         self.processes = {}
         self.proxies = {}
         self._voice_directory = None
@@ -299,6 +301,108 @@ class AppProjects:
 
     def _directory(self, id):
         return self._load_index(id)[0]
+
+    def bind_edit_turn(self, id, turn, lang, active):
+        with self.lock:
+            self._directory(id)
+            self._expire_edit_turns()
+            if active:
+                if len(self._edit_turns) >= 128:
+                    return {"active": False}
+                self._edit_turns[turn] = {"id": id, "lang": lang, "until": time.monotonic() + 900, "rejects": 0}
+            elif self._edit_turns.get(turn, {}).get("id") == id:
+                del self._edit_turns[turn]
+            return {"active": active}
+
+    def _expire_edit_turns(self):
+        now = time.monotonic()
+        self._edit_turns = {key: state for key, state in self._edit_turns.items() if state["until"] > now}
+
+    def edit_turn(self, id):
+        with self.lock:
+            self._expire_edit_turns()
+            matches = [(key, state) for key, state in self._edit_turns.items() if state["id"] == id]
+            if len(matches) == 1:
+                key, state = matches[0]
+                return key, state["lang"]
+            # A malformed ID can inherit an unambiguous locale, but not a project or its stop counter.
+            if not re.fullmatch(r"[a-f0-9]{16}", id) and len(self._edit_turns) == 1:
+                return None, next(iter(self._edit_turns.values()))["lang"]
+            return None, None
+
+    def reset_edit_rejections(self, turn):
+        with self.lock:
+            if turn in self._edit_turns:
+                self._edit_turns[turn]["rejects"] = 0
+
+    @staticmethod
+    def _diagnostic_paths(root):
+        return root / "edit-rejections.previous.jsonl", root / "edit-rejections.jsonl"
+
+    def record_edit_rejection(self, id, tool, arguments, error, turn):
+        with self.lock:
+            try:
+                root = self._directory(id)
+            except (LookupError, ValueError):
+                root = self.root
+                turn = None
+            if root != self.root and root.resolve() != self.root.resolve() / root.name:
+                return
+            previous, current = self._diagnostic_paths(root)
+            if any(path.is_symlink() for path in (previous, current)):
+                return
+            attempt = arguments.get("replacements", [])
+            if not isinstance(attempt, list):
+                attempt = []
+            snippets = [
+                {name: str(row.get(name, ""))[:300] for name in ("file", "old", "new")}
+                for row in attempt[:64] if isinstance(row, dict)
+            ]
+            if not snippets and isinstance(arguments.get("change"), dict):
+                snippets = [{"new": json.dumps(arguments["change"], ensure_ascii=False)[:300]}]
+            if not snippets and isinstance(arguments.get("files"), dict):
+                snippets = [{"file": str(path)[:300], "new": str(text)[:300]}
+                            for path, text in list(arguments["files"].items())[:64]]
+            state = self._edit_turns.get(turn)
+            count = 0
+            if state is not None:
+                state["rejects"] += 1
+                count = state["rejects"]
+            file = error.details.get("file") or (snippets[0].get("file") if snippets else None)
+            if not file and isinstance(arguments.get("vsrc"), str):
+                file = arguments["vsrc"].rsplit(":", 2)[0]
+            row = {"id": uuid.uuid4().hex, "time": time.time(), "turn": turn, "tool": tool,
+                   "code": error.code, "message": error.message[:600], "file": str(file or "")[:300],
+                   "replacements": snippets, "omitted_replacements": max(0, len(attempt) - 64),
+                   "consecutive": count}
+            line = json.dumps(row, ensure_ascii=True, separators=(",", ":")).encode("ascii") + b"\n"
+            # Two bounded generations. Existing entries are never edited.
+            if current.is_file():
+                with current.open("rb") as stream:
+                    if current.stat().st_size + len(line) > 768 * 1024 or sum(1 for _ in stream) >= 32:
+                        current.replace(previous)
+            with current.open("ab") as stream:
+                stream.write(line)
+            return row
+
+    def edit_rejections(self, id, turn=None):
+        with self.lock:
+            root = self._directory(id)
+            if root.resolve() != self.root.resolve() / root.name:
+                raise LookupError("Project diagnostics not found")
+            rows = []
+            for path in self._diagnostic_paths(root):
+                if path.is_file() and not path.is_symlink():
+                    with path.open("rb") as stream:
+                        recent = stream.read(768 * 1024).splitlines()
+                    for line in recent:
+                        try:
+                            row = json.loads(line)
+                        except (ValueError, UnicodeError):
+                            continue
+                        if not turn or row.get("turn") == turn:
+                            rows.append(row)
+            return {"rejections": rows}
 
     @staticmethod
     def _read_snapshot(root, revision):
@@ -460,7 +564,7 @@ class AppProjects:
 
 
     def edit_source(self, id, vsrc, tag, expected_revision, change, lang="en", *, actor=None, target=None,
-                    author=None):
+                    author=None, reject_unchanged=False):
         with self.lock:
             current = self.get(id)
             if current["revision"] != expected_revision:
@@ -468,6 +572,8 @@ class AppProjects:
                     "La revisión cambió. Abre la vista previa actual." if lang == "es"
                     else "The revision changed. Open the current preview."
                 )
+            filename = None
+            source = None
             try:
                 filename, line, column = source_position(vsrc)
                 source = current["files"].get(filename)
@@ -476,15 +582,32 @@ class AppProjects:
                                          "El fichero fuente ha cambiado. Abre la vista previa actual.")
                 updated = edit_source(source, line, column, tag, change)
             except SourceMapError as error:
+                if reject_unchanged:
+                    details = self._source_edit_details(current, filename, source, vsrc)
+                    raise AppError("source_position", error.spanish if lang == "es" else str(error),
+                                   details=details) from error
                 if lang == "es":
                     raise ValueError(error.spanish) from error
                 raise
             if updated == source:
+                if reject_unchanged:
+                    message = ("La posición existe, pero el valor pedido ya está aplicado."
+                               if lang == "es" else "The position exists, but the requested value is already applied.")
+                    raise AppError("no_source_change", message,
+                                   details=self._source_edit_details(current, filename, source, vsrc))
                 return current
             target = {**(target or {}), "vsrc": vsrc}
             presentation = self._edit_presentation(tag, change) if change["kind"] == "text" else None
             return self.update(id, {filename: updated}, expected_revision, actor=actor,
                                target=target, author=author, target_presentation=presentation, lang=lang)
+
+    @staticmethod
+    def _source_edit_details(project, filename, source, vsrc):
+        details = {"file": filename, "position": vsrc}
+        example = sample_source_edit(source, filename) if source else None
+        if example:
+            details["example"] = {"id": project["id"], "expected_revision": project["revision"], **example}
+        return details
 
     def canvas_scale(self, id, revision, path="/", root_font_px=16):
         with self.lock:
@@ -739,7 +862,9 @@ class AppProjects:
                 if count != 1:
                     message = (f"Reemplazo {position} en {filename}: {count} apariciones, se esperaba 1."
                                if es else f"Replacement {position} in {filename}: {count} occurrences, expected 1.")
-                    raise AppError("literal_match", message, details={**where, "occurrences": count})
+                    raise AppError("literal_match", message, details={
+                        **where, "occurrences": count, "closest_literal": self._closest_literal(source, old, first)
+                    })
                 staged[filename] = source[:first] + new + source[first + len(old):]
 
             changes = {path: text for path, text in staged.items() if text != files[path]}
@@ -747,17 +872,37 @@ class AppProjects:
             return saved, sorted(changes)
 
     @staticmethod
+    def _closest_literal(source, old, first):
+        if first >= 0:
+            return source[max(0, first - 75):first + min(len(old) + 75, 225)]
+        target = old[:300]
+        matches = re.finditer(r"<[^>]{1,298}>|[^<>\r\n]{1,300}", source[:200_000])
+        candidates = [match.group() for _, match in zip(range(1200), matches) if match.group().strip()]
+        matcher = SequenceMatcher(None, target, autojunk=False)
+
+        def quick(text):
+            matcher.set_seq2(text)
+            return matcher.quick_ratio()
+
+        def score(text):
+            matcher.set_seq2(text)
+            return matcher.ratio()
+
+        plausible = sorted(candidates, key=quick, reverse=True)[:12]
+        return max(plausible, key=score, default=None)
+
+    @staticmethod
     def _check_form_controls(previous, changes, lang):
         for filename, updated in changes.items():
             source = previous.get(filename)
             if source is None or source == updated or PurePosixPath(filename).suffix.lower() != ".html":
                 continue
-            missing = removed_form_control(source, updated)
+            missing = removed_form_control(source, updated, with_fragment=True)
             if not missing:
                 continue
-            form, control, name = missing
+            form, control, name, fragment = missing
             label_en, label_es = _FORM_CONTROL_LABELS.get(control, ("field", "campo"))
-            details = {"file": filename, "form": form, "control": control}
+            details = {"file": filename, "form": form, "control": control, "preserve_fragment": fragment}
             if name:
                 label_en += f" named {name}"
                 label_es += f" llamado {name}"

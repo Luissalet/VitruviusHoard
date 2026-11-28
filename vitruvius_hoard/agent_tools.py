@@ -901,6 +901,7 @@ def run_app_project_edit_source(services: Services, args: AppSourceEditToolArgs)
         actor=(args.actor or CanvasActor()).model_dump(exclude_none=True),
         author=project_tool_author(args.actor),
         target=args.target.model_dump(exclude_none=True) if args.target else None,
+        reject_unchanged=True,
     )
     if args.include_files:
         return project
@@ -1692,28 +1693,73 @@ UNCAPPED_TOOLS = frozenset({"tokens_get", "tokens_preview", "motion_get", "diagr
                             "benchmark_list", "benchmark_compare", "benchmark_stop", "benchmark_resume"})
 
 
+SOURCE_EDIT_TOOLS = {"app_project_patch", "app_project_edit_source", "app_project_update",
+                     "app_project_canvas_edit", "app_project_edit_template_data"}
+
+
+def _record_source_rejection(projects, id, name, arguments, error, turn, lang):
+    if projects is None:
+        return
+    try:
+        row = projects.record_edit_rejection(id, name, arguments, error, turn)
+    except OSError:
+        row = None
+    if not row:
+        error.details["diagnostic_unavailable"] = True
+        return
+    error.details["rejection_id"] = row["id"]
+    if row["consecutive"] >= 3:
+        error.details["retry_limit_reached"] = True
+        error.hint = ("Detén este turno y explica qué impide el cambio."
+                      if lang == "es" else "End this turn and explain what prevented the edit.")
+
+
 def call_tool(services: Services, name: str, arguments: dict | None, *, cap: bool = True) -> Any:
     """Run one tool through the shared agent kit (argument validation, result cap). An expected "not found"
     (`LookupError`) keeps the 404 it always had; a bare `ValueError` is a 400 `invalid`."""
     if name in UNCAPPED_TOOLS or (name == "render_preview" and (arguments or {}).get("include_images")):
         cap = False
+    args = arguments or {}
+    write = name in SOURCE_EDIT_TOOLS and isinstance(args, dict) and args.get("operation") != "plan"
+    projects = services.app_projects if write else None
+    id = args.get("id") if write else ""
+    id = id if isinstance(id, str) else ""
+    turn, lang = projects.edit_turn(id) if projects is not None else (None, None)
+    language = lang or (args.get("lang") if isinstance(args, dict) else None)
+    if lang is not None:
+        args = {**args, "lang": lang}
     try:
         manifest_keys = {
             "render_preview": ("files", "widths"),
             "page_check": ("unchecked_cases", "blocked_cases"),
             "page_assay": ("unchecked_cases", "blocked_cases"),
         }.get(name, ())
-        result = run_tool(TOOLS_BY_NAME, services, name, arguments, cap=cap and not manifest_keys)
+        result = run_tool(TOOLS_BY_NAME, services, name, args, cap=cap and not manifest_keys)
+        if turn is not None:
+            projects.reset_edit_rejections(turn)
         if cap and manifest_keys:
             # Keep the complete lists of captured files, unchecked cases and blocked cases.
             manifest = {key: result[key] for key in manifest_keys if key in result}
             protected = {key: tuple(value) for key, value in manifest.items()}
             result = {**cap_result({**result, **protected}), **manifest}
         return result
+    except AppError as error:
+        _record_source_rejection(projects, id, name, args, error, turn, language)
+        raise
     except LookupError as error:
         if isinstance(error, KeyError):  # an unknown tool: the router answers 404 unknown_tool itself
             raise
-        raise AppError("not_found", str(error), status=404) from error
+        failure = AppError("not_found", str(error), status=404)
+        _record_source_rejection(projects, id, name, args, failure, turn, language)
+        raise failure from error
+    except ValueError as error:
+        if projects is None:
+            raise
+        code = "invalid_project_id" if str(error) == "Invalid project id" else "invalid"
+        message = "Identificador de proyecto no válido." if code == "invalid_project_id" and args.get("lang") == "es" else str(error)
+        failure = AppError(code, message)
+        _record_source_rejection(projects, id, name, args, failure, turn, language)
+        raise failure from error
 
 
 # ---------------- protocols ----------------
