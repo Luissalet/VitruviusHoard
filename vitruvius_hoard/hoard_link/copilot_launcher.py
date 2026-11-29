@@ -890,7 +890,7 @@ LAUNCHER_JS = r"""
         else if (replying) progress('reply');
       }
       if (detail.type !== 'tool_output') return;
-      if (turn?.editTrace && typeof detail.tool === 'string' && /^app_project_(patch|edit_source|update|canvas_edit|edit_template_data)$/.test(detail.tool)) {
+      if (turn?.editTrace && typeof detail.tool === 'string' && /(?:^|__)app_project_(patch|edit_source|update|canvas_edit|edit_template_data)$/.test(detail.tool)) {
         const observed = turn;
         const transport = activeTurn;
         observed.editQueue = observed.editQueue.then(() => showEditRejections(observed, transport, detail));
