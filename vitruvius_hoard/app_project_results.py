@@ -14,7 +14,7 @@ RUNTIME_HEADER = '"""Standalone application runtime, copied into exported projec
 
 def source_summary(project, *, changed_paths=None):
     keys = ("id", "name", "template", "revision", "selected_revision", "updated_ts", "source_sha256",
-            "preview", "preview_warning", "undo")
+            "preview", "preview_warning", "undo", "quotes_normalized")
     summary = {key: project[key] for key in keys if key in project}
     files = project["files"]
     paths = sorted(files) if changed_paths is None else changed_paths

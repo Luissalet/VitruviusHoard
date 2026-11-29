@@ -528,3 +528,91 @@ def test_explicit_removal_does_not_accept_retyping_an_input_as_hidden(client):
     ], remove_controls=[dict(CONTACT_FORM, control="name")])
     assert result.status_code == 400
     assert result.json()["code"] == "invalid_remove_controls"
+
+
+@pytest.mark.parametrize("old", [
+    '<input id=»persona» name=»persona»>',
+    'id=»persona» name=»persona»',
+])
+def test_patch_recovers_legacy_attribute_quotes(client, project, old):
+    projects = client.svc.app_projects
+    path = "pages/index.html"
+    original = '<h1>Initial</h1><input id="persona" name="persona">'
+    project = projects.update(project["id"], {path: original}, project["revision"])
+    replacement_html = old.replace('id=»persona»', 'id=“persona”').replace('name=»persona»', 'name=«nombre»')
+    result = patch(client, project, [replacement(path, old, replacement_html)])
+    assert result.status_code == 200, result.text
+    assert result.json()["quotes_normalized"] == 8
+    saved = projects.get(project["id"])
+    assert saved["files"][path] == original.replace('name="persona"', 'name="nombre"')
+    assert "quotes_normalized" not in saved["history"][-1]
+
+
+def test_patch_does_not_guess_at_ambiguous_or_visible_quotes(client, project):
+    projects = client.svc.app_projects
+    path = "pages/index.html"
+    source = '<h1>Initial</h1><i class="x"></i><i class="x"></i><p>«Cómo nos conociste»</p>'
+    project = projects.update(project["id"], {path: source}, project["revision"])
+    project = projects.get(project["id"])
+    for old, count in [('<i class=«x»>', 2), ('<p>"Cómo nos conociste"</p>', 0)]:
+        result = patch(client, project, [replacement(path, old, "<p>Other</p>")])
+        assert result.status_code == 400
+        assert result.json()["code"] == "literal_match"
+        assert result.json()["occurrences"] == count
+        assert projects.get(project["id"]) == project
+
+
+def test_html_update_recovers_attribute_delimiters_and_preserves_literal_quotes(client, project):
+    path = "pages/index.html"
+    html = ('<h1>«Cómo nos conociste»</h1><label for=«answer»>«Texto»</label>'
+            '<input id=“answer” aria-label=»Respuesta» title="Texto «literal»">'
+            '<script>const example = "<i class=«x»>";</script>'
+            '<!-- <i class=«x»> -->')
+    result = call(client, "app_project_update", {
+        "id": project["id"], "expected_revision": project["revision"], "files": {path: html},
+    })
+    assert result.status_code == 200, result.text
+    assert result.json()["quotes_normalized"] == 6
+    saved = client.svc.app_projects.get(project["id"])
+    assert saved["files"][path] == html.replace('for=«answer»', 'for="answer"').replace(
+        'id=“answer”', 'id="answer"').replace('aria-label=»Respuesta»', 'aria-label="Respuesta"')
+    assert "quotes_normalized" not in saved["history"][-1]
+
+
+@pytest.mark.parametrize("value", ["«answer", '"answer»'])
+def test_html_update_rejects_unclosed_typographic_attribute_delimiters(client, project, value):
+    result = call(client, "app_project_update", {
+        "id": project["id"], "expected_revision": project["revision"], "lang": "es",
+        "files": {"pages/index.html": f"<h1>Initial</h1><input id={value}>"},
+    })
+    assert result.status_code == 400
+    assert result.json()["code"] == "invalid_attribute_quotes"
+    assert result.json()["example"]
+    assert client.svc.app_projects.get(project["id"]) == project
+
+
+def test_positional_html_edit_repairs_legacy_delimiters_without_changing_literal_text(client, monkeypatch):
+    projects = client.svc.app_projects
+    path = "pages/index.html"
+    source = ('<h1>«Cómo nos conociste»</h1><form id="form"><label class="input label">«Visible»</label>'
+              '<input id="persona" name="persona"></form>')
+    legacy = source.replace('class="input label"', 'class=«input label»').replace(
+        'id="form"', 'id=“form”').replace('id="persona"', 'id=»persona»')
+    # Persist a legacy snapshot using the previous revision validator.
+    with monkeypatch.context() as before_guard:
+        before_guard.setattr("vitruvius_hoard.app_markup.validate_attribute_quotes", lambda *args: None)
+        project = projects.create("Legacy page", template="static-page", files={path: legacy})
+    result = call(client, "app_project_edit_source", {
+        "id": project["id"], "expected_revision": project["revision"],
+        "vsrc": f"{path}:1:{source.index('<label') + 1}", "tag": "label",
+        "change": {"kind": "attribute", "name": "title", "value": "«Literal»"},
+    })
+    assert result.status_code == 200, result.text
+    assert result.json()["quotes_normalized"] == 6
+    saved = projects.get(project["id"])
+    assert saved["files"][path] == source.replace('<label class=', '<label title="«Literal»" class=')
+    assert "quotes_normalized" not in saved["history"][-1]
+    undo = result.json()["undo"]
+    restored = call(client, undo["tool"], undo["arguments"])
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["files"][path] == legacy

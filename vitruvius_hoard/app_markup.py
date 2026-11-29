@@ -7,6 +7,7 @@ from html.parser import HTMLParser
 
 from .app_source_map import _TEXT_ONLY, _VOID
 from .hoard_link.agentkit import AppError
+from .html_attribute_quotes import invalid_attribute_quote
 
 _PARAGRAPH_BREAK = frozenset(
     "address article aside blockquote details dialog div dl fieldset figcaption figure footer form "
@@ -112,7 +113,18 @@ def _message(lang, es, en):
     return f"{es} / {en}"
 
 
-def validate_revision_markup(files, previous, *, preserve_h1, lang):
+def validate_attribute_quotes(name, source, lang):
+    if issue := invalid_attribute_quote(source):
+        offset, attribute = issue
+        line = source.count("\n", 0, offset) + 1
+        example = f'{attribute}="value"'
+        es = f'Usa comillas rectas para el atributo {attribute} en {name}, línea {line}. Por ejemplo, {example}.'
+        en = f'Use straight quotes for attribute {attribute} in {name}, line {line}. For example, {example}.'
+        raise AppError("invalid_attribute_quotes", _message(lang, es, en),
+                       details={"file": name, "line": line, "attribute": attribute, "example": example})
+
+
+def validate_revision_markup(files, previous, *, preserve_h1, lang, restoring=False):
     changed = [name for name, source in files.items()
                if name.lower().endswith(".html") and source != previous.get(name)]
 
@@ -124,6 +136,8 @@ def validate_revision_markup(files, previous, *, preserve_h1, lang):
             return None
 
     for name in changed:
+        if not restoring:
+            validate_attribute_quotes(name, files[name], lang)
         markup = parse(files[name])
         if markup is not None and markup.issue is None:
             continue

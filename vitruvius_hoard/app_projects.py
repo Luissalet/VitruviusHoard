@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 from .app_canvas import CanvasSessions
 from .app_canvas_edits import canvas_token_scale, plan_canvas_edit
 from .app_creation import ProjectCreationError
-from .app_markup import validate_revision_markup
+from .app_markup import validate_attribute_quotes, validate_revision_markup
 from .app_materials import describe_materials
 from .app_preview import PreviewProxy
 from . import app_critique_loop
@@ -37,6 +37,7 @@ from .app_source_map import BOOKING_PUBLIC_PAGE, SourceMapError, edit_source, fi
 from .booking import TEMPLATE as BOOKING_TEMPLATE, site_files
 from .hoard_link.agentkit import AppError
 from .hoard_link.atomic import write_json_atomic
+from .html_attribute_quotes import find_quote_equivalent_literal, normalize_html_attribute_quotes
 from .preview_inspector import MAX_TEXT, presentation_fields
 from .static_page import TEMPLATE as STATIC_PAGE_TEMPLATE, page_files as static_page_files
 from .transfer_assistant.embedded import embedded_assistant_assets
@@ -586,7 +587,8 @@ class AppProjects:
                 if source is None:
                     raise SourceMapError("The source file has changed. Open the current preview.",
                                          "El fichero fuente ha cambiado. Abre la vista previa actual.")
-                updated = edit_source(source, line, column, tag, change)
+                normalized, quotes_normalized = normalize_html_attribute_quotes(source)
+                updated = edit_source(normalized, line, column, tag, change)
             except SourceMapError as error:
                 if reject_unchanged:
                     details = self._source_edit_details(current, filename, source, vsrc)
@@ -605,9 +607,12 @@ class AppProjects:
                 return current
             target = {**(target or {}), "vsrc": vsrc}
             presentation = self._edit_presentation(tag, change) if change["kind"] == "text" else None
-            return self.update(id, {filename: updated}, expected_revision, actor=actor,
-                               target=target, author=author, target_presentation=presentation, lang=lang,
-                               remove_controls=remove_controls)
+            saved = self.update(id, {filename: updated}, expected_revision, actor=actor,
+                                target=target, author=author, target_presentation=presentation, lang=lang,
+                                remove_controls=remove_controls)
+            if quotes_normalized:
+                saved["quotes_normalized"] = saved.get("quotes_normalized", 0) + quotes_normalized
+            return saved
 
     @staticmethod
     def _source_edit_details(project, filename, source, vsrc):
@@ -711,7 +716,8 @@ class AppProjects:
         if not required.issubset(files):
             raise ValueError("Project needs project.json, server.py, layout.html and pages/index.html")
         spec = validate_spec(json.loads(files["project.json"]))
-        validate_revision_markup(files, previous_files or {}, preserve_h1=action == "edit", lang=lang)
+        validate_revision_markup(files, previous_files or {}, preserve_h1=action == "edit", lang=lang,
+                                 restoring=action == "undo")
         serialized = json.dumps(files, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
         revision = digest[:20]
@@ -837,6 +843,7 @@ class AppProjects:
 
             files = current["files"]
             staged = {}
+            quotes_normalized = 0
             for position, replacement in enumerate(replacements, 1):
                 filename, old, new = (replacement[key] for key in ("file", "old", "new"))
                 where = {"file": filename, "replacement": position}
@@ -871,6 +878,9 @@ class AppProjects:
                 while match != -1:
                     count += 1
                     match = source.find(old, match + 1)
+                if not count and path.suffix.lower() == ".html":
+                    first, count, recovered = find_quote_equivalent_literal(source, old)
+                    quotes_normalized += recovered
                 if count != 1:
                     message = (f"Reemplazo {position} en {filename}: {count} apariciones, se esperaba 1."
                                if es else f"Replacement {position} in {filename}: {count} occurrences, expected 1.")
@@ -882,7 +892,9 @@ class AppProjects:
             changes = {path: text for path, text in staged.items() if text != files[path]}
             saved = (self.update(id, changes, expected_revision, actor=actor, author=author, lang=lang,
                                  remove_controls=remove_controls) if changes or remove_controls else current)
-            return saved, sorted(changes)
+            if quotes_normalized:
+                saved["quotes_normalized"] = saved.get("quotes_normalized", 0) + quotes_normalized
+            return saved, sorted(path for path in changes if saved["files"][path] != files[path])
 
     @staticmethod
     def _closest_literal(source, old, first):
@@ -956,7 +968,7 @@ class AppProjects:
             if source is None or source == updated or PurePosixPath(filename).suffix.lower() != ".html":
                 continue
             edits.extend((filename, before, after) for before, after in form_control_edits(
-                source, updated, include_removed=bool(remove_controls),
+                normalize_html_attribute_quotes(source)[0], updated, include_removed=bool(remove_controls),
             ))
         removed = cls._explicit_control_removals(edits, remove_controls, lang)
         for filename, before, after in edits:
@@ -993,6 +1005,14 @@ class AppProjects:
                author=None, target_presentation=None, lang=None, remove_controls=None):
         with self.lock:
             current = self.get(id)
+            files = dict(files)
+            quotes_normalized = 0
+            for name, source in files.items():
+                if name.lower().endswith(".html") and isinstance(source, str):
+                    files[name], recovered = normalize_html_attribute_quotes(source)
+                    validate_attribute_quotes(name, files[name], lang)
+                    quotes_normalized += recovered
+            quote_receipt = {"quotes_normalized": quotes_normalized} if quotes_normalized else {}
             if current["revision"] != expected_revision:
                 baseline = self.get(id, expected_revision)
                 conflicts = [name for name, content in files.items() if baseline["files"].get(name) != current["files"].get(name) and content != current["files"].get(name)]
@@ -1001,7 +1021,7 @@ class AppProjects:
             merged = {**current["files"], **files}
             if merged == current["files"]:
                 self._explicit_control_removals((), remove_controls, lang)
-                return current
+                return {**current, **quote_receipt}
             change = None
 
             def before_commit(revision):
@@ -1039,7 +1059,7 @@ class AppProjects:
                                details=history_details, lang=lang,
                                before_commit=before_commit if actor is not None else None)
             self.revision_events.publish(id, change or revision_change(current, saved))
-            return {**saved, "undo": self._undo_call(saved, current["revision"])}
+            return {**saved, **quote_receipt, "undo": self._undo_call(saved, current["revision"])}
 
     def add_voice_assistant(self, id, expected_revision, page, form_selector, schema, allow_submit=False, *,
                             author=None, remove_controls=None):
