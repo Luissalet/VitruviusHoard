@@ -106,6 +106,20 @@ def fake_app(monkeypatch, tmp_path, modules=(copilot, where), *, panel_js=PANEL)
     return TestClient(app, base_url=HOST), state
 
 
+def test_canvas_launcher_guides_the_assistant_to_finish_after_an_accepted_edit(monkeypatch, tmp_path):
+    client, _ = fake_app(monkeypatch, tmp_path)
+    launcher = client.get("/api/copilot/launcher.js")
+    assert launcher.status_code == 200
+    assert (
+        "Tras una edición aceptada, el Lienzo ya muestra el resultado, así que termina el turno "
+        "con una línea que diga qué cambió y omite las capturas y lecturas de ficheros para verificarlo."
+    ) in launcher.text
+    assert (
+        "After an accepted edit, the Canvas already shows the result, so finish the turn with one "
+        "line describing what changed and skip screenshots and file reads for verification."
+    ) in launcher.text
+
+
 @pytest.mark.parametrize("modules", [(copilot, where), (shared_copilot, shared_where)])
 def test_destination_tracks_the_endpoint_that_answers(monkeypatch, tmp_path, modules):
     client, state = fake_app(monkeypatch, tmp_path, modules)
