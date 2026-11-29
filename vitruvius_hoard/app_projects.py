@@ -37,7 +37,7 @@ from .app_source_map import BOOKING_PUBLIC_PAGE, SourceMapError, edit_source, fi
 from .booking import TEMPLATE as BOOKING_TEMPLATE, site_files
 from .hoard_link.agentkit import AppError
 from .hoard_link.atomic import write_json_atomic
-from .html_attribute_quotes import find_quote_equivalent_literal, normalize_html_attribute_quotes
+from .html_attribute_quotes import match_html_literal, normalize_html_attribute_quotes
 from .preview_inspector import MAX_TEXT, presentation_fields
 from .static_page import TEMPLATE as STATIC_PAGE_TEMPLATE, page_files as static_page_files
 from .transfer_assistant.embedded import embedded_assistant_assets
@@ -873,17 +873,22 @@ class AppProjects:
                     raise AppError("invalid_match", "El texto que se busca no puede estar vacío."
                                    if es else "The old text must not be empty.", details=where)
 
-                first = match = source.find(old)
-                count = 0
-                while match != -1:
-                    count += 1
-                    match = source.find(old, match + 1)
-                if not count and path.suffix.lower() == ".html":
-                    first, count, recovered = find_quote_equivalent_literal(source, old)
+                html = path.suffix.lower() == ".html"
+                if html:
+                    first, count, recovered = match_html_literal(source, old)
                     quotes_normalized += recovered
+                else:
+                    first = match = source.find(old)
+                    count = 0
+                    while match != -1:
+                        count += 1
+                        match = source.find(old, match + 1)
                 if count != 1:
-                    message = (f"Reemplazo {position} en {filename}: {count} apariciones, se esperaba 1."
-                               if es else f"Replacement {position} in {filename}: {count} occurrences, expected 1.")
+                    occurrences = str(count)
+                    if html and count > 1:
+                        occurrences = f"al menos {count}" if es else f"at least {count}"
+                    message = (f"Reemplazo {position} en {filename}: {occurrences} apariciones, se esperaba 1."
+                               if es else f"Replacement {position} in {filename}: {occurrences} occurrences, expected 1.")
                     raise AppError("literal_match", message, details={
                         **where, "occurrences": count, "closest_literal": self._closest_literal(source, old, first)
                     })

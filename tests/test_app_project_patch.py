@@ -548,18 +548,44 @@ def test_patch_recovers_legacy_attribute_quotes(client, project, old):
     assert "quotes_normalized" not in saved["history"][-1]
 
 
-def test_patch_does_not_guess_at_ambiguous_or_visible_quotes(client, project):
+def test_patch_uses_original_offsets_for_the_unique_translated_literal(client, project):
+    path = "pages/index.html"
+    projects = client.svc.app_projects
+    original = '<h1>«Initial»</h1><i title="x">«Literal»</i>'
+    project = projects.update(project["id"], {path: original}, project["revision"])
+    result = patch(client, project, [replacement(
+        path, '<i title=»x»>"Literal"</i>', '<i title=«nuevo»>«Literal»</i>',
+    )])
+    assert result.status_code == 200, result.text
+    assert result.json()["quotes_normalized"] == 6
+    saved = projects.get(project["id"])
+    assert saved["files"][path] == original.replace('title="x"', 'title="nuevo"')
+
+
+def test_patch_rejects_overlapping_translated_matches(client, project):
+    path = "pages/index.html"
+    projects = client.svc.app_projects
+    project = projects.update(project["id"], {path: "<h1>Initial</h1><p>«««</p>"}, project["revision"])
+    result = patch(client, project, [replacement(path, "««", "Más")])
+    assert result.status_code == 400
+    assert result.json()["code"] == "literal_match"
+    assert result.json()["occurrences"] == 2
+    assert projects.get(project["id"])["revision"] == project["revision"]
+
+
+def test_patch_rejects_ambiguous_translated_literals(client, project):
     projects = client.svc.app_projects
     path = "pages/index.html"
-    source = '<h1>Initial</h1><i class="x"></i><i class="x"></i><p>«Cómo nos conociste»</p>'
+    source = ('<h1>Initial</h1><i class="x"></i><i class="x"></i>'
+              '<p>«Cómo nos conociste»</p><p>“Cómo nos conociste”</p>')
     project = projects.update(project["id"], {path: source}, project["revision"])
     project = projects.get(project["id"])
-    for old, count in [('<i class=«x»>', 2), ('<p>"Cómo nos conociste"</p>', 0)]:
+    for old, count in [('<i class=«x»>', 2), ('<p>«Cómo nos conociste»</p>', 2), ('<p>Missing</p>', 0)]:
         result = patch(client, project, [replacement(path, old, "<p>Other</p>")])
         assert result.status_code == 400
         assert result.json()["code"] == "literal_match"
         assert result.json()["occurrences"] == count
-        assert projects.get(project["id"]) == project
+    assert projects.get(project["id"]) == project
 
 
 def test_html_update_recovers_attribute_delimiters_and_preserves_literal_quotes(client, project):
@@ -567,6 +593,7 @@ def test_html_update_recovers_attribute_delimiters_and_preserves_literal_quotes(
     html = ('<h1>«Cómo nos conociste»</h1><label for=«answer»>«Texto»</label>'
             '<input id=“answer” aria-label=»Respuesta» title="Texto «literal»">'
             '<script>const example = "<i class=«x»>";</script>'
+            '<style>.x::after { content: "<i title=»x»>"; }</style>'
             '<!-- <i class=«x»> -->')
     result = call(client, "app_project_update", {
         "id": project["id"], "expected_revision": project["revision"], "files": {path: html},
@@ -579,26 +606,68 @@ def test_html_update_recovers_attribute_delimiters_and_preserves_literal_quotes(
     assert "quotes_normalized" not in saved["history"][-1]
 
 
-def test_html_edits_recover_outer_delimiters_without_changing_nested_quotes(client, project):
+@pytest.mark.parametrize(("tag", "attribute", "value"), [
+    ("p", "title", '«Dijo «hola»>allí»'),
+    ("img", "alt", '“Dijo «uno» y “dos””'),
+    ("input", "value", '»Elegí «sí» ayer»'),
+    ("p", "title", '«Dijo &quot;algo&quot; y "otra cosa"»'),
+])
+def test_html_update_rejects_typographic_delimiters_with_complex_values(client, project, tag, attribute, value):
     path = "pages/index.html"
-    title = '<p title=«Dijo «hola»>allí»>'
-    extra = '<img alt=“Dijo «uno» y “dos””><input value=»Elegí «sí» ayer»>'
-    html = f"<h1>Initial</h1>{title}Texto</p>{extra}"
+    tail = "Texto</p>" if tag == "p" else ""
+    html = f"<h1>Initial</h1>\n<{tag} {attribute}={value}>{tail}"
+    result = call(client, "app_project_update", {
+        "id": project["id"], "expected_revision": project["revision"], "files": {path: html}, "lang": "es",
+    })
+    assert result.status_code == 400, result.text
+    receipt = result.json()
+    assert receipt["code"] == "invalid_attribute_quotes"
+    assert receipt["attribute"] == attribute
+    assert receipt["line"] == 2
+    assert receipt["example"] == f'{attribute}="value"'
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
+def test_html_patch_rejects_nested_typographic_quotes_in_new(client, project):
+    result = patch(client, project, [replacement(
+        "pages/index.html", "<h1>Initial</h1>", "<h1>Initial</h1><img alt=«Pieza «bruñida»»>",
+    )], lang="es")
+    assert result.status_code == 400, result.text
+    assert result.json()["code"] == "invalid_attribute_quotes"
+    assert result.json()["attribute"] == "alt"
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
+@pytest.mark.parametrize("attributes", [
+    'title="antes» data-note="después"',
+    'title="antes» data-note=" después"',
+    """title='antes» data-note='después'""",
+    'title="antes» data-note=después',
+])
+def test_html_update_rejects_mixed_delimiters_before_a_following_attribute(client, project, attributes):
+    path = "pages/index.html"
+    html = f"<h1>Initial</h1>\n<p {attributes}>Texto</p>"
+    result = call(client, "app_project_update", {
+        "id": project["id"], "expected_revision": project["revision"], "files": {path: html}, "lang": "es",
+    })
+    assert result.status_code == 400, result.text
+    receipt = result.json()
+    assert receipt["code"] == "invalid_attribute_quotes"
+    assert receipt["attribute"] == "title"
+    assert receipt["line"] == 2
+    assert receipt["example"] == 'title="value"'
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
+def test_html_update_preserves_a_valid_straight_value_with_attribute_like_text(client, project):
+    path = "pages/index.html"
+    html = '<h1>Initial</h1><p title="Dijo «hola» data-note=">Texto</p>'
     result = call(client, "app_project_update", {
         "id": project["id"], "expected_revision": project["revision"], "files": {path: html},
     })
     assert result.status_code == 200, result.text
-    assert result.json()["quotes_normalized"] == 6
-    projects = client.svc.app_projects
-    saved = projects.get(project["id"])
-    expected = ('<h1>Initial</h1><p title="Dijo «hola»>allí">Texto</p>'
-                '<img alt="Dijo «uno» y “dos”"><input value="Elegí «sí» ayer">')
-    assert saved["files"][path] == expected
-
-    replaced = patch(client, saved, [replacement(path, title, title.replace("allí", "aquí"))])
-    assert replaced.status_code == 200, replaced.text
-    assert replaced.json()["quotes_normalized"] == 4
-    assert projects.get(project["id"])["files"][path] == expected.replace("allí", "aquí")
+    assert "quotes_normalized" not in result.json()
+    assert client.svc.app_projects.get(project["id"])["files"][path] == html
 
 
 def test_html_update_rejects_missing_outer_close_even_after_a_nested_close(client, project):

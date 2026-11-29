@@ -5,15 +5,16 @@ import re
 from .app_source_map import _TEXT_ONLY
 
 
-_NESTED_PAIRS = {'«': '»', '“': '”'}
-_PAIRS = {**_NESTED_PAIRS, '»': '»', '”': '”'}
+_PAIRS = {'«': '»', '»': '»', '“': '”', '”': '”'}
 _DOUBLE_QUOTES = str.maketrans(dict.fromkeys(_PAIRS, '"'))
 _SPACE = " \t\n\r\f"
 _RAW_TEXT = _TEXT_ONLY | {"noscript"}
 _MARKUP = re.compile(r"<!--|<!\[CDATA\[|<![a-zA-Z]|<\?|</[a-zA-Z]|<([a-zA-Z][a-zA-Z0-9:._-]*)(?=[ \t\n\r\f/>])")
 _NAME = re.compile(r"""[^ \t\n\r\f<>=/"'`«»“”]+""")
 _BARE = re.compile(r"[^ \t\n\r\f<>]+")
-_UNPAIRED_RIGHT = re.compile(r'[»”](?=[ \t\n\r\f/>])[^<>]*>')
+_PLAIN_VALUE = re.compile(r"""[^"'«»“”<>]*""")
+_UNPAIRED_QUOTE = re.compile(r'[«»“”](?=[ \t\n\r\f/>])[^<>]*>')
+_MIXED_NEXT_ATTRIBUTE = re.compile(rf"[«»“”][{_SPACE}]+{_NAME.pattern}[{_SPACE}]*=[{_SPACE}]*\Z")
 
 
 def _spaces(source, index):
@@ -22,24 +23,26 @@ def _spaces(source, index):
     return index
 
 
-def _typographic_close(source, index):
-    """Find the outer delimiter while keeping paired quotes in the value."""
-    expected = [_PAIRS[source[index]]]
-    for offset in range(index + 1, len(source)):
-        char = source[offset]
-        if char in '<"':
-            return -1
-        if nested := _NESTED_PAIRS.get(char):
-            expected.append(nested)
-        elif char == expected[-1]:
-            expected.pop()
-            if not expected:
-                return offset
-    return -1
+def _ends_value(source, close):
+    return close >= 0 and source[close + 1:close + 2] in ("", "/", ">", *_SPACE)
+
+
+def _mixed_close(source, start, close):
+    # A straight quote can belong to the following attribute, as in
+    # title="before» data-note="after". Keep genuine quoted value text intact.
+    if close >= 0 and (match := _MIXED_NEXT_ATTRIBUTE.search(source, start + 1, close)):
+        return match.start()
+    if not _ends_value(source, close):
+        end = source.find(">", start + 1)
+        if end >= 0 and (match := _UNPAIRED_QUOTE.search(source, start + 1, end + 1)):
+            if "<" not in source[start + 1:match.start()]:
+                return match.start()
+    return None
 
 
 def _tag_quotes(source, index):
     quotes = []
+    possible_mixed = []
     while index < len(source):
         index = _spaces(source, index)
         if source.startswith(">", index) or source.startswith("/>", index):
@@ -52,23 +55,21 @@ def _tag_quotes(source, index):
             continue
         index = _spaces(source, index + 1)
         opener = source[index:index + 1]
-        if opener in _PAIRS or opener in ('"', "'"):
-            if opener in _PAIRS:
-                close = _typographic_close(source, index)
-                if close < 0 or source[close + 1:close + 2] not in ("", "/", ">", *_SPACE):
-                    quotes.append((index, None, attribute.group()))
-                    break
-            else:
-                close = source.find(opener, index + 1)
+        if opener in _PAIRS:
+            close = _PLAIN_VALUE.match(source, index + 1).end()
+            if source[close:close + 1] != _PAIRS[opener] or not _ends_value(source, close):
+                return index, [(index, None, attribute.group())]
+            quotes.append((index, close, attribute.group()))
+            index = close + 1
+        elif opener in ('"', "'"):
+            close = source.find(opener, index + 1)
+            if (mixed := _mixed_close(source, index, close)) is not None:
+                issue = (mixed, None, attribute.group())
+                if not _ends_value(source, close):
+                    return index, [issue]
+                possible_mixed.append(issue)
             if close < 0:
-                end = source.find(">", index + 1)
-                if opener == '"' and end >= 0:
-                    wrong = _UNPAIRED_RIGHT.search(source, index + 1, end + 1)
-                    if wrong and "<" not in source[index + 1:wrong.start()]:
-                        quotes.append((wrong.start(), None, attribute.group()))
                 break
-            if opener != "'":
-                quotes.append((index, close, attribute.group()))
             index = close + 1
         else:
             value = _BARE.match(source, index)
@@ -76,8 +77,7 @@ def _tag_quotes(source, index):
                 break
             index = value.end()
     # An incomplete tag cannot establish that the smart quotes delimit its value.
-    return index, [(start, None if source[start] in _PAIRS else end, name)
-                   for start, end, name in quotes]
+    return index, possible_mixed or [(start, None, name) for start, _, name in quotes]
 
 
 def _quote_spans(source):
@@ -105,7 +105,7 @@ def normalize_html_attribute_quotes(source):
     if not any(quote in source for quote in _PAIRS):
         return source, 0
     replacements = [position for start, end, _ in _quote_spans(source)
-                    if end is not None and source[start] in _PAIRS for position in (start, end)]
+                    if end is not None for position in (start, end)]
     if not replacements:
         return source, 0
     characters = list(source)
@@ -116,28 +116,19 @@ def normalize_html_attribute_quotes(source):
 
 def invalid_attribute_quote(source):
     if any(quote in source for quote in _PAIRS):
-        return next(((start, name) for start, _, name in _quote_spans(source) if source[start] in _PAIRS), None)
+        return next(((start, name) for start, _, name in _quote_spans(source)), None)
     return None
 
 
-def find_quote_equivalent_literal(source, old):
-    """Count overlapping matches whose only differences are at source attribute delimiters."""
-    if not any(quote in old for quote in ('"', *_PAIRS)):
+def match_html_literal(source, old):
+    """Search equal-width quote translations and keep offsets in the original."""
+    haystack = source.translate(_DOUBLE_QUOTES)
+    needle = old.translate(_DOUBLE_QUOTES)
+    first = haystack.find(needle)
+    if first < 0:
         return -1, 0, 0
-    canonical_source = source.translate(_DOUBLE_QUOTES)
-    canonical_old = old.translate(_DOUBLE_QUOTES)
-    start = canonical_source.find(canonical_old)
-    if start < 0:
-        return -1, 0, 0
-    delimiters = {position for opening, closing, _ in _quote_spans(source)
-                  if closing is not None for position in (opening, closing)}
-    first, count, normalized = -1, 0, 0
-    while start >= 0:
-        differences = [start + offset for offset, (left, right) in
-                       enumerate(zip(source[start:start + len(old)], old)) if left != right]
-        if differences and all(position in delimiters for position in differences):
-            if first < 0:
-                first, normalized = start, len(differences)
-            count += 1
-        start = canonical_source.find(canonical_old, start + 1)
-    return first, count, normalized
+    if haystack.find(needle, first + 1) >= 0:
+        # count() is non-overlapping; the extra search also rejects overlaps.
+        return first, max(2, haystack.count(needle)), 0
+    original = source[first:first + len(old)]
+    return first, 1, sum(before != after for before, after in zip(original, old))
