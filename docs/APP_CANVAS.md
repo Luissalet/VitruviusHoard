@@ -50,6 +50,7 @@ A comment follows its anchor's name in the visible revision. If the name changes
 **Text when commented** keeps the original name and any saved crop.
 The Canvas header names the source revision in the preview. History numbers each action and labels the revision
 shown in the preview separately. Restoring a snapshot adds a step and keeps that snapshot's revision number.
+History credits a removed form control to the saved agent. A matching successful write from Conversation is labeled as an assistant edit.
 Resolving a pending comment as an agent records its acknowledgement and resolution together. Undo on the comment
 restores the previous pending state. Undoing the source edit that resolved a comment reopens the comment and keeps
 its previous summary visible. The agent

@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat
 
 from .deps import services
 
@@ -28,6 +28,21 @@ class CanvasResult(BaseModel):
     ok: bool
     result: Any = None
     error: dict | None = None
+
+
+class CanvasRemovalReceipt(BaseModel):
+    revision: str = Field(pattern=r"^[a-f0-9]{20}$")
+    updated_ts: FiniteFloat
+
+
+@router.post("/assistant-removal")
+def canvas_credit_assistant_removal(request: Request, id: str, body: CanvasRemovalReceipt):
+    _require_same_origin_page(request)
+    try:
+        recorded = services(request).app_projects.credit_assistant_removal(id, body.revision, body.updated_ts)
+    except (LookupError, ValueError):
+        raise HTTPException(404, "Application project not found") from None
+    return {"recorded": recorded}
 
 
 @router.get("/events")

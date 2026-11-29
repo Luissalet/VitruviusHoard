@@ -321,6 +321,22 @@ class AppProjects:
                 del self._edit_turns[turn]
             return {"active": active}
 
+    def credit_assistant_removal(self, id, revision, updated_ts):
+        """Credit only the removal saved by the matching Conversation tool call."""
+        with self.lock:
+            root, index = self._load_index(id)
+            for step in reversed(index.get("history", [])):
+                author = step.get("author") or {}
+                if (step["revision"] == revision and step.get("ts") == updated_ts
+                        and step.get("removed_controls") and author.get("kind") == "agent"):
+                    if author.get("via") == "copilot":
+                        return False
+                    step["author"] = {**author, "via": "copilot"}
+                    write_json_atomic(root / "project-index.json", index)
+                    return True
+            return False
+
+
     def _expire_edit_turns(self):
         now = time.monotonic()
         self._edit_turns = {key: state for key, state in self._edit_turns.items() if state["until"] > now}
