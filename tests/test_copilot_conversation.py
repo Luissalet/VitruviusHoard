@@ -120,6 +120,20 @@ def test_canvas_launcher_guides_the_assistant_to_finish_after_an_accepted_edit(m
     ) in launcher.text
 
 
+def test_canvas_launcher_guides_the_assistant_to_recover_from_a_literal_mismatch(monkeypatch, tmp_path):
+    client, _ = fake_app(monkeypatch, tmp_path)
+    launcher = client.get("/api/copilot/launcher.js")
+    assert launcher.status_code == 200
+    assert (
+        "Si un parche falla porque el texto no coincide, vuelve a leer el fichero y usa el texto "
+        "exacto o reescribe el fichero entero con app_project_update."
+    ) in launcher.text
+    assert (
+        "If a patch fails because the text does not match, read the file again and use the exact "
+        "text or rewrite the whole file with app_project_update."
+    ) in launcher.text
+
+
 @pytest.mark.parametrize("modules", [(copilot, where), (shared_copilot, shared_where)])
 def test_destination_tracks_the_endpoint_that_answers(monkeypatch, tmp_path, modules):
     client, state = fake_app(monkeypatch, tmp_path, modules)
