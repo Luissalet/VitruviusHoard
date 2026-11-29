@@ -630,5 +630,38 @@ def test_turn_source_context_requires_an_exact_read_only_when_the_page_is_not_in
                 assert expected in context["instruction"]
             assert len(requests) == 3
             assert all("revision=" not in url for url in requests)
+            # Save while a request is open and let the first response carry the old snapshot.
+            saved = {**current, "revision": "new-saved", "source": "<h1>Saved while reading</h1>"}
+            page.evaluate("""() => {
+              const frame = document.querySelector('.canvas-workspace iframe');
+              const announce = revision => window.dispatchEvent(new MessageEvent('message', {
+                origin: location.origin, source: frame.contentWindow,
+                data: {hoardDock: 1, type: 'dock/inspector-ready', source_path: 'pages/index.html', revision}
+              }));
+              const originalFetch = window.fetch.bind(window);
+              window.pendingSource = [];
+              window.fetch = (url, options) => {
+                if (!String(url).includes('/turn-source?')) return originalFetch(url, options);
+                return new Promise(resolve => pendingSource.push({
+                  signal: options.signal,
+                  reply: data => resolve(Response.json(data)),
+                }));
+              };
+              window.announceSaved = announce;
+              announce('served');
+              window.readingContext = document.querySelector('faustus-chat').contextProvider();
+            }""")
+            page.wait_for_function("pendingSource.length === 1")
+            page.evaluate("""stale => {
+              announceSaved('new-saved');
+              pendingSource[0].reply(stale);
+            }""", {**saved, "revision": "served", "source": source})
+            page.wait_for_function("pendingSource.length === 2", timeout=1500)
+            retried = chat.evaluate("""async (element, current) => {
+              pendingSource[1].reply(current);
+              return {current: (await readingContext).view.source_editing.current,
+                      sharedDeadline: pendingSource[0].signal === pendingSource[1].signal};
+            }""", saved)
+            assert retried == {"current": saved, "sharedDeadline": True}
         finally:
             browser.close()

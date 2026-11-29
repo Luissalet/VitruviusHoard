@@ -286,15 +286,23 @@ LAUNCHER_JS = r"""
     let current;
     if (preview?.id === id && preview.path) {
       const query = new URLSearchParams({path: preview.path});
+      const signal = AbortSignal.timeout(800);
+      let requestedRevision = preview.revision;
       try {
-        const response = await fetch('/design/api/app-projects/' + id + '/turn-source?' + query, {
-          headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(800),
-        });
-        if (response.ok) {
+        for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+          const response = await fetch('/design/api/app-projects/' + id + '/turn-source?' + query, {
+            headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store', signal,
+          });
+          if (!response.ok) break;
           const result = await response.json();
-          const latest = previewSources.get(frame);
-          if (canvasFrame() === frame && latest?.id === id
-              && latest.path === preview.path && latest.revision === preview.revision) current = result;
+          const latest = previewSources.get(canvasFrame());
+          if (signal.aborted || routeOf().split('?')[0] !== '/canvas/' + id
+              || latest?.id !== id || latest.path !== preview.path) break;
+          if (latest.revision === result.revision || latest.revision === requestedRevision) {
+            current = result;
+            break;
+          }
+          requestedRevision = latest.revision;
         }
       } catch { /* The one-file tool remains available when the preview moves or fails. */ }
     }
