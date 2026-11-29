@@ -708,20 +708,23 @@ LAUNCHER_JS = r"""
     async function showEditRejections(observed, transport, detail) {
       const rows = await readEditRejections(observed);
       const es = observed.editLang === 'es';
-      const output = typeof detail.output === 'string' ? detail.output : JSON.stringify(detail.output || {});
-      const rejectionId = output.match(/"rejection_id"\s*:\s*"([a-f0-9]{32})"/)?.[1];
       for (const row of rows) {
         if (observed.editSeen.has(row.id)) continue;
         observed.editSeen.add(row.id);
         const attempted = es ? 'El asistente intentó ' : 'The assistant tried ';
         const rejected = es ? ' y la edición se rechazó: ' : ' and the edit was rejected: ';
-        const limit = row.consecutive === 3
-          ? (es ? ' Se alcanzaron tres rechazos seguidos.' : ' Three consecutive rejections were reached.')
-          : '';
-        const text = attempted + row.tool + (row.file ? ' (' + row.file + ')' : '') + rejected + row.message + limit;
+        const text = attempted + row.tool + (row.file ? ' (' + row.file + ')' : '') + rejected + row.message;
         publishConversation(observed, 'assistant', text, es ? 'Edición rechazada' : 'Edit rejected', 'rejection:' + row.id);
+        if (row.consecutive >= 3 && !observed.editLimitNotice) {
+          observed.editLimitNotice = true;
+          const note = es ? 'Tres ediciones seguidas fueron rechazadas. Revisa el último motivo antes de continuar.'
+            : 'Three edits in a row were rejected. Review the last reason before continuing.';
+          publishConversation(observed, 'assistant', note, es ? 'Estado del turno' : 'Turn status', 'rejection-limit');
+        }
       }
-      if (turn !== observed || activeTurn !== transport || observed.limitShown) return;
+      if (!detail || turn !== observed || activeTurn !== transport || observed.limitShown) return;
+      const output = typeof detail.output === 'string' ? detail.output : JSON.stringify(detail.output || {});
+      const rejectionId = output.match(/"rejection_id"\s*:\s*"([a-f0-9]{32})"/)?.[1];
       const confirmed = rows.find(row => row.id === rejectionId);
       if (!confirmed) {
         observed.editStreak = 0;
@@ -733,9 +736,6 @@ LAUNCHER_JS = r"""
       const third = observed.editStreak >= 3 && confirmed.consecutive >= 3;
       if (!third) return;
       observed.limitShown = true;
-      const note = es ? 'Tres ediciones seguidas fueron rechazadas. Revisa el último motivo antes de continuar.'
-        : 'Three edits in a row were rejected. Review the last reason before continuing.';
-      publishConversation(observed, 'assistant', note, es ? 'Estado del turno' : 'Turn status', 'rejection-limit');
       // Only a confirmed run ID plus a matching tool receipt may stop a remote turn.
       if (!transport?.runId || !element.session) return;
       transport.rejectStop = true;
@@ -766,6 +766,10 @@ LAUNCHER_JS = r"""
       const text = requestText(body);
       if (!projectId || !text) return;
       if (!turn?.closed && turn?.projectId === projectId && turn.request === text) return;
+      if (turn?.editTrace) {
+        clearInterval(turn.editPoll);
+        void bindEditTurn(turn, false);
+      }
       turn = { projectId, request: text, id: ++turnSequence, part: 0, text: '' };
       latestTurnId = turn.id;
       clearCanvasSummary(canvasSummary());
@@ -780,6 +784,13 @@ LAUNCHER_JS = r"""
       turn.editCounted = new Set();
       turn.editStreak = 0;
       turn.editQueue = Promise.resolve();
+      if (turn.editTrace) {
+        const observed = turn;
+        observed.editPoll = setInterval(() => {
+          if (!element.isConnected) clearInterval(observed.editPoll);
+          else void showEditRejections(observed);
+        }, 1200);
+      }
       return Promise.all([turn.journal, bindEditTurn(turn, true)]);
     };
     const stopUnavailable = (stopping) => {
@@ -886,7 +897,8 @@ LAUNCHER_JS = r"""
       busy = false;
       turn = undefined;
       if (finished?.editTrace) {
-        void showEditRejections(finished, ending, {});
+        clearInterval(finished.editPoll);
+        void showEditRejections(finished);
         void bindEditTurn(finished, false);
       }
       // A local Stop only counts as confirmed after its POST explicitly acknowledges it.

@@ -1,9 +1,12 @@
 """Literal project patches through the agent write path."""
 from hashlib import sha256
+import json
 from urllib.request import urlopen
+from uuid import uuid4
 
 import pytest
 
+from vitruvius_hoard.hoard_link.agentkit import AppError
 
 CSS = ".card { padding: 12px; }\n"
 FILES = {
@@ -316,7 +319,7 @@ def test_canvas_rejections_keep_turn_language_and_leave_source_history_untouched
     assert absent["closest_literal"] == "Taller de papel"
     again = patch(client, project, [replacement(path, "Taller de papal", "Otro")]).json()
     assert again["retry_limit_reached"] is True
-    assert again["hint"].startswith("Detén este turno")
+    assert again["hint"] == "Deja de editar en este turno. Explica a la persona qué intentaste cambiar y por qué se rechazó."
     rows = client.get(api + "/edit-rejections", params={"turn": turn}).json()["rejections"]
     assert [row["id"] for row in rows] == [error["rejection_id"] for error in (removed, absent, again)]
     assert [row["consecutive"] for row in rows] == [1, 2, 3]
@@ -329,3 +332,57 @@ def test_canvas_rejections_keep_turn_language_and_leave_source_history_untouched
                   [replacement(path, "Taller de papal", "Otro")]).json()
     assert "retry_limit_reached" not in retry
     assert client.get(api + "/edit-rejections", params={"turn": turn}).json()["rejections"][-1]["consecutive"] == 1
+
+
+def test_newest_canvas_turn_gets_rejections_and_retries_preserve_its_count(client):
+    project = registration_project(client)
+    api = f"/api/app-projects/{project['id']}"
+    older, active = str(uuid4()), str(uuid4())
+
+    def bind(turn, lang, opened=True):
+        return client.post(api + "/edit-turn", json={"turn": turn, "lang": lang, "active": opened}).json()["active"]
+
+    assert bind(older, "es")
+    assert bind(active, "en")
+    edits = [replacement("pages/index.html", "Taller de papal", "Otro")]
+    first = patch(client, project, edits, lang="es").json()
+    assert bind(older, "es")  # An older tab retrying the same registration doesn't take over.
+    second = patch(client, project, edits).json()
+    assert bind(active, "en")  # An active tab retrying registration keeps its streak.
+    third = patch(client, project, edits).json()
+    assert third["retry_limit_reached"] is True
+    assert third["hint"] == "Stop editing in this turn. Explain what you tried to change and why the edit was rejected."
+    assert client.get(api + "/edit-rejections", params={"turn": older}).json()["rejections"] == []
+    rows = client.get(api + "/edit-rejections", params={"turn": active}).json()["rejections"]
+    assert [row["id"] for row in rows] == [item["rejection_id"] for item in (first, second, third)]
+    assert [row["consecutive"] for row in rows] == [1, 2, 3]
+    assert not bind(active, "en", opened=False)
+    fallback = patch(client, project, edits).json()
+    rows = client.get(api + "/edit-rejections", params={"turn": older}).json()["rejections"]
+    assert [(row["id"], row["consecutive"]) for row in rows] == [(fallback["rejection_id"], 1)]
+
+
+@pytest.mark.parametrize("threshold,generation_size", [("entries", 32), ("bytes", 3)])
+def test_edit_rejection_journal_rotates_and_keeps_accepting_new_rows(client, threshold, generation_size):
+    projects = client.svc.app_projects
+    id = registration_project(client)["id"]
+    turn = str(uuid4())
+    projects.bind_edit_turn(id, turn, "en", True)
+    error = AppError("literal_match", "The original text is missing")
+    edits = ({"replacements": [replacement("pages/index.html", "á" * 300, "ñ" * 300)] * 64}
+             if threshold == "bytes" else {})
+    saved = []
+    for _ in range(2 * generation_size + 2):
+        saved.append(projects.record_edit_rejection(id, "app_project_patch", edits, error, turn))
+
+    previous, current = projects._diagnostic_paths(projects.root / id)
+    generations = []
+    for journal in previous, current:
+        assert journal.stat().st_size <= 768 * 1024
+        generations.append([json.loads(line) for line in journal.read_bytes().splitlines()])
+    assert generations == [saved[generation_size:2 * generation_size], saved[-2:]]
+    if threshold == "bytes":
+        assert previous.stat().st_size + len(current.read_bytes().splitlines(keepends=True)[0]) > 768 * 1024
+    kept = projects.edit_rejections(id, turn)["rejections"]
+    assert kept == saved[generation_size:]
+    assert kept[-1]["consecutive"] == 2 * generation_size + 2

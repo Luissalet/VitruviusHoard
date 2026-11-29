@@ -1710,8 +1710,11 @@ def _record_source_rejection(projects, id, name, arguments, error, turn, lang):
     error.details["rejection_id"] = row["id"]
     if row["consecutive"] >= 3:
         error.details["retry_limit_reached"] = True
-        error.hint = ("Detén este turno y explica qué impide el cambio."
-                      if lang == "es" else "End this turn and explain what prevented the edit.")
+        error.hint = (
+            "Deja de editar en este turno. Explica a la persona qué intentaste cambiar y por qué se rechazó."
+            if lang == "es" else
+            "Stop editing in this turn. Explain what you tried to change and why the edit was rejected."
+        )
 
 
 def call_tool(services: Services, name: str, arguments: dict | None, *, cap: bool = True) -> Any:

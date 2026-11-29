@@ -307,6 +307,12 @@ class AppProjects:
             self._directory(id)
             self._expire_edit_turns()
             if active:
+                registered = self._edit_turns.get(turn)
+                if registered is not None:
+                    if registered["id"] != id:
+                        return {"active": False}
+                    registered["until"] = time.monotonic() + 900
+                    return {"active": True}
                 if len(self._edit_turns) >= 128:
                     return {"active": False}
                 self._edit_turns[turn] = {"id": id, "lang": lang, "until": time.monotonic() + 900, "rejects": 0}
@@ -321,10 +327,9 @@ class AppProjects:
     def edit_turn(self, id):
         with self.lock:
             self._expire_edit_turns()
-            matches = [(key, state) for key, state in self._edit_turns.items() if state["id"] == id]
-            if len(matches) == 1:
-                key, state = matches[0]
-                return key, state["lang"]
+            for key, state in reversed(self._edit_turns.items()):
+                if state["id"] == id:
+                    return key, state["lang"]
             # A malformed ID can inherit an unambiguous locale, but not a project or its stop counter.
             if not re.fullmatch(r"[a-f0-9]{16}", id) and len(self._edit_turns) == 1:
                 return None, next(iter(self._edit_turns.values()))["lang"]
@@ -379,8 +384,9 @@ class AppProjects:
             # Two bounded generations. Existing entries are never edited.
             if current.is_file():
                 with current.open("rb") as stream:
-                    if current.stat().st_size + len(line) > 768 * 1024 or sum(1 for _ in stream) >= 32:
-                        current.replace(previous)
+                    rotate = current.stat().st_size + len(line) > 768 * 1024 or sum(1 for _ in stream) >= 32
+                if rotate:
+                    current.replace(previous)
             with current.open("ab") as stream:
                 stream.write(line)
             return row
