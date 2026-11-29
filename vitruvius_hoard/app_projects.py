@@ -15,7 +15,7 @@ import threading
 import time
 import uuid
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from difflib import SequenceMatcher
 from contextlib import closing, contextmanager
 from functools import cache
@@ -907,6 +907,7 @@ class AppProjects:
     @staticmethod
     def _explicit_control_removals(edits, requests, lang):
         removed = {}
+        used = Counter()
         for request in requests or ():
             form_ref, control_ref = request["form"], request["control"]
             matches = []
@@ -921,19 +922,21 @@ class AppProjects:
                 filename, before, after, index, control = matches[0]
                 key = (filename, before, index)
                 remaining = after.controls if after is not None else ()
-                ref = before.control_ref(control)
+                group = (filename, before, control.kind, control.name)
+                lost = sum((item.kind, item.name) == group[2:] for item in before.controls) - sum(
+                    (item.kind, item.name) == group[2:] for item in remaining
+                )
                 identifiers = [value for value in (control.element_id, control.name)
                                if value and sum(item.matches(value) for item in before.controls) == 1]
                 if key in removed:
                     reason = "duplicate"
-                elif after is not None and any(value in after.identifiers for value in identifiers):
+                elif used[group] >= lost or (after is not None and any(value in after.identifiers for value in identifiers)):
                     reason = "retained"
-                elif not identifiers:
-                    peers = [item for item in before.controls if (item.kind, item.name) == (control.kind, control.name)]
-                    if any(item.fragment == control.fragment for item in remaining) or not missing_form_control(peers, remaining):
-                        reason = "retained"
-                if not reason:
-                    removed[key] = {"file": filename, "form": before.ref, "control": ref}
+                elif not identifiers and any(item.fragment == control.fragment for item in remaining):
+                    reason = "retained"
+                else:
+                    used[group] += 1
+                    removed[key] = {"file": filename, "form": before.ref, "control": before.control_ref(control)}
             if reason:
                 en, es = {
                     "unknown": ("The control is not identified in the edited form.", "El control no se identifica en el formulario editado."),
@@ -959,7 +962,8 @@ class AppProjects:
         for filename, before, after in edits:
             remaining = [control for index, control in enumerate(before.controls, 1)
                          if (filename, before, index) not in removed]
-            missing = missing_form_control(remaining, after.controls if after is not None else ())
+            missing = missing_form_control(remaining, after.controls if after is not None else (),
+                                           preserve_ids=bool(remove_controls))
             if not missing:
                 continue
             control, name = missing

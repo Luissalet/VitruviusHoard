@@ -423,12 +423,13 @@ def test_explicit_permission_does_not_allow_removing_another_control(client):
     assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
 
 
-@pytest.mark.parametrize("case", ["missing", "retained", "hidden", "disabled", "noop", "duplicate"])
+@pytest.mark.parametrize("case", ["missing", "retained", "renamed", "hidden", "disabled", "noop", "duplicate"])
 def test_remove_controls_must_identify_an_actual_removal(client, case):
     project = registration_project(client, button=IDENTIFIED_BUTTON)
     path = CONTACT_FORM["file"]
     new = {
         "missing": "", "retained": IDENTIFIED_BUTTON.replace("Enviar inscripción", "Continuar"),
+        "renamed": IDENTIFIED_BUTTON.replace('id="enviar"', 'id="continuar"'),
         "hidden": IDENTIFIED_BUTTON.replace("<button ", "<button hidden "),
         "disabled": IDENTIFIED_BUTTON.replace("<button ", "<button disabled "),
         "noop": IDENTIFIED_BUTTON, "duplicate": "",
@@ -455,6 +456,20 @@ def test_add_phone_and_change_visibility_do_not_require_removal_permission(clien
     saved = client.svc.app_projects.get(project["id"])
     assert FORM_FIELD + phone + hidden in saved["files"][path]
     assert "removed_controls" not in saved["history"][-1]
+
+
+def test_explicit_removal_preserves_other_identified_controls_of_the_same_kind(client):
+    path = CONTACT_FORM["file"]
+    secondary = '<button type="submit" id="secondary">Continue</button>'
+    project = registration_project(client, button=IDENTIFIED_BUTTON + secondary)
+    result = patch(client, project, [
+        replacement(path, IDENTIFIED_BUTTON, ""),
+        replacement(path, secondary, secondary.replace('id="secondary"', 'id="other"')),
+    ], remove_controls=[CONTACT_FORM])
+    assert result.status_code == 400
+    assert result.json()["code"] == "form_control_removed"
+    assert result.json()["removal_example"]["remove_controls"][0]["control"] == "secondary"
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
 
 
 def test_anonymous_control_error_has_a_working_source_reference(client):

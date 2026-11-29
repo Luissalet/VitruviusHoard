@@ -262,8 +262,14 @@ def form_control_edits(before, after, *, include_removed=False):
     return retained
 
 
-def missing_form_control(before, after):
-    """Report the first lost kind or named control, preferring the actual removed fragment."""
+def missing_form_control(before, after, *, preserve_ids=False):
+    """Report the first lost control, preferring its actual removed fragment."""
+    if preserve_ids:
+        old_ids = Counter(control.element_id for control in before if control.element_id)
+        new_ids = {control.element_id for control in after}
+        for control in before:
+            if control.element_id and old_ids[control.element_id] == 1 and control.element_id not in new_ids:
+                return control, control.name
     missing = _control_counts(before) - _control_counts(after)
     if not missing:
         return None
