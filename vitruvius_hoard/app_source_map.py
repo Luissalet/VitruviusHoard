@@ -153,6 +153,7 @@ class FormControls:
     element_id: str | None
     name: str | None
     controls: list[FormControl] = field(default_factory=list)
+    identifiers: set[str] = field(default_factory=set)
 
     @property
     def key(self):
@@ -190,16 +191,18 @@ def _form_controls(source):
             forms[owner] = FormControls(len(forms) + 1, form_id, form_name)
         owners[tag.start] = owner
         kind = _control_kind(tag.name, attrs)
-        if kind:
+        if kind or tag.name == "input":
             explicit_owner = (attrs["form"] or "") if "form" in attrs else None
             fragment = source[tag.start:tag.end] if tag.end is not None else tag.raw
-            controls.append((owner, explicit_owner, FormControl(kind, attrs.get("name"), attrs.get("id"), fragment)))
+            controls.append((owner, explicit_owner, kind, attrs.get("name"), attrs.get("id"), fragment))
 
-    for owner, explicit_owner, control in controls:
+    for owner, explicit_owner, kind, name, element_id, fragment in controls:
         if explicit_owner is not None:
             owner = ids.get(explicit_owner)
         if owner in forms:
-            forms[owner].controls.append(control)
+            forms[owner].identifiers.update(ref for ref in (element_id, name) if ref)
+            if kind:
+                forms[owner].controls.append(FormControl(kind, name, element_id, fragment))
     return list(forms.values())
 
 
@@ -267,6 +270,10 @@ def missing_form_control(before, after):
     kind, name = next((key for key in missing if key[1]), next(iter(missing)))
     candidates = [control for control in before if control.kind == kind and (not name or control.name == name)]
     current = Counter(control.fragment for control in after if control.kind == kind and (not name or control.name == name))
+    for control in candidates:
+        if (control.element_id and sum(item.element_id == control.element_id for item in before) == 1
+                and not any(item.element_id == control.element_id for item in after)):
+            return control, name
     for control in candidates:
         if not current[control.fragment]:
             return control, name

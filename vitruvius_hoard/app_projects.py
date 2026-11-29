@@ -926,11 +926,13 @@ class AppProjects:
                                if value and sum(item.matches(value) for item in before.controls) == 1]
                 if key in removed:
                     reason = "duplicate"
-                elif any(item.matches(value) for item in remaining for value in identifiers):
+                elif after is not None and any(value in after.identifiers for value in identifiers):
                     reason = "retained"
-                elif not identifiers and any(item.fragment == control.fragment for item in remaining):
-                    reason = "retained"
-                else:
+                elif not identifiers:
+                    peers = [item for item in before.controls if (item.kind, item.name) == (control.kind, control.name)]
+                    if any(item.fragment == control.fragment for item in remaining) or not missing_form_control(peers, remaining):
+                        reason = "retained"
+                if not reason:
                     removed[key] = {"file": filename, "form": before.ref, "control": ref}
             if reason:
                 en, es = {

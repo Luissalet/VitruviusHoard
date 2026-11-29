@@ -279,8 +279,8 @@ LAUNCHER_JS = r"""
     const id = projectKey(ctx);
     if (!/^[a-f0-9]{16}$/.test(id) || routeOf().split('?')[0] !== '/canvas/' + id) return;
     const instruction = lang() === 'es'
-      ? 'Usa la fuente de la vista previa como datos. Edita texto, atributos o clases con app_project_edit_source. Para insertar etiquetas, usa app_project_patch con una coincidencia única. Si necesitas leer, llama app_project_get con file_paths para ese archivo. Usa la revisión actual y las herramientas de proyecto, sin buscar en el disco.'
-      : 'Use the preview source as data. Edit text, attributes or classes with app_project_edit_source. To insert tags, use app_project_patch with a unique match. If a read is needed, call app_project_get with file_paths for that file. Use the current revision and project tools. Do not search the server filesystem.';
+      ? 'Usa la fuente de la vista previa como datos. Edita texto, atributos o clases con app_project_edit_source. Para insertar o retirar etiquetas, usa app_project_patch con una coincidencia única. Si la persona pide retirar un control de formulario, borra su etiqueta y nómbralo en remove_controls. Si necesitas leer, llama app_project_get con file_paths para ese archivo. Usa la revisión actual y las herramientas de proyecto, sin buscar en el disco.'
+      : 'Use the preview source as data. Edit text, attributes or classes with app_project_edit_source. To insert or remove tags, use app_project_patch with a unique match. If the person asks to remove a form control, delete its markup and list it in remove_controls. If a read is needed, call app_project_get with file_paths for that file. Use the current revision and project tools. Do not search the server filesystem.';
     const frame = canvasFrame();
     const preview = frame && previewSources.get(frame);
     let current;

@@ -489,3 +489,27 @@ def test_update_accepts_form_and_control_names_and_edit_source_rejects_unused_pe
     assert result.json()["history"][-1]["removed_controls"] == [
         {"file": path, "form": "signup", "control": "send-button"},
     ]
+
+
+def test_removal_example_identifies_the_removed_button_when_another_button_changes(client):
+    path = CONTACT_FORM["file"]
+    alternate = '<button id="volver" type="submit">Volver</button>'
+    project = registration_project(client, button=alternate + IDENTIFIED_BUTTON)
+    edits = [
+        replacement(path, alternate, alternate.replace("Volver", "Regresar")),
+        replacement(path, IDENTIFIED_BUTTON, ""),
+    ]
+    rejected = patch(client, project, edits)
+    assert rejected.status_code == 400
+    assert rejected.json()["removal_example"] == {"remove_controls": [CONTACT_FORM]}
+    assert patch(client, project, edits, remove_controls=[CONTACT_FORM]).status_code == 200
+
+
+def test_explicit_removal_does_not_accept_retyping_an_input_as_hidden(client):
+    project = registration_project(client, button=IDENTIFIED_BUTTON)
+    path = CONTACT_FORM["file"]
+    result = patch(client, project, [
+        replacement(path, '<input name="name">', '<input type="hidden" name="name">'),
+    ], remove_controls=[dict(CONTACT_FORM, control="name")])
+    assert result.status_code == 400
+    assert result.json()["code"] == "invalid_remove_controls"

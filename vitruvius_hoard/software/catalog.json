@@ -1569,7 +1569,65 @@
       "openWorldHint": false
     },
     "inputSchema": {
+      "$defs": {
+        "FormControlRemoval": {
+          "properties": {
+            "file": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Project-relative HTML file. Use it if a form or control could occur in several files.",
+              "title": "File"
+            },
+            "form": {
+              "description": "Unique form ID or name. For an unnamed form use @ followed by its one-based position in the source file.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Form",
+              "type": "string"
+            },
+            "control": {
+              "description": "Unique control ID or name in that form. For a control without a unique ID or name use @ followed by its one-based position among the form's controls.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Control",
+              "type": "string"
+            }
+          },
+          "required": [
+            "form",
+            "control"
+          ],
+          "title": "FormControlRemoval",
+          "type": "object"
+        }
+      },
       "properties": {
+        "remove_controls": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FormControlRemoval"
+              },
+              "maxItems": 32,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Specify form and control by ID or name. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Conserva los demás controles.",
+          "title": "Remove Controls"
+        },
         "expected_revision": {
           "description": "Current project source revision.",
           "maxLength": 64,
@@ -1596,7 +1654,7 @@
   },
   {
     "name": "app_project_update",
-    "description": "Save selected source files as a retained project revision. Editar archivos de aplicación.",
+    "description": "Save selected source files as a retained project revision. Editar archivos de aplicación.\nOnly when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Specify form and control by ID or name. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Conserva los demás controles.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1719,9 +1777,65 @@
           },
           "title": "CanvasTarget",
           "type": "object"
+        },
+        "FormControlRemoval": {
+          "properties": {
+            "file": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Project-relative HTML file. Use it if a form or control could occur in several files.",
+              "title": "File"
+            },
+            "form": {
+              "description": "Unique form ID or name. For an unnamed form use @ followed by its one-based position in the source file.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Form",
+              "type": "string"
+            },
+            "control": {
+              "description": "Unique control ID or name in that form. For a control without a unique ID or name use @ followed by its one-based position among the form's controls.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Control",
+              "type": "string"
+            }
+          },
+          "required": [
+            "form",
+            "control"
+          ],
+          "title": "FormControlRemoval",
+          "type": "object"
         }
       },
       "properties": {
+        "remove_controls": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FormControlRemoval"
+              },
+              "maxItems": 32,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Specify form and control by ID or name. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Conserva los demás controles.",
+          "title": "Remove Controls"
+        },
         "id": {
           "default": "",
           "title": "Id",
@@ -1792,20 +1906,36 @@
           "default": null,
           "description": "Design token system used in this edit.",
           "title": "Tokens Id"
+        },
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "en",
+                "es"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
         }
       },
       "required": [
         "files",
         "expected_revision"
       ],
-      "title": "AppUpdateArgs",
+      "title": "AppUpdateToolArgs",
       "type": "object"
     },
     "module": "design"
   },
   {
     "name": "app_project_patch",
-    "description": "Patch project text with unique literal matches. Edita texto por coincidencias literales únicas.\nApply ordered replacements to existing CSS, JS, HTML, JSON or Markdown in one undoable revision. Pass the current revision. The receipt lists changed paths and UTF-8 byte sizes without full source.",
+    "description": "Patch project text with unique literal matches. Edita texto por coincidencias literales únicas.\nApply ordered replacements to existing CSS, JS, HTML, JSON or Markdown in one undoable revision. Pass the current revision. The receipt lists changed paths and UTF-8 byte sizes without full source.\nOnly when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Specify form and control by ID or name. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Conserva los demás controles.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1880,9 +2010,65 @@
           },
           "title": "CanvasActor",
           "type": "object"
+        },
+        "FormControlRemoval": {
+          "properties": {
+            "file": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Project-relative HTML file. Use it if a form or control could occur in several files.",
+              "title": "File"
+            },
+            "form": {
+              "description": "Unique form ID or name. For an unnamed form use @ followed by its one-based position in the source file.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Form",
+              "type": "string"
+            },
+            "control": {
+              "description": "Unique control ID or name in that form. For a control without a unique ID or name use @ followed by its one-based position among the form's controls.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Control",
+              "type": "string"
+            }
+          },
+          "required": [
+            "form",
+            "control"
+          ],
+          "title": "FormControlRemoval",
+          "type": "object"
         }
       },
       "properties": {
+        "remove_controls": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FormControlRemoval"
+              },
+              "maxItems": 32,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Specify form and control by ID or name. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Conserva los demás controles.",
+          "title": "Remove Controls"
+        },
         "expected_revision": {
           "description": "Current project source revision.",
           "maxLength": 64,
@@ -1948,7 +2134,65 @@
       "openWorldHint": false
     },
     "inputSchema": {
+      "$defs": {
+        "FormControlRemoval": {
+          "properties": {
+            "file": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Project-relative HTML file. Use it if a form or control could occur in several files.",
+              "title": "File"
+            },
+            "form": {
+              "description": "Unique form ID or name. For an unnamed form use @ followed by its one-based position in the source file.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Form",
+              "type": "string"
+            },
+            "control": {
+              "description": "Unique control ID or name in that form. For a control without a unique ID or name use @ followed by its one-based position among the form's controls.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Control",
+              "type": "string"
+            }
+          },
+          "required": [
+            "form",
+            "control"
+          ],
+          "title": "FormControlRemoval",
+          "type": "object"
+        }
+      },
       "properties": {
+        "remove_controls": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FormControlRemoval"
+              },
+              "maxItems": 32,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Specify form and control by ID or name. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Conserva los demás controles.",
+          "title": "Remove Controls"
+        },
         "id": {
           "title": "Id",
           "type": "string"
@@ -1996,7 +2240,7 @@
   },
   {
     "name": "app_project_edit_source",
-    "description": "Edit literal HTML by source position with undo. Editar un elemento por su posición.\nUse the current file's vsrc, tag and expected_revision for text, attribute or class edits. Usa app_project_patch para insertar o eliminar etiquetas. Returns changed file metadata.",
+    "description": "Edit literal HTML by source position with undo. Editar un elemento por su posición.\nUse the current file's vsrc, tag and expected_revision for text, attribute or class edits. Usa app_project_patch para insertar o eliminar etiquetas. Returns changed file metadata.\nOnly when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Specify form and control by ID or name. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Conserva los demás controles.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2198,9 +2442,65 @@
           },
           "title": "CanvasTarget",
           "type": "object"
+        },
+        "FormControlRemoval": {
+          "properties": {
+            "file": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Project-relative HTML file. Use it if a form or control could occur in several files.",
+              "title": "File"
+            },
+            "form": {
+              "description": "Unique form ID or name. For an unnamed form use @ followed by its one-based position in the source file.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Form",
+              "type": "string"
+            },
+            "control": {
+              "description": "Unique control ID or name in that form. For a control without a unique ID or name use @ followed by its one-based position among the form's controls.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Control",
+              "type": "string"
+            }
+          },
+          "required": [
+            "form",
+            "control"
+          ],
+          "title": "FormControlRemoval",
+          "type": "object"
         }
       },
       "properties": {
+        "remove_controls": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FormControlRemoval"
+              },
+              "maxItems": 32,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Specify form and control by ID or name. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Conserva los demás controles.",
+          "title": "Remove Controls"
+        },
         "id": {
           "default": "",
           "title": "Id",
@@ -2343,9 +2643,74 @@
           },
           "title": "CanvasActor",
           "type": "object"
+        },
+        "FormControlRemoval": {
+          "properties": {
+            "file": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Project-relative HTML file. Use it if a form or control could occur in several files.",
+              "title": "File"
+            },
+            "form": {
+              "description": "Unique form ID or name. For an unnamed form use @ followed by its one-based position in the source file.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Form",
+              "type": "string"
+            },
+            "control": {
+              "description": "Unique control ID or name in that form. For a control without a unique ID or name use @ followed by its one-based position among the form's controls.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Control",
+              "type": "string"
+            }
+          },
+          "required": [
+            "form",
+            "control"
+          ],
+          "title": "FormControlRemoval",
+          "type": "object"
         }
       },
       "properties": {
+        "remove_controls": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FormControlRemoval"
+              },
+              "maxItems": 32,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Specify form and control by ID or name. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Conserva los demás controles.",
+          "title": "Remove Controls"
+        },
+        "lang": {
+          "default": "en",
+          "enum": [
+            "en",
+            "es"
+          ],
+          "title": "Lang",
+          "type": "string"
+        },
         "id": {
           "title": "Id",
           "type": "string"
@@ -2524,9 +2889,65 @@
           },
           "title": "CanvasActor",
           "type": "object"
+        },
+        "FormControlRemoval": {
+          "properties": {
+            "file": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Project-relative HTML file. Use it if a form or control could occur in several files.",
+              "title": "File"
+            },
+            "form": {
+              "description": "Unique form ID or name. For an unnamed form use @ followed by its one-based position in the source file.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Form",
+              "type": "string"
+            },
+            "control": {
+              "description": "Unique control ID or name in that form. For a control without a unique ID or name use @ followed by its one-based position among the form's controls.",
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Control",
+              "type": "string"
+            }
+          },
+          "required": [
+            "form",
+            "control"
+          ],
+          "title": "FormControlRemoval",
+          "type": "object"
         }
       },
       "properties": {
+        "remove_controls": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FormControlRemoval"
+              },
+              "maxItems": 32,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Specify form and control by ID or name. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Conserva los demás controles.",
+          "title": "Remove Controls"
+        },
         "id": {
           "default": "",
           "title": "Id",
@@ -2630,7 +3051,7 @@
         "expected_revision",
         "change"
       ],
-      "title": "AppCanvasEditArgs",
+      "title": "AppCanvasEditToolArgs",
       "type": "object"
     },
     "module": "design"
