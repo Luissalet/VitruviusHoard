@@ -386,3 +386,106 @@ def test_edit_rejection_journal_rotates_and_keeps_accepting_new_rows(client, thr
     kept = projects.edit_rejections(id, turn)["rejections"]
     assert kept == saved[generation_size:]
     assert kept[-1]["consecutive"] == 2 * generation_size + 2
+
+IDENTIFIED_BUTTON = '<button id="enviar" type="submit">Enviar inscripción</button>'
+CONTACT_FORM = {"file": "pages/index.html", "form": "enrol", "control": "enviar"}
+
+
+def test_explicit_control_removal_saves_an_undoable_history_step(client):
+    project = registration_project(client, button=IDENTIFIED_BUTTON)
+    edits = [replacement(CONTACT_FORM["file"], IDENTIFIED_BUTTON, "")]
+
+    rejected = patch(client, project, edits, lang="es")
+    assert rejected.status_code == 400
+    assert rejected.json()["preserve_fragment"] == IDENTIFIED_BUTTON
+    assert rejected.json()["removal_example"] == {"remove_controls": [CONTACT_FORM]}
+    assert "Si la persona ha pedido quitar este control" in rejected.json()["error"]
+    accepted = patch(client, project, edits, **rejected.json()["removal_example"])
+    assert accepted.status_code == 200, accepted.text
+    saved = client.svc.app_projects.get(project["id"])
+    assert 'id="enviar"' not in saved["files"][CONTACT_FORM["file"]]
+    assert FORM_FIELD in saved["files"][CONTACT_FORM["file"]]
+    assert saved["history"][-1]["removed_controls"] == [CONTACT_FORM]
+    undo = accepted.json()["undo"]
+    restored = call(client, undo["tool"], undo["arguments"])
+    assert restored.status_code == 200, restored.text
+    assert IDENTIFIED_BUTTON in client.svc.app_projects.get(project["id"])["files"][CONTACT_FORM["file"]]
+
+
+def test_explicit_permission_does_not_allow_removing_another_control(client):
+    project = registration_project(client, button=IDENTIFIED_BUTTON)
+    path = CONTACT_FORM["file"]
+    edits = [replacement(path, FORM_FIELD + IDENTIFIED_BUTTON, "")]
+    result = patch(client, project, edits, remove_controls=[CONTACT_FORM])
+    assert result.status_code == 400, result.text
+    assert result.json()["code"] == "form_control_removed"
+    assert result.json()["removal_example"]["remove_controls"][0]["control"] == "name"
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
+@pytest.mark.parametrize("case", ["missing", "retained", "hidden", "disabled", "noop", "duplicate"])
+def test_remove_controls_must_identify_an_actual_removal(client, case):
+    project = registration_project(client, button=IDENTIFIED_BUTTON)
+    path = CONTACT_FORM["file"]
+    new = {
+        "missing": "", "retained": IDENTIFIED_BUTTON.replace("Enviar inscripción", "Continuar"),
+        "hidden": IDENTIFIED_BUTTON.replace("<button ", "<button hidden "),
+        "disabled": IDENTIFIED_BUTTON.replace("<button ", "<button disabled "),
+        "noop": IDENTIFIED_BUTTON, "duplicate": "",
+    }[case]
+    declared = [dict(CONTACT_FORM, control="inexistente")] if case == "missing" else [CONTACT_FORM]
+    if case == "duplicate":
+        declared.append(CONTACT_FORM)
+    result = patch(client, project, [replacement(path, IDENTIFIED_BUTTON, new)], remove_controls=declared)
+    assert result.status_code == 400, result.text
+    assert result.json()["code"] == "invalid_remove_controls"
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
+def test_add_phone_and_change_visibility_do_not_require_removal_permission(client):
+    project = registration_project(client, button=IDENTIFIED_BUTTON)
+    path = CONTACT_FORM["file"]
+    phone = '<label>Teléfono <input type="tel" name="phone"></label>'
+    hidden = IDENTIFIED_BUTTON.replace("<button ", "<button hidden disabled ")
+    result = patch(client, project, [
+        replacement(path, FORM_FIELD, FORM_FIELD + phone),
+        replacement(path, IDENTIFIED_BUTTON, hidden),
+    ])
+    assert result.status_code == 200, result.text
+    saved = client.svc.app_projects.get(project["id"])
+    assert FORM_FIELD + phone + hidden in saved["files"][path]
+    assert "removed_controls" not in saved["history"][-1]
+
+
+def test_anonymous_control_error_has_a_working_source_reference(client):
+    path = CONTACT_FORM["file"]
+    source = f"<h1>Workshop</h1><form>{FORM_FIELD}{FORM_BUTTON}</form>"
+    project = client.svc.app_projects.create("Anonymous form", files={path: source})
+    edits = [replacement(path, FORM_BUTTON, "")]
+    denied = patch(client, project, edits, lang="en")
+    assert denied.status_code == 400
+    details = denied.json()["removal_example"]
+    assert details == {"remove_controls": [{"file": path, "form": "@1", "control": "@2"}]}
+    assert "If the person asked to remove this control" in denied.json()["error"]
+    allowed = patch(client, project, edits, **details)
+    assert allowed.status_code == 200, allowed.text
+
+
+def test_update_accepts_form_and_control_names_and_edit_source_rejects_unused_permission(client):
+    path = CONTACT_FORM["file"]
+    button = '<button id="send-button" name="send" type="submit">Enviar</button>'
+    source = f'<h1>Workshop</h1><form id="signup" name="contact">{FORM_FIELD}{button}</form>'
+    project = client.svc.app_projects.create("Signup", files={path: source})
+    base = {"id": project["id"], "expected_revision": project["revision"],
+            "remove_controls": [{"form": "contact", "control": "send"}]}
+    no_removal = call(client, "app_project_edit_source", {
+        **base, "vsrc": f"{path}:1:{source.index(button) + 1}", "tag": "button",
+        "change": {"kind": "text", "value": "Continuar"},
+    })
+    assert no_removal.status_code == 400
+    assert no_removal.json()["code"] == "invalid_remove_controls"
+    result = call(client, "app_project_update", {**base, "files": {path: source.replace(button, "")}})
+    assert result.status_code == 200, result.text
+    assert result.json()["history"][-1]["removed_controls"] == [
+        {"file": path, "form": "signup", "control": "send-button"},
+    ]

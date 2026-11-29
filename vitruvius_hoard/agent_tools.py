@@ -281,7 +281,25 @@ class VoiceAssistantRevision(BaseModel):
     expected_revision: str = Field(min_length=1, max_length=64, description="Current project source revision.")
 
 
-class AppVoiceAssistantRefreshArgs(VoiceAssistantRevision):
+class FormControlRemoval(BaseModel):
+    file: str | None = Field(None, min_length=1, max_length=512, description="Project-relative HTML file. Use it if a form or control could occur in several files.")
+    form: str = Field(min_length=1, max_length=256, description="Unique form ID or name. For an unnamed form use @ followed by its one-based position in the source file.")
+    control: str = Field(min_length=1, max_length=256, description="Unique control ID or name in that form. For a control without a unique ID or name use @ followed by its one-based position among the form's controls.")
+
+
+REMOVE_CONTROLS_GUIDANCE = (
+    "Only when the person explicitly asks to remove a form control, remove it from the source and list it in "
+    "remove_controls. Specify form and control by ID or name. Preserve all other controls. "
+    "Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. "
+    "Conserva los demás controles."
+)
+
+
+class ExplicitFormRemovalArgs(BaseModel):
+    remove_controls: list[FormControlRemoval] | None = Field(None, max_length=32, description=REMOVE_CONTROLS_GUIDANCE)
+
+
+class AppVoiceAssistantRefreshArgs(VoiceAssistantRevision, ExplicitFormRemovalArgs):
     id: str = Field(min_length=1, max_length=64, description="Application project ID.")
 
 
@@ -295,20 +313,24 @@ class AppUpdateArgs(BaseModel):
     tokens_id: str | None = Field(None, max_length=120, description="Design token system used in this edit.")
 
 
+class AppUpdateToolArgs(AppUpdateArgs, ExplicitFormRemovalArgs):
+    lang: Literal["en", "es"] | None = None
+
+
 class AppLiteralReplacement(BaseModel):
     file: str = Field(min_length=1, description="Existing project-relative CSS, JS, HTML, JSON or Markdown file.")
     old: str = Field(min_length=1, description="Nonempty literal text that must occur exactly once.")
     new: str = Field(description="Replacement text. An empty string removes the match.")
 
 
-class AppProjectPatchArgs(VoiceAssistantRevision):
+class AppProjectPatchArgs(VoiceAssistantRevision, ExplicitFormRemovalArgs):
     id: str = Field(min_length=1, max_length=64, description="Application project ID.")
     replacements: list[AppLiteralReplacement] = Field(min_length=1, description="Literal replacements in application order.")
     actor: CanvasActor | None = Field(None, description="Agent identity for the preview cursor.")
     lang: Literal["en", "es"] = "en"
 
 
-class AppVoiceAssistantArgs(BaseModel):
+class AppVoiceAssistantArgs(ExplicitFormRemovalArgs):
     id: str
     expected_revision: str
     page: str = Field(description="Existing HTML source, e.g. pages/index.html or public/index.html.")
@@ -346,11 +368,12 @@ class AppSourceEditArgs(BaseModel):
     target: CanvasTarget | None = Field(None, description="Optional selector and box to disambiguate repeated source positions.")
 
 
-class AppSourceEditToolArgs(AppSourceEditArgs):
+class AppSourceEditToolArgs(AppSourceEditArgs, ExplicitFormRemovalArgs):
     include_files: StrictBool = Field(False, description="Return the full saved project, including all source files.")
 
 
-class AppTemplateDataArgs(BaseModel):
+class AppTemplateDataArgs(ExplicitFormRemovalArgs):
+    lang: Literal["en", "es"] = "en"
     id: str
     expected_revision: str
     name: str | None = Field(None, min_length=1, max_length=160, description="Literal project name, used by {{name}}.")
@@ -384,6 +407,10 @@ class AppCanvasEditArgs(BaseModel):
     root_font_px: float = Field(16, gt=0, le=1000, description="Computed root font size for matching rem tokens.")
     lang: Literal["en", "es"] = "en"
     actor: CanvasActor | None = Field(None, description="Agent identity for the preview cursor.")
+
+
+class AppCanvasEditToolArgs(AppCanvasEditArgs, ExplicitFormRemovalArgs):
+    pass
 
 
 class AppSourceCountArgs(BaseModel):
@@ -873,7 +900,7 @@ def run_app_project_get(services: Services, args: AppProjectGetArgs) -> dict:
                           file_paths=args.file_paths)
 
 
-def run_app_project_update(services: Services, args: AppUpdateArgs) -> dict:
+def run_app_project_update(services: Services, args: AppUpdateToolArgs) -> dict:
     projects = services.app_projects
     projects.canvas.wait_for_revision(args.id, args.expected_revision)
     return projects.update(**args.model_dump(exclude_none=True, exclude={"actor"}),
@@ -910,6 +937,10 @@ def run_app_project_edit_source(services: Services, args: AppSourceEditToolArgs)
 
 
 def run_app_project_edit_template_data(services: Services, args: AppTemplateDataArgs) -> dict:
+    if args.remove_controls:
+        raise AppError("invalid_remove_controls",
+                       "Para quitar un control, edita el HTML con app_project_patch."
+                       if args.lang == "es" else "To remove a control, edit its HTML with app_project_patch.")
     fields = args.model_dump(include={"name", "description"}, exclude_none=True)
     if not fields or ("name" in fields and not fields["name"].strip()):
         raise AppError("invalid_input", "Supply a name or description. / Indica un nombre o una descripción.", status=400)
@@ -927,7 +958,7 @@ def run_app_project_render(services: Services, args: AppProjectRenderToolArgs) -
     return render if args.detail else render_summary(render)
 
 
-def run_app_project_canvas_edit(services: Services, args: AppCanvasEditArgs) -> dict:
+def run_app_project_canvas_edit(services: Services, args: AppCanvasEditToolArgs) -> dict:
     projects = services.app_projects
     if args.operation == "apply":
         projects.canvas.wait_for_revision(args.id, args.expected_revision)
@@ -1052,29 +1083,31 @@ TOOLS: list[Tool] = [
          "Update embedded voice assistant assets with undo. Actualizar el asistente de voz incrustado con deshacer.",
          AppVoiceAssistantRefreshArgs, ann(False, False, True),
          lambda s, a: s.app_projects.refresh_voice_assistant(a.id, a.expected_revision,
-                                                             author=project_tool_author())),
-    Tool("app_project_update", "Save selected source files as a retained project revision. Editar archivos de aplicación.",
-        AppUpdateArgs, ann(False, False, True), run_app_project_update, capped=False),
+                                                             author=project_tool_author(),
+                                                             remove_controls=[row.model_dump() for row in a.remove_controls or ()])),
+    Tool("app_project_update", "Save selected source files as a retained project revision. Editar archivos de aplicación.\n"
+        + REMOVE_CONTROLS_GUIDANCE, AppUpdateToolArgs, ann(False, False, True), run_app_project_update, capped=False),
     Tool("app_project_patch", "Patch project text with unique literal matches. Edita texto por coincidencias literales únicas.\n"
         "Apply ordered replacements to existing CSS, JS, HTML, JSON or Markdown in one undoable revision. "
-        "Pass the current revision. The receipt lists changed paths and UTF-8 byte sizes without full source.",
-        AppProjectPatchArgs, ann(False, False, True), run_app_project_patch, capped=False),
+        "Pass the current revision. The receipt lists changed paths and UTF-8 byte sizes without full source.\n"
+        + REMOVE_CONTROLS_GUIDANCE, AppProjectPatchArgs, ann(False, False, True), run_app_project_patch, capped=False),
     Tool("app_project_add_voice_assistant", "Add voice input to a form, with spoken replies, trace and undo. Añadir asistente de voz a un formulario.",
         AppVoiceAssistantArgs, ann(False, False, True),
         lambda services, args: services.app_projects.add_voice_assistant(
             args.id, args.expected_revision, args.page, args.form_selector, args.field_schema, args.allow_submit,
             author=project_tool_author(),
+            remove_controls=[row.model_dump() for row in args.remove_controls or ()],
         ), capped=False),
     Tool("app_project_edit_source", "Edit literal HTML by source position with undo. Editar un elemento por su posición.\n"
         "Use the current file's vsrc, tag and expected_revision for text, attribute or class edits. "
-        "Usa app_project_patch para insertar o eliminar etiquetas. Returns changed file metadata.",
-        AppSourceEditToolArgs, ann(False, False, True), run_app_project_edit_source, capped=False),
+        "Usa app_project_patch para insertar o eliminar etiquetas. Returns changed file metadata.\n"
+        + REMOVE_CONTROLS_GUIDANCE, AppSourceEditToolArgs, ann(False, False, True), run_app_project_edit_source, capped=False),
     Tool("app_project_edit_template_data", "Edit project template text with undo. Editar texto de plantilla con deshacer.\n"
         "Pass name and/or description to change {{name}} and {{description}} as literal project data.\n"
         "Usa name o description y la revisión vigente; conserva el marcado de la plantilla.",
         AppTemplateDataArgs, ann(False, False, True), run_app_project_edit_template_data, capped=False),
     Tool("app_project_canvas_edit", "Edit preview size, spacing or text with undo. Editar tamaño, espaciado o texto.",
-        AppCanvasEditArgs, ann(False, False, True), run_app_project_canvas_edit),
+        AppCanvasEditToolArgs, ann(False, False, True), run_app_project_canvas_edit),
     Tool("app_project_source_count", "Count elements at a source position in a running preview page. Contar elementos que comparten origen.",
         AppSourceCountArgs, ann(True), lambda services, args: services.app_projects.source_count(**args.model_dump())),
     Tool("app_project_archive", "Archive or restore a project with its history. Archivar o restaurar una aplicación.",

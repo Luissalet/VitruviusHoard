@@ -347,6 +347,23 @@ LAUNCHER_JS = r"""
     }));
   }
 
+  async function publishControlRemovals(turn, after) {
+    const before = await turn.journal;
+    if (!before || !after) return;
+    const known = new Set(before.map(step => step.id));
+    turn.controlRemovalSteps ??= new Set();
+    for (const step of after) {
+      if (!step.id || known.has(step.id) || turn.controlRemovalSteps.has(step.id) || !step.removed_controls?.length) continue;
+      turn.controlRemovalSteps.add(step.id);
+      for (const [index, { form, control }] of step.removed_controls.entries()) {
+        const es = turn.editLang === 'es';
+        const text = es ? 'El asistente quitó el control ' + control + ' (formulario ' + form + ') a petición.'
+          : 'The assistant removed control ' + control + ' (form ' + form + ') as requested.';
+        publishConversation(turn, 'assistant', text, es ? 'Edición guardada' : 'Saved edit', 'removal:' + step.id + ':' + index);
+      }
+    }
+  }
+
   function recordAssistantText(turn, event) {
     if (!turn || event.thinking || (event.role && event.role !== 'assistant')) return false;
     if (textBoundaries.has(event.type)) {
@@ -751,6 +768,7 @@ LAUNCHER_JS = r"""
       active.closed = true;
       if (!reason && active.hasReply) return;
       const [before, after] = await Promise.all([active.journal, canvasTurnHistory(active.projectId)]);
+      void publishControlRemovals(active, after);
       const es = lang() === 'es';
       const text = closureText(before, after, active.pending.length, reason, es);
       if (panel === element && latestTurnId === active.id && canvasIsOpen(active.projectId)) {
@@ -876,6 +894,9 @@ LAUNCHER_JS = r"""
         const observed = turn;
         const transport = activeTurn;
         observed.editQueue = observed.editQueue.then(() => showEditRejections(observed, transport, detail));
+        if (detail.exit_code == null || detail.exit_code === 0) {
+          void canvasTurnHistory(observed.projectId).then(after => publishControlRemovals(observed, after));
+        }
       }
       window.dispatchEvent(new CustomEvent('hoard:copilot-change', { detail }));
       try {

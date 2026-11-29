@@ -136,7 +136,43 @@ def _control_kind(tag, attrs):
     return tag if tag in {"select", "textarea"} else None
 
 
-def _form_controls(source, fragments=None):
+@dataclass(frozen=True)
+class FormControl:
+    kind: str
+    name: str | None
+    element_id: str | None
+    fragment: str
+
+    def matches(self, ref):
+        return ref in (self.element_id, self.name)
+
+
+@dataclass(eq=False)
+class FormControls:
+    index: int
+    element_id: str | None
+    name: str | None
+    controls: list[FormControl] = field(default_factory=list)
+
+    @property
+    def key(self):
+        return ("id", self.element_id) if self.element_id else ("name", self.name) if self.name else None
+
+    @property
+    def ref(self):
+        return self.element_id or self.name or f"@{self.index}"
+
+    def matches(self, ref):
+        return ref in (self.element_id, self.name, f"@{self.index}")
+
+    def control_ref(self, control):
+        for ref in (control.element_id, control.name):
+            if ref and sum(other.matches(ref) for other in self.controls) == 1:
+                return ref
+        return f"@{next(index for index, saved in enumerate(self.controls, 1) if saved is control)}"
+
+
+def _form_controls(source):
     forms, ids, owners = {}, {}, {}
     controls, inert = [], set()
     for tag in _HTML(source).tags:
@@ -151,84 +187,91 @@ def _form_controls(source, fragments=None):
             form_id, form_name = attrs.get("id"), attrs.get("name")
             if form_id:
                 ids.setdefault(form_id, owner)
-            key = ("id", form_id) if form_id else ("name", form_name) if form_name else None
-            forms[owner] = (key, Counter())
+            forms[owner] = FormControls(len(forms) + 1, form_id, form_name)
         owners[tag.start] = owner
         kind = _control_kind(tag.name, attrs)
         if kind:
             explicit_owner = (attrs["form"] or "") if "form" in attrs else None
-            raw = source[tag.start:tag.end] if fragments is not None and tag.end is not None else tag.raw
-            controls.append((owner, explicit_owner, kind, attrs.get("name"), raw))
+            fragment = source[tag.start:tag.end] if tag.end is not None else tag.raw
+            controls.append((owner, explicit_owner, FormControl(kind, attrs.get("name"), attrs.get("id"), fragment)))
 
-    for owner, explicit_owner, kind, name, raw in controls:
+    for owner, explicit_owner, control in controls:
         if explicit_owner is not None:
             owner = ids.get(explicit_owner)
         if owner in forms:
-            bucket = forms[owner][1]
-            bucket[(kind, None)] += 1
-            if name:
-                bucket[(kind, name)] += 1
-            if fragments is not None:
-                fragments.setdefault((id(bucket), kind, None), []).append(raw)
-                if name:
-                    fragments.setdefault((id(bucket), kind, name), []).append(raw)
+            forms[owner].controls.append(control)
     return list(forms.values())
+
+
+def _control_counts(controls):
+    counts = Counter()
+    for control in controls:
+        counts[(control.kind, None)] += 1
+        if control.name:
+            counts[(control.kind, control.name)] += 1
+    return counts
 
 
 def _anonymous_form_pairs(before, after):
     def changed(forms, opposite):
-        matches = Counter(frozenset(controls.items()) for controls in opposite)
+        matches = Counter(frozenset(_control_counts(form.controls).items()) for form in opposite)
         remaining = []
-        for position, controls in enumerate(forms, 1):
-            signature = frozenset(controls.items())
+        for form in forms:
+            signature = frozenset(_control_counts(form.controls).items())
             if matches[signature]:
                 matches[signature] -= 1
             else:
-                remaining.append((position, controls, {name for _, name in controls if name}))
+                remaining.append((form, {control.name for control in form.controls if control.name}))
         return remaining
 
     old_forms = changed(before, after)
     new_forms = changed(after, before)
     if len(old_forms) == len(new_forms) == 1:
-        position, old, _ = old_forms[0]
-        yield str(position), old, new_forms[0][1]
+        yield old_forms[0][0], new_forms[0][0]
         return
 
-    matches = [(old_pos, new_pos, old, new)
-               for old_pos, old, old_names in old_forms
-               for new_pos, new, new_names in new_forms if old_names & new_names]
-    old_counts = Counter(old_pos for old_pos, _, _, _ in matches)
-    new_counts = Counter(new_pos for _, new_pos, _, _ in matches)
-    for old_pos, new_pos, old, new in matches:
-        if old_counts[old_pos] == new_counts[new_pos] == 1:
-            yield str(old_pos), old, new
+    matches = [(old, new) for old, old_names in old_forms for new, new_names in new_forms if old_names & new_names]
+    old_counts = Counter(old for old, _ in matches)
+    new_counts = Counter(new for _, new in matches)
+    for old, new in matches:
+        if old_counts[old] == new_counts[new] == 1:
+            yield old, new
 
 
-def removed_form_control(before, after, *, with_fragment=False):
-    """Return the first lost control in a retained literal form, if any."""
-    fragments = {} if with_fragment else None
-    before_forms, after_forms = _form_controls(before, fragments), _form_controls(after, fragments)
+def form_control_edits(before, after, *, include_removed=False):
+    """Pair retained literal forms using their identity or the existing anonymous-form checks."""
+    before_forms, after_forms = _form_controls(before), _form_controls(after)
+
     def grouped(forms):
-        counts = Counter(key for key, _ in forms)
-        unique = {key: controls for key, controls in forms if key is not None and counts[key] == 1}
-        anonymous = [controls for key, controls in forms if key is None]
-        return unique, anonymous
+        counts = Counter(form.key for form in forms)
+        unique = {form.key: form for form in forms if form.key is not None and counts[form.key] == 1}
+        return unique, [form for form in forms if form.key is None]
 
     old_named, old_anonymous = grouped(before_forms)
     new_named, new_anonymous = grouped(after_forms)
-    retained = [(key[1], controls, new_named[key]) for key, controls in old_named.items() if key in new_named]
+    retained = [(form, new_named[key]) for key, form in old_named.items() if key in new_named]
     retained.extend(_anonymous_form_pairs(old_anonymous, new_anonymous))
-    for form, old, new in retained:
-        missing = old - new
-        if missing:
-            kind, name = next((key for key in missing if key[1]), next(iter(missing)))
-            control = (form, kind, name)
-            if not with_fragment:
-                return control
-            previous = Counter(fragments.get((id(old), kind, name), ()))
-            current = Counter(fragments.get((id(new), kind, name), ()))
-            return (*control, next(iter(previous - current), None))
-    return None
+    if include_removed:
+        matched = {old for old, _ in retained}
+        for old in before_forms:
+            if old not in matched and old.key is not None and not any(new.key == old.key for new in after_forms):
+                retained.append((old, None))
+    return retained
+
+
+def missing_form_control(before, after):
+    """Report the first lost kind or named control, preferring the actual removed fragment."""
+    missing = _control_counts(before) - _control_counts(after)
+    if not missing:
+        return None
+    kind, name = next((key for key in missing if key[1]), next(iter(missing)))
+    candidates = [control for control in before if control.kind == kind and (not name or control.name == name)]
+    current = Counter(control.fragment for control in after if control.kind == kind and (not name or control.name == name))
+    for control in candidates:
+        if not current[control.fragment]:
+            return control, name
+        current[control.fragment] -= 1
+    return candidates[0], name
 
 
 def _apply(source, edits):

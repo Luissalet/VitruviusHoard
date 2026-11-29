@@ -158,6 +158,12 @@ export function CanvasHistory({ project, visibleRevision, onChange, es }) {
             <p className="canvas-step-target">{targetName}{count > 0 && <span>{targetName && " · "}{filesLabel}</span>}</p>
             <PreviewTargetDetails es={es} locator={entry.target} files={entry.files} />
           </>}
+          {entry.removed_controls?.map(({ file, form, control }) =>
+            <p className="canvas-step-target" key={JSON.stringify([file, form, control])}>
+              {es ? `El asistente quitó el control ${control} (formulario ${form}) a petición.`
+                : `The assistant removed control ${control} (form ${form}) as requested.`}
+            </p>
+          )}
           <CanvasMaterials materials={entry.materials} es={es} />
           {entry.action === "edit" && entry.id && !entry.undone && <button type="button" className="btn-link canvas-step-undo"
             aria-disabled={savingHistory} aria-label={`${es ? "Deshacer" : "Undo"} · ${stepLabel(entry.step)}`}

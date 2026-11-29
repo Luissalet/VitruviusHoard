@@ -32,7 +32,7 @@ from .app_preview import PreviewProxy
 from . import app_critique_loop
 from .app_revision_events import RevisionEvents, revision_change
 from .app_runtime import validate_spec
-from .app_source_map import removed_form_control, sample_source_edit
+from .app_source_map import form_control_edits, missing_form_control, sample_source_edit
 from .app_source_map import BOOKING_PUBLIC_PAGE, SourceMapError, edit_source, first_changed_source, source_count, source_position, text_edit_proofs
 from .booking import TEMPLATE as BOOKING_TEMPLATE, site_files
 from .hoard_link.agentkit import AppError
@@ -570,7 +570,7 @@ class AppProjects:
 
 
     def edit_source(self, id, vsrc, tag, expected_revision, change, lang="en", *, actor=None, target=None,
-                    author=None, reject_unchanged=False):
+                    author=None, reject_unchanged=False, remove_controls=None):
         with self.lock:
             current = self.get(id)
             if current["revision"] != expected_revision:
@@ -596,6 +596,7 @@ class AppProjects:
                     raise ValueError(error.spanish) from error
                 raise
             if updated == source:
+                self._explicit_control_removals((), remove_controls, lang)
                 if reject_unchanged:
                     message = ("La posición existe, pero el valor pedido ya está aplicado."
                                if lang == "es" else "The position exists, but the requested value is already applied.")
@@ -605,7 +606,8 @@ class AppProjects:
             target = {**(target or {}), "vsrc": vsrc}
             presentation = self._edit_presentation(tag, change) if change["kind"] == "text" else None
             return self.update(id, {filename: updated}, expected_revision, actor=actor,
-                               target=target, author=author, target_presentation=presentation, lang=lang)
+                               target=target, author=author, target_presentation=presentation, lang=lang,
+                               remove_controls=remove_controls)
 
     @staticmethod
     def _source_edit_details(project, filename, source, vsrc):
@@ -632,7 +634,7 @@ class AppProjects:
 
     def canvas_edit(self, id, vsrc, tag, expected_revision, change, path="/", operation="apply",
                     expected_count=None, root_font_px=16, lang="en", *, actor=None, author=None,
-                    target_presentation=None, project_fields=False):
+                    target_presentation=None, project_fields=False, remove_controls=None):
         with self.lock:
             current = self.get(id)
             if current["revision"] != expected_revision or current["preview"]["state"] != "running":
@@ -654,10 +656,12 @@ class AppProjects:
                 # Only the authored preview route was counted. This stylesheet can be linked elsewhere.
                 result.update(affects_scope="page", shared_stylesheet=True)
             if operation == "plan" or confirmation or not changes:
+                self._explicit_control_removals((), remove_controls, lang)
                 return result
             presentation = self._edit_presentation(tag, change, target_presentation)
             updated = self.update(id, changes, expected_revision, actor=actor,
-                                  target={"vsrc": vsrc}, author=author, target_presentation=presentation, lang=lang)
+                                  target={"vsrc": vsrc}, author=author, target_presentation=presentation, lang=lang,
+                                  remove_controls=remove_controls)
             return {**result, "revision": updated["revision"], "changed": True, "undo": updated["undo"],
                     **{key: updated[key] for key in ("preview_warning",) if key in updated}}
 
@@ -784,7 +788,7 @@ class AppProjects:
             index = {"id": id, "name": name, "template": template, "created_ts": time.time(), "revisions": []}
             return self._save(root, index, files, action="create", author=author)
 
-    def refresh_voice_assistant(self, id, expected_revision, *, author=None):
+    def refresh_voice_assistant(self, id, expected_revision, *, author=None, remove_controls=None):
         """Update the installed assistant bundles in one reversible source revision."""
         with self.lock:
             current = self.get(id)
@@ -794,8 +798,10 @@ class AppProjects:
             assets = embedded_assistant_assets(current["files"])
             files = sorted(path for path, content in assets.items() if current["files"].get(path) != content)
             if not files:
+                self._explicit_control_removals((), remove_controls, "en")
                 return {"id": id, "revision": expected_revision, "changed": False, "files": []}
-            saved = self.update(id, {path: assets[path] for path in files}, expected_revision, author=author)
+            saved = self.update(id, {path: assets[path] for path in files}, expected_revision,
+                                author=author, remove_controls=remove_controls)
             return {"id": id, "revision": saved["revision"], "changed": True, "files": files, "undo": saved["undo"],
                     **{key: saved[key] for key in ("preview_warning",) if key in saved}}
 
@@ -819,7 +825,7 @@ class AppProjects:
             "tokens_id": tokens[:120] if isinstance(tokens, str) else None,
         }
 
-    def patch(self, id, expected_revision, replacements, *, actor=None, author=None, lang="en"):
+    def patch(self, id, expected_revision, replacements, *, actor=None, author=None, lang="en", remove_controls=None):
         """Stage literal replacements, then save through the ordinary revision path."""
         with self.lock:
             current = self.get(id)
@@ -874,7 +880,8 @@ class AppProjects:
                 staged[filename] = source[:first] + new + source[first + len(old):]
 
             changes = {path: text for path, text in staged.items() if text != files[path]}
-            saved = self.update(id, changes, expected_revision, actor=actor, author=author, lang=lang) if changes else current
+            saved = (self.update(id, changes, expected_revision, actor=actor, author=author, lang=lang,
+                                 remove_controls=remove_controls) if changes or remove_controls else current)
             return saved, sorted(changes)
 
     @staticmethod
@@ -898,28 +905,86 @@ class AppProjects:
         return max(plausible, key=score, default=None)
 
     @staticmethod
-    def _check_form_controls(previous, changes, lang):
+    def _explicit_control_removals(edits, requests, lang):
+        removed = {}
+        for request in requests or ():
+            form_ref, control_ref = request["form"], request["control"]
+            matches = []
+            for filename, before, after in edits:
+                if (request.get("file") and filename != request["file"]) or not before.matches(form_ref):
+                    continue
+                for index, control in enumerate(before.controls, 1):
+                    if control.matches(control_ref) or control_ref == f"@{index}":
+                        matches.append((filename, before, after, index, control))
+            reason = "unknown" if not matches else "ambiguous" if len(matches) > 1 else None
+            if not reason:
+                filename, before, after, index, control = matches[0]
+                key = (filename, before, index)
+                remaining = after.controls if after is not None else ()
+                ref = before.control_ref(control)
+                identifiers = [value for value in (control.element_id, control.name)
+                               if value and sum(item.matches(value) for item in before.controls) == 1]
+                if key in removed:
+                    reason = "duplicate"
+                elif any(item.matches(value) for item in remaining for value in identifiers):
+                    reason = "retained"
+                elif not identifiers and any(item.fragment == control.fragment for item in remaining):
+                    reason = "retained"
+                else:
+                    removed[key] = {"file": filename, "form": before.ref, "control": ref}
+            if reason:
+                en, es = {
+                    "unknown": ("The control is not identified in the edited form.", "El control no se identifica en el formulario editado."),
+                    "ambiguous": ("Use a file and a unique form and control.", "Indica un fichero, un formulario y un control inequívocos."),
+                    "duplicate": ("The control is listed twice.", "Se ha indicado el mismo control dos veces."),
+                    "retained": ("The edit keeps the specified control.", "La edición conserva el control indicado."),
+                }[reason]
+                raise AppError("invalid_remove_controls", es if lang == "es" else en,
+                               details={"file": request.get("file"), "form": form_ref, "control": control_ref})
+        return removed
+
+    @classmethod
+    def _check_form_controls(cls, previous, changes, lang, remove_controls=None):
+        edits = []
         for filename, updated in changes.items():
             source = previous.get(filename)
             if source is None or source == updated or PurePosixPath(filename).suffix.lower() != ".html":
                 continue
-            missing = removed_form_control(source, updated, with_fragment=True)
+            edits.extend((filename, before, after) for before, after in form_control_edits(
+                source, updated, include_removed=bool(remove_controls),
+            ))
+        removed = cls._explicit_control_removals(edits, remove_controls, lang)
+        for filename, before, after in edits:
+            remaining = [control for index, control in enumerate(before.controls, 1)
+                         if (filename, before, index) not in removed]
+            missing = missing_form_control(remaining, after.controls if after is not None else ())
             if not missing:
                 continue
-            form, control, name, fragment = missing
-            label_en, label_es = _FORM_CONTROL_LABELS.get(control, ("field", "campo"))
-            details = {"file": filename, "form": form, "control": control, "preserve_fragment": fragment}
+            control, name = missing
+            form = before.ref
+            label_en, label_es = _FORM_CONTROL_LABELS.get(control.kind, ("field", "campo"))
+            details = {"file": filename, "form": form.removeprefix("@") if not before.key else form,
+                       "control": control.kind, "preserve_fragment": control.fragment}
             if name:
                 label_en += f" named {name}"
                 label_es += f" llamado {name}"
                 details["name"] = name
-            en = f"The edit removes a {label_en} from form {form} in {filename}. Keep the control and try again."
-            es = f"La edición elimina un {label_es} del formulario {form} en {filename}. Conserva el control y vuelve a intentarlo."
+            if sum(path == filename and saved.matches(form) for path, saved, _ in edits) != 1:
+                form = f"@{before.index}"
+            request = {"file": filename, "form": form, "control": before.control_ref(control)}
+            example = json.dumps({"remove_controls": [request]}, ensure_ascii=False)
+            details["removal_example"] = {"remove_controls": [request]}
+            en = (f"The edit removes a {label_en} from form {form} in {filename}. "
+                  f"If the person asked to remove this control, retry the edit with {example}. Otherwise keep the control.")
+            es = (f"La edición elimina un {label_es} del formulario {form} en {filename}. "
+                  f"Si la persona ha pedido quitar este control, repite la edición con {example}. Si no, consérvalo.")
             message = {"en": en, "es": es}.get(lang, f"{es} / {en}")
             raise AppError("form_control_removed", message, details=details)
+        return list(removed.values())
+
 
     def update(self, id, files, expected_revision, *, actor=None, target=None, examples=None, tokens_id=None,
-               author=None, target_presentation=None, lang=None):
+               author=None, target_presentation=None, lang=None, remove_controls=None):
         with self.lock:
             current = self.get(id)
             if current["revision"] != expected_revision:
@@ -929,6 +994,7 @@ class AppProjects:
                     raise ValueError("Project files changed: " + ", ".join(conflicts) + "; read their current source before applying edits")
             merged = {**current["files"], **files}
             if merged == current["files"]:
+                self._explicit_control_removals((), remove_controls, lang)
                 return current
             change = None
 
@@ -956,9 +1022,11 @@ class AppProjects:
             if author is None:
                 author = ({"kind": "agent", "id": actor.get("id", "agent"), "name": actor.get("name")}
                           if actor else {"kind": "person"})
-            if author.get("kind") == "agent":
-                self._check_form_controls(current["files"], files, lang)
+            removed = (self._check_form_controls(current["files"], files, lang, remove_controls)
+                       if author.get("kind") == "agent" else [])
             details = self._change_details(current, merged, target, examples, tokens_id)
+            if removed:
+                details["removed_controls"] = removed
             history_details = {**details, "target_presentation": target_presentation} if target_presentation else details
             root, index = self._load_index(id)
             saved = self._save(root, index, merged, previous_files=current["files"], author=author,
@@ -968,13 +1036,13 @@ class AppProjects:
             return {**saved, "undo": self._undo_call(saved, current["revision"])}
 
     def add_voice_assistant(self, id, expected_revision, page, form_selector, schema, allow_submit=False, *,
-                            author=None):
+                            author=None, remove_controls=None):
         with self.lock:
             project = self.get(id, expected_revision)
             if page not in project["files"] or not page.endswith(".html"):
                 raise ValueError("Select an HTML source file in the project")
             patch = form_assistant_files(page, project["files"][page], form_selector, schema, allow_submit)
-            saved = self.update(id, patch, expected_revision, author=author)
+            saved = self.update(id, patch, expected_revision, author=author, remove_controls=remove_controls)
             receipt = {"id": id, "revision": saved["revision"], "page": page, "form_selector": form_selector,
                        "changed": "undo" in saved}
             if "undo" in saved:
