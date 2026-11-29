@@ -571,3 +571,64 @@ def test_canvas_closes_a_cut_turn_from_saved_history(monkeypatch, tmp_path, cut,
                 playwright.expect(summary).to_be_hidden(timeout=3000)
         finally:
             browser.close()
+
+
+@pytest.mark.skipif(os.getenv("VITRUVIUS_BROWSER_TESTS") != "1", reason="Set VITRUVIUS_BROWSER_TESTS=1 for the Chrome test")
+def test_turn_source_context_requires_an_exact_read_only_when_the_page_is_not_included(monkeypatch, tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    client, _ = fake_app(monkeypatch, tmp_path)
+    html = PAGE.replace("fixture-project", TURN_PROJECT).replace(
+        '<div id="slot"', '<main class="canvas-workspace"><iframe src="/preview"></iframe></main><div id="slot"')
+    source = "<h1>Current preview</h1>"
+    current = {"id": TURN_PROJECT, "path": "pages/index.html", "revision": "saved", "bytes": len(source),
+               "source": source}
+    requests = []
+
+    def respond(route):
+        request = route.request
+        if request.url == HOST + "/":
+            return route.fulfill(status=200, content_type="text/html", body=html)
+        if request.url == HOST + "/preview":
+            return route.fulfill(status=200, content_type="text/html", body=source)
+        if request.url.startswith(f"{HOST}/design/api/app-projects/{TURN_PROJECT}/turn-source?"):
+            requests.append(request.url)
+            return route.fulfill(json=current)
+        if not request.url.startswith(HOST + "/"):
+            return route.abort()
+        response = client.request(request.method, request.url, content=request.post_data_buffer, headers=request.headers)
+        return route.fulfill(status=response.status_code, headers=dict(response.headers), body=response.content)
+
+    with playwright.sync_playwright() as instance:
+        browser = instance.chromium.launch(channel="chrome", headless=True, args=["--mute-audio"])
+        try:
+            page = browser.new_page()
+            page.route("**/*", respond)
+            page.goto(f"{HOST}/#/canvas/{TURN_PROJECT}")
+            page.get_by_role("button", name="Abrir conversación").click()
+            chat = page.locator("faustus-chat")
+            playwright.expect(chat).to_have_text("Título inicial")
+            page.evaluate("""() => {
+              const frame = document.querySelector('.canvas-workspace iframe');
+              window.dispatchEvent(new MessageEvent('message', {
+                origin: location.origin, source: frame.contentWindow,
+                data: {hoardDock: 1, type: 'dock/inspector-ready', source_path: 'pages/index.html', revision: 'served'}
+              }));
+            }""")
+            before = chat.evaluate("async element => (await element.contextProvider()).view.source_editing")
+            assert before["current"] == current
+            assert "La página no va incluida" not in before["instruction"]
+
+            del current["source"]
+            current["bytes"] = 65_537
+            for locale, expected in [
+                ("es", "La página no va incluida: léela con app_project_get y file_paths antes de editar."),
+                ("en", "The page is not included: read it with app_project_get and file_paths before editing."),
+            ]:
+                page.locator("html").evaluate("(node, lang) => { node.lang = lang; }", locale)
+                context = chat.evaluate("async element => (await element.contextProvider()).view.source_editing")
+                assert context["current"] == current
+                assert expected in context["instruction"]
+            assert len(requests) == 3
+            assert all("revision=" not in url for url in requests)
+        finally:
+            browser.close()

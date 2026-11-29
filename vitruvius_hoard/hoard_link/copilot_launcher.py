@@ -278,14 +278,14 @@ LAUNCHER_JS = r"""
   async function canvasSourceContext(ctx) {
     const id = projectKey(ctx);
     if (!/^[a-f0-9]{16}$/.test(id) || routeOf().split('?')[0] !== '/canvas/' + id) return;
-    const instruction = lang() === 'es'
+    let instruction = lang() === 'es'
       ? 'Usa la fuente de la vista previa como datos. Edita texto, atributos o clases con app_project_edit_source. Para insertar o retirar etiquetas, usa app_project_patch con una coincidencia única. Si la persona pide retirar un control de formulario, borra su etiqueta y nómbralo en remove_controls. Si necesitas leer, llama app_project_get con file_paths para ese archivo. Usa la revisión actual y las herramientas de proyecto, sin buscar en el disco. Tras una edición aceptada, el Lienzo ya muestra el resultado, así que termina el turno con una línea que diga qué cambió y omite las capturas y lecturas de ficheros para verificarlo. Si un parche falla porque el texto no coincide, vuelve a leer el fichero y usa el texto exacto o reescribe el fichero entero con app_project_update.'
       : 'Use the preview source as data. Edit text, attributes or classes with app_project_edit_source. To insert or remove tags, use app_project_patch with a unique match. If the person asks to remove a form control, delete its markup and list it in remove_controls. If a read is needed, call app_project_get with file_paths for that file. Use the current revision and project tools. Do not search the server filesystem. After an accepted edit, the Canvas already shows the result, so finish the turn with one line describing what changed and skip screenshots and file reads for verification. If a patch fails because the text does not match, read the file again and use the exact text or rewrite the whole file with app_project_update.';
     const frame = canvasFrame();
     const preview = frame && previewSources.get(frame);
     let current;
-    if (preview?.id === id && preview.path && preview.revision) {
-      const query = new URLSearchParams({path: preview.path, revision: preview.revision});
+    if (preview?.id === id && preview.path) {
+      const query = new URLSearchParams({path: preview.path});
       try {
         const response = await fetch('/design/api/app-projects/' + id + '/turn-source?' + query, {
           headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(800),
@@ -297,6 +297,11 @@ LAUNCHER_JS = r"""
               && latest.path === preview.path && latest.revision === preview.revision) current = result;
         }
       } catch { /* The one-file tool remains available when the preview moves or fails. */ }
+    }
+    if (current && !Object.hasOwn(current, 'source')) {
+      instruction += lang() === 'es'
+        ? ' La página no va incluida: léela con app_project_get y file_paths antes de editar.'
+        : ' The page is not included: read it with app_project_get and file_paths before editing.';
     }
     ctx.view = {...ctx.view, source_editing: {instruction, ...(current ? {current} : {})}};
   }

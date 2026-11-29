@@ -109,7 +109,44 @@ def test_shared_assistant_files_are_opt_in_and_preview_context_is_byte_bounded(s
     exact = call_tool(services, "app_project_get", {"id": id, "file_paths": [shared]})
     assert exact["files"] == {shared: project["files"][shared]}
     assert turn_source(project, path)["source"] == project["files"][path]
-    large = {**project, "files": {path: "á" * 2049}}
-    assert turn_source(large, path) == {"id": id, "path": path, "revision": rev, "bytes": 4098}
+    assert turn_source(project, path)["revision"] == rev
     with pytest.raises(LookupError):
         turn_source(project, shared)
+
+
+@pytest.mark.parametrize("path", ["pages/index.html", "public/index.html"])
+@pytest.mark.parametrize(("size", "inlined"), [(65_535, True), (65_536, True), (65_537, False)])
+def test_turn_source_inlines_only_the_active_html_up_to_64_kib(path, size, inlined):
+    text = "á" * (size // 2) + "x" * (size % 2)
+    project = {
+        "id": "project",
+        "revision": "saved",
+        "selected_revision": "saved",
+        "files": {path: text, "assets/style.css": "main { color: black; }"},
+    }
+    result = turn_source(project, path)
+    assert result["bytes"] == size
+    assert result.get("source") == (text if inlined else None)
+    assert "files" not in result
+    assert result["file_manifest"] == [
+        {"path": name, "bytes": len(body.encode("utf-8")), "sha256": sha256(body.encode("utf-8")).hexdigest()}
+        for name, body in sorted(project["files"].items())
+    ]
+
+
+def test_turn_source_reads_the_current_revision_even_when_the_frame_reports_an_older_one(client):
+    path = "pages/index.html"
+    projects = client.svc.app_projects
+    first = projects.create(name="Page", template="static-page", files={path: "<h1>Before</h1>"})
+    second = projects.update(first["id"], expected_revision=first["revision"], files={path: "<h1>After</h1>"})
+    endpoint = f"/api/app-projects/{first['id']}/turn-source"
+    response = client.get(endpoint, params={"path": path, "revision": first["revision"]})
+    assert response.is_success
+    assert response.json()["revision"] == second["revision"]
+    assert response.json()["source"] == second["files"][path]
+
+    restored = projects.undo(first["id"], second["revision"], second["updated_ts"], first["revision"])
+    response = client.get(endpoint, params={"path": path, "revision": second["revision"]})
+    assert response.is_success
+    assert response.json()["revision"] == restored["revision"]
+    assert response.json()["source"] == restored["files"][path]

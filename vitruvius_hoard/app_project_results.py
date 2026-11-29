@@ -2,10 +2,11 @@
 
 from hashlib import sha256
 
+from .app_source_map import BOOKING_PUBLIC_PAGE
 from .transfer_assistant import ASSET_ROOT, ASSETS, FORM_ROOT, FORM_ASSETS
 
 
-TURN_SOURCE_LIMIT = 4096
+PREVIEW_INLINE_LIMIT_BYTES = 65_536
 SHARED_SOURCE_PATHS = {"Dockerfile", "LICENSE", *(ASSET_ROOT + name for name in ASSETS),
                        *(FORM_ROOT + name for name in FORM_ASSETS)}
 RUNTIME_HEADER = '"""Standalone application runtime, copied into exported projects.'
@@ -50,12 +51,13 @@ def project_source(project, *, include_files=False, include_all_files=False, fil
 
 def turn_source(project, path):
     files = project["files"]
-    if not (path.startswith("pages/") and path.endswith(".html") and path in files):
+    if path not in files or not (path == BOOKING_PUBLIC_PAGE or (path.startswith("pages/") and path.endswith(".html"))):
         raise LookupError("Preview source page not found")
     content = files[path]
     size = len(content.encode("utf-8"))
-    return {"id": project["id"], "path": path, "revision": project["selected_revision"],
-            "bytes": size, **({"source": content} if size <= TURN_SOURCE_LIMIT else {})}
+    return {"id": project["id"], "path": path, "revision": project["selected_revision"], "bytes": size,
+            "file_manifest": source_summary(project)["file_manifest"],
+            **({"source": content} if size <= PREVIEW_INLINE_LIMIT_BYTES else {})}
 
 
 def render_summary(render):

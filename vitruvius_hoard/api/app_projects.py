@@ -199,9 +199,8 @@ async def revision_stream(projects, id, baseline):
 
 
 @router.get("/{id}/turn-source")
-def project_turn_source(request: Request, id: str, path: str = Query(max_length=512),
-                        revision: str = Query(max_length=80)):
-    return execute(lambda: turn_source(services(request).app_projects.get(id, revision), path))
+def project_turn_source(request: Request, id: str, path: str = Query(max_length=512)):
+    return execute(lambda: turn_source(services(request).app_projects.get(id), path))
 
 
 class EditTurnBody(BaseModel):
