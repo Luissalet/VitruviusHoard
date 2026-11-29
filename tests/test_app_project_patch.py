@@ -579,6 +579,41 @@ def test_html_update_recovers_attribute_delimiters_and_preserves_literal_quotes(
     assert "quotes_normalized" not in saved["history"][-1]
 
 
+def test_html_edits_recover_outer_delimiters_without_changing_nested_quotes(client, project):
+    path = "pages/index.html"
+    title = '<p title=«Dijo «hola»>allí»>'
+    extra = '<img alt=“Dijo «uno» y “dos””><input value=»Elegí «sí» ayer»>'
+    html = f"<h1>Initial</h1>{title}Texto</p>{extra}"
+    result = call(client, "app_project_update", {
+        "id": project["id"], "expected_revision": project["revision"], "files": {path: html},
+    })
+    assert result.status_code == 200, result.text
+    assert result.json()["quotes_normalized"] == 6
+    projects = client.svc.app_projects
+    saved = projects.get(project["id"])
+    expected = ('<h1>Initial</h1><p title="Dijo «hola»>allí">Texto</p>'
+                '<img alt="Dijo «uno» y “dos”"><input value="Elegí «sí» ayer">')
+    assert saved["files"][path] == expected
+
+    replaced = patch(client, saved, [replacement(path, title, title.replace("allí", "aquí"))])
+    assert replaced.status_code == 200, replaced.text
+    assert replaced.json()["quotes_normalized"] == 4
+    assert projects.get(project["id"])["files"][path] == expected.replace("allí", "aquí")
+
+
+def test_html_update_rejects_missing_outer_close_even_after_a_nested_close(client, project):
+    path = "pages/index.html"
+    html = "<h1>Initial</h1><p title=«Dijo «hola»>allí>Texto</p>"
+    result = call(client, "app_project_update", {
+        "id": project["id"], "expected_revision": project["revision"], "files": {path: html}, "lang": "es",
+    })
+    assert result.status_code == 400, result.text
+    assert result.json()["code"] == "invalid_attribute_quotes"
+    assert result.json()["attribute"] == "title"
+    assert result.json()["example"] == 'title="value"'
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
 @pytest.mark.parametrize("value", ["«answer", '"answer»'])
 def test_html_update_rejects_unclosed_typographic_attribute_delimiters(client, project, value):
     result = call(client, "app_project_update", {

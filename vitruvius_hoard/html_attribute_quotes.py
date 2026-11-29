@@ -5,7 +5,8 @@ import re
 from .app_source_map import _TEXT_ONLY
 
 
-_PAIRS = {'«': '»', '»': '»', '“': '”', '”': '”'}
+_NESTED_PAIRS = {'«': '»', '“': '”'}
+_PAIRS = {**_NESTED_PAIRS, '»': '»', '”': '”'}
 _DOUBLE_QUOTES = str.maketrans(dict.fromkeys(_PAIRS, '"'))
 _SPACE = " \t\n\r\f"
 _RAW_TEXT = _TEXT_ONLY | {"noscript"}
@@ -19,6 +20,22 @@ def _spaces(source, index):
     while index < len(source) and source[index] in _SPACE:
         index += 1
     return index
+
+
+def _typographic_close(source, index):
+    """Find the outer delimiter while keeping paired quotes in the value."""
+    expected = [_PAIRS[source[index]]]
+    for offset in range(index + 1, len(source)):
+        char = source[offset]
+        if char in '<"':
+            return -1
+        if nested := _NESTED_PAIRS.get(char):
+            expected.append(nested)
+        elif char == expected[-1]:
+            expected.pop()
+            if not expected:
+                return offset
+    return -1
 
 
 def _tag_quotes(source, index):
@@ -36,14 +53,13 @@ def _tag_quotes(source, index):
         index = _spaces(source, index + 1)
         opener = source[index:index + 1]
         if opener in _PAIRS or opener in ('"', "'"):
-            close = source.find(_PAIRS.get(opener, opener), index + 1)
             if opener in _PAIRS:
-                next_tag = source.find("<", index + 1)
-                if (close < 0 or 0 <= next_tag < close
-                        or '"' in source[index + 1:close]
-                        or source[close + 1:close + 2] not in ("", "/", ">", *_SPACE)):
+                close = _typographic_close(source, index)
+                if close < 0 or source[close + 1:close + 2] not in ("", "/", ">", *_SPACE):
                     quotes.append((index, None, attribute.group()))
                     break
+            else:
+                close = source.find(opener, index + 1)
             if close < 0:
                 end = source.find(">", index + 1)
                 if opener == '"' and end >= 0:
