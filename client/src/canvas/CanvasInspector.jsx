@@ -71,24 +71,6 @@ export function CanvasHistory({ project, visibleRevision, onChange, es }) {
   const savedIndex = project.revisions.indexOf(project.revision);
   const undoTarget = legacy && savedIndex > 0 ? project.revisions[savedIndex - 1] : last?.undo_revision;
 
-  useEffect(() => {
-    const recordRemoval = async ({ detail }) => {
-      if (detail?.type !== "tool_output" || (detail.exit_code != null && detail.exit_code !== 0)
-          || !/(?:^|__)app_project_(?:update|patch|edit_source|canvas_edit|add_voice_assistant|refresh_voice_assistant)$/.test(detail.tool)) return;
-      try {
-        const receipt = typeof detail.output === "string" ? JSON.parse(detail.output) : detail.output;
-        const undo = receipt?.undo?.arguments;
-        const updated_ts = receipt?.updated_ts ?? undo?.expected_updated_ts;
-        if ((receipt?.id ?? undo?.id) !== project.id || receipt.changed === false
-            || !/^[a-f0-9]{20}$/.test(receipt.revision) || !Number.isFinite(updated_ts)) return;
-        const result = await api.canvasCreditAssistantRemoval(project.id, { revision: receipt.revision, updated_ts });
-        if (result.recorded) onChange();
-      } catch { /* An incomplete receipt leaves the saved author visible. */ }
-    };
-    window.addEventListener("hoard:copilot-change", recordRemoval);
-    return () => window.removeEventListener("hoard:copilot-change", recordRemoval);
-  }, [project.id, onChange]);
-
   const authorLabel = ({ author }) => {
     if (author?.via === "copilot") return es ? "Asistente" : "Assistant";
     if (author?.kind === "person") return es ? "Persona" : "Person";

@@ -150,7 +150,6 @@ export const api = {
   appProjectArchive: (id, body) => request("POST", "/design/api/app-projects/" + encodeURIComponent(id) + "/archive", { body }),
   appProjectDelete: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/delete`, { body }),
   appProjectUpdate: (id, body, uiLang) => request("PUT", `/design/api/app-projects/${encodeURIComponent(id)}`, { body, params: { ui_lang: uiLang } }),
-  canvasCreditAssistantRemoval: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/canvas/assistant-removal`, { body }),
   appProjectUndoChange: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/undo-change`, { body }),
   appProjectUndo: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/undo`, { body }),
   appProjectPreview: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/preview`, { body }),

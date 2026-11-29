@@ -1,7 +1,10 @@
 """Removal receipts keep their author even alongside a panel turn."""
+import asyncio
+import base64
 import json
 from urllib.parse import urlsplit
 
+import httpx
 import pytest
 
 
@@ -40,6 +43,51 @@ def forward(route, client):
     route.fulfill(status=reply.status_code, headers=dict(reply.headers), body=reply.content)
 
 
+class SegmentedStream(httpx.AsyncByteStream):
+    def __init__(self, content):
+        self.content = content
+
+    async def __aiter__(self):
+        midpoint = len(self.content) // 2
+        yield self.content[:midpoint]
+        yield self.content[midpoint:]
+
+
+def event_for(receipt, *, exit_code=0):
+    data = {"type": "tool_output", "tool": "mcp__fixture__app_project_patch",
+            "call_id": "saved", "exit_code": exit_code, "output": json.dumps(receipt)}
+    return ("data: " + json.dumps(data) + "\n\n").encode()
+
+
+def stream(content, *, run="panel-run", replay=False):
+    headers = {"Content-Type": "text/event-stream", "X-Odysseus-Run-Id": run}
+    if replay:
+        headers["X-Faustus-Idempotent-Replay"] = "1"
+    return httpx.Response(200, headers=headers, stream=SegmentedStream(content))
+
+
+@pytest.fixture
+def upstream(monkeypatch):
+    from vitruvius_hoard.hoard_link import where
+
+    handler = {}
+    monkeypatch.setattr(where, "current", lambda *args: {"location": "pc"})
+
+    async def transport(request):
+        if request.url.path == "/api/hoard-copilot/capabilities":
+            return httpx.Response(200, json={"contract_version": "1.0"})
+        return await handler["turn"](request)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: real(transport=httpx.MockTransport(transport), **kwargs))
+    return handler
+
+
+def turn_body(project, session="panel-session"):
+    return {"session": session, "message": "Remove the phone field.",
+            "hoard_context": {"project": {"external_project_id": project}}}
+
+
 @pytest.mark.parametrize(("lang", "agent", "assistant", "anonymous"), [
     ("es", "Equipo externo quitó el control company (formulario signup) a petición.",
      "El asistente quitó el control phone (formulario signup) a petición.",
@@ -48,15 +96,41 @@ def forward(route, client):
      "The assistant removed control phone (form signup) as requested.",
      "The agent removed control postal (form signup) as requested."),
 ], ids=["es", "en"])
-def test_canvas_history_attributes_each_removal(client, lang, agent, assistant, anonymous):
+def test_canvas_history_attributes_each_removal(client, upstream, lang, agent, assistant, anonymous):
     playwright = pytest.importorskip("playwright.sync_api")
     created = client.svc.app_projects.create("Test registration", files={FILE: "<h1>Registration</h1>" + FORM})
     project = created["id"]
     external = remove(client, project, created["revision"], "company",
                       caller="external-editor", actor={"name": "Equipo externo"})
-    panel = remove(client, project, external["revision"], "phone")
-    concurrent = remove(client, project, panel["revision"], "postal")
-    assert all(receipt["id"] == project for receipt in (external, panel, concurrent))
+    def write_on_upstream():
+        panel = remove(client, project, external["revision"], "phone")
+        # A separate external write is present by the time the panel receipt arrives.
+        concurrent = remove(client, project, panel["revision"], "postal")
+        return panel, concurrent
+
+    received = {}
+
+    async def turn(request):
+        assert request.url.path == "/api/chat_stream"
+        assert project.encode() in request.content and b"panel-session" in request.content
+        received["panel"], received["concurrent"] = await asyncio.to_thread(write_on_upstream)
+        received["bytes"] = event_for(received["panel"])
+        return stream(received["bytes"])
+
+    upstream["turn"] = turn
+    envelope = {"path": "/api/chat_stream", "method": "POST", "body": turn_body(project)}
+    if lang == "en":
+        form = turn_body(project)
+        request = httpx.Request("POST", "http://fixture.invalid", files={
+            key: (None, json.dumps(value) if isinstance(value, dict) else value) for key, value in form.items()
+        })
+        del envelope["body"]
+        envelope.update(raw_body=base64.b64encode(request.read()).decode(),
+                        content_type=request.headers["content-type"])
+    response = client.post("/api/copilot/proxy", json=envelope)
+    assert response.status_code == 200, response.text
+    assert response.content == received["bytes"]
+    panel, concurrent = received["panel"], received["concurrent"]
 
     with playwright.sync_playwright() as instance:
         browser = instance.chromium.launch(channel="chrome", headless=True, args=[
@@ -73,17 +147,6 @@ def test_canvas_history_attributes_each_removal(client, lang, agent, assistant, 
             page.get_by_role("button", name=expand).click(timeout=5000)
             playwright.expect(history.get_by_text(agent, exact=True)).to_be_visible(timeout=3000)
             playwright.expect(history.get_by_text(anonymous, exact=True)).to_be_visible()
-            playwright.expect(history.get_by_text(anonymous.replace("postal", "phone"), exact=True)).to_be_visible()
-
-            def report(receipt, exit_code=0):
-                page.evaluate("""detail => window.dispatchEvent(new CustomEvent('hoard:copilot-change', { detail }))""", {
-                    "type": "tool_output", "tool": "mcp__canvas__app_project_patch",
-                    "exit_code": exit_code, "output": json.dumps(receipt),
-                })
-
-            report(concurrent, exit_code=1)
-            report(dict(concurrent, updated_ts=panel["updated_ts"]))
-            report(panel)
             playwright.expect(history.get_by_text(assistant, exact=True)).to_be_visible(timeout=5000)
             playwright.expect(history.get_by_text(anonymous, exact=True)).to_be_visible()
 
@@ -100,3 +163,60 @@ def test_canvas_history_attributes_each_removal(client, lang, agent, assistant, 
     assert [step["revision"] for step in changed_steps] == [external["revision"], panel["revision"], concurrent["revision"]]
     assert [step["author"].get("via") for step in changed_steps] == [None, "copilot", None]
     assert saved["updated_ts"] == concurrent["updated_ts"]
+
+
+def test_ordinary_removal_receipt_cannot_claim_panel_attribution(client):
+    created = client.svc.app_projects.create("External removal", files={FILE: "<h1>Registration</h1>" + FORM})
+    project = created["id"]
+    receipt = remove(client, project, created["revision"], "company", caller="external-editor")
+    posted = client.post(f"/api/app-projects/{project}/canvas/assistant-removal", json={
+        "revision": receipt["revision"], "updated_ts": receipt["updated_ts"],
+    })
+    step = client.svc.app_projects.get(project)["history"][-1]
+    assert step["author"] == {"kind": "agent", "id": "external-editor", "name": "external-editor"}
+    assert posted.status_code in (404, 405)
+
+
+def test_relay_attributes_only_bound_run_on_resume(client, upstream):
+    created = client.svc.app_projects.create("Resume source", files={FILE: "<h1>Registration</h1>" + FORM})
+    project = created["id"]
+    external = remove(client, project, created["revision"], "company", caller="external-editor")
+    state = {}
+
+    async def turn(request):
+        if request.url.path == "/api/chat_stream":
+            if state.get("replay"):
+                return stream(event_for(external), run="unseen", replay=True)
+            return stream(b'data: {"type":"queue_status"}\n\n')
+        return stream(state["event"], run=state.get("run", "panel-run"))
+
+    upstream["turn"] = turn
+    start = {"path": "/api/chat_stream", "method": "POST", "body": turn_body(project)}
+    state["replay"] = True
+    assert client.post("/api/copilot/proxy", json=start).status_code == 200
+    assert "via" not in client.svc.app_projects.get(project)["history"][-1]["author"]
+
+    state["replay"] = False
+    assert client.post("/api/copilot/proxy", json=start).status_code == 200
+    result = remove(client, project, external["revision"], "phone")
+    state["event"] = event_for(result)
+    resume = {"path": "/api/chat/resume/panel-session", "method": "GET"}
+    wrong_session = dict(resume, path="/api/chat/resume/different-session")
+    assert client.post("/api/copilot/proxy", json=wrong_session).content == state["event"]
+    state["run"] = "different-run"
+    assert client.post("/api/copilot/proxy", json=resume).content == state["event"]
+    state["run"] = "panel-run"
+    state["event"] = event_for(result, exit_code=1)
+    assert client.post("/api/copilot/proxy", json=resume).content == state["event"]
+    assert "via" not in client.svc.app_projects.get(project)["history"][-1]["author"]
+    another = client.svc.app_projects.create("Other registration", files={FILE: "<h1>Registration</h1>" + FORM})
+    other_receipt = remove(client, another["id"], another["revision"], "company")
+    state["event"] = event_for(other_receipt)
+    assert client.post("/api/copilot/proxy", json=resume).content == state["event"]
+    assert "via" not in client.svc.app_projects.get(another["id"])["history"][-1]["author"]
+    state["event"] = event_for(dict(result, updated_ts=external["updated_ts"]))
+    assert client.post("/api/copilot/proxy", json=resume).content == state["event"]
+    assert "via" not in client.svc.app_projects.get(project)["history"][-1]["author"]
+    state["event"] = event_for(result)
+    assert client.post("/api/copilot/proxy", json=resume).content == state["event"]
+    assert client.svc.app_projects.get(project)["history"][-1]["author"]["via"] == "copilot"

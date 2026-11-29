@@ -1,11 +1,15 @@
 """Thin family transport for the Faustus copilot HTTP/stream contract."""
 import json
+import logging
+import math
+import re
+import time
 import urllib.request
+from urllib.parse import unquote, urlsplit
 
 
-def multipart_context(body, content_type, origin):
+def multipart_context(body, content_type, origin, *, fields=None):
     """Replace only a context field; keep uploaded bytes and MIME framing exact."""
-    import re
     from email.message import Message
     from email.parser import BytesHeaderParser
     header = Message()
@@ -21,10 +25,15 @@ def multipart_context(body, content_type, origin):
         if split < 0:
             continue
         headers = BytesHeaderParser().parsebytes(part[:split] + b'\r\n\r\n')
-        if headers.get_param('name', header='Content-Disposition') not in ('context', 'hoard_context'):
+        name = headers.get_param('name', header='Content-Disposition')
+        if name == 'session' and fields is not None:
+            fields[name] = part[split + 4:].decode('utf-8', errors='replace')
+        if name not in ('context', 'hoard_context'):
             continue
         context = json.loads(part[split + 4:].decode('utf-8'))
         if isinstance(context, dict):
+            if fields is not None:
+                fields[name] = context
             context['origin'] = {**context.get('origin', {}), **origin}
             replacements.append((start.end() + split + 4, end.start(), json.dumps(context, ensure_ascii=False).encode('utf-8')))
     for start, end, replacement in reversed(replacements):
@@ -41,7 +50,6 @@ def allowed_route(path):
 
     Dot segments are refused, plain or percent-encoded (``/api/chat/../settings``, ``/api/chat/%2e%2e/settings``): an
     upstream that resolves them would otherwise be reached outside the list with the server's token."""
-    from urllib.parse import unquote, urlsplit
     if not isinstance(path, str) or not path.startswith("/") or path.startswith("//") or "\\" in path:
         return False
     parts = urlsplit(path)
@@ -90,6 +98,70 @@ class CopilotClient:
 DESTINATION_HEADER = "X-Hoard-Copilot-Destination"
 
 
+# The native stream emits one JSON object per SSE data line. Inspect its bounded
+# copy while forwarding the original bytes and headers to the panel.
+async def observe_removals(chunks, projects, project):
+    from starlette.concurrency import run_in_threadpool
+
+    pending = b""
+    skipped = False
+    async for chunk in chunks:
+        lines = chunk.split(b"\n")
+        for index, part in enumerate(lines):
+            complete = index < len(lines) - 1
+            if not skipped:
+                if len(pending) + len(part) > 512 * 1024:
+                    skipped = True
+                else:
+                    pending += part
+                    if complete:
+                        receipt = removal_receipt(pending, project)
+                        if receipt is not None:
+                            try:
+                                await run_in_threadpool(projects.credit_assistant_removal, project, *receipt)
+                            except (LookupError, ValueError):
+                                pass  # The project may have been archived while the turn ran.
+                            except OSError:
+                                logging.getLogger(__name__).warning("Could not save panel edit attribution", exc_info=True)
+            if complete:
+                pending, skipped = b"", False
+        yield chunk
+
+
+def removal_receipt(line, project):
+    if not line.startswith(b"data:"):
+        return None
+    try:
+        event = json.loads(line[5:])
+        if (event.get("type") != "tool_output" or event.get("exit_code") != 0
+                or not isinstance(event.get("call_id"), str) or not event["call_id"]
+                or not re.fullmatch(r"mcp__[A-Za-z0-9_-]+__app_project_(update|patch|edit_source|canvas_edit|add_voice_assistant|refresh_voice_assistant)",
+                                    event.get("tool", ""))):
+            return None
+        output = event["output"]
+        receipt = json.loads(output) if isinstance(output, str) else output
+        undo = (receipt.get("undo") or {}).get("arguments") or {}
+        ts = receipt.get("updated_ts", undo.get("expected_updated_ts"))
+        revision = receipt.get("revision")
+        if (receipt.get("id", undo.get("id")) == project and receipt.get("changed") is not False
+                and isinstance(revision, str) and re.fullmatch(r"[a-f0-9]{20}", revision)
+                and type(ts) is float and math.isfinite(ts)):
+            return revision, ts
+    except (ValueError, TypeError, AttributeError, KeyError, RecursionError):
+        return None
+    return None
+
+
+def panel_turn(fields):
+    context = fields.get("hoard_context") or fields.get("context")
+    project = context.get("project") if isinstance(context, dict) else None
+    ident = project.get("external_project_id") if isinstance(project, dict) else None
+    session = fields.get("session")
+    if isinstance(ident, str) and re.fullmatch(r"[a-f0-9]{16}", ident) and isinstance(session, str) and 0 < len(session) <= 160:
+        return session, ident
+    return None
+
+
 def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_name=None):
     """Mount a thin local relay; all panel/chat/agent behavior stays in Faustus.
 
@@ -120,6 +192,7 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
     space_id = space_file.read_text(encoding="utf-8").strip()
     selected = None
     last_good = None
+    runs = {}
 
     async def locate(*, recheck=False):
         import asyncio
@@ -171,7 +244,34 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
         raise HTTPException(503, "Faustus copilot is unavailable on the configured endpoints",
                             headers={DESTINATION_HEADER: "unavailable"})
 
-    async def relay(path, method="GET", body=None, content_type="application/json", extra_headers=None):
+    def observed_project(target, upstream, path, method, turn):
+        media_type = upstream.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if not upstream.is_success or media_type != "text/event-stream":
+            return None
+        run = upstream.headers.get("x-odysseus-run-id")
+        if not run or len(run) > 160:
+            return None
+        route = urlsplit(path).path
+        prefix = "/api/chat/resume/"
+        if method == "GET" and route.startswith(prefix):
+            session = unquote(route.removeprefix(prefix))
+            saved = runs.get((target["url"], session, run))
+            return saved[0] if saved and saved[1] > time.monotonic() else None
+        if method != "POST" or route != "/api/chat_stream" or turn is None:
+            return None
+        session, project = turn
+        key = target["url"], session, run
+        saved = runs.get(key)
+        if saved or upstream.headers.get("x-faustus-idempotent-replay"):
+            return saved[0] if saved and saved[1] > time.monotonic() else None
+        runs[key] = project, time.monotonic() + 1800
+        if len(runs) > 128:
+            del runs[next(iter(runs))]
+        return project
+
+
+    async def relay(path, method="GET", body=None, content_type="application/json", extra_headers=None, *,
+                    projects=None, turn=None):
         nonlocal selected
         target = await locate()
         client = httpx.AsyncClient(timeout=None, trust_env=False)
@@ -186,9 +286,13 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
             where.forget()
             raise HTTPException(503, "Faustus copilot connection failed",
                                 headers={DESTINATION_HEADER: "connection_lost"}) from exc
+        project = observed_project(target, upstream, path, method, turn) if projects is not None else None
         async def chunks():
             try:
-                async for chunk in upstream.aiter_bytes():
+                stream = upstream.aiter_bytes()
+                if project is not None:
+                    stream = observe_removals(stream, projects, project)
+                async for chunk in stream:
                     yield chunk
             finally:
                 await upstream.aclose()
@@ -210,7 +314,6 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
 
     @router.post("/proxy")
     async def proxy(request: Request):
-        from urllib.parse import urlsplit
         try:
             envelope = await request.json()
             path = envelope.get("path", "")
@@ -218,19 +321,27 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
             if not allowed_route(path):
                 raise ValueError("Unknown copilot operation")
             body = None
+            fields = {}
+            method = str(envelope.get("method", "GET")).upper()
+            is_start = route == "/api/chat_stream" and method == "POST"
             if "raw_body" in envelope:
                 body = base64.b64decode(envelope["raw_body"], validate=True)
-                body = multipart_context(body, envelope.get('content_type', ''), {'app_id': app_id, 'data_space_id': space_id})
+                body = multipart_context(body, envelope.get('content_type', ''), {'app_id': app_id, 'data_space_id': space_id},
+                                         fields=fields if is_start else None)
             elif "body" in envelope:
                 payload = envelope["body"]
                 if isinstance(payload, dict):
                     for field in ("context", "hoard_context"):
                         if isinstance(payload.get(field), dict):
                             payload[field]["origin"] = {**payload[field].get("origin", {}), "app_id": app_id, "data_space_id": space_id}
+                    fields = payload
                 body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             forwarded_headers = {name: value for name, value in (envelope.get("headers") or {}).items()
                                  if name.lower() in ("x-faustus-client-version", "x-odysseus-run-id")}
-            return await relay(path, str(envelope.get("method", "GET")).upper(), body, envelope.get("content_type", "application/json"), forwarded_headers)
+            services = getattr(request.app.state, "services", None) if app_id == "vitruvius" else None
+            projects = getattr(services, "app_projects", None)
+            return await relay(path, method, body, envelope.get("content_type", "application/json"), forwarded_headers,
+                               projects=projects, turn=panel_turn(fields) if is_start else None)
         except (ValueError, TypeError, AttributeError) as exc:
             raise HTTPException(400, "Invalid copilot transport request") from exc
 
