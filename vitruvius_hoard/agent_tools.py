@@ -319,8 +319,11 @@ class AppUpdateToolArgs(AppUpdateArgs, ExplicitFormRemovalArgs):
 
 class AppLiteralReplacement(BaseModel):
     file: str = Field(min_length=1, description="Existing project-relative CSS, JS, HTML, JSON or Markdown file.")
-    old: str = Field(min_length=1, description="Nonempty literal text that must occur exactly once.")
+    old: str = Field(min_length=1, description="Nonempty literal text that must occur exactly once, or set occurrence.")
     new: str = Field(description="Replacement text. An empty string removes the match.")
+    occurrence: int | None = Field(None, ge=1, description=(
+        "When old occurs more than once: which occurrence to replace, counted from 1 in file order. "
+        "A rejection for an ambiguous old lists the occurrences with their lines (matches) and retry_with."))
 
 
 class AppProjectPatchArgs(VoiceAssistantRevision, ExplicitFormRemovalArgs):

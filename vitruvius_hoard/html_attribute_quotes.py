@@ -132,3 +132,21 @@ def match_html_literal(source, old):
         return first, max(2, haystack.count(needle)), 0
     original = source[first:first + len(old)]
     return first, 1, sum(before != after for before, after in zip(original, old))
+
+
+def literal_positions(source, old, *, html=False, limit=10_000):
+    """Every start of ``old`` in ``source`` in order, overlaps included; for HTML the
+    search runs over equal-width quote translations, so offsets stay in the original."""
+    haystack = source.translate(_DOUBLE_QUOTES) if html else source
+    needle = old.translate(_DOUBLE_QUOTES) if html else old
+    positions = []
+    start = haystack.find(needle)
+    while start != -1 and len(positions) < limit:
+        positions.append(start)
+        start = haystack.find(needle, start + 1)
+    return positions
+
+
+def recovered_quotes(source, old, start):
+    """How many typographic quotes of the original the literal ``old`` replaces at ``start``."""
+    return sum(before != after for before, after in zip(source[start:start + len(old)], old))

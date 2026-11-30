@@ -37,7 +37,7 @@ from .app_source_map import BOOKING_PUBLIC_PAGE, SourceMapError, edit_source, fi
 from .booking import TEMPLATE as BOOKING_TEMPLATE, site_files
 from .hoard_link.agentkit import AppError
 from .hoard_link.atomic import write_json_atomic
-from .html_attribute_quotes import match_html_literal, normalize_html_attribute_quotes
+from .html_attribute_quotes import literal_positions, normalize_html_attribute_quotes, recovered_quotes
 from .preview_inspector import MAX_TEXT, presentation_fields
 from .static_page import TEMPLATE as STATIC_PAGE_TEMPLATE, page_files as static_page_files
 from .transfer_assistant.embedded import embedded_assistant_assets
@@ -943,24 +943,22 @@ class AppProjects:
                                    if es else "The old text must not be empty.", details=where)
 
                 html = path.suffix.lower() == ".html"
-                if html:
-                    first, count, recovered = match_html_literal(source, old)
-                    quotes_normalized += recovered
+                positions = literal_positions(source, old, html=html)
+                count = len(positions)
+                occurrence = replacement.get("occurrence")
+                if occurrence is None:
+                    first = positions[0] if count == 1 else None
                 else:
-                    first = match = source.find(old)
-                    count = 0
-                    while match != -1:
-                        count += 1
-                        match = source.find(old, match + 1)
-                if count != 1:
-                    occurrences = str(count)
-                    if html and count > 1:
-                        occurrences = f"al menos {count}" if es else f"at least {count}"
-                    message = (f"Reemplazo {position} en {filename}: {occurrences} apariciones, se esperaba 1."
-                               if es else f"Replacement {position} in {filename}: {occurrences} occurrences, expected 1.")
-                    raise AppError("literal_match", message, details={
-                        **where, "occurrences": count, "closest_literal": self._closest_literal(source, old, first)
+                    first = positions[occurrence - 1] if 1 <= occurrence <= count else None
+                if first is None:
+                    raise AppError("literal_match", self._literal_match_message(
+                        position, filename, count, occurrence, es), details={
+                        **where, "occurrences": count,
+                        "closest_literal": self._closest_literal(source, old, positions[0] if positions else -1),
+                        **self._literal_choices(source, positions, replacement),
                     })
+                if html:
+                    quotes_normalized += recovered_quotes(source, old, first)
                 staged[filename] = source[:first] + new + source[first + len(old):]
 
             changes = {path: text for path, text in staged.items() if text != files[path]}
@@ -969,6 +967,41 @@ class AppProjects:
             if quotes_normalized:
                 saved["quotes_normalized"] = saved.get("quotes_normalized", 0) + quotes_normalized
             return saved, sorted(path for path in changes if saved["files"][path] != files[path])
+
+    @staticmethod
+    def _literal_match_message(position, filename, count, occurrence, es):
+        if occurrence is not None and count:
+            return (f"Reemplazo {position} en {filename}: occurrence {occurrence} no existe; hay {count} apariciones. "
+                    "Usa retry_with con el número de la aparición que quieres (mira matches)."
+                    if es else f"Replacement {position} in {filename}: occurrence {occurrence} does not exist; there are "
+                    f"{count} occurrences. Use retry_with with the number of the one you mean (see matches).")
+        if count > 1:
+            return (f"Reemplazo {position} en {filename}: {count} apariciones, se esperaba 1. Repite este reemplazo "
+                    f"como en retry_with, con occurrence (1-{count}) según la línea de matches, o amplía old con texto "
+                    "vecino que solo esté una vez."
+                    if es else f"Replacement {position} in {filename}: {count} occurrences, expected 1. Repeat this "
+                    f"replacement as in retry_with, with occurrence (1-{count}) chosen by the line in matches, or extend "
+                    "old with nearby text that occurs once.")
+        return (f"Reemplazo {position} en {filename}: {count} apariciones, se esperaba 1."
+                if es else f"Replacement {position} in {filename}: {count} occurrences, expected 1.")
+
+    @staticmethod
+    def _literal_choices(source, positions, replacement):
+        """For an ambiguous literal: where each occurrence is, and the same replacement made unambiguous."""
+        if not positions:
+            return {}
+        matches = []
+        for number, start in enumerate(positions[:10], 1):
+            line_start = source.rfind("\n", 0, start) + 1
+            line_end = source.find("\n", start)
+            line = source[line_start:len(source) if line_end < 0 else line_end]
+            column = start - line_start
+            if len(line) > 160:
+                offset = max(0, min(column - 60, len(line) - 160))
+                line = line[offset:offset + 160]
+            matches.append({"occurrence": number, "line": source.count("\n", 0, start) + 1, "context": line.strip()})
+        retry = {key: replacement[key] for key in ("file", "old", "new")}
+        return {"matches": matches, "retry_with": {**retry, "occurrence": 1}}
 
     @staticmethod
     def _closest_literal(source, old, first):

@@ -720,3 +720,95 @@ def test_positional_html_edit_repairs_legacy_delimiters_without_changing_literal
     restored = call(client, undo["tool"], undo["arguments"])
     assert restored.status_code == 200, restored.text
     assert restored.json()["files"][path] == legacy
+
+
+AMBIGUOUS = ('<h1>Reserva</h1>\n<form id="r">\n<label class="campo">Nombre <input name="nombre"></label>\n'
+             '<label class="campo">Teléfono <input name="telefono"></label>\n'
+             '<label class="campo">Email <input name="email"></label>\n'
+             '<label class="campo">Notas <input name="notas"></label>\n<button>Enviar</button>\n</form>\n')
+
+
+def ambiguous_project(client, project):
+    projects = client.svc.app_projects
+    return projects.update(project["id"], {"pages/index.html": AMBIGUOUS}, project["revision"])
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_an_ambiguous_literal_lists_each_occurrence_and_a_valid_retry(client, project, lang):
+    project = ambiguous_project(client, project)
+    wanted = replacement("pages/index.html", '<label class="campo">', '<label class="campo grande">')
+    result = patch(client, project, [wanted], lang=lang)
+    assert result.status_code == 400, result.text
+    body = result.json()
+    assert body["code"] == "literal_match" and body["occurrences"] == 4
+    assert [match["occurrence"] for match in body["matches"]] == [1, 2, 3, 4]
+    assert [match["line"] for match in body["matches"]] == [3, 4, 5, 6]
+    assert "Teléfono" in body["matches"][1]["context"]
+    assert body["retry_with"] == {**wanted, "occurrence": 1}
+    assert ("occurrence (1-4)" in body["error"]) and ("retry_with" in body["error"])
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
+def test_the_chosen_occurrence_is_the_only_one_replaced(client, project):
+    project = ambiguous_project(client, project)
+    wanted = replacement("pages/index.html", '<label class="campo">', '<label class="campo grande">')
+    result = patch(client, project, [{**wanted, "occurrence": 2}])
+    assert result.status_code == 200, result.text
+    saved = client.svc.app_projects.get(project["id"])["files"]["pages/index.html"]
+    assert saved.count('<label class="campo grande">') == 1
+    assert '<label class="campo grande">Teléfono' in saved
+    assert saved.replace('<label class="campo grande">', '<label class="campo">', 1) == AMBIGUOUS
+
+
+@pytest.mark.parametrize(("old", "occurrence", "count"), [
+    ('<label class="campo">', 5, 4), ("<h1>Reserva</h1>", 2, 1), ("<p>missing</p>", 1, 0)])
+def test_an_occurrence_that_does_not_exist_saves_nothing(client, project, old, occurrence, count):
+    project = ambiguous_project(client, project)
+    result = patch(client, project, [{**replacement("pages/index.html", old, "<p>x</p>"), "occurrence": occurrence}])
+    assert result.status_code == 400, result.text
+    body = result.json()
+    assert body["code"] == "literal_match" and body["occurrences"] == count
+    assert ("retry_with" in body) == (count > 0)
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
+def test_a_unique_literal_accepts_occurrence_one(client, project):
+    project = ambiguous_project(client, project)
+    result = patch(client, project, [{**replacement("pages/index.html", "<h1>Reserva</h1>", "<h1>Reserva hoy</h1>"),
+                                      "occurrence": 1}])
+    assert result.status_code == 200, result.text
+
+
+@pytest.mark.parametrize("occurrence", [0, -1, "two", 1.5])
+def test_occurrence_must_be_a_positive_integer(client, project, occurrence):
+    project = ambiguous_project(client, project)
+    result = patch(client, project, [{**replacement("pages/index.html", "<h1>Reserva</h1>", "<h1>X</h1>"),
+                                      "occurrence": occurrence}])
+    assert result.status_code == 400
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
+def test_occurrence_with_typographic_quotes_counts_only_that_occurrence(client, project):
+    projects = client.svc.app_projects
+    path = "pages/index.html"
+    source = '<h1>Initial</h1><i class="x">uno</i><i class="x">dos</i>'
+    project = projects.update(project["id"], {path: source}, project["revision"])
+    result = patch(client, project, [{**replacement(path, '<i class=«x»>dos', '<i class=«y»>dos'), "occurrence": 1}])
+    assert result.status_code == 200, result.text
+    assert result.json()["quotes_normalized"] == 4  # two in old at that occurrence, two in new
+    assert projects.get(project["id"])["files"][path] == source.replace('<i class="x">dos', '<i class="y">dos')
+    ambiguous = patch(client, projects.get(project["id"]), [replacement(path, '<i class=«', '<b class=«')])
+    assert ambiguous.json()["occurrences"] == 2
+
+
+def test_each_replacement_counts_occurrences_in_the_text_left_by_the_previous_one(client, project):
+    project = ambiguous_project(client, project)
+    path = "pages/index.html"
+    result = patch(client, project, [
+        {**replacement(path, '<label class="campo">', '<label>'), "occurrence": 1},
+        {**replacement(path, '<label class="campo">', '<label>'), "occurrence": 3},
+    ])
+    assert result.status_code == 200, result.text
+    saved = client.svc.app_projects.get(project["id"])["files"][path]
+    assert '<label>Nombre' in saved and '<label>Notas' in saved
+    assert '<label class="campo">Teléfono' in saved and '<label class="campo">Email' in saved
