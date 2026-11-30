@@ -432,9 +432,18 @@ class AppProjects:
                    "reason": reason, "candidates": candidates}
             lines = path.read_bytes().splitlines()[-(self._PANEL_TOOLS_KEEP - 1):] if path.is_file() else []
             lines.append(json.dumps(row, ensure_ascii=True, separators=(",", ":")).encode("ascii"))
-            temporary = path.with_name(path.name + ".tmp")
-            temporary.write_bytes(b"\n".join(lines) + b"\n")
-            temporary.replace(path)
+            # A fresh, exclusive temporary inside the verified project directory.
+            handle, temporary = tempfile.mkstemp(prefix=".panel-tools-", suffix=".tmp", dir=root)
+            try:
+                with os.fdopen(handle, "wb") as stream:
+                    stream.write(b"\n".join(lines) + b"\n")
+                os.replace(temporary, path)
+            except BaseException:
+                try:
+                    os.unlink(temporary)
+                except OSError:
+                    pass
+                raise
             return row
 
     def panel_tools(self, id):

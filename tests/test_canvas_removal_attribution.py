@@ -268,3 +268,28 @@ def test_the_tool_report_keeps_only_the_latest_turns(client):
     rows = projects.panel_tools(project)["turns"]
     assert len(rows) == projects._PANEL_TOOLS_KEEP
     assert rows[-1]["candidates"] == projects._PANEL_TOOLS_KEEP + 4
+
+
+def test_an_idempotent_replay_of_the_start_is_not_a_second_report(client, upstream):
+    project = client.svc.app_projects.create("Replay report", files={FILE: FORM})["id"]
+    state = {"replay": False}
+    report = panel_tools(edit_tools=True, reason="ok", candidates=1)
+
+    async def turn(request):
+        return stream(report, run="panel-run", replay=state["replay"])
+
+    upstream["turn"] = turn
+    start = {"path": "/api/chat_stream", "method": "POST", "body": turn_body(project)}
+    assert client.post("/api/copilot/proxy", json=start).status_code == 200
+    state["replay"] = True
+    assert client.post("/api/copilot/proxy", json=start).status_code == 200
+    assert len(client.get(f"/api/app-projects/{project}/panel-tools").json()["turns"]) == 1
+
+
+def test_the_report_file_is_replaced_without_leaving_temporaries(client):
+    projects = client.svc.app_projects
+    project = projects.create("Clean report", files={FILE: FORM})["id"]
+    root = projects._directory(project)
+    for index in range(3):
+        projects.record_panel_tools(project, {"edit_tools": False, "reason": "data_space_unanswered", "candidates": index})
+    assert sorted(path.name for path in root.iterdir() if "panel-tools" in path.name) == ["panel-tools.jsonl"]

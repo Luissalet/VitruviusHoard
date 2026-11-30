@@ -315,7 +315,9 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
             try:
                 stream = upstream.aiter_bytes()
                 if project is not None:
-                    stream = observe_removals(stream, projects, project, diagnose=method == "POST")
+                    # The report belongs to the stream that opens a new run, not to a resume or a replay.
+                    diagnose = method == "POST" and not upstream.headers.get("x-faustus-idempotent-replay")
+                    stream = observe_removals(stream, projects, project, diagnose=diagnose)
                 async for chunk in stream:
                     yield chunk
             finally:
