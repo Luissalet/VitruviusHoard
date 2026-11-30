@@ -220,3 +220,51 @@ def test_relay_attributes_only_bound_run_on_resume(client, upstream):
     state["event"] = event_for(result)
     assert client.post("/api/copilot/proxy", json=resume).content == state["event"]
     assert client.svc.app_projects.get(project)["history"][-1]["author"]["via"] == "copilot"
+
+
+def panel_tools(**fields):
+    return ("data: " + json.dumps({"type": "panel_tools", **fields}) + "\n\n").encode()
+
+
+def test_relay_keeps_the_first_round_tool_report_of_a_panel_turn(client, upstream):
+    project = client.svc.app_projects.create("Report source", files={FILE: FORM})["id"]
+    other = client.svc.app_projects.create("Other source", files={FILE: FORM})["id"]
+    state = {"event": panel_tools(edit_tools=False, reason="data_space_unanswered", candidates=1)}
+
+    async def turn(request):
+        return stream(state["event"] + b'data: {"delta":"Hecho."}\n\n', run=state.get("run", "panel-run"))
+
+    upstream["turn"] = turn
+    start = {"path": "/api/chat_stream", "method": "POST", "body": turn_body(project)}
+    assert client.post("/api/copilot/proxy", json=start).status_code == 200
+    reply = client.get(f"/api/app-projects/{project}/panel-tools")
+    assert reply.status_code == 200, reply.text
+    rows = reply.json()["turns"]
+    assert [{key: row[key] for key in ("edit_tools", "reason", "candidates")} for row in rows] == [
+        {"edit_tools": False, "reason": "data_space_unanswered", "candidates": 1}]
+    assert set(rows[0]) == {"time", "turn", "edit_tools", "reason", "candidates"}
+
+    # A resume replays the stream: it is not a second report.
+    resume = {"path": "/api/chat/resume/panel-session", "method": "GET"}
+    assert client.post("/api/copilot/proxy", json=resume).status_code == 200
+    # Malformed reports are ignored; names or paths never get in.
+    for bad in (panel_tools(edit_tools="no", reason="ok", candidates=1),
+                panel_tools(edit_tools=True, reason="C:/Users/someone", candidates=1),
+                panel_tools(edit_tools=True, reason="ok", candidates=1000)):
+        state["event"], state["run"] = bad, "run-" + str(len(bad))
+        assert client.post("/api/copilot/proxy", json=start).status_code == 200
+    state["event"], state["run"] = panel_tools(edit_tools=True, reason="ok", candidates=1), "good-run"
+    assert client.post("/api/copilot/proxy", json=start).status_code == 200
+    rows = client.get(f"/api/app-projects/{project}/panel-tools").json()["turns"]
+    assert [row["reason"] for row in rows] == ["data_space_unanswered", "ok"]
+    assert client.get(f"/api/app-projects/{other}/panel-tools").json() == {"turns": []}
+
+
+def test_the_tool_report_keeps_only_the_latest_turns(client):
+    projects = client.svc.app_projects
+    project = projects.create("Bounded report", files={FILE: FORM})["id"]
+    for index in range(projects._PANEL_TOOLS_KEEP + 5):
+        projects.record_panel_tools(project, {"edit_tools": True, "reason": "ok", "candidates": index})
+    rows = projects.panel_tools(project)["turns"]
+    assert len(rows) == projects._PANEL_TOOLS_KEEP
+    assert rows[-1]["candidates"] == projects._PANEL_TOOLS_KEEP + 4

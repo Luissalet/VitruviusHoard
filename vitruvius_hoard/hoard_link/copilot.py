@@ -100,7 +100,9 @@ DESTINATION_HEADER = "X-Hoard-Copilot-Destination"
 
 # The native stream emits one JSON object per SSE data line. Inspect its bounded
 # copy while forwarding the original bytes and headers to the panel.
-async def observe_removals(chunks, projects, project):
+async def observe_removals(chunks, projects, project, *, diagnose=False):
+    """Credit saved removals to the panel, and with ``diagnose`` (the stream that started
+    the turn, not a resume) keep the agent's first-round tool report for the project."""
     from starlette.concurrency import run_in_threadpool
 
     pending = b""
@@ -123,9 +125,31 @@ async def observe_removals(chunks, projects, project):
                                 pass  # The project may have been archived while the turn ran.
                             except OSError:
                                 logging.getLogger(__name__).warning("Could not save panel edit attribution", exc_info=True)
+                        diagnosis = panel_tools_event(pending) if diagnose else None
+                        if diagnosis is not None:
+                            diagnose = False  # one report per turn
+                            try:
+                                await run_in_threadpool(projects.record_panel_tools, project, diagnosis)
+                            except (LookupError, ValueError):
+                                pass
+                            except OSError:
+                                logging.getLogger(__name__).warning("Could not save the panel tool report", exc_info=True)
             if complete:
                 pending, skipped = b"", False
         yield chunk
+
+
+def panel_tools_event(line):
+    """The agent's first-round report (edit tools offered, reason code, candidate count), if this line is it."""
+    if not line.startswith(b"data:"):
+        return None
+    try:
+        event = json.loads(line[5:])
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(event, dict) or event.get("type") != "panel_tools":
+        return None
+    return {key: event.get(key) for key in ("edit_tools", "reason", "candidates")}
 
 
 def removal_receipt(line, project):
@@ -291,7 +315,7 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
             try:
                 stream = upstream.aiter_bytes()
                 if project is not None:
-                    stream = observe_removals(stream, projects, project)
+                    stream = observe_removals(stream, projects, project, diagnose=method == "POST")
                 async for chunk in stream:
                     yield chunk
             finally:

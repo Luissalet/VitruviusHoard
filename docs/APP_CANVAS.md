@@ -65,3 +65,8 @@ The current styles stay active until all replacement sheets are ready, including
 When Vitruvius is docked, the outer App Dock continues to address the Vitruvius page. **Applications** hosts the preview in an inner frame with `referrerPolicy="origin"`. The inner handshake and calls use the existing `dock/hello`, `dock/ready`, `dock/call` and `dock/result` messages. Each host checks its own frame's window and origin. A project-specific event stream connects the Applications page to the canvas tools without opening a tab.
 
 The browser includes its displayed revision in the canvas stream request. This gives consecutive agent edits a short window to let the previous revision reach the visible frame. The inner host relays `canvas/presence {id, actor, revision, target, expires_at}` for source edits on the same stream as tool calls. The preview checks its served revision before using the target's `vsrc`, `selector`, inferred `sources` or `box`. It measures the element in the live document when it can resolve one. It acknowledges through `dock/result` after the pulse starts, or immediately when reduced motion is enabled. The committed revision still arrives on the revision stream. A mutating `dock/call` may carry `presence` with locator hints for the same cursor and outline behavior.
+
+The copilot relay keeps the agent's first-round tool report of each panel turn
+(`panel_tools`: whether the canvas edit tools were offered, a reason code and
+the candidate count). `GET /api/app-projects/{id}/panel-tools` lists the latest
+32 for the project.

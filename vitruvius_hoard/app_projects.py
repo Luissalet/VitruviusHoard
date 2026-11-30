@@ -408,6 +408,50 @@ class AppProjects:
                 stream.write(line)
             return row
 
+    _PANEL_TOOLS_KEEP = 32
+
+    def record_panel_tools(self, id, diagnosis):
+        """Keep the agent's first-round report for a panel turn of this project: whether
+        the canvas edit tools were offered and, if not, a reason code and a count."""
+        reason = diagnosis.get("reason")
+        candidates = diagnosis.get("candidates")
+        if (type(diagnosis.get("edit_tools")) is not bool or not isinstance(reason, str)
+                or not re.fullmatch(r"[a-z_]{1,40}", reason)
+                or type(candidates) is not int or not 0 <= candidates <= 99):
+            return None
+        with self.lock:
+            root = self._directory(id)
+            if root.resolve() != self.root.resolve() / root.name:
+                return None
+            path = root / "panel-tools.jsonl"
+            if path.is_symlink():
+                return None
+            turn = next((key for key, state in reversed(self._edit_turns.items())
+                         if state["id"] == id and state["until"] > time.monotonic()), None)
+            row = {"time": time.time(), "turn": turn, "edit_tools": diagnosis["edit_tools"],
+                   "reason": reason, "candidates": candidates}
+            lines = path.read_bytes().splitlines()[-(self._PANEL_TOOLS_KEEP - 1):] if path.is_file() else []
+            lines.append(json.dumps(row, ensure_ascii=True, separators=(",", ":")).encode("ascii"))
+            temporary = path.with_name(path.name + ".tmp")
+            temporary.write_bytes(b"\n".join(lines) + b"\n")
+            temporary.replace(path)
+            return row
+
+    def panel_tools(self, id):
+        with self.lock:
+            root = self._directory(id)
+            if root.resolve() != self.root.resolve() / root.name:
+                raise LookupError("Project diagnostics not found")
+            path = root / "panel-tools.jsonl"
+            rows = []
+            if path.is_file() and not path.is_symlink():
+                for line in path.read_bytes().splitlines():
+                    try:
+                        rows.append(json.loads(line))
+                    except (ValueError, UnicodeError):
+                        continue
+            return {"turns": rows}
+
     def edit_rejections(self, id, turn=None):
         with self.lock:
             root = self._directory(id)

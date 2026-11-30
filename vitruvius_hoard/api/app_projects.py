@@ -219,6 +219,11 @@ def project_edit_rejections(request: Request, id: str, turn: str | None = Query(
     return execute(lambda: services(request).app_projects.edit_rejections(id, turn))
 
 
+@router.get("/{id}/panel-tools")
+def project_panel_tools(request: Request, id: str):
+    return execute(lambda: services(request).app_projects.panel_tools(id))
+
+
 @router.get("/{id}/events")
 def project_events(request: Request, id: str, revision: str | None = None):
     projects = services(request).app_projects
