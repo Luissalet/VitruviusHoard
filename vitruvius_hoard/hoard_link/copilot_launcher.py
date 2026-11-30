@@ -586,7 +586,7 @@ LAUNCHER_JS = r"""
     showDestination('searching');
     let destination = 'unavailable';
     try {
-      const response = await fetch('/api/copilot/info', { headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store' });
+      const response = await fetch('/api/copilot/info?recheck=1', { headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store' });
       if (!response.ok) {
         destination = response.headers.get('X-Hoard-Copilot-Destination') || 'unavailable';
         throw new Error((await response.text()) || ('HTTP ' + response.status));

@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import os
+import time
 from urllib.parse import parse_qs
 
 from fastapi import FastAPI
@@ -22,6 +23,8 @@ SESSION = "session-fixture"
 CONVERSATION = "/api/hoard-copilot/conversations/" + SESSION
 RENAME = "/api/session/" + SESSION
 HEADER = "X-Hoard-Copilot-Destination"
+# The panel asks which Faustus answers now; a plain read answers from memory.
+INFO = "/api/copilot/info?recheck=1"
 
 PANEL = """
 customElements.define('faustus-chat', class extends HTMLElement {
@@ -137,19 +140,19 @@ def test_canvas_launcher_guides_the_assistant_to_recover_from_a_literal_mismatch
 @pytest.mark.parametrize("modules", [(copilot, where), (shared_copilot, shared_where)])
 def test_destination_tracks_the_endpoint_that_answers(monkeypatch, tmp_path, modules):
     client, state = fake_app(monkeypatch, tmp_path, modules)
-    assert client.get("/api/copilot/info").json()["destination"] == "pc"
+    assert client.get(INFO).json()["destination"] == "pc"
 
     proxy = "/api/copilot/proxy"
     state["online"] = {SPARK}
     failed = client.post(proxy, json={"path": CONVERSATION})
     assert failed.status_code == 503 and failed.headers[HEADER] == "connection_lost"
-    response = client.get("/api/copilot/info")
+    response = client.get(INFO)
     assert response.json()["destination"] == "spark:3"
     assert response.json()["settings_url"] == SPARK + "/studio/settings"
     assert client.post(proxy, json={"path": CONVERSATION}).headers[HEADER] == "spark:3"
 
     state["online"] = set()
-    unavailable = client.get("/api/copilot/info")
+    unavailable = client.get(INFO)
     assert unavailable.status_code == 503
     assert unavailable.headers[HEADER] == "unavailable"
     failed = client.post(proxy, json={"path": CONVERSATION})
@@ -160,14 +163,64 @@ def test_destination_tracks_the_endpoint_that_answers(monkeypatch, tmp_path, mod
 def test_fast_destination_wins_and_is_preferred_on_recheck(monkeypatch, tmp_path, modules):
     client, state = fake_app(monkeypatch, tmp_path, modules)
     state["delays"][PC] = 3
-    assert client.get("/api/copilot/info").json()["destination"] == "spark:3"
+    assert client.get(INFO).json()["destination"] == "spark:3"
     assert state["probes"] == [PC, SPARK]
     assert state["cancelled"] == [PC]
 
     state["probes"].clear()
     state["delays"].clear()
-    assert client.get("/api/copilot/info").json()["destination"] == "spark:3"
+    assert client.get(INFO).json()["destination"] == "spark:3"
     assert state["probes"] == [SPARK]
+
+
+def plain_info(client):
+    started = time.monotonic()
+    response = client.get("/api/copilot/info")
+    return response, time.monotonic() - started
+
+
+def count_placements(monkeypatch):
+    calls = []
+    original = where.current
+    monkeypatch.setattr(where, "current", lambda hub=None: calls.append(hub) or original(hub))
+    return calls
+
+
+def test_a_cold_plain_read_answers_from_memory_and_checks_nothing(monkeypatch, tmp_path):
+    client, state = fake_app(monkeypatch, tmp_path)
+    placements = count_placements(monkeypatch)
+    space = (tmp_path / "copilot-space-id").read_text(encoding="utf-8").strip()
+    state["online"] = set()
+    state["delays"] = {PC: 2, SPARK: 2}
+    for _ in range(5):
+        response, elapsed = plain_info(client)
+        assert response.status_code == 200 and elapsed < 0.5
+        assert response.json() == {
+            "app_id": "vitruvius", "app_name": "vitruvius", "data_space_id": space,
+            "panel_url": "/api/copilot/panel.js", "server": "/", "tool_server_id": "vitruvius",
+            "settings_url": None, "destination": "unknown"}
+    assert placements == [] and state["probes"] == []
+
+
+def test_a_plain_read_reports_the_last_published_destination(monkeypatch, tmp_path):
+    client, state = fake_app(monkeypatch, tmp_path)
+    placements = count_placements(monkeypatch)
+    assert client.get(INFO).json()["destination"] == "pc"  # the panel's recheck publishes
+    checks = (len(placements), list(state["probes"]))
+    state["delays"] = {PC: 2, SPARK: 2}
+    response, elapsed = plain_info(client)
+    assert elapsed < 0.5 and response.json()["destination"] == "pc"
+    assert response.json()["settings_url"] == PC + "/studio/settings"
+    assert (len(placements), state["probes"]) == checks
+    state["online"], state["delays"] = {SPARK}, {}
+    assert client.post("/api/copilot/proxy", json={"path": CONVERSATION}).status_code == 503  # PC lost
+    assert client.post("/api/copilot/proxy", json={"path": CONVERSATION}).headers[HEADER] == "spark:3"
+    assert plain_info(client)[0].json()["destination"] == "spark:3"  # the relay published Spark 3
+    state["online"] = set()
+    assert client.get(INFO).status_code == 503
+    response, elapsed = plain_info(client)
+    assert response.status_code == 200 and elapsed < 0.5
+    assert response.json()["destination"] == "unknown" and response.json()["settings_url"] is None
 
 
 def test_relay_passes_the_native_rename_form(monkeypatch, tmp_path):
@@ -190,7 +243,7 @@ def test_inline_conversation_renames_and_handles_unavailable_faustus(monkeypatch
 
     def respond(route):
         request = route.request
-        if hold_info and request.url == HOST + "/api/copilot/info":
+        if hold_info and request.url == HOST + INFO:
             pending_info.append(route)
             return
         if not request.url.startswith(HOST + "/"):
@@ -206,7 +259,7 @@ def test_inline_conversation_renames_and_handles_unavailable_faustus(monkeypatch
             page.route("**/*", respond)
             state["online"] = set()
             page.goto(HOST)
-            with page.expect_request(HOST + "/api/copilot/info"):
+            with page.expect_request(HOST + INFO):
                 page.get_by_role("button", name="Abrir conversación").click()
             playwright.expect(page.get_by_text("Buscando Faustus…", exact=True)).to_be_visible()
             assert len(pending_info) == 1
@@ -224,7 +277,7 @@ def test_inline_conversation_renames_and_handles_unavailable_faustus(monkeypatch
             opener = page.get_by_role("button", name="Abrir conversación")
             close.click()
             state["online"].clear()
-            with page.expect_response("**/api/copilot/info") as reopened:
+            with page.expect_response(HOST + INFO) as reopened:
                 opener.click()
             assert reopened.value.status == 503
             playwright.expect(page.get_by_text("Ningún Faustus responde.", exact=True)).to_be_visible()

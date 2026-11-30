@@ -302,11 +302,16 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
         return StreamingResponse(chunks(), status_code=upstream.status_code, headers=forwarded, background=BackgroundTask(client.aclose))
 
     @router.get("/info")
-    async def info():
-        target = await locate(recheck=True)
+    async def info(recheck: bool = False):
+        """Identify this app. A plain read answers from memory with the destination last
+        published by the relay or a recheck ("unknown" before any) and starts no check, so
+        an agent reading the data space is never held by the network. The panel asks with
+        ``recheck=1`` to see which Faustus answers now."""
+        target = await locate(recheck=True) if recheck else selected
         return {"app_id": app_id, "app_name": app_name or app_id, "data_space_id": space_id,
                 "panel_url": "/api/copilot/panel.js", "server": "/", "tool_server_id": app_id,
-                "settings_url": target["url"] + "/studio/settings", "destination": target["destination"]}
+                "settings_url": target["url"] + "/studio/settings" if target else None,
+                "destination": target["destination"] if target else "unknown"}
 
     @router.get("/panel.js")
     async def panel():
