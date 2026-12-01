@@ -293,3 +293,58 @@ def test_the_report_file_is_replaced_without_leaving_temporaries(client):
     for index in range(3):
         projects.record_panel_tools(project, {"edit_tools": False, "reason": "data_space_unanswered", "candidates": index})
     assert sorted(path.name for path in root.iterdir() if "panel-tools" in path.name) == ["panel-tools.jsonl"]
+
+
+def test_panel_shape_relay_keeps_multiple_reports_without_values(client, upstream):
+    project = client.svc.app_projects.create("Shape source", files={FILE: FORM})["id"]
+    other = client.svc.app_projects.create("Other source", files={FILE: FORM})["id"]
+    report = {
+        "type": "panel_edit_shape", "transport": "native", "finish_reason": "tool_calls",
+        "tools_sent": 8, "context_tokens": 4096, "round": 1, "cut": "none", "stage": "application",
+        "fields": [{"old": {"raw": 5, "parsed": 5}, "new": {"raw": 9, "parsed": 9}}],
+    }
+    private = dict(report, path="private.html", id="private-id")
+    private["fields"] = [{"old": {"raw": 5, "parsed": 5, "text": "private value"},
+                          "new": {"raw": 9, "parsed": 9}, "file": "private.html"}]
+    second = dict(report, cut="end_of_stream", stage="parser", round=2, transport="text")
+    bad = dict(report, finish_reason="private path", context_tokens="whatever")
+    state = {"replay": False}
+
+    async def turn(request):
+        encode = lambda event: ("data: " + json.dumps(event) + "\n\n").encode()
+        return stream(encode(private) + panel_tools(edit_tools=True, reason="ok", candidates=1)
+                      + encode(bad) + encode(second), run="shape-run", replay=state["replay"])
+
+    upstream["turn"] = turn
+    start = {"path": "/api/chat_stream", "method": "POST", "body": turn_body(project)}
+    url = f"/api/app-projects/{project}/panel-tools"
+    response = client.post("/api/copilot/proxy", json=start)
+    assert response.status_code == 200 and response.text.count("panel_edit_shape") == 3
+    reply = client.get(url)
+    assert reply.status_code == 200 and len(reply.json()["turns"]) == 1
+    rows = reply.json()["edit_shapes"]
+    assert [{key: value for key, value in row.items() if key != "time"} for row in rows] == [
+        {key: value for key, value in record.items() if key != "type"} for record in (report, second)
+    ]
+    state["replay"] = True
+    assert client.post("/api/copilot/proxy", json=start).status_code == 200
+    resume = {"path": "/api/chat/resume/panel-session", "method": "GET"}
+    assert client.post("/api/copilot/proxy", json=resume).status_code == 200
+    assert client.get(url).json() == reply.json()
+    assert client.get(f"/api/app-projects/{other}/panel-tools").json() == {"turns": []}
+
+
+
+def test_panel_edit_shapes_keep_the_latest_32_rows(client):
+    projects = client.svc.app_projects
+    project = projects.create("Bounded shape", files={FILE: FORM})["id"]
+    shape = {
+        "transport": "text", "finish_reason": "length", "tools_sent": 0, "context_tokens": 1810,
+        "round": 1, "cut": "end_of_stream", "stage": "parser", "fields": [],
+    }
+    for round_num in range(1, projects._PANEL_TOOLS_KEEP + 7):
+        assert projects.record_panel_edit_shape(project, dict(shape, round=round_num))
+    rows = client.get(f"/api/app-projects/{project}/panel-tools").json()["edit_shapes"]
+    assert [row["round"] for row in rows] == list(range(7, projects._PANEL_TOOLS_KEEP + 7))
+    root = projects._directory(project)
+    assert [path.name for path in root.glob("*panel-edit-shapes*")] == ["panel-edit-shapes.jsonl"]

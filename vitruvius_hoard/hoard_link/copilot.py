@@ -102,11 +102,12 @@ DESTINATION_HEADER = "X-Hoard-Copilot-Destination"
 # copy while forwarding the original bytes and headers to the panel.
 async def observe_removals(chunks, projects, project, *, diagnose=False):
     """Credit saved removals to the panel, and with ``diagnose`` (the stream that started
-    the turn, not a resume) keep the agent's first-round tool report for the project."""
+    the turn, not a resume) keep its first-round tool report and rejected edit shapes."""
     from starlette.concurrency import run_in_threadpool
 
     pending = b""
     skipped = False
+    first_report = diagnose
     async for chunk in chunks:
         lines = chunk.split(b"\n")
         for index, part in enumerate(lines):
@@ -125,31 +126,38 @@ async def observe_removals(chunks, projects, project, *, diagnose=False):
                                 pass  # The project may have been archived while the turn ran.
                             except OSError:
                                 logging.getLogger(__name__).warning("Could not save panel edit attribution", exc_info=True)
-                        diagnosis = panel_tools_event(pending) if diagnose else None
-                        if diagnosis is not None:
-                            diagnose = False  # one report per turn
-                            try:
-                                await run_in_threadpool(projects.record_panel_tools, project, diagnosis)
-                            except (LookupError, ValueError):
-                                pass
-                            except OSError:
-                                logging.getLogger(__name__).warning("Could not save the panel tool report", exc_info=True)
+                        if diagnose:
+                            event = panel_diagnostic_event(pending)
+                            recorder = None
+                            if event is not None:
+                                if event.get("type") == "panel_tools" and first_report:
+                                    first_report = False
+                                    recorder = projects.record_panel_tools
+                                elif event.get("type") == "panel_edit_shape":
+                                    recorder = projects.record_panel_edit_shape
+                            if recorder is not None:
+                                try:
+                                    await run_in_threadpool(recorder, project, event)
+                                except (LookupError, ValueError):
+                                    pass
+                                except OSError:
+                                    logging.getLogger(__name__).warning("Could not save panel diagnostics", exc_info=True)
             if complete:
                 pending, skipped = b"", False
         yield chunk
 
 
-def panel_tools_event(line):
-    """The agent's first-round report (edit tools offered, reason code, candidate count), if this line is it."""
+def panel_diagnostic_event(line):
+    """Read only diagnostic envelopes; the store validates their fields."""
     if not line.startswith(b"data:"):
         return None
     try:
         event = json.loads(line[5:])
     except (ValueError, RecursionError):
         return None
-    if not isinstance(event, dict) or event.get("type") != "panel_tools":
-        return None
-    return {key: event.get(key) for key in ("edit_tools", "reason", "candidates")}
+    if isinstance(event, dict) and event.get("type") in ("panel_tools", "panel_edit_shape"):
+        return event
+    return None
 
 
 def removal_receipt(line, project):

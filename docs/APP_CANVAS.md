@@ -69,4 +69,9 @@ The browser includes its displayed revision in the canvas stream request. This g
 The copilot relay keeps the agent's first-round tool report of each panel turn
 (`panel_tools`: whether the canvas edit tools were offered, a reason code and
 the candidate count). `GET /api/app-projects/{id}/panel-tools` lists the latest
-32 for the project.
+32 for the project. When available, `edit_shapes` lists up to 32 rejected or
+truncated edit calls observed by the same relay on a new panel turn.
+Each report contains the transport, finish reason, round, native schemas sent,
+estimated input tokens, rejection stage and cut category. It measures the
+received and parsed character lengths of old and new values. A missing
+measurement is `null`. The report contains no argument text, paths or IDs.

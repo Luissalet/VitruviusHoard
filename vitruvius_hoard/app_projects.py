@@ -409,6 +409,10 @@ class AppProjects:
             return row
 
     _PANEL_TOOLS_KEEP = 32
+    _PANEL_SHAPE_FINISH = frozenset({
+        "tool_calls", "function_call", "stop", "length", "content_filter", "end_turn", "max_tokens",
+        "tool_use", "stop_sequence", "interrupted", "cancelled", "other", "unknown",
+    })
 
     def record_panel_tools(self, id, diagnosis):
         """Keep the agent's first-round report for a panel turn of this project: whether
@@ -423,43 +427,110 @@ class AppProjects:
             root = self._directory(id)
             if root.resolve() != self.root.resolve() / root.name:
                 return None
-            path = root / "panel-tools.jsonl"
-            if path.is_symlink():
-                return None
             turn = next((key for key, state in reversed(self._edit_turns.items())
                          if state["id"] == id and state["until"] > time.monotonic()), None)
             row = {"time": time.time(), "turn": turn, "edit_tools": diagnosis["edit_tools"],
                    "reason": reason, "candidates": candidates}
-            lines = path.read_bytes().splitlines()[-(self._PANEL_TOOLS_KEEP - 1):] if path.is_file() else []
-            lines.append(json.dumps(row, ensure_ascii=True, separators=(",", ":")).encode("ascii"))
-            # A fresh, exclusive temporary inside the verified project directory.
-            handle, temporary = tempfile.mkstemp(prefix=".panel-tools-", suffix=".tmp", dir=root)
+            return self._append_panel_diagnostic(root / "panel-tools.jsonl", row)
+
+    def record_panel_edit_shape(self, id, report):
+        """Store only bounded, validated measurements from the relay."""
+        shape = self._panel_edit_shape(report)
+        if shape is None:
+            return None
+        with self.lock:
+            root = self._directory(id)
+            if root.resolve() != self.root.resolve() / root.name:
+                return None
+            return self._append_panel_diagnostic(root / "panel-edit-shapes.jsonl", {"time": time.time(), **shape})
+
+    @classmethod
+    def _panel_edit_shape(cls, report):
+        enums = {
+            "transport": ("native", "text"),
+            "finish_reason": cls._PANEL_SHAPE_FINISH,
+            "cut": ("none", "straight_quote", "reserved_marker", "end_of_stream"),
+            "stage": ("parser", "dispatch", "application", "truncated"),
+        }
+        shape = {key: report.get(key) for key in enums}
+        if any(not isinstance(value, str) or value not in enums[key] for key, value in shape.items()):
+            return None
+        for key in ("tools_sent", "context_tokens", "round"):
+            value = report.get(key)
+            if type(value) is not int or not (1 if key == "round" else 0) <= value <= 16_777_216:
+                return None
+            shape[key] = value
+        fields = report.get("fields")
+        if not isinstance(fields, list) or len(fields) > 64:
+            return None
+        shape["fields"] = []
+        for field in fields:
+            if not isinstance(field, dict):
+                return None
+            measured = {}
+            for side in ("old", "new"):
+                lengths = field.get(side)
+                if not isinstance(lengths, dict):
+                    return None
+                measured[side] = {}
+                for key in ("raw", "parsed"):
+                    value = lengths.get(key)
+                    if value is not None and (type(value) is not int or not 0 <= value <= 16_777_216):
+                        return None
+                    measured[side][key] = value
+            shape["fields"].append(measured)
+        return shape
+
+    def _append_panel_diagnostic(self, path, row):
+        if path.is_symlink():
+            return None
+        lines = self._panel_diagnostic_lines(path)[-(self._PANEL_TOOLS_KEEP - 1):]
+        lines.append(json.dumps(row, ensure_ascii=True, separators=(",", ":")).encode("ascii"))
+        # A fresh, exclusive temporary inside the verified project directory.
+        handle, temporary = tempfile.mkstemp(prefix=f".{path.stem}-", suffix=".tmp", dir=path.parent)
+        try:
+            with os.fdopen(handle, "wb") as stream:
+                stream.write(b"\n".join(lines) + b"\n")
+            os.replace(temporary, path)
+        except BaseException:
             try:
-                with os.fdopen(handle, "wb") as stream:
-                    stream.write(b"\n".join(lines) + b"\n")
-                os.replace(temporary, path)
-            except BaseException:
-                try:
-                    os.unlink(temporary)
-                except OSError:
-                    pass
-                raise
-            return row
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
+        return row
+
+    @staticmethod
+    def _panel_diagnostic_lines(path):
+        if not path.is_file() or path.is_symlink():
+            return []
+        with path.open("rb") as stream:
+            offset = max(0, stream.seek(0, os.SEEK_END) - 256 * 1024)
+            stream.seek(offset)
+            if offset:
+                stream.readline()
+            return stream.read().splitlines()
 
     def panel_tools(self, id):
         with self.lock:
             root = self._directory(id)
             if root.resolve() != self.root.resolve() / root.name:
                 raise LookupError("Project diagnostics not found")
-            path = root / "panel-tools.jsonl"
-            rows = []
-            if path.is_file() and not path.is_symlink():
-                for line in path.read_bytes().splitlines():
+            def rows(filename):
+                for line in self._panel_diagnostic_lines(root / filename)[-self._PANEL_TOOLS_KEEP:]:
                     try:
-                        rows.append(json.loads(line))
-                    except (ValueError, UnicodeError):
+                        yield json.loads(line)
+                    except (ValueError, RecursionError):
                         continue
-            return {"turns": rows}
+
+            report = {"turns": list(rows("panel-tools.jsonl"))}
+            shapes = [{"time": row["time"], **shape}
+                      for row in rows("panel-edit-shapes.jsonl") if isinstance(row, dict)
+                      and type(row.get("time")) in {float, int}
+                      and (shape := self._panel_edit_shape(row)) is not None]
+            if shapes:
+                report["edit_shapes"] = shapes
+            return report
 
     def edit_rejections(self, id, turn=None):
         with self.lock:
