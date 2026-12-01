@@ -1,7 +1,7 @@
 import { partitionLegacyHistory } from "../src/canvas/canvasPanel.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canvasContext, canvasHistoryEntries, canvasRevisionLabel, isCanvasMessage, modeFromPage, modeMessages, previewPick, supportedModes } from "../src/canvas/canvasPanel.js";
+import { canvasContext, canvasHistoryEntries, canvasRevisionLabel, isCanvasMessage, latestUndoableEdit, modeFromPage, modeMessages, previewPick, recentHistoryEntries, supportedModes } from "../src/canvas/canvasPanel.js";
 
 test("the toolbar offers only the modes the preview supports", () => {
   assert.deepEqual(supportedModes(undefined), ["navigate"]);
@@ -155,4 +155,25 @@ test("undoing one step leaves later edits active and a new edit closes the immed
   const newer = canvasHistoryEntries({ revisions, history: [...history, newEdit] });
   assert.equal(newer[0].redoRevision, undefined);
   assert.equal(newer.find((step) => step.id === "text").undone, true);
+});
+
+test("after undoing the newest step the folded history and the general undo still reach the older active edit", () => {
+  const revisions = ["first", "after-a", "after-b", "a-only"];
+  const history = [
+    { id: "a", revision: "after-a", previous_revision: "first", undo_revision: "first", action: "edit", files: ["a.html"] },
+    { id: "b", revision: "after-b", previous_revision: "after-a", undo_revision: "after-a", action: "edit", files: ["b.css"] },
+    { id: "undo-b", revision: "a-only", previous_revision: "after-b", undo_revision: "after-b", action: "undo-change", reverted_change: "b" },
+  ];
+  const rows = canvasHistoryEntries({ revisions, history });
+  const folded = recentHistoryEntries(rows, 2);
+  assert.deepEqual(folded.map((row) => row.id), ["undo-b", "b", "a"]);
+  assert.equal(latestUndoableEdit(rows).id, "a");
+
+  const fresh = canvasHistoryEntries({ revisions, history: history.slice(0, 2) });
+  assert.deepEqual(recentHistoryEntries(fresh, 2).map((row) => row.id), ["b", "a"]);
+  assert.equal(latestUndoableEdit(fresh).id, "b");
+  const allUndone = canvasHistoryEntries({ revisions: ["first", "after-a", "back"], history: [history[0],
+    { id: "undo-a", revision: "back", previous_revision: "after-a", undo_revision: "after-a", action: "undo-change", reverted_change: "a" }] });
+  assert.equal(latestUndoableEdit(allUndone), null);
+  assert.deepEqual(recentHistoryEntries(allUndone, 2).map((row) => row.id), ["undo-a", "a"]);
 });

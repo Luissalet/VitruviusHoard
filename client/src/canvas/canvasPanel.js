@@ -109,6 +109,19 @@ export function canvasHistoryEntries({ revisions, history }) {
   })).reverse();
 }
 
+/** The newest edit that can still be undone on its own (`entries` newest first, as `canvasHistoryEntries` returns them). */
+export function latestUndoableEdit(entries) {
+  return entries.find((entry) => entry.action === "edit" && entry.id && !entry.undone) || null;
+}
+
+/** Rows of the folded history: the `count` newest, plus the newest edit that can still be undone when it is older, so
+ * undoing the last step never hides the step that a further undo would revert. */
+export function recentHistoryEntries(entries, count) {
+  const recent = entries.slice(0, count);
+  const undoable = latestUndoableEdit(entries);
+  return undoable && !recent.includes(undoable) ? [...recent, undoable] : recent;
+}
+
 /** Name a retained snapshot by its position in the catalog, independently of the history step. */
 export function canvasRevisionLabel(revisions, revision, es) {
   const index = revisions.indexOf(revision);

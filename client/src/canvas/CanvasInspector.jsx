@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { canvasHistoryEntries, canvasRevisionLabel, partitionLegacyHistory } from "./canvasPanel.js";
+import { canvasHistoryEntries, canvasRevisionLabel, latestUndoableEdit, partitionLegacyHistory, recentHistoryEntries } from "./canvasPanel.js";
 import { api } from "../api.js";
 import { chipText } from "../preview-selection.js";
 import PreviewTargetDetails from "../components/PreviewTargetDetails.jsx";
@@ -60,7 +60,7 @@ export function CanvasHistory({ project, visibleRevision, onChange, es }) {
   const redoTarget = entries[0]?.redoRevision;
   const recentCount = 2;
   const { recordedEntries, previous } = partitionLegacyHistory(entries, project.revision);
-  const visibleEntries = showAll ? recordedEntries : recordedEntries.slice(0, recentCount);
+  const visibleEntries = showAll ? recordedEntries : recentHistoryEntries(recordedEntries, recentCount);
   const previousLabel = es
     ? `${previous.length} ${previous.length === 1 ? "versión anterior sin autor" : "versiones anteriores sin autor"}`
     : `${previous.length} earlier ${previous.length === 1 ? "revision" : "revisions"} without an author`;
@@ -70,6 +70,9 @@ export function CanvasHistory({ project, visibleRevision, onChange, es }) {
   const legacy = !last || last.action === "legacy";
   const savedIndex = project.revisions.indexOf(project.revision);
   const undoTarget = legacy && savedIndex > 0 ? project.revisions[savedIndex - 1] : last?.undo_revision;
+  // Right after an undo the previous state is the redo target; a further undo reverts the newest edit still active.
+  const generalUndo = Boolean(undoTarget) && undoTarget !== redoTarget;
+  const stepUndo = !generalUndo && !legacy ? latestUndoableEdit(recordedEntries) : null;
 
   const authorLabel = ({ author }) => {
     if (author?.via === "copilot") return es ? "Asistente" : "Assistant";
@@ -137,9 +140,10 @@ export function CanvasHistory({ project, visibleRevision, onChange, es }) {
       {entries.length > 0 && <span className="canvas-count">{entries.length}</span>}
     </h2>
     {entries.length ? <ol className="canvas-history-list" id="canvas-history-entries">
-      {visibleEntries.map((entry, index) => {
-        const status = index === previewIndex ? (es ? "En pantalla" : "In preview")
-          : index === currentIndex ? (es ? "Guardada" : "Saved") : null;
+      {visibleEntries.map((entry) => {
+        const position = recordedEntries.indexOf(entry);
+        const status = position === previewIndex ? (es ? "En pantalla" : "In preview")
+          : position === currentIndex ? (es ? "Guardada" : "Saved") : null;
         const targetName = entry.target_presentation ? chipText(entry.target_presentation, es)
           : entry.target ? (es ? "Elemento editado" : "Edited element") : null;
         const count = entry.files?.length || 0;
@@ -191,8 +195,9 @@ export function CanvasHistory({ project, visibleRevision, onChange, es }) {
       {showAll ? (es ? "Mostrar solo los recientes" : "Show recent only")
         : (es ? "Ver el historial completo" : "Show full history")}
     </button>}
-    {undoTarget && undoTarget !== redoTarget && <button type="button" className="btn canvas-undo" aria-disabled={savingHistory}
-      title={revisionLabel(undoTarget)} onClick={() => { if (!savingHistory) void changeHistory("undo"); }}>
+    {(generalUndo || stepUndo) && <button type="button" className="btn canvas-undo" aria-disabled={savingHistory}
+      title={generalUndo ? revisionLabel(undoTarget) : stepLabel(stepUndo.step)}
+      onClick={() => { if (!savingHistory) void changeHistory("undo", generalUndo ? undefined : stepUndo); }}>
       {pending === "undo" ? (es ? "Restaurando…" : "Restoring…")
         : legacy ? (es ? "Restaurar versión anterior" : "Restore previous revision")
         : (es ? "Deshacer último cambio" : "Undo last change")}
