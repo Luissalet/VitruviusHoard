@@ -156,3 +156,13 @@ References append immutable revisions; expected_revision prevents stale edits. C
 | `theseus_perf_compare` | theseus |
 | `theseus_evidence_export` | theseus |
 | `theseus_evidence_import` | theseus |
+
+## Panel data space
+
+`app_copilot_space_get()` reports only `data_space_id` for the connected Design
+profile. It reads the same persisted identity as `GET /design/api/copilot/info`.
+It works through the native Design MCP connector and takes no project arguments.
+
+`app_copilot_space_get()` devuelve solo el identificador del espacio de datos
+del perfil de Diseño conectado, igual que `GET /design/api/copilot/info`.
+Se puede llamar desde el conector MCP nativo de Diseño sin argumentos.

@@ -3393,6 +3393,23 @@
     "module": "design"
   },
   {
+    "name": "app_copilot_space_get",
+    "description": "Read the connected editor's data space ID. Leer el identificador del espacio de datos conectado.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "description": "A tool without arguments.",
+      "properties": {},
+      "title": "Empty",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "app_project_canvas_view",
     "description": "Read the project's open preview and control refs. Leer el lienzo abierto.",
     "annotations": {

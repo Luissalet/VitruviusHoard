@@ -9,6 +9,7 @@ from typing import Annotated, Literal, Any, Optional
 from pydantic import BaseModel, Field, FiniteFloat, StrictBool, StrictInt, model_validator
 
 from .hoard_link.agentkit import AppError, Empty, Tool, ann, call_tool as run_tool, cap_result, tool_catalog as catalog_of
+from .hoard_link.copilot import copilot_data_space_id
 from .services import Services
 from .assay import DEFAULT_TIMEOUT_S as PAGE_CHECK_TIMEOUT_S
 from .critique import DEFAULT_TIMEOUT_S as CRITIQUE_TIMEOUT_S, TIMEOUT_DESCRIPTION as CRITIQUE_TIMEOUT_DESCRIPTION
@@ -966,6 +967,16 @@ def run_app_project_render(services: Services, args: AppProjectRenderToolArgs) -
     return render if args.detail else render_summary(render)
 
 
+def run_app_copilot_space_get(services: Services, _args: Empty) -> dict:
+    try:
+        space = copilot_data_space_id(services.config.data_dir)
+    except FileNotFoundError:
+        space = ""
+    if not space:
+        raise AppError("unavailable", "The editor has no data space ID. El editor no tiene identificador de espacio de datos.")
+    return {"data_space_id": space}
+
+
 def run_app_project_canvas_edit(services: Services, args: AppCanvasEditToolArgs) -> dict:
     projects = services.app_projects
     if args.operation == "apply":
@@ -1144,6 +1155,8 @@ TOOLS: list[Tool] = [
         "`expired` lists chosen elements the served revision no longer has: do not act on them. "
         "Sinónimos: elemento seleccionado, esto, lienzo.",
         AppSelectionArgs, ann(True), lambda services, args: read_selection(services, args.id, args.revision, args.clips), capped=False),
+    Tool("app_copilot_space_get", "Read the connected editor's data space ID. Leer el identificador del espacio de datos conectado.",
+        Empty, ann(True), run_app_copilot_space_get),
     Tool("app_project_canvas_view", "Read the project's open preview and control refs. Leer el lienzo abierto.",
         CanvasViewArgs, ann(True),
         lambda services, args: services.app_projects.canvas.call(
