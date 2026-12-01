@@ -186,14 +186,28 @@ def panel_turn(fields):
     return None
 
 
+def copilot_data_space_id(data_dir, *, create=False):
+    """Read the identity of this profile. Only the panel setup may create it."""
+    from pathlib import Path
+    from uuid import uuid4
+
+    space_file = Path(data_dir) / "copilot-space-id"
+    if create:
+        space_file.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with space_file.open("x", encoding="utf-8") as file:
+                file.write(str(uuid4()))
+        except FileExistsError:
+            pass
+    return space_file.read_text(encoding="utf-8").strip()
+
+
 def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_name=None):
     """Mount a thin local relay; all panel/chat/agent behavior stays in Faustus.
 
     FastAPI is optional for the library; only hosting apps import this factory.
     """
     import base64
-    import uuid
-    from pathlib import Path
     from fastapi import APIRouter, HTTPException, Request
     from fastapi.responses import StreamingResponse
     from starlette.background import BackgroundTask
@@ -206,14 +220,7 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
     headers = {"Authorization": "Bearer " + token} if token else {}
     router = APIRouter(prefix="/api/copilot")
     router.hoard_copilot = app_id  # lets install_spa see that this app already has its relay
-    space_file = Path(data_dir) / "copilot-space-id"
-    space_file.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        with space_file.open("x", encoding="utf-8") as file:
-            file.write(str(uuid.uuid4()))
-    except FileExistsError:
-        pass
-    space_id = space_file.read_text(encoding="utf-8").strip()
+    space_id = copilot_data_space_id(data_dir, create=True)
     selected = None
     last_good = None
     runs = {}
