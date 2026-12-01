@@ -230,6 +230,10 @@ def test_patch_catalog_explains_retry_for_the_whole_batch():
     software_card = next(row for row in bundled if row["name"] == card["name"])
     assert software_card["description"] == card["description"]
     assert software_card["inputSchema"] == card["inputSchema"]
+    properties = card["inputSchema"]["properties"]
+    for key in ("file", "old", "new"):
+        assert properties[key]["type"] == "string" and "anyOf" not in properties[key]
+    assert "replacements" not in card["inputSchema"]["required"]
     assert "retry_with" in card["description"]
     assert "Keep the rest of the batch" in card["description"]
     assert "Conserva el resto del lote" in card["description"]

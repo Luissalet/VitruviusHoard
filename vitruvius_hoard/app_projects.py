@@ -376,6 +376,10 @@ class AppProjects:
             attempt = arguments.get("replacements", [])
             if not isinstance(attempt, list):
                 attempt = []
+            if tool == "app_project_patch" and "replacements" not in arguments and (
+                all(isinstance(arguments.get(name), str) for name in ("file", "old", "new"))
+            ):
+                attempt = [arguments]
             snippets = [
                 {name: str(row.get(name, ""))[:300] for name in ("file", "old", "new")}
                 for row in attempt[:64] if isinstance(row, dict)

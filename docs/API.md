@@ -435,7 +435,7 @@ an unknown tool, `400` on an argument validation error.
 
 #### Edit project text with `app_project_patch`
 
-Send the current revision and the literal replacements to the agent call endpoint.
+For one change, send the current revision and `file`, `old` and `new` as top-level strings to the agent call endpoint.
 
 ```json
 {
@@ -443,14 +443,14 @@ Send the current revision and the literal replacements to the agent call endpoin
   "arguments": {
     "id": "0123456789abcdef",
     "expected_revision": "0123456789abcdefabcd",
-    "replacements": [
-      {"file": "assets/style.css", "old": ".card { padding: 12px; }", "new": ".card { padding: 16px; }"}
-    ]
+    "file": "assets/style.css",
+    "old": ".card { padding: 12px; }",
+    "new": ".card { padding: 16px; }"
   }
 }
 ```
 
-Use an existing project-relative `.css`, `.js`, `.html`, `.json` or `.md` file. Matches are literal and case-sensitive. Each nonempty `old` refers to the file as modified by the preceding entries. If it repeats, use the one-based integer `occurrence` to select the match. An empty `new` removes the match. The batch is atomic. An unresolved match returns HTTP 400 with `file`, `replacement` (one-based) and the exact `occurrences`. When there are matches, the rejection gives up to ten line contexts and a `retry_with` entry. Set its `occurrence` and replace only the rejected entry in the batch. A stale `expected_revision` returns HTTP 409 with the current revision in `revision`. Use `lang: "es"` for Spanish errors.
+For multiple changes use the ordered `replacements` array of `{file, old, new, occurrence?}` entries. Existing one-entry arrays are still accepted. Combining the array with any single-change field or leaving the single change incomplete returns HTTP 400. Use an existing project-relative `.css`, `.js`, `.html`, `.json` or `.md` file. Matches are literal and case-sensitive. Each nonempty `old` refers to the file as modified by the preceding entries. If it repeats, use the one-based integer `occurrence` to select the match. An empty `new` removes the match. The batch is atomic. An unresolved match returns HTTP 400 with `file`, `replacement` (one-based) and the exact `occurrences`. When there are matches, the rejection gives up to ten line contexts and `retry_with`. Set its `occurrence` and resend it as the full arguments for a single change, or replace only the rejected entry in a batch. A stale `expected_revision` returns HTTP 409 with the current revision in `revision`. Use `lang: "es"` for Spanish errors.
 
 The compact receipt gives the new `revision`, `changed`, paths and UTF-8 sizes in `changed_files`, the sum of those sizes in `bytes`, current `preview` status and an `app_project_undo` call. A running preview follows the saved revision through the same path as `app_project_update`. A batch with no effective change keeps the current revision and returns `changed: false`, `bytes: 0` and no undo call.
 

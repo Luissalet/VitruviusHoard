@@ -334,7 +334,12 @@ class AppLiteralReplacement(BaseModel):
 
 class AppProjectPatchArgs(VoiceAssistantRevision, ExplicitFormRemovalArgs):
     id: str = Field(min_length=1, max_length=64, description="Application project ID.")
-    replacements: list[AppLiteralReplacement] = Field(min_length=1, description="Literal replacements in application order.")
+    file: str = Field(default=None, min_length=1, description="Existing relative file path for a single change.")
+    old: str = Field(default=None, min_length=1, description="Exact original text for a single change.")
+    new: str = Field(default=None, description="Replacement text for a single change. Empty text removes the match.")
+    occurrence: StrictInt = Field(default=None, ge=1, description="One-based match to replace when old repeats.")
+    replacements: list[AppLiteralReplacement] = Field(
+        default=None, min_length=1, description="Ordered replacements for multiple changes. Omit file, old, new and occurrence.")
     actor: CanvasActor | None = Field(None, description="Agent identity for the preview cursor.")
     lang: Literal["en", "es"] = "en"
 
@@ -918,13 +923,39 @@ def run_app_project_update(services: Services, args: AppUpdateToolArgs) -> dict:
 
 
 def run_app_project_patch(services: Services, args: AppProjectPatchArgs) -> dict:
+    simple = args.replacements is None
+    fields = ("file", "old", "new")
+    if simple:
+        missing = [key for key in fields if key not in args.model_fields_set]
+        if missing:
+            absent = ", ".join(missing)
+            raise AppError("invalid_arguments", (
+                f"Usa file, old y new para un cambio (faltan {absent}), o envía replacements."
+                if args.lang == "es" else f"Use file, old and new for one change (missing {absent}), or send replacements."
+            ))
+        replacements = [args.model_dump(include={*fields, "occurrence"}, exclude_none=True)]
+    else:
+        if args.model_fields_set.intersection((*fields, "occurrence")):
+            raise AppError("invalid_arguments", (
+                "Envía file, old, new y el occurrence opcional, o replacements. No mezcles las dos formas."
+                if args.lang == "es" else "Send file, old, new and optional occurrence, or replacements, not both."
+            ))
+        replacements = [item.model_dump() for item in args.replacements]
     projects = services.app_projects
     projects.canvas.wait_for_revision(args.id, args.expected_revision)
-    saved, paths = projects.patch(
-        **args.model_dump(exclude={"actor"}),
-        actor=(args.actor or CanvasActor()).model_dump(exclude_none=True),
-        author=project_tool_author(args.actor),
-    )
+    try:
+        saved, paths = projects.patch(
+            args.id, args.expected_revision, replacements, lang=args.lang,
+            remove_controls=[control.model_dump() for control in args.remove_controls] if args.remove_controls else None,
+            actor=(args.actor or CanvasActor()).model_dump(exclude_none=True),
+            author=project_tool_author(args.actor),
+        )
+    except AppError as error:
+        if simple and "retry_with" in error.details:
+            common = args.model_dump(include={"id", "expected_revision", "lang", "remove_controls"},
+                                     exclude_none=True, exclude_unset=True)
+            error.details["retry_with"] = {**common, **error.details["retry_with"]}
+        raise
     summary = source_summary(saved, changed_paths=paths)
     return {**summary, "bytes": sum(file["bytes"] for file in summary["changed_files"])}
 
@@ -1107,12 +1138,17 @@ TOOLS: list[Tool] = [
     Tool("app_project_update", "Save selected source files as a retained project revision. Editar archivos de aplicación.\n"
         + REMOVE_CONTROLS_GUIDANCE, AppUpdateToolArgs, ann(False, False, True), run_app_project_update, capped=False),
     Tool("app_project_patch", "Patch project text using literal replacements. Edita texto por coincidencias literales.\n"
+        "For one change, send file, old and new as top-level strings; use replacements only for multiple changes. "
+        "Do not combine the forms.\n"
         "Apply ordered replacements to existing CSS, JS, HTML, JSON or Markdown in one undoable revision. "
         "Pass the current revision. When old repeats, set occurrence (counting from 1 in the staged file). "
-        "If rejected as ambiguous, use matches to choose an occurrence and retry_with to replace that entry. "
+        "If rejected as ambiguous, use matches to choose an occurrence. Resend retry_with for a single change "
+        "or use retry_with to replace that entry in a batch. "
         "Keep the rest of the batch in order. The receipt lists changed paths and UTF-8 byte sizes without full source.\n"
-        "Si old se repite, indica occurrence (desde 1 en el fichero tras los reemplazos anteriores). "
-        "Si se rechaza por ambigüedad, elige una aparición con matches y sustituye esa entrada por retry_with "
+        "Para un cambio, usa file, old y new como cadenas de primer nivel. Reserva replacements para varios cambios. "
+        "No mezcles las dos formas. Si old se repite, indica occurrence (desde 1 en el fichero tras los reemplazos anteriores). "
+        "Si se rechaza por ambigüedad, elige una aparición con matches y reenvía retry_with para un cambio, "
+        "o sustituye esa entrada del lote por retry_with "
         "con el número elegido. Conserva el resto del lote en orden.\n"
         + REMOVE_CONTROLS_GUIDANCE, AppProjectPatchArgs, ann(False, False, True), run_app_project_patch, capped=False),
     Tool("app_project_add_voice_assistant", "Add voice input to a form, with spoken replies, trace and undo. Añadir asistente de voz a un formulario.",

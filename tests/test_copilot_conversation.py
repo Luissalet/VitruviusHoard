@@ -123,6 +123,14 @@ def test_canvas_launcher_guides_the_assistant_to_finish_after_an_accepted_edit(m
     ) in launcher.text
 
 
+def test_canvas_launcher_prefers_the_simple_form_for_one_patch(monkeypatch, tmp_path):
+    client, _ = fake_app(monkeypatch, tmp_path)
+    launcher = client.get("/api/copilot/launcher.js")
+    assert launcher.status_code == 200
+    assert "envía file, old y new como cadenas de primer nivel" in launcher.text
+    assert "send file, old and new as top-level strings" in launcher.text
+
+
 def test_canvas_launcher_guides_the_assistant_to_recover_from_a_literal_mismatch(monkeypatch, tmp_path):
     client, _ = fake_app(monkeypatch, tmp_path)
     launcher = client.get("/api/copilot/launcher.js")

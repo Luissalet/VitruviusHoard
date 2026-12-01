@@ -41,6 +41,54 @@ def replacement(file, old, new):
     return {"file": file, "old": old, "new": new}
 
 
+def test_simple_patch_keeps_html_quotes_and_can_be_undone(client, project):
+    source = '<h1 id="heading">Revised</h1><p title="Details">Text</p>'
+    response = call(client, "app_project_patch", {
+        "id": project["id"], "expected_revision": project["revision"],
+        **replacement("pages/index.html", "<h1>Initial</h1>", source),
+    })
+    assert response.status_code == 200, response.text
+    receipt = response.json()
+    assert receipt["changed_files"][0]["bytes"] == len(source.encode("utf-8")) + 1
+    assert client.svc.app_projects.get(project["id"])["files"]["pages/index.html"] == source + "\n"
+    restored = call(client, receipt["undo"]["tool"], receipt["undo"]["arguments"])
+    assert restored.status_code == 200
+    assert restored.json()["files"] == project["files"]
+
+
+def test_simple_retry_is_callable_and_preserves_empty_replacement(client, project):
+    args = {"id": project["id"], "expected_revision": project["revision"], "lang": "es",
+            **replacement("notes.md", "aa", "")}
+    response = call(client, "app_project_patch", args)
+    assert response.status_code == 400
+    error = response.json()
+    assert error["code"] == "literal_match"
+    assert error["occurrences"] == 2
+    assert error["retry_with"] == {**args, "occurrence": 1}
+    [record] = client.svc.app_projects.edit_rejections(project["id"])["rejections"]
+    assert record["replacements"] == [replacement("notes.md", "aa", "")]
+    assert call(client, "app_project_patch", {**error["retry_with"], "occurrence": 2}).status_code == 200
+    assert client.svc.app_projects.get(project["id"])["files"]["notes.md"] == "a\n"
+
+
+@pytest.mark.parametrize(("fields", "message"), [
+    ({}, "missing file, old, new"),
+    ({"file": "notes.md", "old": "aaa"}, "missing new"),
+    ({"old": "aaa", "new": ""}, "missing file"),
+    ({"file": "notes.md", "new": ""}, "missing old"),
+    ({"file": "notes.md", "replacements": [replacement("notes.md", "aaa", "b")]}, "not both"),
+    ({"occurrence": 1, "replacements": [replacement("notes.md", "aaa", "b")]}, "not both"),
+])
+def test_simple_patch_rejects_mixed_and_incomplete_forms(client, project, fields, message):
+    response = call(client, "app_project_patch", {
+        "id": project["id"], "expected_revision": project["revision"], **fields,
+    })
+    assert response.status_code == 400
+    assert response.json()["code"] == "invalid_arguments"
+    assert message in response.json()["error"]
+    assert client.svc.app_projects.get(project["id"]) == project
+
+
 def test_one_literal_patch_updates_live_preview_and_returns_undo(client, project):
     projects = client.svc.app_projects
     opened = projects.preview(project["id"])
