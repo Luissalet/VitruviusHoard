@@ -40,6 +40,8 @@ When saving a source file, Applications shows HTML validation errors in the inte
 
 Project creation and source edits return an `app_project_undo` call. Use it while the recorded update is still current. Undoing a source edit restores the earlier source and retains both revisions. The creation receipt only applies while the project has had no saved source edits. If you save a revision and then undo it, the history stays and the creation receipt cannot be used to retire the project.
 
+A content revision can appear at several points in the edit history. Undo follows the active sequence of saved steps, so restoring a repeated revision keeps the predecessor of the occurrence reached. **Undo step** keeps changes to other files. It returns a conflict with the affected paths when an active later edit changed one of the step's files, even if those files now have the same content as they did immediately after the step.
+
 ### Archive and restore
 
 Use **Archive project** in Applications and confirm. The preview closes and the project moves from **Active** to **Archived**. The project ID, saved revisions, records and existing exports are kept. Use **Restore** on its archived row to make the project available again. Open the preview when you want to resume.

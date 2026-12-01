@@ -566,9 +566,7 @@ class AppProjects:
             if selected not in index["revisions"]:
                 raise LookupError("Project revision not found")
             snapshot = self._read_snapshot(root, selected)
-            public = self._public_index(index)
-            if "history" in index:
-                public["history"] = [self._with_materials(entry) for entry in index["history"]]
+            public = self._public_index(index, include_materials=True)
             return {**public, "selected_revision": selected, "files": snapshot["files"], "source_sha256": snapshot["source_sha256"], "preview": self.status(id)}
 
     def _with_materials(self, entry):
@@ -845,6 +843,37 @@ class AppProjects:
         return {"id": id, "revision": revision, "path": path, "vsrc": vsrc,
                 "same_vsrc_count": source_count(html, vsrc)}
 
+    @staticmethod
+    def _undo_chain(history, target=None):
+        """Return the active step positions, newest first, optionally at a restored revision."""
+        parents = {}
+        last_position = {}
+        head = None
+
+        def locate(revision):
+            position = head
+            while position is not None and history[position]["revision"] != revision:
+                position = parents[position]
+            return position if position is not None else last_position.get(revision)
+
+        for position, row in enumerate(history):
+            revision = row["revision"]
+            restores_snapshot = row.get("action") in ("undo", "critique-restore", "critique-undo")
+            restored = locate(revision) if restores_snapshot else None
+            if restored is None:
+                parents[position] = head
+                head = position
+            else:
+                head = restored
+            last_position[revision] = head
+
+        position = head if target is None else locate(target)
+        chain = []
+        while position is not None:
+            chain.append(position)
+            position = parents[position]
+        return chain
+
     def _save(self, root, index, files, *, previous_files=None, before_commit=None, action="edit",
               author=None, details=None, lang=None):
         destinations = set()
@@ -887,8 +916,8 @@ class AppProjects:
         if revision != previous:
             undo_revision = previous
             if action == "undo":
-                restored = next((entry for entry in reversed(history) if entry["revision"] == revision), {})
-                undo_revision = restored.get("undo_revision")
+                chain = self._undo_chain(history, revision)
+                undo_revision = history[chain[1]]["revision"] if len(chain) > 1 else None
             history = [*history, {"id": uuid.uuid4().hex, "revision": revision, "previous_revision": previous,
                                   "ts": now, "undo_revision": undo_revision, "action": action,
                                   "author": author, **(details or {})}]
@@ -1300,12 +1329,20 @@ class AppProjects:
                 change = revision_change(previous, current, baseline=baseline)
             return self.revision_events.sequence, current["revision"], change
 
-    @staticmethod
-    def _public_index(index):
+    def _public_index(self, index, *, include_materials=False):
         public = {key: value for key, value in index.items() if key != "critique_loop"}
         if "history" in public:
-            public["history"] = [{key: value for key, value in entry.items() if key != "materials"}
-                                 for entry in public["history"]]
+            if include_materials:
+                history = [self._with_materials(entry) for entry in public["history"]]
+            else:
+                history = [{key: value for key, value in entry.items() if key != "materials"}
+                           for entry in public["history"]]
+            if history and history[-1].get("action") == "undo":
+                # Older indexes may have recorded the predecessor of a different visit to the same snapshot.
+                chain = self._undo_chain(history)
+                undo_revision = history[chain[1]]["revision"] if len(chain) > 1 else None
+                history[-1] = {**history[-1], "undo_revision": undo_revision}
+            public["history"] = history
         return public
 
     def undo(self, id, expected_revision, expected_updated_ts, revision=None, *, author=None):
@@ -1333,17 +1370,32 @@ class AppProjects:
             current = self.get(id)
             if current["revision"] != expected_revision or current["updated_ts"] != expected_updated_ts:
                 raise AppError("conflict", "Application revision changed after the history was read")
-            entry = next((row for row in current.get("history", []) if row.get("id") == change_id), None)
-            if not entry or entry.get("action") != "edit":
+            history = current.get("history", [])
+            position = next((i for i, row in enumerate(history) if row.get("id") == change_id), None)
+            if position is None or history[position].get("action") != "edit":
                 raise LookupError("Editable history step not found")
+            entry = history[position]
+            chain = self._undo_chain(history)
+            reverted = {history[i]["reverted_change"]: i for i in reversed(chain) if history[i].get("reverted_change")}
+            reversal = reverted.get(change_id)
+            last_touch = position if reversal is None else reversal
+            later_paths = {path for i in chain if i > last_touch
+                           and history[i].get("action") != "undo-change" and history[i].get("id") not in reverted
+                           for path in history[i].get("files", ())}
+            if reversal is not None and later_paths.isdisjoint(entry["files"]):
+                return {**current, "already_undone": True}
+            active = position in chain
             original = self.get(id, entry["previous_revision"])["files"]
             edited = self.get(id, entry["revision"])["files"]
             files = dict(current["files"])
             conflicts = []
             for path in entry["files"]:
+                if path in later_paths:
+                    conflicts.append(path)
+                    continue
                 if files.get(path) == original.get(path):
                     continue
-                if files.get(path) != edited.get(path):
+                if not active or files.get(path) != edited.get(path):
                     conflicts.append(path)
                 elif path in original:
                     files[path] = original[path]
