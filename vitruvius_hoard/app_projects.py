@@ -1043,53 +1043,44 @@ class AppProjects:
     @classmethod
     def _explicit_control_removals(cls, edits, requests, lang):
         removed = {}
+        used = Counter()
         for request in requests or ():
             form_ref, control_ref = request["form"], request["control"]
             matches = []
-            for filename, before, _ in edits:
+            for filename, before, after in edits:
                 if (request.get("file") and filename != request["file"]) or not before.matches(form_ref):
                     continue
                 for index, control in enumerate(before.controls, 1):
                     if control.matches(control_ref) or (
                         control_ref == control.label_ref and before.control_ref(control) == control_ref
                     ):
-                        matches.append((filename, before, index))
+                        matches.append((filename, before, after, index, control))
             if not matches:
                 cls._removal_error(request, lang, "ordinal" if re.fullmatch(r"@[0-9]+", control_ref) else "unknown")
             if len(matches) != 1:
                 cls._removal_error(request, lang, "ambiguous")
-            key = matches[0]
+            filename, before, after, index, control = matches[0]
+            key = (filename, before, index)
             if key in removed:
                 cls._removal_error(request, lang, "duplicate")
-            removed[key] = request
+            if control_ref == control.label_ref:
+                if after is not None and after.has_label(control.label):
+                    cls._removal_error(request, lang, "retained")
+            else:
+                remaining = after.controls if after is not None else ()
+                group = (filename, before, control.kind, control.name)
+                lost = sum((item.kind, item.name) == group[2:] for item in before.controls) - sum(
+                    (item.kind, item.name) == group[2:] for item in remaining
+                )
+                identifiers = [value for value in (control.element_id, control.name)
+                               if value and sum(item.matches(value) for item in before.controls) == 1]
+                if (used[group] >= lost
+                        or (after is not None and any(value in after.identifiers for value in identifiers))
+                        or (not identifiers and any(item.fragment == control.fragment for item in remaining))):
+                    cls._removal_error(request, lang, "retained")
+                used[group] += 1
+            removed[key] = {"file": filename, "form": before.ref, "control": before.control_ref(control)}
         return removed
-
-    @staticmethod
-    def _control_retained_in_new_markup(control, before, after, added):
-        # A retained identity or a visibility-only edit does not count as a removal.
-        if after is None:
-            return False
-        for value in (control.element_id, control.name):
-            if (value and value in after.identifiers
-                    and sum(item.matches(value) for item in before.controls) == 1):
-                return True
-        attributes = dict(control.attributes)
-        for candidate in added:
-            if candidate.tag != control.tag or candidate.label != control.label:
-                continue
-            updated = dict(candidate.attributes)
-            changed = {key for key in attributes.keys() | updated.keys() if attributes.get(key) != updated.get(key)}
-            if not changed:
-                continue
-            visibility = {"hidden", "disabled"}
-            if candidate.kind == "input:hidden":
-                visibility.add("type")
-            if changed <= visibility:
-                return True
-            same_caption = (control.label or control.body or attributes.get("value")) and candidate.body == control.body
-            if same_caption and (control.element_id or control.name) and changed <= {"id", "name"}:
-                return True
-        return False
 
     @classmethod
     def _check_form_controls(cls, previous, changes, lang, remove_controls=None):
@@ -1098,55 +1089,29 @@ class AppProjects:
             source = previous.get(filename)
             if source is None or source == updated or PurePosixPath(filename).suffix.lower() != ".html":
                 continue
+            label_forms = {request["form"] for request in remove_controls or ()
+                           if request["control"].startswith("label:") and request.get("file") in (None, filename)}
             edits.extend((filename, before, after) for before, after in form_control_edits(
                 normalize_html_attribute_quotes(source)[0], updated, include_removed=bool(remove_controls),
+                label_forms=label_forms,
             ))
-        declarations = cls._explicit_control_removals(edits, remove_controls, lang)
-        removed = {}
+        removed = cls._explicit_control_removals(edits, remove_controls, lang)
         for filename, before, after in edits:
             surviving = after.controls if after is not None else ()
-            if remove_controls:
-                requested = []
-                retained = []
-                for index, control in enumerate(before.controls, 1):
-                    key = (filename, before, index)
-                    if key in declarations:
-                        requested.append((key, control))
-                    else:
-                        retained.append(control)
-
-                observed = (*surviving, *after.hidden_controls) if after is not None else ()
-                observed_labels = {control.label for control in observed if control.label}
-                prior = Counter(control.fingerprint for control in (*before.controls, *before.hidden_controls))
-                added = []
-                for control in observed:
-                    if prior[control.fingerprint]:
-                        prior[control.fingerprint] -= 1
-                    else:
-                        added.append(control)
-                for key, control in requested:
-                    request = declarations[key]
-                    if request["control"] == control.label_ref:
-                        kept = control.label in observed_labels
-                    else:
-                        kept = cls._control_retained_in_new_markup(control, before, after, added)
-                    if kept:
-                        cls._removal_error(request, lang, "retained")
-                    removed[key] = {"file": filename, "form": before.ref, "control": before.control_ref(control)}
-
-                available = Counter(key for control in observed for key in control.retention_keys())
-                missing = None
-                for control in retained:
-                    keys = tuple(control.retention_keys())
-                    if any(available[key] <= 0 for key in keys):
-                        missing = control, control.name
-                        break
-                    available.subtract(keys)
-            else:
-                missing = missing_form_control(before.controls, surviving)
+            remaining = [control for index, control in enumerate(before.controls, 1)
+                         if (filename, before, index) not in removed]
+            missing = missing_form_control(remaining, surviving, preserve_ids=bool(remove_controls))
             if not missing:
                 continue
             control, name = missing
+            if not (control.element_id or control.name):
+                # The guard has already rejected the edit. Refine the hint when
+                # one missing label identifies the otherwise indistinct fragment.
+                absent = [item for item in remaining if item.kind == control.kind and item.label_ref
+                          and (after is None or not after.has_label(item.label))
+                          and before.control_ref(item) == item.label_ref]
+                if len(absent) == 1:
+                    control = absent[0]
             form = before.ref
             label_en, label_es = _FORM_CONTROL_LABELS.get(control.kind, ("field", "campo"))
             details = {"file": filename, "form": form.removeprefix("@") if not before.key else form,
@@ -1170,7 +1135,7 @@ class AppProjects:
                 es += "Conserva el control salvo que la persona pida quitarlo. Para retirarlo, usa un ID, un nombre o label: seguido de una etiqueta única."
             message = {"en": en, "es": es}.get(lang, f"{es} / {en}")
             raise AppError("form_control_removed", message, details=details)
-        return [removed[key] for key in declarations]
+        return list(removed.values())
 
 
     def update(self, id, files, expected_revision, *, actor=None, target=None, examples=None, tokens_id=None,
