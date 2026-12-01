@@ -152,9 +152,16 @@ def test_cancelled_relay_does_not_block_design_stop(monkeypatch, tmp_path):
 
 
 def test_relay_times_out_only_while_waiting_for_headers(monkeypatch, tmp_path):
+    class SlowBody(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            await asyncio.sleep(0.15)
+            yield b"data: [DONE]\n\n"
+
     async def upstream(request):
         if request.url.path.endswith("/capabilities"):
             return httpx.Response(200, json={"contract_version": "fixture"})
+        if b'slow-body' in request.content:
+            return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=SlowBody())
         await asyncio.sleep(0.25)
         return httpx.Response(200, content=b"late")
 
@@ -164,7 +171,11 @@ def test_relay_times_out_only_while_waiting_for_headers(monkeypatch, tmp_path):
         response = client.post("/design/api/copilot/proxy", json={
             "path": "/api/chat_stream", "method": "POST", "body": {"session": "fixture"},
         })
+        streaming = client.post("/design/api/copilot/proxy", json={
+            "path": "/api/chat_stream", "method": "POST", "body": {"session": "slow-body"},
+        })
     assert response.status_code == 504
+    assert streaming.status_code == 200 and streaming.content == b"data: [DONE]\n\n"
 
 
 def test_browser_disconnect_releases_relay_before_headers(monkeypatch, tmp_path):

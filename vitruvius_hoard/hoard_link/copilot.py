@@ -1,4 +1,5 @@
 """Thin family transport for the Faustus copilot HTTP/stream contract."""
+import asyncio
 import json
 import logging
 import math
@@ -194,9 +195,10 @@ def panel_turn(fields):
     project = context.get("project") if isinstance(context, dict) else None
     ident = project.get("external_project_id") if isinstance(project, dict) else None
     session = fields.get("session")
-    if isinstance(ident, str) and re.fullmatch(r"[a-f0-9]{16}", ident) and isinstance(session, str) and 0 < len(session) <= 160:
-        return session, ident
-    return None
+    if not isinstance(session, str) or not 0 < len(session) <= 160:
+        return None
+    project = ident if isinstance(ident, str) and re.fullmatch(r"[a-f0-9]{16}", ident) else None
+    return session, project
 
 
 def copilot_data_space_id(data_dir, *, create=False):
@@ -215,6 +217,37 @@ def copilot_data_space_id(data_dir, *, create=False):
     return space_file.read_text(encoding="utf-8").strip()
 
 
+RELAY_HEADER_TIMEOUT = 30
+RUN_HEADER = "x-odysseus-run-id"
+RESUME_PATH = "/api/chat/resume/"
+STOP_PATH = "/api/chat/stop/"
+
+
+async def response_headers(client, request, receive):
+    """Bound the wait for headers independently of the stream and its observer."""
+    async with asyncio.timeout(RELAY_HEADER_TIMEOUT):
+        if receive is None:
+            return await client.send(request, stream=True)
+
+        async def watch_disconnect():
+            while (await receive())["type"] != "http.disconnect":
+                pass
+
+        sending = asyncio.create_task(client.send(request, stream=True))
+        watching = asyncio.create_task(watch_disconnect())
+        try:
+            done, _ = await asyncio.wait((sending, watching), return_when=asyncio.FIRST_COMPLETED)
+            if sending in done:
+                return sending.result()
+            watching.result()
+            return None
+        finally:
+            watching.cancel()
+            if not sending.done():
+                sending.cancel()
+            await asyncio.gather(sending, watching, return_exceptions=True)
+
+
 def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_name=None):
     """Mount a thin local relay; all panel/chat/agent behavior stays in Faustus.
 
@@ -222,8 +255,8 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
     """
     import base64
     from fastapi import APIRouter, HTTPException, Request
-    from fastapi.responses import StreamingResponse
-    from starlette.background import BackgroundTask
+    from fastapi.responses import Response, StreamingResponse
+    from anyio import CancelScope
     import httpx
     from .config import LinkConfig
 
@@ -238,9 +271,23 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
     last_good = None
     runs = {}
 
+    class RelayStream(StreamingResponse):
+        def __init__(self, source, upstream, client, headers):
+            super().__init__(source, status_code=upstream.status_code, headers=headers)
+            self.upstream = upstream
+            self.client = client
+
+        async def __call__(self, scope, receive, send):
+            try:
+                await super().__call__(scope, receive, send)
+            finally:
+                with CancelScope(shield=True):
+                    try:
+                        await self.upstream.aclose()
+                    finally:
+                        await self.client.aclose()
+
     async def locate(*, recheck=False):
-        import asyncio
-        import time
         from . import where
 
         nonlocal selected, last_good
@@ -288,69 +335,82 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
         raise HTTPException(503, "Faustus copilot is unavailable on the configured endpoints",
                             headers={DESTINATION_HEADER: "unavailable"})
 
-    def observed_project(target, upstream, path, method, turn):
-        media_type = upstream.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    def find_run(session, run=None):
+        now = time.monotonic()
+        if run:
+            saved = runs.get((session, run))
+            return saved if saved and saved["until"] > now else None
+        return next((saved for (sid, _), saved in reversed(runs.items())
+                     if sid == session and saved["until"] > now), None)
+
+    def observe_run(target, upstream, media_type, turn, resume_session):
         if not upstream.is_success or media_type != "text/event-stream":
             return None
-        run = upstream.headers.get("x-odysseus-run-id")
-        if not run or len(run) > 160:
+        run = upstream.headers.get(RUN_HEADER)
+        session, project = turn or (resume_session, None)
+        if not session or not run or len(run) > 160:
             return None
-        route = urlsplit(path).path
-        prefix = "/api/chat/resume/"
-        if method == "GET" and route.startswith(prefix):
-            session = unquote(route.removeprefix(prefix))
-            saved = runs.get((target["url"], session, run))
-            return saved[0] if saved and saved[1] > time.monotonic() else None
-        if method != "POST" or route != "/api/chat_stream" or turn is None:
-            return None
-        session, project = turn
-        key = target["url"], session, run
-        saved = runs.get(key)
-        if saved or upstream.headers.get("x-faustus-idempotent-replay"):
-            return saved[0] if saved and saved[1] > time.monotonic() else None
-        runs[key] = project, time.monotonic() + 1800
+        saved = find_run(session, run)
+        if saved:
+            return saved["project"] if saved["target"]["url"] == target["url"] else None
+        if upstream.headers.get("x-faustus-idempotent-replay"):
+            project = None
+        runs[session, run] = {"target": target, "project": project, "until": time.monotonic() + 1800}
         if len(runs) > 128:
             del runs[next(iter(runs))]
         return project
 
-
     async def relay(path, method="GET", body=None, content_type="application/json", extra_headers=None, *,
-                    projects=None, turn=None):
+                    projects=None, turn=None, receive=None):
         nonlocal selected
-        target = await locate()
+        extra_headers = extra_headers or {}
+        route = urlsplit(path).path
+        resume = method == "GET" and route.startswith(RESUME_PATH)
+        stop = method == "POST" and route.startswith(STOP_PATH)
+        session = unquote(route.removeprefix(RESUME_PATH if resume else STOP_PATH)) if resume or stop else None
+        saved = find_run(session, extra_headers.get(RUN_HEADER)) if session else None
+        target = saved["target"] if saved else await locate()
+
         client = httpx.AsyncClient(timeout=None, trust_env=False)
-        request = client.build_request(method, target["url"] + path, content=body, headers={**headers, **(extra_headers or {}), "Content-Type": content_type})
+        upstream = None
         try:
-            upstream = await client.send(request, stream=True)
-        except httpx.HTTPError as exc:
-            await client.aclose()
+            request = client.build_request(method, target["url"] + path, content=body,
+                                           headers={**headers, **extra_headers, "Content-Type": content_type})
+            upstream = await response_headers(client, request, receive)
+        except (httpx.HTTPError, TimeoutError) as exc:
             if selected is target:
                 selected = None
             from . import where
             where.forget()
+            if isinstance(exc, TimeoutError):
+                raise HTTPException(504, "Faustus copilot did not send response headers in time",
+                                    headers={DESTINATION_HEADER: "connection_lost"}) from exc
             raise HTTPException(503, "Faustus copilot connection failed",
                                 headers={DESTINATION_HEADER: "connection_lost"}) from exc
-        project = observed_project(target, upstream, path, method, turn) if projects is not None else None
-        route = urlsplit(path).path
+        finally:
+            if upstream is None:
+                await client.aclose()
+        if upstream is None:
+            return Response(status_code=499)
+
         media_type = upstream.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        project = observe_run(target, upstream, media_type, turn, session if resume else None)
+        if projects is None:
+            project = None
         filter_diagnostics = app_id == "vitruvius" and media_type == "text/event-stream" and (
-            route == "/api/chat_stream" or route.startswith("/api/chat/resume/")
+            route == "/api/chat_stream" or resume
         )
-        async def chunks():
-            try:
-                stream = upstream.aiter_bytes()
-                if filter_diagnostics:
-                    # The report belongs to the stream that opens a new run, not to a resume or a replay.
-                    diagnose = method == "POST" and not upstream.headers.get("x-faustus-idempotent-replay")
-                    stream = observe_removals(stream, projects, project, diagnose=diagnose)
-                async for chunk in stream:
-                    yield chunk
-            finally:
-                await upstream.aclose()
+
+        stream = upstream.aiter_bytes()
+        if filter_diagnostics:
+            # The report belongs to the stream that opens a new run, not to a resume or a replay.
+            diagnose = method == "POST" and not upstream.headers.get("x-faustus-idempotent-replay")
+            stream = observe_removals(stream, projects, project, diagnose=diagnose)
         forwarded = {key: value for key, value in upstream.headers.items() if key.lower() in (
-            "content-type", "x-odysseus-run-id", "x-faustus-idempotent-replay", "x-faustus-api-version")}
+            "content-type", RUN_HEADER, "x-faustus-idempotent-replay", "x-faustus-api-version")}
         forwarded[DESTINATION_HEADER] = target["destination"]
-        return StreamingResponse(chunks(), status_code=upstream.status_code, headers=forwarded, background=BackgroundTask(client.aclose))
+        return RelayStream(stream, upstream, client, forwarded)
+
 
     @router.get("/info")
     async def info(recheck: bool = False):
@@ -392,12 +452,12 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
                             payload[field]["origin"] = {**payload[field].get("origin", {}), "app_id": app_id, "data_space_id": space_id}
                     fields = payload
                 body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            forwarded_headers = {name: value for name, value in (envelope.get("headers") or {}).items()
-                                 if name.lower() in ("x-faustus-client-version", "x-odysseus-run-id")}
+            forwarded_headers = {name.lower(): value for name, value in (envelope.get("headers") or {}).items()
+                                 if name.lower() in ("x-faustus-client-version", RUN_HEADER)}
             services = getattr(request.app.state, "services", None) if app_id == "vitruvius" else None
             projects = getattr(services, "app_projects", None)
             return await relay(path, method, body, envelope.get("content_type", "application/json"), forwarded_headers,
-                               projects=projects, turn=panel_turn(fields) if is_start else None)
+                               projects=projects, turn=panel_turn(fields) if is_start else None, receive=request.receive)
         except (ValueError, TypeError, AttributeError) as exc:
             raise HTTPException(400, "Invalid copilot transport request") from exc
 

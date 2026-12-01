@@ -172,6 +172,8 @@ LAUNCHER_JS = r"""
   let aside = null;
   let panel = null;
   let currentKey = null;          // localStorage key of the conversation on screen: data space (+ the app's project)
+  let navigation = 0;
+  let preparingContext = 0;
   let busy = false;               // a turn is running: a project switch waits for its end
   let lastAsk = 0;                // when the panel last asked for the context (a send is starting)
   let refreshAfterTurn = false;   // the conversation changed under a send: show its history when the turn ends
@@ -262,8 +264,8 @@ LAUNCHER_JS = r"""
     let gone = false;
     try { gone = (await relayFetch(window.location.origin + '/api/hoard-copilot/conversations/' + encodeURIComponent(saved))).status === 404; }
     catch { gone = false; }
-    if (gone) { store.set(key, null); return null; }
-    return saved;
+    if (gone && store.get(key) === saved) store.set(key, null);
+    return store.get(key);
   }
 
   const previewSources = new WeakMap();
@@ -316,18 +318,26 @@ LAUNCHER_JS = r"""
 
   // What the panel sends with each turn. It asks right before picking the conversation, so a project change nothing
   // announced still sends this turn to that project's conversation (its history is shown when the turn ends).
-  async function context() {
+  async function context(element) {
     lastAsk = Date.now();
-    const ctx = await appContext();
-    const key = keyFor(ctx);
-    if (panel && key !== currentKey) {
-      currentKey = key;
-      panel.session = await savedSession(key);
-      syncRename(panel);
-      refreshAfterTurn = true;
+    preparingContext += 1;
+    try {
+      const ctx = await appContext();
+      const key = keyFor(ctx);
+      const changed = key !== currentKey;
+      const session = changed ? await savedSession(key) : null;
+      await canvasSourceContext(ctx);
+      if (panel !== element) throw new DOMException('Conversation changed', 'AbortError');
+      if (changed) {
+        currentKey = key;
+        element.session = session;
+        syncRename(element);
+        refreshAfterTurn = true;
+      }
+      return ctx;
+    } finally {
+      preparingContext -= 1;
     }
-    await canvasSourceContext(ctx);
-    return ctx;
   }
 
   function messageText(value) {
@@ -841,6 +851,7 @@ LAUNCHER_JS = r"""
       const path = new URL(request.url).pathname;
       const resume = request.method === 'GET' && /^\/api\/chat\/resume\/[^/]+$/.test(path);
       if (request.method === 'POST' && path === CHAT_PATH) {
+        if (panel !== element) throw new DOMException('Conversation changed', 'AbortError');
         activeTurn = {};
         conversationControls.stopNotice.hidden = true;
       } else if (resume) {
@@ -883,16 +894,17 @@ LAUNCHER_JS = r"""
     };
     element.onOpenSettings = () => window.open(info.settings_url, '_blank', 'noopener');
     element.contextProvider = async () => {
-      const value = await context();
+      const value = await context(element);
       requestProject = projectKey(value);
       return value;
     };
     if (sessionId) element.session = sessionId;
     element.addEventListener('faustus:session-change', (event) => {
+      if (panel !== element) return;
       if (currentKey) store.set(currentKey, event.detail && event.detail.sessionId);
-      if (panel === element) syncRename(element);
+      syncRename(element);
     });
-    element.addEventListener('faustus:turn-start', () => { busy = true; });
+    element.addEventListener('faustus:turn-start', () => { if (panel === element) busy = true; });
     // A completed tool can already have saved changes while the model is still answering.
     // Keep the panel and turn mounted; hosts only reload their own saved views.
     element.addEventListener('faustus:event', (event) => {
@@ -931,7 +943,7 @@ LAUNCHER_JS = r"""
       const finished = turn;
       const reason = finished?.cutoff || cutoff(event.detail);
       activeTurn = undefined;
-      busy = false;
+      if (panel === element) busy = false;
       turn = undefined;
       if (finished?.editTrace) {
         clearInterval(finished.editPoll);
@@ -943,7 +955,7 @@ LAUNCHER_JS = r"""
       window.dispatchEvent(new CustomEvent('hoard:copilot-turn-end', { detail: event.detail || {} }));
       try { window.hoardCopilot && typeof window.hoardCopilot.onTurnEnd === 'function' && window.hoardCopilot.onTurnEnd(event.detail || {}); }
       catch { /* the app's refresh must never break the panel */ }
-      if (refreshAfterTurn) {
+      if (panel === element && refreshAfterTurn) {
         refreshAfterTurn = false;
         if (typeof element.loadHistory === 'function') element.loadHistory().catch(() => {});
       }
@@ -965,8 +977,15 @@ LAUNCHER_JS = r"""
     await import(info.panel_url);
     // One conversation per app data space (and per project when the app names one): the route of every turn travels
     // in the context, so moving around the app keeps the thread instead of scattering it over one chat per page.
-    currentKey = keyFor(await appContext());
-    panel = buildPanel(await savedSession(currentKey));
+    let key, session, revision, route;
+    do {
+      revision = navigation;
+      route = routeOf();
+      key = keyFor(await appContext());
+      session = await savedSession(key);
+    } while (revision !== navigation || route !== routeOf());
+    currentKey = key;
+    panel = buildPanel(session);
     body.replaceChildren(panel);
     syncRename(panel);
     if (typeof panel.loadHistory === 'function') await panel.loadHistory();
@@ -975,20 +994,30 @@ LAUNCHER_JS = r"""
   // A different project in the app is a different conversation: put that one (or a fresh one) on screen. Never in the
   // middle of a turn or of a send that is asking for its context.
   async function checkProject() {
-    if (!panel || !info || !aside || aside.hidden || busy || Date.now() - lastAsk < 3000) return;
+    const previous = panel;
+    const displayedKey = currentKey;
+    const revision = navigation;
+    const route = routeOf();
+    const canSwitch = () => previous && panel === previous && info && aside && !aside.hidden
+      && revision === navigation && route === routeOf() && currentKey === displayedKey
+      && !busy && !preparingContext && Date.now() - lastAsk >= 3000;
+    if (!canSwitch()) return;
     const key = keyFor(await appContext());
-    if (key === currentKey || busy || Date.now() - lastAsk < 3000) return;
+    if (!canSwitch() || key === currentKey) return;
+    const session = await savedSession(key);
+    if (!canSwitch()) return;
+    const next = buildPanel(session);
     currentKey = key;
-    const next = buildPanel(await savedSession(key));
-    panel.replaceWith(next);
     panel = next;
+    previous.replaceWith(next);
     conversationControls.stopNotice.hidden = true;
-    syncRename(panel);
+    syncRename(next);
     if (typeof next.loadHistory === 'function') await next.loadHistory();
   }
 
   let checkTimer = 0;
   function schedule() {
+    navigation += 1;
     const output = canvasSummary();
     if (output?.dataset.projectId && !canvasIsOpen(output.dataset.projectId)) clearCanvasSummary(output);
     clearTimeout(checkTimer);

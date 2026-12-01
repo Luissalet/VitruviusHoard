@@ -114,6 +114,11 @@ class Module:
         self.active += 1
         self.idle.clear()
         task = None
+        path = str(scope.get('path', ''))
+        launcher = path.endswith('/api/copilot/launcher.js')
+        method = scope.get('method')
+        relay = self.name == 'design' and method == 'POST' and path.endswith('/api/copilot/proxy')
+        cancellable = method in ('GET', 'HEAD') or relay
         # Shape only the native copilot's own known contract; native API/media
         # bytes pass through untouched, including Range and streaming bodies.
         start, chunks = None, []
@@ -123,7 +128,7 @@ class Module:
             if message['type'] == 'http.response.start':
                 start = message
                 headers = dict(message.get('headers', []))
-                scoped = (b'text/html' in headers.get(b'content-type', b'') and '/api/' not in str(scope['path'])) or str(scope['path']).endswith(('/api/copilot/launcher.js', '/api/copilot/info', '/manifest.webmanifest', '/sw.js'))
+                scoped = (b'text/html' in headers.get(b'content-type', b'') and '/api/' not in path) or launcher or path.endswith(('/api/copilot/info', '/manifest.webmanifest', '/sw.js'))
                 if not scoped:
                     await send(message)
             elif message['type'] == 'http.response.body' and scoped:
@@ -132,9 +137,11 @@ class Module:
                     body = b''.join(chunks)
                     prefix = '/' + self.name
                     import re
-                    if not str(scope['path']).endswith(('/api/copilot/info','/manifest.webmanifest')):
-                        body = re.sub(rb'(?<=["\'`])/(api/(?!software/)|static/|assets/)', lambda m: prefix.encode() + b'/' + m[1], body)
-                    if str(scope['path']).endswith('/api/copilot/info'):
+                    if not path.endswith(('/api/copilot/info','/manifest.webmanifest')):
+                        # The launcher embeds upstream conversation routes as well as local relay URLs.
+                        routes = rb'api/copilot/' if launcher else rb'api/(?!software/)|static/|assets/'
+                        body = re.sub(rb'(?<=["\'`])/(' + routes + rb')', lambda m: prefix.encode() + b'/' + m[1], body)
+                    if path.endswith('/api/copilot/info'):
                         info = json.loads(body)
                         # The panel's server is the remote Faustus API root;
                         # only its local relay/panel URL belongs to this module.
@@ -142,14 +149,14 @@ class Module:
                         if info.get('panel_url','').startswith('/api/'):
                             info['panel_url'] = prefix + info['panel_url']
                         body = json.dumps(info).encode()
-                    if str(scope['path']).endswith('/manifest.webmanifest'):
+                    if path.endswith('/manifest.webmanifest'):
                         manifest = json.loads(body)
                         manifest.update(start_url=prefix + '/', scope=prefix + '/')
                         for icon in manifest.get('icons', []):
                             if icon['src'].startswith('/') and not icon['src'].startswith(prefix + '/'):
                                 icon['src'] = prefix + icon['src']
                         body = json.dumps(manifest).encode()
-                    if str(scope['path']).endswith('/sw.js'):
+                    if path.endswith('/sw.js'):
                         body = body.replace(b'"/api/"', (f'"{prefix}/api/"').encode()).replace(b'"/assets/"', (f'"{prefix}/assets/"').encode())
                         body = body.replace(b'name !== CACHE_NAME', b'name.startsWith("vitruvius-") && name !== CACHE_NAME')
                     headers = [(k,v) for k,v in start.get('headers', []) if k.lower() not in (b'content-length', b'etag')]
@@ -161,12 +168,12 @@ class Module:
             from .global_models import global_job
             with global_job():
                 task = asyncio.create_task(self.app(scope, receive, forward))
-                if scope.get('method') in ('GET', 'HEAD'):
+                if cancellable:
                     self.readers.add(task)
                 try:
                     await asyncio.shield(task)
                 except asyncio.CancelledError:
-                    await join_tasks([task], cancel=scope.get('method') in ('GET', 'HEAD'))
+                    await join_tasks([task], cancel=cancellable)
                     raise
         finally:
             self.readers.discard(task)
