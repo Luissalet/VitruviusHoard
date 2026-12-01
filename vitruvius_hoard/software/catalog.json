@@ -1595,7 +1595,7 @@
               "type": "string"
             },
             "control": {
-              "description": "Unique control ID or name in that form, or @ and its one-based position before the edit. For a control without ID or name, label: followed by its unique label text also works.",
+              "description": "Unique control ID or name in that form. For a control without ID or name, use label: followed by its unique associated label text in the original form.",
               "maxLength": 256,
               "minLength": 1,
               "title": "Control",
@@ -1625,7 +1625,7 @@
             }
           ],
           "default": null,
-          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use ID, name or the source position as @N. For an unnamed control with a unique label, use label: with that label text. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles.",
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use the ID or name, or label: with the original form's unique associated label for an unnamed control. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original si el control no tiene ID ni nombre. Conserva los demás controles.",
           "title": "Remove Controls"
         },
         "expected_revision": {
@@ -1654,7 +1654,7 @@
   },
   {
     "name": "app_project_update",
-    "description": "Save selected source files as a retained project revision. Editar archivos de aplicación.\nOnly when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use ID, name or the source position as @N. For an unnamed control with a unique label, use label: with that label text. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles.",
+    "description": "Save selected source files as a retained project revision. Editar archivos de aplicación.\nOnly when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use the ID or name, or label: with the original form's unique associated label for an unnamed control. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original si el control no tiene ID ni nombre. Conserva los demás controles.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1803,7 +1803,7 @@
               "type": "string"
             },
             "control": {
-              "description": "Unique control ID or name in that form, or @ and its one-based position before the edit. For a control without ID or name, label: followed by its unique label text also works.",
+              "description": "Unique control ID or name in that form. For a control without ID or name, use label: followed by its unique associated label text in the original form.",
               "maxLength": 256,
               "minLength": 1,
               "title": "Control",
@@ -1833,7 +1833,7 @@
             }
           ],
           "default": null,
-          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use ID, name or the source position as @N. For an unnamed control with a unique label, use label: with that label text. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles.",
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use the ID or name, or label: with the original form's unique associated label for an unnamed control. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original si el control no tiene ID ni nombre. Conserva los demás controles.",
           "title": "Remove Controls"
         },
         "id": {
@@ -1935,7 +1935,7 @@
   },
   {
     "name": "app_project_patch",
-    "description": "Patch project text using literal replacements. Edita texto por coincidencias literales.\nApply ordered replacements to existing CSS, JS, HTML, JSON or Markdown in one undoable revision. Pass the current revision. When old repeats, set occurrence (counting from 1 in the staged file). If rejected as ambiguous, use matches to choose an occurrence and retry_with to replace that entry. Keep the rest of the batch in order. The receipt lists changed paths and UTF-8 byte sizes without full source.\nSi old se repite, indica occurrence (desde 1 en el fichero tras los reemplazos anteriores). Si se rechaza por ambigüedad, elige una aparición con matches y sustituye esa entrada por retry_with con el número elegido. Conserva el resto del lote en orden.\nOnly when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use ID, name or the source position as @N. For an unnamed control with a unique label, use label: with that label text. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles.",
+    "description": "Patch project text using literal replacements. Edita texto por coincidencias literales.\nApply ordered replacements to existing CSS, JS, HTML, JSON or Markdown in one undoable revision. Pass the current revision. When old repeats, set occurrence (counting from 1 in the staged file). If rejected as ambiguous, use matches to choose an occurrence and retry_with to replace that entry. Keep the rest of the batch in order. The receipt lists changed paths and UTF-8 byte sizes without full source.\nSi old se repite, indica occurrence (desde 1 en el fichero tras los reemplazos anteriores). Si se rechaza por ambigüedad, elige una aparición con matches y sustituye esa entrada por retry_with con el número elegido. Conserva el resto del lote en orden.\nOnly when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use the ID or name, or label: with the original form's unique associated label for an unnamed control. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original si el control no tiene ID ni nombre. Conserva los demás controles.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2050,7 +2050,7 @@
               "type": "string"
             },
             "control": {
-              "description": "Unique control ID or name in that form, or @ and its one-based position before the edit. For a control without ID or name, label: followed by its unique label text also works.",
+              "description": "Unique control ID or name in that form. For a control without ID or name, use label: followed by its unique associated label text in the original form.",
               "maxLength": 256,
               "minLength": 1,
               "title": "Control",
@@ -2080,7 +2080,7 @@
             }
           ],
           "default": null,
-          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use ID, name or the source position as @N. For an unnamed control with a unique label, use label: with that label text. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles.",
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use the ID or name, or label: with the original form's unique associated label for an unnamed control. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original si el control no tiene ID ni nombre. Conserva los demás controles.",
           "title": "Remove Controls"
         },
         "expected_revision": {
@@ -2174,7 +2174,7 @@
               "type": "string"
             },
             "control": {
-              "description": "Unique control ID or name in that form, or @ and its one-based position before the edit. For a control without ID or name, label: followed by its unique label text also works.",
+              "description": "Unique control ID or name in that form. For a control without ID or name, use label: followed by its unique associated label text in the original form.",
               "maxLength": 256,
               "minLength": 1,
               "title": "Control",
@@ -2204,7 +2204,7 @@
             }
           ],
           "default": null,
-          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use ID, name or the source position as @N. For an unnamed control with a unique label, use label: with that label text. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles.",
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use the ID or name, or label: with the original form's unique associated label for an unnamed control. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original si el control no tiene ID ni nombre. Conserva los demás controles.",
           "title": "Remove Controls"
         },
         "id": {
@@ -2254,7 +2254,7 @@
   },
   {
     "name": "app_project_edit_source",
-    "description": "Edit literal HTML by source position with undo. Editar un elemento por su posición.\nUse the current file's vsrc, tag and expected_revision for text, attribute or class edits. Usa app_project_patch para insertar o eliminar etiquetas. Returns changed file metadata.\nOnly when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use ID, name or the source position as @N. For an unnamed control with a unique label, use label: with that label text. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles.",
+    "description": "Edit literal HTML by source position with undo. Editar un elemento por su posición.\nUse the current file's vsrc, tag and expected_revision for text, attribute or class edits. Usa app_project_patch para insertar o eliminar etiquetas. Returns changed file metadata.\nOnly when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use the ID or name, or label: with the original form's unique associated label for an unnamed control. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original si el control no tiene ID ni nombre. Conserva los demás controles.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2482,7 +2482,7 @@
               "type": "string"
             },
             "control": {
-              "description": "Unique control ID or name in that form, or @ and its one-based position before the edit. For a control without ID or name, label: followed by its unique label text also works.",
+              "description": "Unique control ID or name in that form. For a control without ID or name, use label: followed by its unique associated label text in the original form.",
               "maxLength": 256,
               "minLength": 1,
               "title": "Control",
@@ -2512,7 +2512,7 @@
             }
           ],
           "default": null,
-          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use ID, name or the source position as @N. For an unnamed control with a unique label, use label: with that label text. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles.",
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use the ID or name, or label: with the original form's unique associated label for an unnamed control. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original si el control no tiene ID ni nombre. Conserva los demás controles.",
           "title": "Remove Controls"
         },
         "id": {
@@ -2683,7 +2683,7 @@
               "type": "string"
             },
             "control": {
-              "description": "Unique control ID or name in that form, or @ and its one-based position before the edit. For a control without ID or name, label: followed by its unique label text also works.",
+              "description": "Unique control ID or name in that form. For a control without ID or name, use label: followed by its unique associated label text in the original form.",
               "maxLength": 256,
               "minLength": 1,
               "title": "Control",
@@ -2713,7 +2713,7 @@
             }
           ],
           "default": null,
-          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use ID, name or the source position as @N. For an unnamed control with a unique label, use label: with that label text. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles.",
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use the ID or name, or label: with the original form's unique associated label for an unnamed control. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original si el control no tiene ID ni nombre. Conserva los demás controles.",
           "title": "Remove Controls"
         },
         "lang": {
@@ -2929,7 +2929,7 @@
               "type": "string"
             },
             "control": {
-              "description": "Unique control ID or name in that form, or @ and its one-based position before the edit. For a control without ID or name, label: followed by its unique label text also works.",
+              "description": "Unique control ID or name in that form. For a control without ID or name, use label: followed by its unique associated label text in the original form.",
               "maxLength": 256,
               "minLength": 1,
               "title": "Control",
@@ -2959,7 +2959,7 @@
             }
           ],
           "default": null,
-          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use ID, name or the source position as @N. For an unnamed control with a unique label, use label: with that label text. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles.",
+          "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use the ID or name, or label: with the original form's unique associated label for an unnamed control. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original si el control no tiene ID ni nombre. Conserva los demás controles.",
           "title": "Remove Controls"
         },
         "id": {

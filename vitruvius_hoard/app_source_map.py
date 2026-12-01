@@ -151,6 +151,14 @@ class FormControl:
     def fingerprint(self):
         return self.tag, self.kind, self.attributes, self.label
 
+    def retention_keys(self):
+        if not self.label:
+            yield "markup", self.fingerprint
+            return
+        yield "label", self.label
+        if not self.anonymous:
+            yield "identified", self.tag, self.element_id, self.name, self.label
+
     @property
     def anonymous(self):
         return not (self.element_id or self.name)
@@ -189,7 +197,11 @@ class FormControls:
         for ref in (control.element_id, control.name):
             if ref and sum(other.matches(ref) for other in self.controls) == 1:
                 return ref
-        return f"@{next(index for index, saved in enumerate(self.controls, 1) if saved is control)}"
+        if control.label_ref and sum(
+            other.label == control.label for other in (*self.controls, *self.hidden_controls)
+        ) == 1:
+            return control.label_ref
+        return None
 
 
 def _control_label(source, text, label, control):
@@ -288,7 +300,7 @@ def _control_counts(controls):
 
 def _anonymous_form_pairs(before, after, *, exact=False):
     def signature(form):
-        counts = (Counter(control.fingerprint for control in form.controls) if exact
+        counts = (Counter(key for control in form.controls for key in control.retention_keys()) if exact
                   else _control_counts(form.controls))
         return frozenset(counts.items())
 

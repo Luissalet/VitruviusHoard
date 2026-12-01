@@ -285,17 +285,17 @@ class FormControlRemoval(BaseModel):
     file: str | None = Field(None, min_length=1, max_length=512, description="Project-relative HTML file. Use it if a form or control could occur in several files.")
     form: str = Field(min_length=1, max_length=256, description="Unique form ID (with optional #) or name. For an unnamed form use @ and its one-based position in the source file.")
     control: str = Field(min_length=1, max_length=256, description=(
-        "Unique control ID or name in that form, or @ and its one-based position before the edit. "
-        "For a control without ID or name, label: followed by its unique label text also works."))
+        "Unique control ID or name in that form. For a control without ID or name, use label: "
+        "followed by its unique associated label text in the original form."))
 
 
 REMOVE_CONTROLS_GUIDANCE = (
     "Only when the person explicitly asks to remove a form control, remove it from the source and list it in "
-    "remove_controls. Use ID, name or the source position as @N. For an unnamed control with a "
-    "unique label, use label: with that label text. Preserve all other controls. "
+    "remove_controls. Use the ID or name, or label: with the original form's unique associated label "
+    "for an unnamed control. Preserve all other controls. "
     "Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. "
-    "Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y "
-    "su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles."
+    "Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original "
+    "si el control no tiene ID ni nombre. Conserva los demás controles."
 )
 
 

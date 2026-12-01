@@ -472,15 +472,16 @@ def test_explicit_removal_preserves_other_identified_controls_of_the_same_kind(c
     assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
 
 
-def test_anonymous_control_error_has_a_working_source_reference(client):
+def test_anonymous_form_error_suggests_its_position_and_the_control_label(client):
     path = CONTACT_FORM["file"]
-    source = f"<h1>Workshop</h1><form>{FORM_FIELD}{FORM_BUTTON}</form>"
+    button = f"<label>Send{FORM_BUTTON}</label>"
+    source = f"<h1>Workshop</h1><form>{FORM_FIELD}{button}</form>"
     project = client.svc.app_projects.create("Anonymous form", files={path: source})
-    edits = [replacement(path, FORM_BUTTON, "")]
+    edits = [replacement(path, button, "")]
     denied = patch(client, project, edits, lang="en")
     assert denied.status_code == 400
     details = denied.json()["removal_example"]
-    assert details == {"remove_controls": [{"file": path, "form": "@1", "control": "@2"}]}
+    assert details == {"remove_controls": [{"file": path, "form": "@1", "control": "label:Send"}]}
     assert "If the person asked to remove this control" in denied.json()["error"]
     allowed = patch(client, project, edits, **details)
     assert allowed.status_code == 200, allowed.text
@@ -877,8 +878,7 @@ def anonymous_removal_project(client, target, sibling):
     ('<select><option>Same</option></select>', True),
     ("<textarea></textarea>", False),
 ])
-@pytest.mark.parametrize("reference", ["label:Organisation", "@1"])
-def test_remove_repeated_anonymous_control_by_label_or_position(client, markup, wrapped, reference):
+def test_remove_anonymous_control_by_label(client, markup, wrapped):
     def field(label):
         if wrapped:
             return f'<div><label><span>{label}</span>{markup}</label></div>'
@@ -887,13 +887,13 @@ def test_remove_repeated_anonymous_control_by_label_or_position(client, markup, 
     target, sibling = field("Organisation"), field("City")
     project, path, source = anonymous_removal_project(client, target, sibling)
     result = patch(client, project, [replacement(path, target, "")],
-                   remove_controls=[{"file": path, "form": "#signup", "control": reference}])
+                   remove_controls=[{"file": path, "form": "#signup", "control": "label:Organisation"}])
     assert result.status_code == 200, result.text
     projects = client.svc.app_projects
     saved = projects.get(project["id"])
     assert saved["files"][path] == source.replace(target, "")
     assert saved["history"][-1]["removed_controls"] == [
-        {"file": path, "form": "signup", "control": "@1"},
+        {"file": path, "form": "signup", "control": "label:Organisation"},
     ]
     undo = result.json()["undo"]
     assert call(client, undo["tool"], undo["arguments"]).status_code == 200
@@ -908,7 +908,7 @@ def test_anonymous_removal_suggests_actual_control(client):
     assert result.status_code == 400
     assert result.json()["code"] == "form_control_removed"
     assert result.json()["removal_example"] == {
-        "remove_controls": [{"file": path, "form": "signup", "control": "@1"}],
+        "remove_controls": [{"file": path, "form": "signup", "control": "label:Organisation"}],
     }
 
 
@@ -925,6 +925,8 @@ def test_anonymous_removal_rejects_wrong_or_ambiguous_reference(client, target, 
                    remove_controls=[{"file": path, "form": "signup", "control": reference}])
     assert result.status_code == 400, result.text
     assert result.json()["code"] == "invalid_remove_controls"
+    if reference == "@2":
+        assert "label:" in result.json()["error"]
     assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
 
 
@@ -932,6 +934,8 @@ def test_anonymous_removal_rejects_wrong_or_ambiguous_reference(client, target, 
     ('<div><label>Organisation</label><input hidden></div>', "invalid_remove_controls"),
     ('<div><label>Organisation</label><input type="hidden"></div>', "invalid_remove_controls"),
     ('<div><label>Organisation</label><input disabled></div>', "invalid_remove_controls"),
+    ('<div><label>Organisation</label><input placeholder="Company"></div>', "invalid_remove_controls"),
+    ('<div><label>Organisation<textarea></textarea></label></div>', "invalid_remove_controls"),
     ('<div><label>Unrelated</label><input></div>', "form_control_removed"),
 ])
 def test_anonymous_removal_cannot_hide_or_replace_another_control(client, new, code):
@@ -940,7 +944,7 @@ def test_anonymous_removal_cannot_hide_or_replace_another_control(client, new, c
     project, path, _ = anonymous_removal_project(client, target, sibling)
     old = target if "Unrelated" not in new else target + sibling
     result = patch(client, project, [replacement(path, old, new)],
-                   remove_controls=[{"file": path, "form": "signup", "control": "@1"}])
+                   remove_controls=[{"file": path, "form": "signup", "control": "label:Organisation"}])
     assert result.status_code == 400, result.text
     assert result.json()["code"] == code
     assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
@@ -974,7 +978,7 @@ def create_removal_fixture(client, fields, form_id="signup"):
     button = "<button>Send</button>"
     source = f"<h1>Workshop</h1>{form}{fields}{button}</form>"
     projects = client.svc.app_projects
-    created = projects.create("Control fingerprints", files={path: source})
+    created = projects.create("Form controls", files={path: source})
     return projects, projects.get(created["id"]), path
 
 
@@ -983,25 +987,24 @@ def removal_references(path, form, *controls):
 
 
 @pytest.mark.parametrize("form", ["signup", "@1"])
-@pytest.mark.parametrize("control", ["@2", "label:Beta"])
-def test_remove_original_control_after_inserting_a_new_peer(client, form, control):
+def test_remove_original_control_after_inserting_a_new_peer(client, form):
     alpha, beta, gamma, new = REVIEW_FIELDS.values()
     projects, project, path = create_removal_fixture(client, alpha + beta + gamma, None if form == "@1" else form)
     result = patch(client, project, [
         replacement(path, alpha, new + alpha),
         replacement(path, beta, ""),
-    ], remove_controls=removal_references(path, form, control))
+    ], remove_controls=removal_references(path, form, "label:Beta"))
     assert result.status_code == 200, result.text
     saved = projects.get(project["id"])
     assert saved["files"][path] == project["files"][path].replace(alpha + beta + gamma, new + alpha + gamma)
-    assert saved["history"][-1]["removed_controls"] == removal_references(path, form, "@2")
+    assert saved["history"][-1]["removed_controls"] == removal_references(path, form, "label:Beta")
     undo = result.json()["undo"]
     assert call(client, undo["tool"], undo["arguments"]).status_code == 200
     assert projects.get(project["id"])["files"] == project["files"]
 
 
 @pytest.mark.parametrize("change_gamma", ["remove", "change-attribute", "change-label"])
-def test_new_peer_cannot_compensate_for_an_unapproved_fingerprint(client, change_gamma):
+def test_new_peer_cannot_compensate_for_an_unapproved_label_loss(client, change_gamma):
     alpha, beta, gamma, new = REVIEW_FIELDS.values()
     projects, project, path = create_removal_fixture(client, alpha + beta + gamma)
     changed_gamma = {
@@ -1013,44 +1016,33 @@ def test_new_peer_cannot_compensate_for_an_unapproved_fingerprint(client, change
         replacement(path, alpha, new + alpha),
         replacement(path, beta, ""),
         replacement(path, gamma, changed_gamma),
-    ], remove_controls=removal_references(path, "signup", "@2"))
+    ], remove_controls=removal_references(path, "signup", "label:Beta"))
+    if change_gamma == "change-attribute":
+        assert result.status_code == 200, result.text
+        assert changed_gamma in projects.get(project["id"])["files"][path]
+        return
     assert result.status_code == 400, result.text
     assert result.json()["code"] == "form_control_removed"
     assert result.json()["removal_example"] == {
-        "remove_controls": removal_references(path, "signup", "@3"),
+        "remove_controls": removal_references(path, "signup", "label:Gamma"),
     }
     assert projects.get(project["id"]) == project
 
 
-@pytest.mark.parametrize(("authorised", "deleted", "insert_copy", "code"), [
-    (("@2",), (2,), False, None),
-    (("@2", "@3"), (2, 3), False, None),
-    (("@2",), (1, 2), False, "form_control_removed"),
-    (("@2",), (2,), True, "invalid_remove_controls"),
-    (("@2", "@2"), (2,), False, "invalid_remove_controls"),
-    (("@2", "@3"), (2,), False, "invalid_remove_controls"),
-])
-def test_explicit_removal_checks_identical_controls_by_multiplicity(client, authorised, deleted, insert_copy, code):
-    fields = {index: f'<div data-slot="{index}"><input required></div>' for index in range(1, 4)}
-    old = "".join(fields.values())
-    new = "".join(field for index, field in fields.items() if index not in deleted)
-    if insert_copy:
-        new += '<div data-slot="new"><input required></div>'
-    projects, project, path = create_removal_fixture(client, old)
-    expected_history = removal_references(path, "signup", *authorised)
-    result = patch(client, project, [replacement(path, old, new)], remove_controls=expected_history)
-    saved = projects.get(project["id"])
-    if code:
-        assert result.status_code == 400, result.text
-        assert result.json()["code"] == code
-        assert saved == project
-        return
-    assert result.status_code == 200, result.text
-    assert saved["files"][path] == project["files"][path].replace(old, new)
-    assert saved["history"][-1]["removed_controls"] == expected_history
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_explicit_removal_rejects_anonymous_control_positions(client, lang):
+    first = '<div class="first"><input required></div>'
+    second = '<div class="second"><input required></div>'
+    projects, project, path = create_removal_fixture(client, first + second)
+    result = patch(client, project, [replacement(path, second, "")], lang=lang,
+                   remove_controls=removal_references(path, "signup", "@2"))
+    assert result.status_code == 400, result.text
+    assert result.json()["code"] == "invalid_remove_controls"
+    assert "label:" in result.json()["error"]
+    assert projects.get(project["id"]) == project
 
 
-def test_unchanged_control_fingerprint_is_independent_of_attribute_order(client):
+def test_associated_label_is_independent_of_attribute_order(client):
     old = '<label for="alpha">Alpha &amp; peers</label><input id="alpha" required name="alpha" type="text">'
     equivalent = "<label for='alpha'>Alpha &#38; peers</label><INPUT TYPE='TEXT' NAME=alpha REQUIRED=required ID='alpha'>"
     beta = REVIEW_FIELDS["Beta"]
@@ -1061,7 +1053,7 @@ def test_unchanged_control_fingerprint_is_independent_of_attribute_order(client)
     assert equivalent in projects.get(project["id"])["files"][path]
 
 
-def test_fingerprint_identifies_the_actual_label_linked_by_for(client):
+def test_preserves_the_actual_label_linked_by_for(client):
     old = '<input name="alpha" id="alpha"><label for="alpha">Alpha</label>'
     updated = old.replace(">Alpha<", ">Unrelated<")
     beta = REVIEW_FIELDS["Beta"]
@@ -1076,11 +1068,12 @@ def test_fingerprint_identifies_the_actual_label_linked_by_for(client):
 
 @pytest.mark.parametrize("existing", [False, True])
 def test_hidden_peer_does_not_replace_the_original_control(client, existing):
-    old = '<div class="visible"><input required></div>'
+    old = '<label>Beta<input required></label>'
     hidden = '<div class="hidden"><input type="hidden" required></div>'
     projects, project, path = create_removal_fixture(client, old + (hidden if existing else ""))
-    result = patch(client, project, [replacement(path, old, "" if existing else hidden)],
-                   remove_controls=removal_references(path, "signup", "@1"))
+    updated = "" if existing else old.replace("required", 'type="hidden" required')
+    result = patch(client, project, [replacement(path, old, updated)],
+                   remove_controls=removal_references(path, "signup", "label:Beta"))
     saved = projects.get(project["id"])
     if existing:
         assert result.status_code == 200, result.text
@@ -1100,5 +1093,6 @@ def test_a_distinct_element_tag_does_not_preserve_a_protected_control(client):
     ], remove_controls=removal_references(path, "signup", "label:Beta"))
     assert result.status_code == 400, result.text
     assert result.json()["code"] == "form_control_removed"
-    assert result.json()["removal_example"]["remove_controls"] == removal_references(path, "signup", "@2")
+    assert "removal_example" not in result.json()
+    assert result.json()["preserve_fragment"] == "<button>Send</button>"
     assert projects.get(project["id"]) == project

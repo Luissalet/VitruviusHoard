@@ -1031,6 +1031,8 @@ class AppProjects:
         en, es = {
             "unknown": ("The control is not identified in the edited form.", "El control no se identifica en el formulario editado."),
             "ambiguous": ("Use a file and a unique form and control.", "Indica un fichero, un formulario y un control inequívocos."),
+            "ordinal": ("Use the control's ID or name, or label: followed by a unique label.",
+                        "Usa el ID o el nombre del control, o label: seguido de una etiqueta única."),
             "duplicate": ("The control is listed twice.", "Se ha indicado el mismo control dos veces."),
             "retained": ("The edit keeps the specified control.", "La edición conserva el control indicado."),
         }[reason]
@@ -1048,10 +1050,12 @@ class AppProjects:
                 if (request.get("file") and filename != request["file"]) or not before.matches(form_ref):
                     continue
                 for index, control in enumerate(before.controls, 1):
-                    if control.matches(control_ref) or control_ref in (f"@{index}", control.label_ref):
+                    if control.matches(control_ref) or (
+                        control_ref == control.label_ref and before.control_ref(control) == control_ref
+                    ):
                         matches.append((filename, before, index))
             if not matches:
-                cls._removal_error(request, lang, "unknown")
+                cls._removal_error(request, lang, "ordinal" if re.fullmatch(r"@[0-9]+", control_ref) else "unknown")
             if len(matches) != 1:
                 cls._removal_error(request, lang, "ambiguous")
             key = matches[0]
@@ -1102,7 +1106,6 @@ class AppProjects:
         for filename, before, after in edits:
             surviving = after.controls if after is not None else ()
             if remove_controls:
-                result = Counter(control.fingerprint for control in surviving)
                 requested = []
                 retained = []
                 for index, control in enumerate(before.controls, 1):
@@ -1112,10 +1115,8 @@ class AppProjects:
                     else:
                         retained.append(control)
 
-                # The remaining original multiset is the floor for every fingerprint
-                # and the exact target for fingerprints with an explicit removal.
-                required = Counter(control.fingerprint for control in retained)
                 observed = (*surviving, *after.hidden_controls) if after is not None else ()
+                observed_labels = {control.label for control in observed if control.label}
                 prior = Counter(control.fingerprint for control in (*before.controls, *before.hidden_controls))
                 added = []
                 for control in observed:
@@ -1124,20 +1125,23 @@ class AppProjects:
                     else:
                         added.append(control)
                 for key, control in requested:
-                    fingerprint = control.fingerprint
-                    if result[fingerprint] > required[fingerprint] or cls._control_retained_in_new_markup(
-                        control, before, after, added,
-                    ):
-                        cls._removal_error(declarations[key], lang, "retained")
+                    request = declarations[key]
+                    if request["control"] == control.label_ref:
+                        kept = control.label in observed_labels
+                    else:
+                        kept = cls._control_retained_in_new_markup(control, before, after, added)
+                    if kept:
+                        cls._removal_error(request, lang, "retained")
                     removed[key] = {"file": filename, "form": before.ref, "control": before.control_ref(control)}
 
-                available = result.copy()
+                available = Counter(key for control in observed for key in control.retention_keys())
                 missing = None
                 for control in retained:
-                    if available[control.fingerprint] <= 0:
+                    keys = tuple(control.retention_keys())
+                    if any(available[key] <= 0 for key in keys):
                         missing = control, control.name
                         break
-                    available[control.fingerprint] -= 1
+                    available.subtract(keys)
             else:
                 missing = missing_form_control(before.controls, surviving)
             if not missing:
@@ -1153,13 +1157,17 @@ class AppProjects:
                 details["name"] = name
             if sum(path == filename and saved.matches(form) for path, saved, _ in edits) != 1:
                 form = f"@{before.index}"
-            request = {"file": filename, "form": form, "control": before.control_ref(control)}
-            example = json.dumps({"remove_controls": [request]}, ensure_ascii=False)
-            details["removal_example"] = {"remove_controls": [request]}
-            en = (f"The edit removes a {label_en} from form {form} in {filename}. "
-                  f"If the person asked to remove this control, retry the edit with {example}. Otherwise keep the control.")
-            es = (f"La edición elimina un {label_es} del formulario {form} en {filename}. "
-                  f"Si la persona ha pedido quitar este control, repite la edición con {example}. Si no, consérvalo.")
+            en = f"The edit removes a {label_en} from form {form} in {filename}. "
+            es = f"La edición elimina un {label_es} del formulario {form} en {filename}. "
+            if control_ref := before.control_ref(control):
+                request = {"file": filename, "form": form, "control": control_ref}
+                details["removal_example"] = {"remove_controls": [request]}
+                example = json.dumps(details["removal_example"], ensure_ascii=False)
+                en += f"If the person asked to remove this control, retry the edit with {example}. Otherwise keep the control."
+                es += f"Si la persona ha pedido quitar este control, repite la edición con {example}. Si no, consérvalo."
+            else:
+                en += "Keep the control unless the person asks to remove it. A removal needs an ID, a name or label: followed by a unique label."
+                es += "Conserva el control salvo que la persona pida quitarlo. Para retirarlo, usa un ID, un nombre o label: seguido de una etiqueta única."
             message = {"en": en, "es": es}.get(lang, f"{es} / {en}")
             raise AppError("form_control_removed", message, details=details)
         return [removed[key] for key in declarations]
