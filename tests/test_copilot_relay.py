@@ -311,4 +311,3 @@ def test_late_conversation_cannot_send_from_the_previous_project():
             assert observed == ("c", "session-c"), observed
         finally:
             browser.close()
-
