@@ -307,12 +307,25 @@ def test_panel_shape_relay_keeps_multiple_reports_without_values(client, upstrea
     report = {
         "type": "panel_edit_shape", "transport": "native", "finish_reason": "tool_calls",
         "tools_sent": 8, "context_tokens": 4096, "round": 1, "cut": "none", "stage": "application",
-        "fields": [{"old": {"raw": 5, "parsed": 5}, "new": {"raw": 9, "parsed": 9}}],
+        "fields": [{
+            "old": {"raw": 5, "parsed": 5, "argument_form": "top_level_string"},
+            "new": {"raw": 9, "parsed": 9, "argument_form": "top_level_string"},
+        }],
     }
     private = dict(report, path="private.html", id="private-id")
-    private["fields"] = [{"old": {"raw": 5, "parsed": 5, "text": "private value"},
-                          "new": {"raw": 9, "parsed": 9}, "file": "private.html"}]
-    second = dict(report, cut="end_of_stream", stage="parser", round=2, transport="text")
+    private["fields"] = [{
+        "old": dict(report["fields"][0]["old"], text="private value"),
+        "new": report["fields"][0]["new"], "file": "private.html",
+    }]
+    second = dict(report, cut="end_of_stream", stage="parser", round=2, transport="text", fields=[{
+        "old": {"raw": 5, "parsed": None, "argument_form": "nested_json"},
+        "new": {"raw": None, "parsed": None},
+    }])
+    legacy = dict(report, round=3, fields=[{"old": {"raw": 5, "parsed": 5}, "new": {"raw": 9, "parsed": 9}}])
+    forged = dict(legacy, fields=[{
+        "old": dict(legacy["fields"][0]["old"], argument_form="private value"),
+        "new": legacy["fields"][0]["new"],
+    }])
     bad = dict(report, finish_reason="private path", context_tokens="whatever")
     ordinary = panel_tools(edit_tools=True, reason="ok", candidates=1) + b'data: {"delta":"Done."}\n\n'
     state = {"replay": False}
@@ -321,7 +334,7 @@ def test_panel_shape_relay_keeps_multiple_reports_without_values(client, upstrea
         def encode(event):
             return ("data: " + json.dumps(event) + "\r\n\r\n").encode()
 
-        return stream(encode(private) + encode(bad) + ordinary + encode(second),
+        return stream(encode(private) + encode(bad) + ordinary + encode(second) + encode(forged),
                       run="shape-run", replay=state["replay"])
 
     upstream["turn"] = turn
@@ -330,13 +343,13 @@ def test_panel_shape_relay_keeps_multiple_reports_without_values(client, upstrea
     response = client.post("/api/copilot/proxy", json=start)
     assert response.status_code == 200 and ordinary in response.content
     events = [json.loads(line[5:]) for line in response.content.splitlines() if line.startswith(b"data:")]
-    assert [row for row in events if row.get("type") == "panel_edit_shape"] == [report, second]
+    assert [row for row in events if row.get("type") == "panel_edit_shape"] == [report, second, legacy]
     assert b"private" not in response.content
     reply = client.get(url)
     assert reply.status_code == 200 and len(reply.json()["turns"]) == 1
     rows = reply.json()["edit_shapes"]
     assert [{key: value for key, value in row.items() if key != "time"} for row in rows] == [
-        {key: value for key, value in record.items() if key != "type"} for record in (report, second)
+        {key: value for key, value in record.items() if key != "type"} for record in (report, second, legacy)
     ]
     state["replay"] = True
     assert client.post("/api/copilot/proxy", json=start).content == response.content

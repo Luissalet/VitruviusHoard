@@ -74,7 +74,11 @@ truncated edit calls observed by the same relay on a new panel turn.
 Each report contains the transport, finish reason, round, native schemas sent,
 estimated input tokens, rejection stage and cut category. It measures the
 received and parsed character lengths of old and new values. A missing
-measurement is `null`. The report contains no argument text, paths or IDs.
+measurement is `null`. Each field with a received string can carry
+`argument_form`, either `top_level_string` for a direct string argument or
+`nested_json` for a string inside a JSON parameter such as `replacements`.
+An unmeasured field or a report from an earlier version can omit this member.
+The report contains no argument text, paths or IDs.
 The relay forwards only validated shape fields, including when a turn resumes
 or replays. An invalid shape is discarded. The other events keep their
 original contents.

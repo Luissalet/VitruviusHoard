@@ -483,6 +483,9 @@ class AppProjects:
                     if value is not None and (type(value) is not int or not 0 <= value <= 16_777_216):
                         return None
                     measured[side][key] = value
+                form = lengths.get("argument_form")
+                if measured[side]["raw"] is not None and form in ("top_level_string", "nested_json"):
+                    measured[side]["argument_form"] = form
             shape["fields"].append(measured)
         return shape
 
