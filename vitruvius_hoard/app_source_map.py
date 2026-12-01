@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from bisect import bisect_left, bisect_right
-from collections import Counter
+from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
 from html import escape, unescape
 from html.parser import HTMLParser
@@ -142,7 +142,14 @@ class FormControl:
     name: str | None
     element_id: str | None
     fragment: str
+    tag: str
+    attributes: tuple[tuple[str, str], ...]
     label: str | None = None
+    body: str = ""
+
+    @property
+    def fingerprint(self):
+        return self.tag, self.kind, self.attributes, self.label
 
     @property
     def anonymous(self):
@@ -162,8 +169,8 @@ class FormControls:
     element_id: str | None
     name: str | None
     controls: list[FormControl] = field(default_factory=list)
+    hidden_controls: list[FormControl] = field(default_factory=list)
     identifiers: set[str] = field(default_factory=set)
-    labels: Counter[str] = field(default_factory=Counter)
 
     @property
     def key(self):
@@ -186,8 +193,8 @@ class FormControls:
 
 
 def _control_label(source, text, label, control):
-    if label is None or label.end is None or "for" in dict(label.attrs):
-        return None
+    if label.end is None:
+        return ""
     content = []
     first = bisect_left(text, (label.start,))
     control_end = control.end if control.end is not None else control.start + len(control.raw)
@@ -197,20 +204,34 @@ def _control_label(source, text, label, control):
             break
         if end <= control.start or start >= control_end:
             content.append(unescape(source[start:end]))
-    return " ".join(" ".join(content).split()) or None
+    return " ".join("".join(content).split())
+
+
+_CONTROL_FLAGS = frozenset({"autofocus", "checked", "disabled", "multiple", "readonly", "required"})
+
+
+def _control_attributes(tag, attrs):
+    normalized = {name: "" if name in _CONTROL_FLAGS else (value or "") for name, value in attrs.items()}
+    if tag in {"input", "button"} and "type" in normalized:
+        normalized["type"] = normalized["type"].lower()
+    return tuple(sorted(normalized.items()))
 
 
 def _form_controls(source):
     forms, ids, owners = {}, {}, {}
+    explicit_labels = defaultdict(list)
     controls, inert = [], set()
     parsed = _HTML(source)
     wrapping_labels, last_child = {}, {}
+    occupied_labels = set()
     for tag in parsed.tags:
         parent = tag.parent[1] if tag.parent else None
         if tag.name in {"template", "noscript"} or parent in inert:
             inert.add(tag.start)
             continue
-        attrs = dict(tag.attrs)
+        attrs = dict(reversed(tag.attrs))  # The first attribute in the source wins.
+        if tag.name == "label" and attrs.get("for"):
+            explicit_labels[attrs["for"]].append(tag)
         previous = last_child.get(parent)
         last_child[parent] = tag
         wrapper = wrapping_labels.get(parent)
@@ -226,20 +247,33 @@ def _form_controls(source):
         kind = _control_kind(tag.name, attrs)
         if kind or tag.name == "input":
             explicit_owner = (attrs["form"] or "") if "form" in attrs else None
-            fragment = source[tag.start:tag.end] if tag.end is not None else tag.raw
-            label = wrapper or (previous if previous and previous.name == "label" else None)
-            label_text = _control_label(source, parsed.text, label, tag)
-            controls.append((owner, explicit_owner, kind, attrs.get("name"), attrs.get("id"), fragment, label_text))
+            label = wrapper
+            if wrapper is not None:
+                occupied_labels.add(wrapper.start)
+            elif previous and previous.name == "label" and previous.start not in occupied_labels:
+                label = previous
+            if label is not None and "for" in dict(label.attrs):
+                label = None
+            controls.append((owner, explicit_owner, kind, tag, attrs, label))
 
-    for owner, explicit_owner, kind, name, element_id, fragment, label in controls:
+    for owner, explicit_owner, kind, tag, attrs, implicit_label in controls:
         if explicit_owner is not None:
             owner = ids.get(explicit_owner)
-        if owner in forms:
-            forms[owner].identifiers.update(ref for ref in (element_id, name) if ref)
-            if label:
-                forms[owner].labels[label] += 1
-            if kind:
-                forms[owner].controls.append(FormControl(kind, name, element_id, fragment, label))
+        if owner not in forms:
+            continue
+        form = forms[owner]
+        name, element_id = attrs.get("name"), attrs.get("id")
+        form.identifiers.update(ref for ref in (element_id, name) if ref)
+        labels = list(explicit_labels.get(element_id, ()))
+        if implicit_label is not None:
+            labels.append(implicit_label)
+        label = " ".join(filter(None, (_control_label(source, parsed.text, item, tag)
+                                       for item in sorted(labels, key=lambda item: item.start)))) or None
+        fragment = source[tag.start:tag.end] if tag.end is not None else tag.raw
+        body = fragment[len(tag.raw):].rpartition("<")[0].strip()
+        control = FormControl(kind or "input:hidden", name, element_id, fragment, tag.name,
+                              _control_attributes(tag.name, attrs), label, body)
+        (form.controls if kind else form.hidden_controls).append(control)
     return list(forms.values())
 
 
@@ -252,20 +286,32 @@ def _control_counts(controls):
     return counts
 
 
-def _anonymous_form_pairs(before, after):
-    def changed(forms, opposite):
-        matches = Counter(frozenset(_control_counts(form.controls).items()) for form in opposite)
-        remaining = []
-        for form in forms:
-            signature = frozenset(_control_counts(form.controls).items())
-            if matches[signature]:
-                matches[signature] -= 1
-            else:
-                remaining.append((form, {control.name for control in form.controls if control.name}))
-        return remaining
+def _anonymous_form_pairs(before, after, *, exact=False):
+    def signature(form):
+        counts = (Counter(control.fingerprint for control in form.controls) if exact
+                  else _control_counts(form.controls))
+        return frozenset(counts.items())
 
-    old_forms = changed(before, after)
-    new_forms = changed(after, before)
+    candidates = defaultdict(deque)
+    for form in after:
+        candidates[signature(form)].append(form)
+    matched = set()
+    unmatched = []
+    for form in before:
+        same = candidates[signature(form)]
+        if same:
+            surviving = same.popleft()
+            matched.add(surviving)
+            if exact:
+                yield form, surviving
+        else:
+            unmatched.append(form)
+
+    def with_names(forms):
+        return [(form, {control.name for control in form.controls if control.name}) for form in forms]
+
+    old_forms = with_names(unmatched)
+    new_forms = with_names(form for form in after if form not in matched)
     if len(old_forms) == len(new_forms) == 1:
         yield old_forms[0][0], new_forms[0][0]
         return
@@ -285,38 +331,20 @@ def form_control_edits(before, after, *, include_removed=False):
     def grouped(forms):
         counts = Counter(form.key for form in forms)
         unique = {form.key: form for form in forms if form.key is not None and counts[form.key] == 1}
-        return unique, [form for form in forms if form.key is None]
+        return unique, [form for form in forms if form.key is None or (include_removed and form.key not in unique)]
 
     old_named, old_anonymous = grouped(before_forms)
     new_named, new_anonymous = grouped(after_forms)
     retained = [(form, new_named[key]) for key, form in old_named.items() if key in new_named]
-    retained.extend(_anonymous_form_pairs(old_anonymous, new_anonymous))
+    retained.extend(_anonymous_form_pairs(old_anonymous, new_anonymous, exact=include_removed))
     if include_removed:
         matched = {old for old, _ in retained}
-        for old in before_forms:
-            if old not in matched and old.key is not None and not any(new.key == old.key for new in after_forms):
-                retained.append((old, None))
+        retained.extend((old, None) for old in before_forms if old not in matched)
     return retained
 
 
-def missing_form_control(before, after, *, preserve_ids=False, preserve_anonymous=False):
+def missing_form_control(before, after):
     """Report the first lost control, preferring its actual removed fragment."""
-    if preserve_ids:
-        old_ids = Counter(control.element_id for control in before if control.element_id)
-        new_ids = {control.element_id for control in after}
-        for control in before:
-            if control.element_id and old_ids[control.element_id] == 1 and control.element_id not in new_ids:
-                return control, control.name
-    if preserve_anonymous:
-        # Keep the identities of the remaining peers when an anonymous control is explicitly removed.
-        present = Counter((control.kind, control.label, None if control.label else control.fragment)
-                          for control in after)
-        for control in before:
-            if control.anonymous:
-                key = (control.kind, control.label, None if control.label else control.fragment)
-                if not present[key]:
-                    return control, None
-                present[key] -= 1
     missing = _control_counts(before) - _control_counts(after)
     if not missing:
         return None
