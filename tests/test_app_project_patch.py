@@ -1166,3 +1166,33 @@ def test_equivalent_submit_retains_its_function_during_an_authorised_removal(cli
         "<button>Send</button>", '<input type="submit" value="Send">',
     )
     assert saved["history"][-1]["removed_controls"] == removal_references(path, "signup", "label:Beta")
+
+
+@pytest.mark.parametrize("nulls", [
+    {"occurrence": None},
+    {"file": None, "old": None, "new": None, "occurrence": None},
+], ids=["occurrence", "all-simple-fields"])
+def test_explicit_null_simple_fields_count_as_absent_in_a_batch(client, project, nulls):
+    item = {**replacement("notes.md", "aaa", "b"), "occurrence": None}
+    response = patch(client, project, [item], **nulls)
+    assert response.status_code == 200, response.text
+    assert client.svc.app_projects.get(project["id"])["files"]["notes.md"] == "b\n"
+
+
+def test_explicit_null_occurrence_and_replacements_count_as_absent_in_a_single_change(client, project):
+    response = call(client, "app_project_patch", {
+        "id": project["id"], "expected_revision": project["revision"],
+        **replacement("notes.md", "aaa", "b"), "occurrence": None, "replacements": None,
+    })
+    assert response.status_code == 200, response.text
+    assert client.svc.app_projects.get(project["id"])["files"]["notes.md"] == "b\n"
+
+
+def test_explicit_null_keeps_the_incomplete_form_message(client, project):
+    response = call(client, "app_project_patch", {
+        "id": project["id"], "expected_revision": project["revision"],
+        "file": "notes.md", "old": "aaa", "new": None,
+    })
+    assert response.status_code == 400
+    assert response.json()["code"] == "invalid_arguments"
+    assert "missing new" in response.json()["error"]

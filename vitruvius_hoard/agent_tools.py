@@ -343,6 +343,15 @@ class AppProjectPatchArgs(VoiceAssistantRevision, ExplicitFormRemovalArgs):
     actor: CanvasActor | None = Field(None, description="Agent identity for the preview cursor.")
     lang: Literal["en", "es"] = "en"
 
+    @model_validator(mode="before")
+    @classmethod
+    def _null_means_absent(cls, data: Any) -> Any:
+        """The catalogue publishes these fields with a null default, so an explicit null is an omitted field."""
+        if isinstance(data, dict):
+            return {key: value for key, value in data.items()
+                    if not (value is None and key in ("file", "old", "new", "occurrence", "replacements"))}
+        return data
+
 
 class AppVoiceAssistantArgs(ExplicitFormRemovalArgs):
     id: str
