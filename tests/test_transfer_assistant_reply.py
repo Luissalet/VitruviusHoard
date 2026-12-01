@@ -15,6 +15,14 @@ ENGINE = "qwen3-tts"
 ORIGIN = "http://127.0.0.1:9"
 
 
+@pytest.fixture(autouse=True)
+def default_voice_mode(monkeypatch):
+    """These tests describe the default voice mode, whatever the environment sets."""
+    from vitruvius_hoard.transfer_assistant import voice
+
+    monkeypatch.setattr(voice, "VOICE_MODE", "cache-natural")
+
+
 class Parts(httpx.SyncByteStream):
     def __iter__(self):
         yield b'{"type":"start"}\n'
