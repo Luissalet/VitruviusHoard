@@ -435,7 +435,7 @@ class AppProjects:
 
     def record_panel_edit_shape(self, id, report):
         """Store only bounded, validated measurements from the relay."""
-        shape = self._panel_edit_shape(report)
+        shape = self.validate_panel_edit_shape(report)
         if shape is None:
             return None
         with self.lock:
@@ -445,7 +445,7 @@ class AppProjects:
             return self._append_panel_diagnostic(root / "panel-edit-shapes.jsonl", {"time": time.time(), **shape})
 
     @classmethod
-    def _panel_edit_shape(cls, report):
+    def validate_panel_edit_shape(cls, report):
         enums = {
             "transport": ("native", "text"),
             "finish_reason": cls._PANEL_SHAPE_FINISH,
@@ -527,7 +527,7 @@ class AppProjects:
             shapes = [{"time": row["time"], **shape}
                       for row in rows("panel-edit-shapes.jsonl") if isinstance(row, dict)
                       and type(row.get("time")) in {float, int}
-                      and (shape := self._panel_edit_shape(row)) is not None]
+                      and (shape := self.validate_panel_edit_shape(row)) is not None]
             if shapes:
                 report["edit_shapes"] = shapes
             return report

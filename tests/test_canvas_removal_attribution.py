@@ -308,18 +308,24 @@ def test_panel_shape_relay_keeps_multiple_reports_without_values(client, upstrea
                           "new": {"raw": 9, "parsed": 9}, "file": "private.html"}]
     second = dict(report, cut="end_of_stream", stage="parser", round=2, transport="text")
     bad = dict(report, finish_reason="private path", context_tokens="whatever")
+    ordinary = panel_tools(edit_tools=True, reason="ok", candidates=1) + b'data: {"delta":"Done."}\n\n'
     state = {"replay": False}
 
     async def turn(request):
-        encode = lambda event: ("data: " + json.dumps(event) + "\n\n").encode()
-        return stream(encode(private) + panel_tools(edit_tools=True, reason="ok", candidates=1)
-                      + encode(bad) + encode(second), run="shape-run", replay=state["replay"])
+        def encode(event):
+            return ("data: " + json.dumps(event) + "\r\n\r\n").encode()
+
+        return stream(encode(private) + encode(bad) + ordinary + encode(second),
+                      run="shape-run", replay=state["replay"])
 
     upstream["turn"] = turn
     start = {"path": "/api/chat_stream", "method": "POST", "body": turn_body(project)}
     url = f"/api/app-projects/{project}/panel-tools"
     response = client.post("/api/copilot/proxy", json=start)
-    assert response.status_code == 200 and response.text.count("panel_edit_shape") == 3
+    assert response.status_code == 200 and ordinary in response.content
+    events = [json.loads(line[5:]) for line in response.content.splitlines() if line.startswith(b"data:")]
+    assert [row for row in events if row.get("type") == "panel_edit_shape"] == [report, second]
+    assert b"private" not in response.content
     reply = client.get(url)
     assert reply.status_code == 200 and len(reply.json()["turns"]) == 1
     rows = reply.json()["edit_shapes"]
@@ -327,12 +333,42 @@ def test_panel_shape_relay_keeps_multiple_reports_without_values(client, upstrea
         {key: value for key, value in record.items() if key != "type"} for record in (report, second)
     ]
     state["replay"] = True
-    assert client.post("/api/copilot/proxy", json=start).status_code == 200
+    assert client.post("/api/copilot/proxy", json=start).content == response.content
     resume = {"path": "/api/chat/resume/panel-session", "method": "GET"}
-    assert client.post("/api/copilot/proxy", json=resume).status_code == 200
+    assert client.post("/api/copilot/proxy", json=resume).content == response.content
+    resume["path"] = "/api/chat/resume/unknown-session"
+    assert client.post("/api/copilot/proxy", json=resume).content == response.content
     assert client.get(url).json() == reply.json()
     assert client.get(f"/api/app-projects/{other}/panel-tools").json() == {"turns": []}
 
+
+
+def test_panel_shape_storage_error_is_logged_without_project_data(caplog):
+    from vitruvius_hoard.hoard_link.copilot import observe_removals
+
+    secret = "private-project-id"
+
+    class BrokenStore:
+        def record_panel_edit_shape(self, project, report):
+            raise OSError(5, "Failed", f"R:/fixture/{project}/panel-edit-shapes.jsonl")
+
+    report = {"type": "panel_edit_shape", "transport": "text", "finish_reason": "stop",
+              "tools_sent": 0, "context_tokens": 4096, "round": 1, "cut": "reserved_marker",
+              "stage": "parser", "fields": []}
+
+    async def stream_error():
+        # Split an unterminated SSE line before the type field is complete.
+        yield b'data: {"private": "fixture secret", "type": "panel_'
+        yield json.dumps(report).split('"panel_', 1)[1].encode()
+
+    async def read():
+        return b"".join([part async for part in observe_removals(
+            stream_error(), BrokenStore(), secret, diagnose=True
+        )])
+
+    assert json.loads(asyncio.run(read())[5:]) == report
+    assert "storage_error" in caplog.text
+    assert secret not in caplog.text and "R:/fixture" not in caplog.text
 
 
 def test_panel_edit_shapes_keep_the_latest_32_rows(client):

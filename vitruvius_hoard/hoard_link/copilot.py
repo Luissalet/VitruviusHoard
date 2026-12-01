@@ -98,74 +98,79 @@ class CopilotClient:
 DESTINATION_HEADER = "X-Hoard-Copilot-Destination"
 
 
-# The native stream emits one JSON object per SSE data line. Inspect its bounded
-# copy while forwarding the original bytes and headers to the panel.
 async def observe_removals(chunks, projects, project, *, diagnose=False):
-    """Credit saved removals to the panel, and with ``diagnose`` (the stream that started
-    the turn, not a resume) keep its first-round tool report and rejected edit shapes."""
+    """Filter edit shapes on every delivery and record diagnostics on the original turn."""
     from starlette.concurrency import run_in_threadpool
+    from ..app_projects import AppProjects
 
-    pending = b""
-    skipped = False
     first_report = diagnose
+    async def record(recorder, *args):
+        try:
+            await run_in_threadpool(recorder, project, *args)
+        except (LookupError, ValueError):
+            pass  # The project may have been archived while the turn ran.
+        except OSError:
+            logging.getLogger(__name__).warning("Could not save panel data (storage_error)")
+
+    async def inspect(line):
+        nonlocal first_report
+        if not line.startswith(b"data:"):
+            return line
+        try:
+            event = json.loads(line[5:])
+        except (ValueError, RecursionError):
+            if re.search(rb'"type"\s*:\s*"panel_edit_shape"', line):
+                return None
+            return line
+        if not isinstance(event, dict):
+            return line
+        kind = event.get("type")
+        if kind == "panel_edit_shape":
+            shape = AppProjects.validate_panel_edit_shape(event)
+            if shape is None:
+                return None
+            clean = {"type": kind, **shape}
+            if diagnose and project is not None:
+                await record(projects.record_panel_edit_shape, clean)
+            return b"data: " + json.dumps(clean, separators=(",", ":")).encode("ascii") + line[len(line.rstrip(b"\r\n")):]
+        if project is not None and len(line) <= 512 * 1024:
+            if kind == "tool_output":
+                receipt = removal_receipt(event, project)
+                if receipt is not None:
+                    await record(projects.credit_assistant_removal, *receipt)
+            elif kind == "panel_tools" and first_report:
+                first_report = False
+                await record(projects.record_panel_tools, event)
+        return line
+
+    # The producer emits one JSON object per data line. Wait for that line,
+    # since a diagnostic may arrive split anywhere across transport chunks.
+    pending = bytearray()
+    discard_separator = False
     async for chunk in chunks:
-        lines = chunk.split(b"\n")
-        for index, part in enumerate(lines):
-            complete = index < len(lines) - 1
-            if not skipped:
-                if len(pending) + len(part) > 512 * 1024:
-                    skipped = True
-                else:
-                    pending += part
-                    if complete:
-                        receipt = removal_receipt(pending, project)
-                        if receipt is not None:
-                            try:
-                                await run_in_threadpool(projects.credit_assistant_removal, project, *receipt)
-                            except (LookupError, ValueError):
-                                pass  # The project may have been archived while the turn ran.
-                            except OSError:
-                                logging.getLogger(__name__).warning("Could not save panel edit attribution", exc_info=True)
-                        if diagnose:
-                            event = panel_diagnostic_event(pending)
-                            recorder = None
-                            if event is not None:
-                                if event.get("type") == "panel_tools" and first_report:
-                                    first_report = False
-                                    recorder = projects.record_panel_tools
-                                elif event.get("type") == "panel_edit_shape":
-                                    recorder = projects.record_panel_edit_shape
-                            if recorder is not None:
-                                try:
-                                    await run_in_threadpool(recorder, project, event)
-                                except (LookupError, ValueError):
-                                    pass
-                                except OSError:
-                                    logging.getLogger(__name__).warning("Could not save panel diagnostics", exc_info=True)
-            if complete:
-                pending, skipped = b"", False
-        yield chunk
+        *lines, tail = chunk.split(b"\n")
+        for part in lines:
+            pending.extend(part)
+            pending.append(10)
+            line = bytes(pending)
+            pending.clear()
+            if discard_separator and line in (b"\n", b"\r\n"):
+                discard_separator = False
+                continue
+            output = await inspect(line)
+            discard_separator = output is None
+            if output is not None:
+                yield output
+        pending.extend(tail)
+    if pending:
+        output = await inspect(bytes(pending))
+        if output is not None:
+            yield output
 
 
-def panel_diagnostic_event(line):
-    """Read only diagnostic envelopes; the store validates their fields."""
-    if not line.startswith(b"data:"):
-        return None
+def removal_receipt(event, project):
     try:
-        event = json.loads(line[5:])
-    except (ValueError, RecursionError):
-        return None
-    if isinstance(event, dict) and event.get("type") in ("panel_tools", "panel_edit_shape"):
-        return event
-    return None
-
-
-def removal_receipt(line, project):
-    if not line.startswith(b"data:"):
-        return None
-    try:
-        event = json.loads(line[5:])
-        if (event.get("type") != "tool_output" or event.get("exit_code") != 0
+        if (event.get("exit_code") != 0
                 or not isinstance(event.get("call_id"), str) or not event["call_id"]
                 or not re.fullmatch(r"mcp__[A-Za-z0-9_-]+__app_project_(update|patch|edit_source|canvas_edit|add_voice_assistant|refresh_voice_assistant)",
                                     event.get("tool", ""))):
@@ -326,10 +331,15 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
             raise HTTPException(503, "Faustus copilot connection failed",
                                 headers={DESTINATION_HEADER: "connection_lost"}) from exc
         project = observed_project(target, upstream, path, method, turn) if projects is not None else None
+        route = urlsplit(path).path
+        media_type = upstream.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        filter_diagnostics = app_id == "vitruvius" and media_type == "text/event-stream" and (
+            route == "/api/chat_stream" or route.startswith("/api/chat/resume/")
+        )
         async def chunks():
             try:
                 stream = upstream.aiter_bytes()
-                if project is not None:
+                if filter_diagnostics:
                     # The report belongs to the stream that opens a new run, not to a resume or a replay.
                     diagnose = method == "POST" and not upstream.headers.get("x-faustus-idempotent-replay")
                     stream = observe_removals(stream, projects, project, diagnose=diagnose)

@@ -75,3 +75,6 @@ Each report contains the transport, finish reason, round, native schemas sent,
 estimated input tokens, rejection stage and cut category. It measures the
 received and parsed character lengths of old and new values. A missing
 measurement is `null`. The report contains no argument text, paths or IDs.
+The relay forwards only validated shape fields, including when a turn resumes
+or replays. An invalid shape is discarded. The other events keep their
+original contents.
