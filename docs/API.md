@@ -450,7 +450,7 @@ Send the current revision and the literal replacements to the agent call endpoin
 }
 ```
 
-Use an existing project-relative `.css`, `.js`, `.html`, `.json` or `.md` file. Matches are literal and case-sensitive. Each nonempty `old` must appear exactly once in the file as modified by the preceding entries. An empty `new` removes the match. The batch is atomic. An absent or repeated match returns HTTP 400 with `file`, `replacement` (one-based) and `occurrences`. A stale `expected_revision` returns HTTP 409 with the current revision in `revision`. Use `lang: "es"` for Spanish errors.
+Use an existing project-relative `.css`, `.js`, `.html`, `.json` or `.md` file. Matches are literal and case-sensitive. Each nonempty `old` refers to the file as modified by the preceding entries. If it repeats, use the one-based integer `occurrence` to select the match. An empty `new` removes the match. The batch is atomic. An unresolved match returns HTTP 400 with `file`, `replacement` (one-based) and the exact `occurrences`. When there are matches, the rejection gives up to ten line contexts and a `retry_with` entry. Set its `occurrence` and replace only the rejected entry in the batch. A stale `expected_revision` returns HTTP 409 with the current revision in `revision`. Use `lang: "es"` for Spanish errors.
 
 The compact receipt gives the new `revision`, `changed`, paths and UTF-8 sizes in `changed_files`, the sum of those sizes in `bytes`, current `preview` status and an `app_project_undo` call. A running preview follows the saved revision through the same path as `app_project_update`. A batch with no effective change keeps the current revision and returns `changed: false`, `bytes: 0` and no undo call.
 

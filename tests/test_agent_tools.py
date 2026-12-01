@@ -219,3 +219,19 @@ def test_local_page_errors_are_clear(tmp_path):
     (tmp_path / "notes.txt").write_text("x")
     with pytest.raises(ValueError, match="Not an HTML file"):
         read_local_page(str(tmp_path / "notes.txt"))
+
+
+def test_patch_catalog_explains_retry_for_the_whole_batch():
+    from importlib.resources import files
+    import json
+
+    card = next(row for row in tool_catalog() if row["name"] == "app_project_patch")
+    bundled = json.loads(files("vitruvius_hoard.software").joinpath("catalog.json").read_text(encoding="utf-8"))
+    software_card = next(row for row in bundled if row["name"] == card["name"])
+    assert software_card["description"] == card["description"]
+    assert software_card["inputSchema"] == card["inputSchema"]
+    assert "retry_with" in card["description"]
+    assert "Keep the rest of the batch" in card["description"]
+    assert "Conserva el resto del lote" in card["description"]
+    schema = card["inputSchema"]["$defs"]["AppLiteralReplacement"]["properties"]["occurrence"]
+    assert {"minimum": 1, "type": "integer"} in schema["anyOf"]

@@ -812,3 +812,153 @@ def test_each_replacement_counts_occurrences_in_the_text_left_by_the_previous_on
     saved = client.svc.app_projects.get(project["id"])["files"][path]
     assert '<label>Nombre' in saved and '<label>Notas' in saved
     assert '<label class="campo">Teléfono' in saved and '<label class="campo">Email' in saved
+
+
+@pytest.mark.parametrize("path", ["notes.md", "pages/index.html"])
+def test_match_count_and_selection_beyond_ten_thousand(client, path):
+    prefix = "<h1>Title</h1>\n<p>" if path.endswith(".html") else ""
+    suffix = "</p>" if prefix else ""
+    source = prefix + "x" * 10_003 + suffix
+    projects = client.svc.app_projects
+    project = projects.create("Repeated literal", files={path: source})
+    edit = replacement(path, "x", "Z")
+
+    rejected = patch(client, project, [edit])
+    assert rejected.status_code == 400
+    details = rejected.json()
+    assert details["occurrences"] == 10_003
+    assert len(details["matches"]) == 10
+    assert details["retry_with"] == dict(edit, occurrence=1)
+    assert projects.get(project["id"])["revision"] == project["revision"]
+
+    result = patch(client, project, [dict(edit, occurrence=10_001)])
+    assert result.status_code == 200, result.text
+    assert projects.get(project["id"])["files"][path] == prefix + "x" * 10_000 + "Zxx" + suffix
+    undo = result.json()["undo"]
+    assert call(client, undo["tool"], undo["arguments"]).status_code == 200
+    assert projects.get(project["id"])["files"][path] == source
+
+
+@pytest.mark.parametrize("value", [True, False, "2", 2.0])
+def test_occurrence_does_not_coerce_json_values(client, project, value):
+    # A unique literal distinguishes validation from a literal_match rejection.
+    edit = replacement("notes.md", "aaa", "b")
+    result = patch(client, project, [dict(edit, occurrence=value)])
+    assert result.status_code == 400, result.text
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
+def test_retry_replaces_only_the_rejected_entry_in_a_batch(client, project):
+    edits = [
+        replacement("assets/style.css", "12px", "24px"),
+        replacement("notes.md", "a", "Z"),
+        replacement("pages/index.html", "Initial", "Finished"),
+    ]
+    first = patch(client, project, edits)
+    assert first.status_code == 400, first.text
+    projects = client.svc.app_projects
+    assert projects.get(project["id"])["files"]["assets/style.css"] == CSS
+    retry = dict(first.json()["retry_with"], occurrence=2)
+    assert patch(client, project, [edits[0], retry, edits[2]]).status_code == 200
+    saved = projects.get(project["id"])["files"]
+    assert (saved["assets/style.css"], saved["notes.md"], saved["pages/index.html"]) == (
+        CSS.replace("12px", "24px"), "aZa\n", "<h1>Finished</h1>\n",
+    )
+
+
+def anonymous_removal_project(client, target, sibling):
+    path = "pages/index.html"
+    source = f'<h1>Workshop</h1><form id="signup">{target}{sibling}<button>Send</button></form>'
+    return client.svc.app_projects.create("Anonymous fields", files={path: source}), path, source
+
+
+@pytest.mark.parametrize(("markup", "wrapped"), [
+    ('<input type="text">', False),
+    ('<select><option>Same</option></select>', True),
+    ("<textarea></textarea>", False),
+])
+@pytest.mark.parametrize("reference", ["label:Organisation", "@1"])
+def test_remove_repeated_anonymous_control_by_label_or_position(client, markup, wrapped, reference):
+    def field(label):
+        if wrapped:
+            return f'<div><label><span>{label}</span>{markup}</label></div>'
+        return f'<div><label>{label}</label>{markup}</div>'
+
+    target, sibling = field("Organisation"), field("City")
+    project, path, source = anonymous_removal_project(client, target, sibling)
+    result = patch(client, project, [replacement(path, target, "")],
+                   remove_controls=[{"file": path, "form": "#signup", "control": reference}])
+    assert result.status_code == 200, result.text
+    projects = client.svc.app_projects
+    saved = projects.get(project["id"])
+    assert saved["files"][path] == source.replace(target, "")
+    assert saved["history"][-1]["removed_controls"] == [
+        {"file": path, "form": "signup", "control": "@1"},
+    ]
+    undo = result.json()["undo"]
+    assert call(client, undo["tool"], undo["arguments"]).status_code == 200
+    assert projects.get(project["id"])["files"][path] == source
+
+
+def test_anonymous_removal_suggests_actual_control(client):
+    first = "<div><label>City</label><input></div>"
+    second = "<div><label>Organisation</label><input></div>"
+    project, path, _ = anonymous_removal_project(client, second, first)
+    result = patch(client, project, [replacement(path, second, "")])
+    assert result.status_code == 400
+    assert result.json()["code"] == "form_control_removed"
+    assert result.json()["removal_example"] == {
+        "remove_controls": [{"file": path, "form": "signup", "control": "@1"}],
+    }
+
+
+@pytest.mark.parametrize(("target", "sibling", "reference"), [
+    ("<label>Organisation</label><input>", "<label>City</label><input>", "@2"),
+    ("<label>Organisation</label><input>", "<label>City</label><input>", "label:City"),
+    ("<label>Shared</label><input>", "<label>Shared</label><input>", "label:Shared"),
+    ("<input>", "<input>", "@1"),
+    ('<label for="other">Organisation</label><input>', "<input>", "@1"),
+])
+def test_anonymous_removal_rejects_wrong_or_ambiguous_reference(client, target, sibling, reference):
+    target, sibling = f'<div class="first">{target}</div>', f'<div class="second">{sibling}</div>'
+    project, path, _ = anonymous_removal_project(client, target, sibling)
+    result = patch(client, project, [replacement(path, target, "")],
+                   remove_controls=[{"file": path, "form": "signup", "control": reference}])
+    assert result.status_code == 400, result.text
+    assert result.json()["code"] == "invalid_remove_controls"
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
+@pytest.mark.parametrize(("new", "code"), [
+    ('<div><label>Organisation</label><input hidden></div>', "invalid_remove_controls"),
+    ('<div><label>Organisation</label><input type="hidden"></div>', "invalid_remove_controls"),
+    ('<div><label>Organisation</label><input disabled></div>', "invalid_remove_controls"),
+    ('<div><label>Unrelated</label><input></div>', "form_control_removed"),
+])
+def test_anonymous_removal_cannot_hide_or_replace_another_control(client, new, code):
+    target = "<div><label>Organisation</label><input></div>"
+    sibling = "<div><label>City</label><input></div>"
+    project, path, _ = anonymous_removal_project(client, target, sibling)
+    old = target if "Unrelated" not in new else target + sibling
+    result = patch(client, project, [replacement(path, old, new)],
+                   remove_controls=[{"file": path, "form": "signup", "control": "@1"}])
+    assert result.status_code == 400, result.text
+    assert result.json()["code"] == code
+    assert client.svc.app_projects.get(project["id"])["revision"] == project["revision"]
+
+
+def test_long_overlaps_are_counted_across_separated_runs(client):
+    path = "notes.md"
+    literal = "ab" * 10_000
+    run = literal + "ab" * 10_002
+    source = run + "!" + literal
+    projects = client.svc.app_projects
+    project = projects.create("Overlapping runs", files={path: source})
+    edit = replacement(path, literal, "chosen")
+
+    rejected = patch(client, project, [edit])
+    assert rejected.status_code == 400
+    assert rejected.json()["occurrences"] == 10_004
+    chosen = patch(client, project, [dict(edit, occurrence=10_004)])
+    assert chosen.status_code == 200, chosen.text
+    assert projects.get(project["id"])["files"][path] == run + "!chosen"

@@ -943,14 +943,18 @@ class AppProjects:
                                    if es else "The old text must not be empty.", details=where)
 
                 html = path.suffix.lower() == ".html"
-                positions = literal_positions(source, old, html=html)
-                count = len(positions)
                 occurrence = replacement.get("occurrence")
-                if occurrence is None:
-                    first = positions[0] if count == 1 else None
-                else:
-                    first = positions[occurrence - 1] if 1 <= occurrence <= count else None
-                if first is None:
+                first = None
+                count = 0
+                positions = []
+                for count, offset in enumerate(literal_positions(source, old, html=html), 1):
+                    if len(positions) < 10:
+                        positions.append(offset)
+                    if count == (occurrence if occurrence is not None else 1):
+                        first = offset
+                        if occurrence is not None:
+                            break
+                if first is None or (occurrence is None and count != 1):
                     raise AppError("literal_match", self._literal_match_message(
                         position, filename, count, occurrence, es), details={
                         **where, "occurrences": count,
@@ -991,14 +995,13 @@ class AppProjects:
         if not positions:
             return {}
         matches = []
-        for number, start in enumerate(positions[:10], 1):
+        for number, start in enumerate(positions, 1):
             line_start = source.rfind("\n", 0, start) + 1
             line_end = source.find("\n", start)
-            line = source[line_start:len(source) if line_end < 0 else line_end]
-            column = start - line_start
-            if len(line) > 160:
-                offset = max(0, min(column - 60, len(line) - 160))
-                line = line[offset:offset + 160]
+            if line_end < 0:
+                line_end = len(source)
+            beginning = max(line_start, min(start - 60, line_end - 160))
+            line = source[beginning:min(beginning + 160, line_end)]
             matches.append({"occurrence": number, "line": source.count("\n", 0, start) + 1, "context": line.strip()})
         retry = {key: replacement[key] for key in ("file", "old", "new")}
         return {"matches": matches, "retry_with": {**retry, "occurrence": 1}}
@@ -1034,7 +1037,7 @@ class AppProjects:
                 if (request.get("file") and filename != request["file"]) or not before.matches(form_ref):
                     continue
                 for index, control in enumerate(before.controls, 1):
-                    if control.matches(control_ref) or control_ref == f"@{index}":
+                    if control.matches(control_ref) or control_ref in (f"@{index}", control.label_ref):
                         matches.append((filename, before, after, index, control))
             reason = "unknown" if not matches else "ambiguous" if len(matches) > 1 else None
             if not reason:
@@ -1047,11 +1050,14 @@ class AppProjects:
                 )
                 identifiers = [value for value in (control.element_id, control.name)
                                if value and sum(item.matches(value) for item in before.controls) == 1]
+                unique_label = control.label_ref and before.labels[control.label] == 1
                 if key in removed:
                     reason = "duplicate"
                 elif used[group] >= lost or (after is not None and any(value in after.identifiers for value in identifiers)):
                     reason = "retained"
-                elif not identifiers and any(item.fragment == control.fragment for item in remaining):
+                elif unique_label and after is not None and after.labels[control.label]:
+                    reason = "retained"
+                elif not (identifiers or unique_label) and any(item.fragment == control.fragment for item in remaining):
                     reason = "retained"
                 else:
                     used[group] += 1
@@ -1079,10 +1085,15 @@ class AppProjects:
             ))
         removed = cls._explicit_control_removals(edits, remove_controls, lang)
         for filename, before, after in edits:
-            remaining = [control for index, control in enumerate(before.controls, 1)
-                         if (filename, before, index) not in removed]
+            remaining = []
+            preserve_anonymous = False
+            for index, control in enumerate(before.controls, 1):
+                if (filename, before, index) not in removed:
+                    remaining.append(control)
+                elif control.anonymous:
+                    preserve_anonymous = True
             missing = missing_form_control(remaining, after.controls if after is not None else (),
-                                           preserve_ids=bool(remove_controls))
+                                           preserve_ids=bool(remove_controls), preserve_anonymous=preserve_anonymous)
             if not missing:
                 continue
             control, name = missing

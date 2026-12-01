@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from typing import Annotated, Literal, Any, Optional
 
-from pydantic import BaseModel, Field, FiniteFloat, StrictBool, model_validator
+from pydantic import BaseModel, Field, FiniteFloat, StrictBool, StrictInt, model_validator
 
 from .hoard_link.agentkit import AppError, Empty, Tool, ann, call_tool as run_tool, cap_result, tool_catalog as catalog_of
 from .services import Services
@@ -27,7 +27,7 @@ Pass the full commission to design_brief. Before building, use its art_direction
 Draft from content_sections. Keep commission facts. Add a footer simulation notice only on request.
 Render and critique to 8/10 or three rounds, then use page_assay.
 For deterministic design_critique, set use_vision=false and clean_review=false. On partial=true, see missing for unfinished passes.
-Use app_project_patch for local text edits with the current revision and unique literals.
+Use app_project_patch with the current revision. See retry_with on ambiguous matches.
 Use diagram_types then diagram_render and fix their gates.
 Run reference_add, source_add, source_ingest, tokens_delete and reference_delete only when asked."""
 
@@ -283,15 +283,19 @@ class VoiceAssistantRevision(BaseModel):
 
 class FormControlRemoval(BaseModel):
     file: str | None = Field(None, min_length=1, max_length=512, description="Project-relative HTML file. Use it if a form or control could occur in several files.")
-    form: str = Field(min_length=1, max_length=256, description="Unique form ID or name. For an unnamed form use @ followed by its one-based position in the source file.")
-    control: str = Field(min_length=1, max_length=256, description="Unique control ID or name in that form. For a control without a unique ID or name use @ followed by its one-based position among the form's controls.")
+    form: str = Field(min_length=1, max_length=256, description="Unique form ID (with optional #) or name. For an unnamed form use @ and its one-based position in the source file.")
+    control: str = Field(min_length=1, max_length=256, description=(
+        "Unique control ID or name in that form, or @ and its one-based position before the edit. "
+        "For a control without ID or name, label: followed by its unique label text also works."))
 
 
 REMOVE_CONTROLS_GUIDANCE = (
     "Only when the person explicitly asks to remove a form control, remove it from the source and list it in "
-    "remove_controls. Specify form and control by ID or name. Preserve all other controls. "
+    "remove_controls. Use ID, name or the source position as @N. For an unnamed control with a "
+    "unique label, use label: with that label text. Preserve all other controls. "
     "Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. "
-    "Conserva los demás controles."
+    "Usa el ID, el nombre o la posición en el código como @N. Si el control no tiene ID ni nombre y "
+    "su etiqueta es única, usa label: seguido de su texto. Conserva los demás controles."
 )
 
 
@@ -321,9 +325,10 @@ class AppLiteralReplacement(BaseModel):
     file: str = Field(min_length=1, description="Existing project-relative CSS, JS, HTML, JSON or Markdown file.")
     old: str = Field(min_length=1, description="Nonempty literal text that must occur exactly once, or set occurrence.")
     new: str = Field(description="Replacement text. An empty string removes the match.")
-    occurrence: int | None = Field(None, ge=1, description=(
-        "When old occurs more than once: which occurrence to replace, counted from 1 in file order. "
-        "A rejection for an ambiguous old lists the occurrences with their lines (matches) and retry_with."))
+    occurrence: StrictInt | None = Field(None, ge=1, description=(
+        "The one-based occurrence of old in the file after earlier replacements. With no occurrence, "
+        "old must match once. For a repeated old, use matches to choose and retry_with to replace only "
+        "the rejected entry, keeping the rest of the batch in order."))
 
 
 class AppProjectPatchArgs(VoiceAssistantRevision, ExplicitFormRemovalArgs):
@@ -1090,9 +1095,14 @@ TOOLS: list[Tool] = [
                                                              remove_controls=[row.model_dump() for row in a.remove_controls or ()])),
     Tool("app_project_update", "Save selected source files as a retained project revision. Editar archivos de aplicación.\n"
         + REMOVE_CONTROLS_GUIDANCE, AppUpdateToolArgs, ann(False, False, True), run_app_project_update, capped=False),
-    Tool("app_project_patch", "Patch project text with unique literal matches. Edita texto por coincidencias literales únicas.\n"
+    Tool("app_project_patch", "Patch project text using literal replacements. Edita texto por coincidencias literales.\n"
         "Apply ordered replacements to existing CSS, JS, HTML, JSON or Markdown in one undoable revision. "
-        "Pass the current revision. The receipt lists changed paths and UTF-8 byte sizes without full source.\n"
+        "Pass the current revision. When old repeats, set occurrence (counting from 1 in the staged file). "
+        "If rejected as ambiguous, use matches to choose an occurrence and retry_with to replace that entry. "
+        "Keep the rest of the batch in order. The receipt lists changed paths and UTF-8 byte sizes without full source.\n"
+        "Si old se repite, indica occurrence (desde 1 en el fichero tras los reemplazos anteriores). "
+        "Si se rechaza por ambigüedad, elige una aparición con matches y sustituye esa entrada por retry_with "
+        "con el número elegido. Conserva el resto del lote en orden.\n"
         + REMOVE_CONTROLS_GUIDANCE, AppProjectPatchArgs, ann(False, False, True), run_app_project_patch, capped=False),
     Tool("app_project_add_voice_assistant", "Add voice input to a form, with spoken replies, trace and undo. Añadir asistente de voz a un formulario.",
         AppVoiceAssistantArgs, ann(False, False, True),

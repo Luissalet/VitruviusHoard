@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import dataclass, field
 from html import escape, unescape
@@ -142,6 +142,15 @@ class FormControl:
     name: str | None
     element_id: str | None
     fragment: str
+    label: str | None = None
+
+    @property
+    def anonymous(self):
+        return not (self.element_id or self.name)
+
+    @property
+    def label_ref(self):
+        return f"label:{self.label}" if self.anonymous and self.label else None
 
     def matches(self, ref):
         return ref in (self.element_id, self.name)
@@ -154,6 +163,7 @@ class FormControls:
     name: str | None
     controls: list[FormControl] = field(default_factory=list)
     identifiers: set[str] = field(default_factory=set)
+    labels: Counter[str] = field(default_factory=Counter)
 
     @property
     def key(self):
@@ -164,7 +174,9 @@ class FormControls:
         return self.element_id or self.name or f"@{self.index}"
 
     def matches(self, ref):
-        return ref in (self.element_id, self.name, f"@{self.index}")
+        return ref in (self.element_id, self.name, f"@{self.index}") or (
+            self.element_id is not None and ref == f"#{self.element_id}"
+        )
 
     def control_ref(self, control):
         for ref in (control.element_id, control.name):
@@ -173,15 +185,36 @@ class FormControls:
         return f"@{next(index for index, saved in enumerate(self.controls, 1) if saved is control)}"
 
 
+def _control_label(source, text, label, control):
+    if label is None or label.end is None or "for" in dict(label.attrs):
+        return None
+    content = []
+    first = bisect_left(text, (label.start,))
+    control_end = control.end if control.end is not None else control.start + len(control.raw)
+    for index in range(first, len(text)):
+        start, end = text[index]
+        if start >= label.end:
+            break
+        if end <= control.start or start >= control_end:
+            content.append(unescape(source[start:end]))
+    return " ".join(" ".join(content).split()) or None
+
+
 def _form_controls(source):
     forms, ids, owners = {}, {}, {}
     controls, inert = [], set()
-    for tag in _HTML(source).tags:
+    parsed = _HTML(source)
+    wrapping_labels, last_child = {}, {}
+    for tag in parsed.tags:
         parent = tag.parent[1] if tag.parent else None
         if tag.name in {"template", "noscript"} or parent in inert:
             inert.add(tag.start)
             continue
         attrs = dict(tag.attrs)
+        previous = last_child.get(parent)
+        last_child[parent] = tag
+        wrapper = wrapping_labels.get(parent)
+        wrapping_labels[tag.start] = tag if tag.name == "label" else wrapper
         owner = owners.get(parent)
         if tag.name == "form" and owner is None:
             owner = tag.start
@@ -194,15 +227,19 @@ def _form_controls(source):
         if kind or tag.name == "input":
             explicit_owner = (attrs["form"] or "") if "form" in attrs else None
             fragment = source[tag.start:tag.end] if tag.end is not None else tag.raw
-            controls.append((owner, explicit_owner, kind, attrs.get("name"), attrs.get("id"), fragment))
+            label = wrapper or (previous if previous and previous.name == "label" else None)
+            label_text = _control_label(source, parsed.text, label, tag)
+            controls.append((owner, explicit_owner, kind, attrs.get("name"), attrs.get("id"), fragment, label_text))
 
-    for owner, explicit_owner, kind, name, element_id, fragment in controls:
+    for owner, explicit_owner, kind, name, element_id, fragment, label in controls:
         if explicit_owner is not None:
             owner = ids.get(explicit_owner)
         if owner in forms:
             forms[owner].identifiers.update(ref for ref in (element_id, name) if ref)
+            if label:
+                forms[owner].labels[label] += 1
             if kind:
-                forms[owner].controls.append(FormControl(kind, name, element_id, fragment))
+                forms[owner].controls.append(FormControl(kind, name, element_id, fragment, label))
     return list(forms.values())
 
 
@@ -262,7 +299,7 @@ def form_control_edits(before, after, *, include_removed=False):
     return retained
 
 
-def missing_form_control(before, after, *, preserve_ids=False):
+def missing_form_control(before, after, *, preserve_ids=False, preserve_anonymous=False):
     """Report the first lost control, preferring its actual removed fragment."""
     if preserve_ids:
         old_ids = Counter(control.element_id for control in before if control.element_id)
@@ -270,6 +307,16 @@ def missing_form_control(before, after, *, preserve_ids=False):
         for control in before:
             if control.element_id and old_ids[control.element_id] == 1 and control.element_id not in new_ids:
                 return control, control.name
+    if preserve_anonymous:
+        # Keep the identities of the remaining peers when an anonymous control is explicitly removed.
+        present = Counter((control.kind, control.label, None if control.label else control.fragment)
+                          for control in after)
+        for control in before:
+            if control.anonymous:
+                key = (control.kind, control.label, None if control.label else control.fragment)
+                if not present[key]:
+                    return control, None
+                present[key] -= 1
     missing = _control_counts(before) - _control_counts(after)
     if not missing:
         return None
@@ -279,6 +326,12 @@ def missing_form_control(before, after, *, preserve_ids=False):
     for control in candidates:
         if (control.element_id and sum(item.element_id == control.element_id for item in before) == 1
                 and not any(item.element_id == control.element_id for item in after)):
+            return control, name
+    # Equal input markup can belong to distinct labels. Prefer a demonstrably lost label.
+    prior_labels = Counter(control.label for control in candidates if control.label)
+    current_labels = {control.label for control in after if control.kind == kind}
+    for control in candidates:
+        if control.label and prior_labels[control.label] == 1 and control.label not in current_labels:
             return control, name
     for control in candidates:
         if not current[control.fragment]:

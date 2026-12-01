@@ -134,17 +134,41 @@ def match_html_literal(source, old):
     return first, 1, sum(before != after for before, after in zip(original, old))
 
 
-def literal_positions(source, old, *, html=False, limit=10_000):
-    """Every start of ``old`` in ``source`` in order, overlaps included; for HTML the
-    search runs over equal-width quote translations, so offsets stay in the original."""
+def literal_positions(source, old, *, html=False):
+    """Yield match offsets in source order, including overlaps."""
     haystack = source.translate(_DOUBLE_QUOTES) if html else source
     needle = old.translate(_DOUBLE_QUOTES) if html else old
-    positions = []
     start = haystack.find(needle)
-    while start != -1 and len(positions) < limit:
-        positions.append(start)
-        start = haystack.find(needle, start + 1)
-    return positions
+    while start != -1:
+        yield start
+        following = haystack.find(needle, start + 1)
+        if start < following < start + len(needle):
+            # Repeated searches over a long overlap revisit the same text.
+            yield from _matches_after_overlap(haystack, needle, start)
+            return
+        start = following
+
+
+def _matches_after_overlap(source, literal, matched_at):
+    """Continue an overlapping search using the literal's prefix lengths."""
+    prefix = [0] * len(literal)
+    matched = 0
+    for index in range(1, len(literal)):
+        while matched and literal[matched] != literal[index]:
+            matched = prefix[matched - 1]
+        if literal[matched] == literal[index]:
+            matched += 1
+        prefix[index] = matched
+
+    matched = prefix[-1]
+    for index in range(matched_at + len(literal), len(source)):
+        while matched and literal[matched] != source[index]:
+            matched = prefix[matched - 1]
+        if literal[matched] == source[index]:
+            matched += 1
+        if matched == len(literal):
+            yield index - len(literal) + 1
+            matched = prefix[matched - 1]
 
 
 def recovered_quotes(source, old, start):
