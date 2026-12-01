@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -1504,7 +1505,24 @@ class AppProjects:
             return url or self.preview(id)["url"]
 
     @staticmethod
-    def _close_process(item):
+    def _discard_runtime_source(source):
+        # Windows can hold the runtime working directory briefly after the launcher exits.
+        deadline = time.monotonic() + 2.0
+        while True:
+            try:
+                if source.resolve() == source:
+                    shutil.rmtree(source)
+                return
+            except FileNotFoundError:
+                return
+            except OSError as error:
+                if getattr(error, "winerror", None) != 32 or time.monotonic() >= deadline:
+                    logging.getLogger(__name__).warning("Could not discard preview runtime source", exc_info=True)
+                    return
+                time.sleep(0.05)
+
+    @classmethod
+    def _close_process(cls, item):
         process = item["process"]
         try:
             if process.poll() is None:
@@ -1515,7 +1533,11 @@ class AppProjects:
                     process.kill()
                     process.wait()
         finally:
-            item["log"].close()
+            try:
+                item["log"].close()
+            finally:
+                if process.poll() is not None and (source := item.get("source")) is not None:
+                    cls._discard_runtime_source(source)
 
     def stop(self, id):
         with self.lock:
@@ -1636,29 +1658,36 @@ class AppProjects:
         ready = run / "ready.json"
         output = run / "output.log"
         source = run / "source"
-        for name, content in project["files"].items():
-            path = source / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(content.encode("utf-8"))
-        selected = project["selected_revision"]
-        server = source / "server.py"
-        renderer = Path(__file__).with_name("app_source_map.py")
-        command = [sys.executable, "-u", str(server), "--port", "0", "--database",
-                   str(database), "--ready-file", str(ready), "--revision", selected]
-        runtime_hash = hashlib.sha256(project["files"]["server.py"].encode("utf-8")).hexdigest()
-        if runtime_hash in _LEGACY_STARTER_RUNTIMES:
-            command.insert(2, str(renderer))
-        preview_env = {**os.environ, "VITRUVIUS_PREVIEW_SOURCE_MAP": str(renderer)}
-        log = output.open("wb")
+        source.mkdir(parents=True)
+        source = source.resolve()
+        log = None
         try:
+            for name, content in project["files"].items():
+                path = source / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content.encode("utf-8"))
+            selected = project["selected_revision"]
+            server = source / "server.py"
+            renderer = Path(__file__).with_name("app_source_map.py")
+            command = [sys.executable, "-u", str(server), "--port", "0", "--database",
+                       str(database), "--ready-file", str(ready), "--revision", selected]
+            runtime_hash = hashlib.sha256(project["files"]["server.py"].encode("utf-8")).hexdigest()
+            if runtime_hash in _LEGACY_STARTER_RUNTIMES:
+                command.insert(2, str(renderer))
+            preview_env = {**os.environ, "VITRUVIUS_PREVIEW_SOURCE_MAP": str(renderer)}
+            log = output.open("wb")
             process = subprocess.Popen(
                 command, cwd=source, env=preview_env, stdout=log, stderr=log,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
-        except OSError:
-            log.close()
+        except BaseException:
+            try:
+                if log is not None:
+                    log.close()
+            finally:
+                self._discard_runtime_source(source)
             raise
-        runtime = {"process": process, "log": log, "revision": selected}
+        runtime = {"process": process, "log": log, "revision": selected, "source": source}
         try:
             ready_by = time.monotonic() + 15
             if deadline is not None:
@@ -1675,7 +1704,7 @@ class AppProjects:
                 raise ValueError("Invalid preview process address")
             runtime["runtime_url"] = f"http://127.0.0.1:{receipt.port}"
             return runtime
-        except Exception:
+        except BaseException:
             self._close_process(runtime)
             raise
 
