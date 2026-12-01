@@ -367,6 +367,9 @@ LAUNCHER_JS = r"""
     turn.controlRemovalSteps ??= new Set();
     for (const step of after) {
       if (!step.id || known.has(step.id) || turn.controlRemovalSteps.has(step.id) || !step.removed_controls?.length) continue;
+      // Only a removal credited to this panel's own tool call is the assistant's.
+      // A concurrent removal by another agent stays in the history under its author.
+      if (step.author?.via !== 'copilot') continue;
       turn.controlRemovalSteps.add(step.id);
       for (const [index, { form, control }] of step.removed_controls.entries()) {
         const es = turn.editLang === 'es';
