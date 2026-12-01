@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import json
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
@@ -9,6 +10,7 @@ import pytest
 
 
 FILE = "pages/index.html"
+BUILT_CLIENT = Path(__file__).resolve().parents[1] / "vitruvius_hoard" / "static" / "index.html"
 CONTROLS = {
     name: f'<label>{name}<input name="{name}"></label>'
     for name in ("company", "phone", "postal")
@@ -98,6 +100,10 @@ def turn_body(project, session="panel-session"):
 ], ids=["es", "en"])
 def test_canvas_history_attributes_each_removal(client, upstream, lang, agent, assistant, anonymous):
     playwright = pytest.importorskip("playwright.sync_api")
+    # The canvas page is the built client; the build output is not versioned,
+    # so a fresh worktree serves no page and the history button never appears.
+    if not BUILT_CLIENT.is_file():
+        pytest.skip("the canvas page needs the built client (npm run build); this checkout has none")
     created = client.svc.app_projects.create("Test registration", files={FILE: "<h1>Registration</h1>" + FORM})
     project = created["id"]
     external = remove(client, project, created["revision"], "company",
