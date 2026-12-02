@@ -918,9 +918,11 @@ def run_app_project_create_tool(services: Services, args: AppCreateToolArgs) -> 
 
 
 def run_app_project_get(services: Services, args: AppProjectGetArgs) -> dict:
-    project = services.app_projects.get(args.id, args.revision)
-    return project_source(project, include_files=args.include_files, include_all_files=args.include_all_files,
-                          file_paths=args.file_paths)
+    projects = services.app_projects
+    project = projects.get(args.id, args.revision)
+    result = project_source(project, include_files=args.include_files, include_all_files=args.include_all_files,
+                            file_paths=args.file_paths)
+    return {**result, "preview_open": projects.canvas.has_preview(args.id)}
 
 
 def run_app_project_update(services: Services, args: AppUpdateToolArgs) -> dict:
@@ -1136,7 +1138,8 @@ TOOLS: list[Tool] = [
         "For a local edit, request only the current preview source via file_paths (e.g. ['pages/index.html']). "
         "Pide solo el archivo actual con file_paths. include_files=true sends editable sources. "
         "include_all_files=true sends the complete package if file_paths is absent. "
-        "omitted_files lists paths, byte sizes and SHA-256 hashes of sources left out.",
+        "omitted_files lists paths, byte sizes and SHA-256 hashes of sources left out. "
+        "preview_open reports whether the project has a live Canvas tab. Indica si el Lienzo está abierto.",
         AppProjectGetArgs, ann(True), run_app_project_get, capped=False),
     Tool("app_project_refresh_voice_assistant",
          "Update embedded voice assistant assets with undo. Actualizar el asistente de voz incrustado con deshacer.",
@@ -1202,7 +1205,10 @@ TOOLS: list[Tool] = [
         AppSelectionArgs, ann(True), lambda services, args: read_selection(services, args.id, args.revision, args.clips), capped=False),
     Tool("app_copilot_space_get", "Read the connected editor's data space ID. Leer el identificador del espacio de datos conectado.",
         Empty, ann(True), run_app_copilot_space_get),
-    Tool("app_project_canvas_view", "Read the project's open preview and control refs. Leer el lienzo abierto.",
+    Tool("app_project_canvas_view",
+        "Read live preview controls. Leer los controles de la vista previa.\n"
+        "Call only when app_project_get reports preview_open=true. For saved HTML, use app_project_get "
+        "with file_paths. Lee los controles si el Lienzo está abierto. Para el HTML, usa app_project_get con file_paths.",
         CanvasViewArgs, ann(True),
         lambda services, args: services.app_projects.canvas.call(
             args.id, "app_read", {"scope": args.scope, "max_chars": args.max_chars}, args.actor.model_dump(exclude_none=True))),

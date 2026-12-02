@@ -89,6 +89,10 @@ class CanvasSessions:
             self._lock.notify_all()
         return session
 
+    def has_preview(self, project: str) -> bool:
+        with self._lock:
+            return any(session.project == project for session in self._sessions.values())
+
     def wait_for_revision(self, project: str, revision: str, *, timeout=PRESENCE_WAIT):
         # The previous write may have returned while the visible iframe still follows its revision.
         # Keep this wait outside the project lock so the preview can start the new runtime.

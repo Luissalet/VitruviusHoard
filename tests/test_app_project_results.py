@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from vitruvius_hoard.agent_tools import AppCreateArgs, call_tool, run_app_project_create
+from vitruvius_hoard.agent_tools import AppCreateArgs, call_tool, run_app_project_create, tool_catalog
 from vitruvius_hoard.app_project_results import turn_source
 from vitruvius_hoard.hoard_link.agentkit import AppError
 
@@ -92,6 +92,29 @@ def test_source_tools_return_small_receipts_and_preserve_full_source(services, m
     full_edit = call("app_project_edit_source", **edit_args, include_files=True)
     assert full_edit["files"] == current["files"] and full_edit["undo"]["tool"] == "app_project_undo"
     assert saved == [as_json(full_edit)]
+
+
+@pytest.mark.asyncio
+async def test_project_get_reports_whether_the_canvas_preview_is_open(services):
+    project = run_app_project_create(services, AppCreateArgs(name="Preview state"))
+    other_project = run_app_project_create(services, AppCreateArgs(name="Other preview"))
+    id = project["id"]
+    canvas = services.app_projects.canvas
+
+    def read():
+        return call_tool(services, "app_project_get", {"id": id, "file_paths": ["pages/index.html"]})
+
+    other = canvas.attach(other_project["id"], other_project["revision"])
+    assert read()["preview_open"] is False
+    assert canvas.call(id, "app_project_canvas_view", {}, {})["error"]["code"] == "no_preview"
+    preview = canvas.attach(id, project["revision"])
+    assert read()["preview_open"] is True
+    canvas.detach(preview)
+    canvas.detach(other)
+    assert read()["preview_open"] is False
+
+    view = next(tool for tool in tool_catalog() if tool["name"] == "app_project_canvas_view")
+    assert "preview_open=true" in view["description"]
 
 
 def test_shared_assistant_files_are_opt_in_and_preview_context_is_byte_bounded(services):
