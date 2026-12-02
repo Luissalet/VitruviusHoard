@@ -53,7 +53,8 @@ PAGE = """
 def fake_app(monkeypatch, tmp_path, modules=(copilot, where), *, panel_js=PANEL):
     relay, placement = modules
     state = {"online": {PC, SPARK}, "name": "Título inicial", "rename_status": 200, "patches": [],
-             "delays": {}, "probes": [], "cancelled": [], "history": []}
+             "delays": {}, "probes": [], "cancelled": [], "history": [],
+             "panel_delay": 0, "panel_status": 200}
     document = {"location": "sparks", "node": "Spark 3", "urls": {"faustus": SPARK}, "job": {"running": False}}
     monkeypatch.setattr(placement, "current", lambda hub=None: document)
 
@@ -75,7 +76,9 @@ def fake_app(monkeypatch, tmp_path, modules=(copilot, where), *, panel_js=PANEL)
         if capabilities:
             return httpx.Response(200, json={"contract_version": "1.0"})
         if request.method == "GET" and path == "/api/hoard-copilot/panel.js":
-            return httpx.Response(200, text=panel_js, headers={"content-type": "application/javascript"})
+            await asyncio.sleep(state["panel_delay"])
+            return httpx.Response(state["panel_status"], text=panel_js,
+                                  headers={"content-type": "application/javascript"})
         if request.method == "POST" and path == "/api/chat_stream":
             return httpx.Response(200, json={"ok": True})
         if request.method == "POST" and path == "/api/chat/stop/" + SESSION:
@@ -239,6 +242,50 @@ def test_relay_passes_the_native_rename_form(monkeypatch, tmp_path):
     assert response.json() == {"id": SESSION, "name": "Apuntes del estudio"}
     assert state["patches"] == [(PC, "Apuntes del estudio")]
     assert client.post("/api/copilot/proxy", json={"path": CONVERSATION}).json()["name"] == "Apuntes del estudio"
+
+
+@pytest.mark.skipif(os.getenv("VITRUVIUS_BROWSER_TESTS") != "1", reason="Set VITRUVIUS_BROWSER_TESTS=1 for the Chrome test")
+def test_inline_conversation_retries_a_failed_module_import(monkeypatch, tmp_path):
+    playwright = pytest.importorskip("playwright.sync_api")
+    client, state = fake_app(monkeypatch, tmp_path, panel_js="""
+        customElements.define('faustus-chat', class extends HTMLElement {
+          connectedCallback() { this.attachShadow({mode: 'open'}).append(document.createElement('textarea')); }
+        });
+    """)
+    state["panel_status"] = 503
+
+    def respond(route):
+        request = route.request
+        if not request.url.startswith(HOST + "/"):
+            return route.abort()
+        response = client.request(request.method, request.url, content=request.post_data_buffer,
+                                  headers=request.headers)
+        route.fulfill(status=response.status_code, headers=dict(response.headers), body=response.content)
+
+    with playwright.sync_playwright() as instance:
+        browser = instance.chromium.launch(channel="chrome", headless=True, args=["--disable-gpu", "--mute-audio"])
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 850})
+            page.route("**/*", respond)
+            page.goto(HOST)
+            page.locator("#open").click()
+            retry = page.get_by_role("button", name="Reintentar")
+            playwright.expect(retry).to_be_visible()
+            state["panel_status"] = 200
+            retry.click()
+            playwright.expect(page.locator("faustus-chat textarea")).to_be_visible()
+        finally:
+            browser.close()
+
+
+def test_panel_module_has_a_short_header_deadline(monkeypatch, tmp_path):
+    monkeypatch.setattr(copilot, "PANEL_LOAD_TIMEOUT", 0.02, raising=False)
+    client, state = fake_app(monkeypatch, tmp_path)
+    state["panel_delay"] = 0.15
+    response = client.get("/api/copilot/panel.js")
+    assert response.status_code == 504
+    state["panel_delay"] = 0
+    assert client.get("/api/copilot/panel.js").status_code == 200
 
 
 @pytest.mark.skipif(os.getenv("VITRUVIUS_BROWSER_TESTS") != "1", reason="Set VITRUVIUS_BROWSER_TESTS=1 for the Chrome test")

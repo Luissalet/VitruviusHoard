@@ -219,22 +219,24 @@ def copilot_data_space_id(data_dir, *, create=False):
 
 # A panel turn is admitted, builds its context and connects the origin app before Faustus sends headers.
 RELAY_HEADER_TIMEOUT = 300
+PANEL_LOAD_TIMEOUT = 10
+PANEL_PATH = "/api/hoard-copilot/panel.js"
 RUN_HEADER = "x-odysseus-run-id"
 RESUME_PATH = "/api/chat/resume/"
 STOP_PATH = "/api/chat/stop/"
 
 
-async def response_headers(client, request, receive):
-    """Bound the wait for headers independently of the stream and its observer."""
-    async with asyncio.timeout(RELAY_HEADER_TIMEOUT):
+async def relay_response(client, request, receive, *, stream, timeout):
+    """Wait for a complete module or for the headers that open a proxied stream."""
+    async with asyncio.timeout(timeout):
         if receive is None:
-            return await client.send(request, stream=True)
+            return await client.send(request, stream=stream)
 
         async def watch_disconnect():
             while (await receive())["type"] != "http.disconnect":
                 pass
 
-        sending = asyncio.create_task(client.send(request, stream=True))
+        sending = asyncio.create_task(client.send(request, stream=stream))
         watching = asyncio.create_task(watch_disconnect())
         try:
             done, _ = await asyncio.wait((sending, watching), return_when=asyncio.FIRST_COMPLETED)
@@ -374,17 +376,21 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
 
         client = httpx.AsyncClient(timeout=None, trust_env=False)
         upstream = None
+        panel_asset = route == PANEL_PATH
         try:
             request = client.build_request(method, target["url"] + path, content=body,
                                            headers={**headers, **extra_headers, "Content-Type": content_type})
-            upstream = await response_headers(client, request, receive)
+            upstream = await relay_response(client, request, receive, stream=not panel_asset,
+                                            timeout=PANEL_LOAD_TIMEOUT if panel_asset else RELAY_HEADER_TIMEOUT)
         except (httpx.HTTPError, TimeoutError) as exc:
             if selected is target:
                 selected = None
             from . import where
             where.forget()
             if isinstance(exc, TimeoutError):
-                raise HTTPException(504, "Faustus copilot did not send response headers in time",
+                detail = ("Faustus copilot did not load the conversation panel in time" if panel_asset
+                          else "Faustus copilot did not send response headers in time")
+                raise HTTPException(504, detail,
                                     headers={DESTINATION_HEADER: "connection_lost"}) from exc
             raise HTTPException(503, "Faustus copilot connection failed",
                                 headers={DESTINATION_HEADER: "connection_lost"}) from exc
@@ -426,8 +432,8 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
                 "destination": target["destination"] if target else "unknown"}
 
     @router.get("/panel.js")
-    async def panel():
-        return await relay("/api/hoard-copilot/panel.js")
+    async def panel(request: Request):
+        return await relay(PANEL_PATH, receive=request.receive)
 
     @router.post("/proxy")
     async def proxy(request: Request):
