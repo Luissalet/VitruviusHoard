@@ -217,7 +217,8 @@ def copilot_data_space_id(data_dir, *, create=False):
     return space_file.read_text(encoding="utf-8").strip()
 
 
-RELAY_HEADER_TIMEOUT = 30
+# A panel turn is admitted, builds its context and connects the origin app before Faustus sends headers.
+RELAY_HEADER_TIMEOUT = 300
 RUN_HEADER = "x-odysseus-run-id"
 RESUME_PATH = "/api/chat/resume/"
 STOP_PATH = "/api/chat/stop/"
