@@ -81,3 +81,44 @@ def test_selective_undos_keep_unrelated_later_changes(projects):
     restored_a = undo_step(projects, restored_b, first["history"][-1]["id"])
     assert restored_a["files"]["a.txt"] == "A"
     assert restored_a["files"]["other.txt"] == "Y"
+
+
+def test_redo_of_a_repeated_snapshot_returns_to_the_step_it_left(projects):
+    state = projects.create("History", files={"a.txt": "initial"})
+    for value in ("step 0", "step 1", "repeat", "between", "repeat"):
+        state = edit(projects, state, "a.txt", value)
+    older, between, newer = state["history"][-3:]
+    assert older["revision"] == newer["revision"] and older["id"] != newer["id"]
+
+    undone = restore(projects, state, between["revision"])
+    assert undone["files"]["a.txt"] == "between"
+    redone = projects.undo(undone["id"], undone["revision"], undone["updated_ts"], newer["revision"], redo=True)
+    assert redone["files"]["a.txt"] == "repeat"
+    assert redone["history"][-1]["undo_revision"] == between["revision"]
+    again = restore(projects, redone, redone["history"][-1]["undo_revision"])
+    assert again["files"]["a.txt"] == "between"
+    # Read back from disk, the published target is the same.
+    assert projects.get(redone["id"])["history"][-2]["undo_revision"] == between["revision"]
+
+
+def test_two_undos_then_two_redos_walk_back_the_same_steps(projects):
+    state = projects.create("History", files={"a.txt": "A"})
+    for value in ("B", "C", "B", "D"):
+        state = edit(projects, state, "a.txt", value)
+    seen = [state["revision"]]
+    for _ in range(2):
+        state = restore(projects, state, state["history"][-1]["undo_revision"])
+        seen.append(state["revision"])
+    for expected in reversed(seen[:-1]):
+        state = projects.undo(state["id"], state["revision"], state["updated_ts"], expected, redo=True)
+        assert state["revision"] == expected
+    assert state["files"]["a.txt"] == "D"
+    assert state["history"][-1]["undo_revision"] == seen[1]
+
+
+def test_redo_flag_reaches_the_tool_and_the_route():
+    from vitruvius_hoard.agent_tools import AppUndoArgs
+
+    args = AppUndoArgs(id="p", revision="r", expected_revision="e", expected_updated_ts=1.0, redo=True)
+    assert args.model_dump()["redo"] is True
+    assert AppUndoArgs(id="p", expected_revision="e", expected_updated_ts=1.0).redo is False

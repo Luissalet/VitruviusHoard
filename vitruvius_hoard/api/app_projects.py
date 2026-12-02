@@ -250,7 +250,8 @@ def project_undo(request: Request, id: str, body: AppUndoArgs):
     if body.revision is None:
         raise HTTPException(400, "Choose a source revision to restore")
     return execute(lambda: services(request).app_projects.undo(
-        id, body.expected_revision, body.expected_updated_ts, body.revision, author={"kind": "person"}))
+        id, body.expected_revision, body.expected_updated_ts, body.revision, author={"kind": "person"},
+        redo=body.redo))
 
 
 @router.post("/{id}/archive")

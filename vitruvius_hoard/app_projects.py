@@ -848,13 +848,20 @@ class AppProjects:
                 "same_vsrc_count": source_count(html, vsrc)}
 
     @staticmethod
-    def _undo_chain(history, target=None):
-        """Return the active step positions, newest first, optionally at a restored revision."""
+    def _undo_chain(history, target=None, redo=False):
+        """Return the active step positions, newest first, optionally at a restored revision.
+
+        A redo goes back to the step the last undo left. The same snapshot can also sit further back in
+        the chain with a different predecessor, so a restore marked as a redo is resolved against the
+        steps undone since the last edit first."""
         parents = {}
         last_position = {}
+        undone = []
         head = None
 
-        def locate(revision):
+        def locate(revision, forward=False):
+            if forward and undone and history[undone[-1]]["revision"] == revision:
+                return undone[-1]
             position = head
             while position is not None and history[position]["revision"] != revision:
                 position = parents[position]
@@ -863,15 +870,21 @@ class AppProjects:
         for position, row in enumerate(history):
             revision = row["revision"]
             restores_snapshot = row.get("action") in ("undo", "critique-restore", "critique-undo")
-            restored = locate(revision) if restores_snapshot else None
+            forward = restores_snapshot and bool(row.get("redo"))
+            restored = locate(revision, forward) if restores_snapshot else None
             if restored is None:
                 parents[position] = head
                 head = position
+                undone = []
             else:
+                if forward and undone and restored == undone[-1]:
+                    undone.pop()
+                elif head is not None:
+                    undone.append(head)
                 head = restored
             last_position[revision] = head
 
-        position = head if target is None else locate(target)
+        position = head if target is None else locate(target, redo)
         chain = []
         while position is not None:
             chain.append(position)
@@ -920,7 +933,7 @@ class AppProjects:
         if revision != previous:
             undo_revision = previous
             if action == "undo":
-                chain = self._undo_chain(history, revision)
+                chain = self._undo_chain(history, revision, redo=bool((details or {}).get("redo")))
                 undo_revision = history[chain[1]]["revision"] if len(chain) > 1 else None
             history = [*history, {"id": uuid.uuid4().hex, "revision": revision, "previous_revision": previous,
                                   "ts": now, "undo_revision": undo_revision, "action": action,
@@ -1349,7 +1362,7 @@ class AppProjects:
             public["history"] = history
         return public
 
-    def undo(self, id, expected_revision, expected_updated_ts, revision=None, *, author=None):
+    def undo(self, id, expected_revision, expected_updated_ts, revision=None, *, author=None, redo=False):
         with self.lock:
             current = self.get(id)
             if current["revision"] != expected_revision or current["updated_ts"] != expected_updated_ts:
@@ -1362,8 +1375,12 @@ class AppProjects:
                 return {"id": id, "archived": True, "revision": expected_revision}
             previous = self.get(id, revision)
             change = revision_change(current, {**previous, "revision": revision})
+            details = {"files": change["files"]}
+            if redo:
+                # Marks the step a redo, so the history resolves it to the visit the last undo left.
+                details["redo"] = True
             saved = self._save(root, index, previous["files"], previous_files=current["files"], action="undo", author=author,
-                               details={"files": change["files"]})
+                               details=details)
             if saved["revision"] != current["revision"]:
                 self.revision_events.publish(id, change)
             return saved

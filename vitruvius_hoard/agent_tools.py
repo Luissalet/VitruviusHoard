@@ -479,6 +479,7 @@ class AppCommentUndoArgs(BaseModel):
 class AppUndoArgs(AppIdArgs):
     expected_revision: str
     expected_updated_ts: float
+    redo: StrictBool = Field(False, description="True when restoring the revision the last undo left (redo).")
 
 
 class AppChangeUndoArgs(BaseModel):

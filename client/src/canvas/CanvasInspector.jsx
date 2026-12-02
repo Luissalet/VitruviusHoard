@@ -118,7 +118,7 @@ export function CanvasHistory({ project, visibleRevision, onChange, es }) {
       const target = operation === "redo" ? redoTarget : undoTarget;
       const updated = step
         ? await api.appProjectUndoChange(project.id, { ...expected, change_id: step.id })
-        : await api.appProjectUndo(project.id, { ...expected, revision: target });
+        : await api.appProjectUndo(project.id, { ...expected, revision: target, ...(operation === "redo" ? { redo: true } : {}) });
       onChange(updated);
       if (operation === "redo") setUndoResult("redone");
       else if (updated.already_undone) setUndoResult("alreadyUndone");
