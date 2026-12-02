@@ -10,7 +10,7 @@ A local software workbench: interface design, version-exact API documentation an
 
 Vitruvius's Hoard is the design and software-analysis studio of the Hoard family. It has three independent native modules: **Design** (interface design library, rendering, critique, tokens, motion, diagrams and application projects), **APIs** (version-exact documentation and checking of Python libraries) and **Reverse Engineering** (static and dynamic analysis of binaries, packages and web captures). A new profile enables Design and prepares its bundled library. Automatic work and the other modules are initially off. The workbench restores explicit module settings on subsequent starts.
 
-A root workspace ties them together: a design/source project with an exact source revision can be linked to API environments and to a reverse-engineering project, and results keep identifying the revision they were produced for even after the source is edited.
+A root workspace ties them together: a design/source project with an exact source revision can be linked to API environments and to a reverse-engineering project, and results keep identifying the revision they were produced for even after the source is edited. Retained results can be read with their modules off. The workbench and the Design and Babel interfaces offer English and Spanish (Spain).
 
 Language-model work in the app uses only the globally selected model through Faustus. Provider keys stay in Faustus, the selection follows Faustus when the Hub's "Run on" moves it to a Spark, and there is no local fallback model.
 
@@ -24,8 +24,8 @@ Language-model work in the app uses only the globally selected model through Fau
 - A lint rule registry (static, browser and visual engines) with severities, packs and Spanish text; `design_lint` can run the static engine alone after every edit. An interaction pack checks keyboard, focus and ARIA: controls without a name, click handlers on elements that are not controls, widgets missing what their role requires, and, in a real browser, a Tab walk that finds controls only a pointer can use and tab stops with no visible focus indicator. `design_critique` scores them and reports the walk.
 - Lint on a browser capture measures action labels and reading density in the rendered viewport. Label wrapping includes explicit line breaks in the layout, even when the text boxes overlap. Render each visible step of a multi-step form to check it. `design_lint` returns sampled `rendered_fonts` on Chromium captures, with the first declared family and the platform faces that painted the glyphs at the widest viewport. Small tap targets include selector and dimensions. Pass `tokens_id` to recognise the system's intentional background and heading/body faces. Capture several viewport widths to distinguish responsive headings from other off-scale sizes.
 - Critique in three tiers: Floor (never waived), Reflex (waivable with a reasoned justification) and Finish (advice). The gate passes only without Floor findings and open Reflex findings; a clean-context review gives a fresh second look.
-- Slop audit: renders a page at eight widths and scores generic-AI-look signs from 0 to 100, with a fix plan and a design direction brief.
-- Theme dealing with memory (the same seed gives the same theme, recent themes are blocked), 120 design presets with full light/dark tokens and shadcn registry items, and import of a Figma frame through a personal access token.
+- Slop audit: renders a page at eight widths by default and scores generic-AI-look signs from 0 to 100, with a fix plan and a design direction brief.
+- Theme dealing with memory (a seed reproduces the deal for the same brief and recent-theme history), 130 design presets with full light/dark tokens and shadcn registry items, and import of a Figma frame through a personal access token.
 - Design tokens with OKLCH palettes, preview and export to CSS and Tailwind.
 - Kept-elements check and page assay: save the links, fields and handlers of a page and verify that a redesign keeps them.
 - A showcase recipe library at `/showcase/` with working reference pages, reproduction prompts and agent skills.
@@ -38,12 +38,12 @@ Language-model work in the app uses only the globally selected model through Fau
 The `render_preview` tool opens public or loopback URLs and local HTML files with their relative assets. The result lists each capture's path and dimensions. Full-page screenshots capture up to 16,000 CSS pixels of height per width and report both heights and whether any content was cut.
 - Render HTML or a URL in Chromium to screenshots (several widths) and scroll video; compare two renders.
 - Visual parity: frozen-browser comparison of a candidate against a reference, screen by screen, with noise masking.
-- Remake: rebuild a public page from its URL or a screenshot until it reaches visual parity, as a copy or a rebuild, with downloadable code and a report. Every round gets a fidelity score (normalized SSIM per screen plus the reference's headings, links, buttons and fields) with the zones that differ most outlined on the capture, and a remake can keep going until a fidelity target is reached.
+- Remake compares a static copy from a public URL or a rebuild from a URL or screenshot against the reference, with downloadable code and a report. Each measured round scores fidelity from normalized SSIM per screen and the reference's headings, links, buttons and fields. The capture outlines the largest differences. Set a fidelity target and a round budget, then resume the run for more rounds if needed.
 - A versioned reconstruction benchmark over pinned reference pages with scores by version, runtime and source hash. See [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 - Design by comparable alternatives: frozen criteria, measured alternatives, Pareto frontier, re-weightable ranking and a recorded decision. A custom app can keep that decision in its project metadata.
 
 ### Motion, diagrams and marks
-- Motion compositions (timeline, templates) rendered to MP4 or HTML, with sound events mixed to -14 LUFS.
+- Motion compositions with a timeline and templates export to MP4 or HTML. MP4 can include sound events mixed to a target of -14 LUFS.
 - Diagram editor with templates, connectors, groups, undo/redo and revisions; isometric diagrams, brand profiles, a reusable shape-style library, import of Mermaid, Excalidraw and draw.io subsets, and export to JSON, SVG, PNG, PDF or an interactive HTML reader. See [docs/DIAGRAM_EDITOR.md](docs/DIAGRAM_EDITOR.md).
 - Logo audit and test sheet: single-colour behaviour, contrast, small-size legibility and more, scored out of 100.
 - SEO and GEO site audit with indexability, security headers, web vitals, AI-crawler access and a phased action plan. See [docs/SITE-AUDIT.md](docs/SITE-AUDIT.md).
@@ -52,9 +52,9 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 - Application-source projects with templates, typed actions, owned local previews with a Comment mode that pins notes on elements for the agent to acknowledge, resolve, answer or dismiss, a Select mode that hands the chosen elements to the agent, a functional page checker and standalone export. Preview elements link to their HTML source, with revision-checked edits and undo. Resize, adjust spacing and edit literal text on the preview. Projects can be archived and restored with their revisions and data. See [docs/APP_PROJECTS.md](docs/APP_PROJECTS.md). The App Dock bridge lets an agent read the open preview and act with a named cursor. See [docs/APP_CANVAS.md](docs/APP_CANVAS.md).
 - Creating an application requires a name. The description is optional. **Booking** asks for 1–100 options, each with a name, category and optional description. **Work board**, **Reference library**, **Inventory** and **Static page** need no extra starting data. Creation errors appear in the form in the interface language.
 - Custom applications can declare multiple typed collections, relationships and atomic SQLite actions with undo. Their data API is available to the preview, the standalone export and the agent.
-- The Canvas has one mode toolbar and a side rail with the project conversation, live agent steps, element selection, pinned comments and attributed history with undo per source edit. Focus mode folds the navigation and the rail can be collapsed independently.
-- `app_project_patch` takes a one-based `occurrence` when a literal repeats. A refused match reports the exact count, up to ten line contexts and a `retry_with` entry ready to resend. An unnamed form control can be removed by its unique label (`label:`), and the rest of the form stays guarded. History names the agent behind each step, including control removals, and marks assistant edits confirmed by the server relay. A single replacement can also be sent flat (`file`, `old`, `new`), and an explicit `null` in an optional field counts as omitted. Undoing an older step never overwrites a later edit: when it would, nothing changes and a 409 lists the conflicting paths. After undoing a step, the next undo stays reachable. Previews no longer leave full copies of the project on disk.
-- The Faustus panel learns which data space it is editing from `app_copilot_space_get` over the native MCP connection. `GET /design/api/app-projects/{id}/panel-tools` keeps, per project, the latest panel turns with whether the canvas edit tools were offered (and why not), plus `edit_shapes`: the measured shape of refused or cut edit calls, without their text.
+- The Canvas has one mode toolbar and a side rail with the project conversation, live agent steps, element selection, pinned comments and attributed history with undo per source edit. Focus mode folds the navigation and the rail can be collapsed independently. The [application critique loop](docs/APP_CRITIQUE_LOOP.md) shows the best revision, score and criteria that changed.
+- `app_project_patch` takes a one-based `occurrence` when a literal repeats. An ambiguous match reports the exact count, up to ten line contexts and a `retry_with` entry ready to resend with the chosen occurrence. An unnamed form control can be removed by its unique label (`label:`), and the rest of the form stays guarded. History names the agent behind each step, including control removals, and marks assistant edits confirmed by the server relay. A single replacement can also be sent flat (`file`, `old`, `new`), and an explicit `null` in an optional field counts as omitted. Undoing an older step never overwrites a later edit: when it would, nothing changes and a 409 lists the conflicting paths. After undoing a step, the next undo stays reachable. The app cleans up the temporary source copy when its preview process closes.
+- The Faustus panel learns which data space it is editing from `app_copilot_space_get` over the native MCP connection. `GET /design/api/app-projects/{id}/panel-tools` reads the latest tool reports for a project. They show whether the panel offered canvas edit tools and give the reason when it did not. The `edit_shapes` field describes refused or cut edit calls without storing their text.
 - An open application preview follows source edits and undo in real time, briefly outlining the changed elements. The agent's named cursor travels to the target before an edit. With reduced motion, the outline appears on its own.
 - **Open in tab** in Applications opens the running preview at the browser’s full width. Its project link resolves the current preview port after a restart.
 - The optional transfer assistant streams its full replies in the selected language, with immediate text and one voice per conversation. [Transfer assistant](docs/APP_TRANSFER_ASSISTANT.md)
@@ -75,26 +75,26 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 
 ## How to run it
 
-Requires Python and Node 22.19+ (for the analysis core).
+Requires Python 3.11 or later. Building the Design interface requires Node 22.13 or later. Use Node 22.19 or later for the analysis core.
 
 ```bash
-pip install -e .            # optional extras: [render], [vectors], [runtime]
+pip install -e .
 npm ci && npm run build     # also in babel_client/ and in software_native/engine/
 python -m vitruvius_hoard   # http://127.0.0.1:5191
 ```
 
-- `VITRUVIUS_PROFILE_DIR` holds `design/`, `babel/`, `theseus/` and `software-links.db`; the installed default is `%LOCALAPPDATA%/VitruviusHoard/data` (or `~/.local/share/VitruviusHoard/data`).
-- `VITRUVIUS_TOKEN_FILE` holds the owner token. `PORT_STRICT=1` pins the port.
-- The optional `[render]`, `[vectors]` and `[runtime]` extras provide Chromium rendering, local embeddings and Frida integration. See the [workspace guide](docs/SOFTWARE-WORKSPACE.md).
+- `VITRUVIUS_PROFILE_DIR` sets the profile containing `design/`, `babel/`, `theseus/` and `software-links.db`. A source checkout defaults to `data/`. The installed package defaults to `%LOCALAPPDATA%/VitruviusHoard/data`, or `~/.local/share/VitruviusHoard/data` when `LOCALAPPDATA` is unset. `--data-dir` overrides the environment setting.
+- Set the preferred port with `VITRUVIUS_PORT` or override it with `--port`. `PORT_STRICT=1` makes startup fail if the requested port is unavailable. `VITRUVIUS_TOKEN_FILE` selects the app's owner token file.
+- The `[render]` extra installs the Chromium rendering integration. It needs an available browser. Set `VITRUVIUS_BROWSER_CHANNEL` to try a channel first and `VITRUVIUS_RENDER_TIMEOUT_S` to adjust the render timeout (45 s by default). MP4 export requires a video encoder. Optional `[vectors]`, `[runtime]` and `[sound]` extras provide local embeddings, Frida integration and sound processing. See the [workspace guide](docs/SOFTWARE-WORKSPACE.md).
 
 ## Connection with Faustus and Hoard Hub
 
-Declares production handoffs from order brief to interface brief and from a web page to responsive captures.
+The manifest declares production handoffs from a production brief to an interface brief, and from a web page to responsive captures.
 
 - `faustus-plugin.json` is the plugin manifest (default URL `http://127.0.0.1:5191`, health at `/api/health`).
-- `python -m mcp_server` exposes the cold tool schemas (design, API documentation, reverse engineering and common controls) without starting the app or opening any store. `VITRUVIUS_URL` points to the running app. API, MCP and UI share the same handlers. See [docs/SOFTWARE-API.md](docs/SOFTWARE-API.md) and [docs/NATIVE-CONNECTIONS.md](docs/NATIVE-CONNECTIONS.md).
+- `python -m mcp_server` exposes the cold tool schemas (design, API documentation, reverse engineering and common controls) without starting the app or opening any store. Set `VITRUVIUS_URL` to the running app. The HTTP catalogue is `GET /api/agent/tools` and tool calls use `POST /api/agent/call`. The API, MCP and UI share handlers. Calls to native tools require the corresponding module to be enabled at `/design/`, `/babel/` or `/theseus/`. See [docs/SOFTWARE-API.md](docs/SOFTWARE-API.md) and [docs/NATIVE-CONNECTIONS.md](docs/NATIVE-CONNECTIONS.md).
 - The shared Faustus panel is available inside the app. Its identity read (`/design/api/copilot/info`) answers from memory; the destination check runs separately. Each panel request stays bound to the project and run it came from, resume and stop go to the Faustus server that opened the run, and the relay waits up to 300 s for Faustus to admit a turn, releasing it as soon as the browser disconnects.
-- The app carries skills from the family's skill library for connected agents (design loop, unslop interface, accessibility, diagram authoring, documentation lookup, code impact analysis, reverse-engineering workflow and others), read with `skills_list` and `skill_read` and chosen on the skills page.
+- The app carries skills from the family's skill library for connected agents (design loop, unslop interface, accessibility, diagram authoring, documentation lookup, code impact analysis, reverse-engineering workflow and others), read with `skills_list` and `skill_read`, and found and assigned with `skills_library` and `skills_assign`. The Design skills page is at `/design/api/agent/skills/page`.
 
 <details>
 <summary>Design MCP catalogue</summary>
@@ -102,6 +102,10 @@ Declares production handoffs from order brief to interface brief and from a web 
 `design_library_prepare`, `design_library_undo`, `design_search`, `design_brief`, `design_rules`, `styles_search`, `palettes_search`, `fonts_search`, `render_preview`, `design_lint`, `design_critique`, `page_assay`, `render_compare`, `tokens_generate`, `tokens_get`, `tokens_list`, `tokens_preview`, `tokens_delete`, `app_templates`, `app_project_create`, `app_project_list`, `app_project_get`, `app_project_update`, `app_project_patch`, `app_project_add_voice_assistant`, `app_project_refresh_voice_assistant`, `app_project_change_undo`, `app_project_undo`, `app_project_critique_round`, `app_project_critique_round_undo`, `app_project_critique_loop`, `app_project_archive`, `app_project_delete`, `app_project_edit_source`, `app_project_edit_template_data`, `app_project_source_count`, `app_project_preview`, `app_project_selection`, `app_project_comments`, `app_project_comment_ack`, `app_project_comment_resolve`, `app_project_comment_reply`, `app_project_comment_dismiss`, `app_project_comment_undo`, `app_project_canvas_edit`, `app_project_canvas_view`, `app_project_canvas_act`, `app_project_export`, `app_project_render`, `app_project_call`, `app_copilot_space_get`, `app_transfer_assistant_assets`, `reference_collections`, `reference_import_collection`, `design_patterns`, `design_pattern`, `reference_add`, `reference_search`, `reference_get`, `reference_delete`, `design_galleries`, `design_gallery_ingest`, `sources_list`, `source_add`, `source_ingest`, `source_status`, `vitruvius_status`, `motion_templates`, `motion_save`, `motion_list`, `motion_get`, `motion_render`, `motion_sound_plan`, `motion_sound_render`, `site_audit`, `site_audit_reports`, `mark_audit`, `mark_test_sheet`, `mark_reports`, `diagram_style_list`, `diagram_style_get`, `diagram_style_save`, `diagram_style_remove`, `diagram_style_apply`, `diagram_document_list`, `diagram_document_get`, `diagram_document_save`, `diagram_document_edit`, `diagram_document_undo`, `diagram_document_history`, `diagram_document_compare`, `diagram_document_import`, `diagram_types`, `diagram_render`, `diagram_get`, `diagram_list`, `diagram_delete`, `diagram_brand_onboard`, `diagram_brands`, `diagram_brand_delete`, `page_check`, `design_rules_list`, `theme_list`, `theme_deal`, `theme_check`, `theme_memory`, `page_kept`, `design_slop_audit`, `design_direction_brief`, `design_preset_list`, `design_pick_themes`, `design_preset_apply`, `design_figma_import`, `protocol_check`, `design_alternatives_create`, `design_alternatives_list`, `design_alternatives_get`, `design_alternatives_add`, `design_alternatives_evaluate`, `design_alternatives_criteria`, `design_alternatives_analyze`, `design_alternatives_decide`, `instrument_create`, `instrument_list`, `instrument_get`, `instrument_update`, `instrument_compute`, `instrument_explain`, `instrument_check`, `instrument_export`, `visual_parity`, `visual_parity_get`, `visual_parity_list`, `visual_parity_delete`, `remake_start`, `remake_get`, `remake_list`, `remake_code`, `remake_continue`, `remake_fidelity`, `remake_stop`, `remake_delete`, `benchmark_catalog`, `benchmark_start`, `benchmark_get`, `benchmark_list`, `benchmark_compare`, `benchmark_stop`, `benchmark_resume`
 
 </details>
+
+- Workspace tools include `software_modules`, `software_module_set`, `software_projects`, `software_project_read`, `software_references`, `software_environment_link`, `software_check`, `software_inspect`, `software_analysis_start` and `software_result_retain`. To undo a module setting, pass the values from `previous` back to `software_module_set`.
+- The reference libraries expose `showcase_recipes`, `showcase_recipe`, `showcase_source`, `showcase_remake`, `web_guide_search`, `web_guide_read`, `web_legacy_scan`, `craft_search`, `craft_read`, `craft_page`, `craft_model_site`, `ui_set_install` and `ui_set_fetch`.
+- The [native catalogue](vitruvius_hoard/software/catalog.json) lists all Design, Babel and Theseus tool schemas.
 
 ## Screens
 
@@ -129,8 +133,12 @@ Declares production handoffs from order brief to interface brief and from a web 
 
 ## Development
 
+Install the `[dev]` extra for the Python tests. Run each suite from the repository root.
+
 ```bash
 python -m pytest -q
+python -m pytest -q babel_tests
+python -m pytest -q theseus_tests
 ```
 
 Licence: see `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md`.

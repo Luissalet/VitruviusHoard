@@ -1,6 +1,6 @@
 # Software workspace API/MCP
 
-GET /api/agent/tools exposes a cold catalogue. The native manifest has 216 entries across Design (145), API documentation (11) and reverse engineering (60). The host adds its workspace controls and separately registered tools. POST /api/agent/call accepts {name,arguments} with the existing root or migrated native bearer; POST /api/ui/call uses identical handlers. Discovery starts no host, engine, database, factory, recovery or worker. Native operations require an explicitly enabled module. Routes and complete native editors remain under /design/, /babel/ and /theseus/.
+`GET /api/agent/tools` exposes a cold catalogue. The [native manifest](../vitruvius_hoard/software/catalog.json) lists 218 tools across Design (147), API documentation (11) and reverse engineering (60). The host adds its workspace, showcase, web guide and craft tools. POST /api/agent/call accepts {name,arguments} with the existing root or migrated native bearer; POST /api/ui/call uses identical handlers. HTTP discovery uses the running host and preserves module states. Stdio also lists the catalogue before the host is running. Native operations require an explicitly enabled module. Routes and complete native editors remain under /design/, /babel/ and /theseus/.
 
 Native schemas/annotations are retained in vitruvius_hoard/software/catalog.json. Theseus HTTP/MCP keeps its {ok,result} envelope and artifact-image MCP ImageContent. Babel keeps its native result/error shape and explicit environment IDs. Native API/format behavior remains authoritative; do not infer that a catalogue operation means its optional engine is installed.
 
@@ -34,7 +34,7 @@ On a preparation that writes, the returned `undo` invokes `design_library_undo` 
 
 References append immutable revisions; expected_revision prevents stale edits. Changing a source revision does not update historical findings or hashes. A sent bridge mutation without a response returns outcome_unknown and read_current_state_before_retry, without replay. OFF stops admission, cancels readers once, waits outstanding admitted operations and async cleanup, then closes owned resources. Pending stopping is not advertised as OFF. Native binary/media bytes, Range responses and source/result JSON pass through unchanged; only known native launcher/PWA HTML contracts are adapted. UI resource URL prefixes are resolved by the native client.
 
-| Native tool | Module |
+| Selected native tools | Module |
 |---|---|
 | `design_search` | design |
 | `design_brief` | design |
