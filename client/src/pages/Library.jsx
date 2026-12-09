@@ -8,9 +8,22 @@ import MemorySearch from "../components/MemorySearch.jsx";
 
 const KINDS = ["skill", "guide", "rule", "catalog", "reference", "readme", "other"];
 const AREAS = ["typography", "color", "layout", "motion", "a11y", "forms", "performance", "content"];
+const FILTER_LABELS = {
+  es: {
+    skill: "Habilidad", guide: "Guía", rule: "Regla", catalog: "Catálogo", reference: "Referencia", readme: "README", other: "Otro",
+    typography: "Tipografía", color: "Color", layout: "Composición", motion: "Movimiento", a11y: "Accesibilidad",
+    forms: "Formularios", performance: "Rendimiento", content: "Contenido",
+  },
+  en: {
+    skill: "Skill", guide: "Guide", rule: "Rule", catalog: "Catalog", reference: "Reference", readme: "README", other: "Other",
+    typography: "Typography", color: "Colour", layout: "Layout", motion: "Motion", a11y: "Accessibility",
+    forms: "Forms", performance: "Performance", content: "Content",
+  },
+};
 
 function SearchPanel({ t }) {
   const { lang } = useApp();
+  const labels = FILTER_LABELS[lang];
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const [source, setSource] = useState("");
@@ -48,16 +61,16 @@ function SearchPanel({ t }) {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <select className="field" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t("library_kind")}>
             <option value="">{t("library_kind")}</option>
-            {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
+            {KINDS.map((k) => <option key={k} value={k}>{labels[k]}</option>)}
           </select>
           <input className="field" placeholder={t("library_source")} value={source} onChange={(e) => setSource(e.target.value)} aria-label={t("library_source")} />
           <select className="field" value={area} onChange={(e) => setArea(e.target.value)} aria-label={t("library_area")}>
             <option value="">{t("library_area")}</option>
-            {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
+            {AREAS.map((a) => <option key={a} value={a}>{labels[a]}</option>)}
           </select>
         </div>
         <button type="submit" className="btn btn-primary self-start" disabled={busy || !query.trim()}>
-          {t("search") || "Search"}
+          {lang === "es" ? "Buscar en la biblioteca" : "Search library"}
         </button>
       </form>
       <div className="mt-3"><MemorySearch query={query} lang={lang} /></div>
@@ -75,7 +88,7 @@ function SearchPanel({ t }) {
           <div key={i} className="card">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="chip chip-accent">{item.kind}</span>
+                <span className="chip chip-accent">{labels[item.kind] || item.kind}</span>
                 <span className="help">{item.source}</span>
                 <LicenseBadge license={item.license} t={t} />
                 {item.match && item.match !== "bm25" && (
