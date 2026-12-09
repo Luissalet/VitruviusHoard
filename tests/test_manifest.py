@@ -31,3 +31,20 @@ def test_manifest_never_mentions_other_products():
     manifest_text = (ROOT / "faustus-plugin.json").read_text(encoding="utf-8").lower()
     for banned in ("chatgpt", "claude", "openai", "anthropic", "lm studio", "odysseus"):
         assert banned not in manifest_text
+
+
+def test_status_paths_name_module_health_routes_that_never_start_a_module():
+    """The hub's central memory panel reads x-family.status_path; a module that is off answers 409 and stays off."""
+    from fastapi.testclient import TestClient
+    from vitruvius_hoard.software.host import create_app
+    from vitruvius_hoard.software.runtime import Runtime
+    manifest = json.loads((ROOT / "faustus-plugin.json").read_text(encoding="utf-8"))
+    paths = manifest["x-family"]["status_path"]
+    assert paths == {"design": "/design/api/health", "docs": "/babel/api/health"}
+    runtime = Runtime()
+    client = TestClient(create_app(runtime), base_url="http://127.0.0.1")     # no lifespan: every module stays off
+    for path in paths.values():
+        module = runtime.modules[path.split("/")[1]]
+        response = client.get(path)
+        assert response.status_code == 409 and response.json()["module"] == module.name
+        assert module.state == "off" and module.app is None
