@@ -10,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from vitruvius_hoard.copilot_host import RELAY_OPTIONS
 from vitruvius_hoard.hoard_link import copilot, where
 from vitruvius_hoard.hoard_link.config import LinkConfig
 from vitruvius_hoard.software import global_models
@@ -20,7 +21,7 @@ FIRST = "http://127.0.0.1:56081"
 SECOND = "http://127.0.0.1:56082"
 
 
-def make_design(monkeypatch, tmp_path, upstream, candidates=(FIRST,)):
+def make_design(monkeypatch, tmp_path, upstream, candidates=(FIRST,), **options):
     monkeypatch.setattr(LinkConfig, "load", classmethod(lambda cls, **kw: cls()))
     monkeypatch.setattr(where, "current", lambda *_: {})
     monkeypatch.setattr(global_models, "global_job", nullcontext)
@@ -31,7 +32,8 @@ def make_design(monkeypatch, tmp_path, upstream, candidates=(FIRST,)):
     )
     native = FastAPI()
     native.state.services = SimpleNamespace(app_projects=object())
-    copilot.install_copilot(native, "vitruvius", tmp_path, faustus_urls=candidates, token="", inject=False)
+    copilot.install_copilot(native, "vitruvius", tmp_path, faustus_urls=candidates, token="", inject=False,
+                            **{**RELAY_OPTIONS, **options})
     design = Module("design")
     design.app = native
     design.state = "on"
@@ -165,8 +167,7 @@ def test_relay_times_out_only_while_waiting_for_headers(monkeypatch, tmp_path):
         await asyncio.sleep(0.25)
         return httpx.Response(200, content=b"late")
 
-    monkeypatch.setattr(copilot, "RELAY_HEADER_TIMEOUT", 0.05, raising=False)
-    host, _ = make_design(monkeypatch, tmp_path, upstream)
+    host, _ = make_design(monkeypatch, tmp_path, upstream, header_timeout=0.05)
     with TestClient(host) as client:
         response = client.post("/design/api/copilot/proxy", json={
             "path": "/api/chat_stream", "method": "POST", "body": {"session": "fixture"},
@@ -229,7 +230,7 @@ def test_browser_disconnect_releases_relay_before_headers(monkeypatch, tmp_path)
 
 def test_late_conversation_cannot_send_from_the_previous_project():
     playwright = pytest.importorskip("playwright.sync_api")
-    from vitruvius_hoard.hoard_link.copilot_launcher import LAUNCHER_JS
+    from vitruvius_hoard.copilot_launcher_canvas import LAUNCHER_JS
 
     root = "https://vitruvius.test.invalid"
     page_html = """<!doctype html><html lang="es"><body>

@@ -12,6 +12,7 @@ import httpx
 import pytest
 
 from hoard_link import copilot as shared_copilot, where as shared_where
+from vitruvius_hoard.copilot_host import RELAY_OPTIONS
 from vitruvius_hoard.hoard_link import copilot, where
 from vitruvius_hoard.hoard_link.service import install_error_handlers
 
@@ -50,7 +51,7 @@ PAGE = """
 """
 
 
-def fake_app(monkeypatch, tmp_path, modules=(copilot, where), *, panel_js=PANEL):
+def fake_app(monkeypatch, tmp_path, modules=(copilot, where), *, panel_js=PANEL, **options):
     relay, placement = modules
     state = {"online": {PC, SPARK}, "name": "Título inicial", "rename_status": 200, "patches": [],
              "delays": {}, "probes": [], "cancelled": [], "history": [],
@@ -99,7 +100,8 @@ def fake_app(monkeypatch, tmp_path, modules=(copilot, where), *, panel_js=PANEL)
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: real_client(transport=httpx.MockTransport(upstream), **kwargs))
     app = FastAPI()
     install_error_handlers(app)
-    relay.install_copilot(app, "vitruvius", tmp_path, faustus_urls=[PC], token="fixture-token", inject=False)
+    relay.install_copilot(app, "vitruvius", tmp_path, faustus_urls=[PC], token="fixture-token", inject=False,
+                          **{**RELAY_OPTIONS, **options})
 
     @app.get("/")
     def page():
@@ -279,8 +281,7 @@ def test_inline_conversation_retries_a_failed_module_import(monkeypatch, tmp_pat
 
 
 def test_panel_module_has_a_short_header_deadline(monkeypatch, tmp_path):
-    monkeypatch.setattr(copilot, "PANEL_LOAD_TIMEOUT", 0.02, raising=False)
-    client, state = fake_app(monkeypatch, tmp_path)
+    client, state = fake_app(monkeypatch, tmp_path, panel_timeout=0.02)
     state["panel_delay"] = 0.15
     response = client.get("/api/copilot/panel.js")
     assert response.status_code == 504

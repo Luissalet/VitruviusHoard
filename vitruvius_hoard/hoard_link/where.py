@@ -101,7 +101,7 @@ def faustus_destination(url: str, document: dict[str, Any]) -> str:
         node = str(document.get("node") or "").strip().lower()
         match = re.fullmatch(r"spark[ -]?(\d+)", node) or re.fullmatch(r"spark-?(\d+)", host.split(".")[0])
         return f"spark:{match[1]}" if match else "spark"
-    if host == "localhost":
+    if host in ("localhost", "localhost."):
         return "pc"
     try:
         if ip_address(host).is_loopback:

@@ -79,7 +79,10 @@ def inject_scripts(source: str, scripts: tuple[str, ...], revision: str = "", se
         if text_edits:
             value = json.dumps({"revision": revision, "edits": text_edits}, separators=(",", ":"))
             proof = f' data-vtext-edits="{escape(value, quote=True)}"'
-        meta = f'<meta name="vitruvius-preview-revision" content="{escape(revision, quote=True)}"{proof}>'
+        # The shared page bridge reads its preview names from these: vitruvius-preview-*, vitruvius:* events and data-vsrc.
+        meta = ('<meta name="hoard-bridge-namespace" content="vitruvius">'
+                '<meta name="hoard-bridge-source-attribute" content="data-vsrc">'
+                f'<meta name="vitruvius-preview-revision" content="{escape(revision, quote=True)}"{proof}>')
         if session:  # which opening of the preview this page came from: it outlives the live refresh, a stop and a new start changes it
             meta += f'<meta name="vitruvius-preview-session" content="{escape(session, quote=True)}">'
         insertions.append((head, meta))

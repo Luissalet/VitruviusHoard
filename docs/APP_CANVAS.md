@@ -58,7 +58,7 @@ can name the exact revision of the fix, including a change in another file. With
 comment follows an unambiguous edit at its anchor or in the anchored file. Closing a comment by hand does not
 link it to a source edit.
 
-Vitruvius owns the reverse proxy and starts a separate copy of the source runtime for each displayed revision. The current runtime stays available until its successor is ready. The proxy adds the shared App Dock bridge and any installed scripts listed in `app_preview.PREVIEW_SCRIPTS` to HTML. A response exposes its actual revision through `X-Vitruvius-Revision` and the `vitruvius-preview-revision` meta tag. It also names the opening of the preview (one per proxy, unchanged by revision refreshes) through `X-Vitruvius-Session` and `vitruvius-preview-session` meta tag; `app_project_preview` status carries it as `session`. The script list affects served previews. The source files, standalone runtime and export ZIP preserve the project's own content.
+Vitruvius owns the reverse proxy and starts a separate copy of the source runtime for each displayed revision. The current runtime stays available until its successor is ready. The proxy adds the shared App Dock bridge and any installed scripts listed in `app_preview.PREVIEW_SCRIPTS` to HTML. A response exposes its actual revision through `X-Vitruvius-Revision` and the `vitruvius-preview-revision` meta tag. It also names the opening of the preview (one per proxy, unchanged by revision refreshes) through `X-Vitruvius-Session` and `vitruvius-preview-session` meta tag; `app_project_preview` status carries it as `session`. The same response declares `hoard-bridge-namespace` (`vitruvius`) and `hoard-bridge-source-attribute` (`data-vsrc`), so the shared bridge reads these metas, dispatches `vitruvius:canvas-changed`, follows `vitruvius:preview-updated` and resolves sources through `data-vsrc`. The script list affects served previews. The source files, standalone runtime and export ZIP preserve the project's own content.
 
 The current styles stay active until all replacement sheets are ready, including when a save edits the page and its stylesheets together. A failed stylesheet keeps the previous preview visible and reports the refresh error.
 
@@ -82,3 +82,9 @@ The report contains no argument text, paths or IDs.
 The relay forwards only validated shape fields, including when a turn resumes
 or replays. An invalid shape is discarded. The other events keep their
 original contents.
+
+This observation is Vitruvius's `stream_hook` for the shared relay
+(`vitruvius_hoard/copilot_canvas.py`, passed with the rest of the relay options in
+`vitruvius_hoard/copilot_host.py`). The panel launcher is the app's own
+(`vitruvius_hoard/copilot_launcher_canvas.py`), served in place of the shared one.
+The vendored `hoard_link/` copies stay identical to the shared package.

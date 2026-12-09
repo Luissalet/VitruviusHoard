@@ -161,7 +161,8 @@ def create_app(runtime=None):
     async def home():
         if not getattr(app.state,'copilot_installed',False):
             from hoard_link.copilot import install_copilot
-            install_copilot(app,'vitruvius',str(profile()/'design'),app_name="Vitruvius's Hoard",inject=False)
+            # Endpoints probed together, the preferred one first; the workspace keeps the shared launcher.
+            install_copilot(app,'vitruvius',str(profile()/'design'),app_name="Vitruvius's Hoard",inject=False,probe_head_start=0.15)
             app.state.copilot_installed=True
         return FileResponse(HERE/'web/index.html')
     app.mount('/workbench',StaticFiles(directory=HERE/'web'))

@@ -23,6 +23,16 @@ BRIDGE_JS = r"""// App Dock page bridge. Served after the copilot launcher, with
   const controls = 'button,a[href],input:not([type=hidden]),textarea,select,[contenteditable=true],[role=button],[role=tab],[role=checkbox],[role=radio],[role=combobox],[role=switch]';
   const readable = `${controls},h1,h2,h3,h4,h5,h6,p,li,td,th,dt,dd,label,[data-hoard-ref]`;
   const targets = `${readable},div,span,section,article,main,header,footer,figure,img,svg,[role=img]`;
+  // A host page names its preview hooks: <meta name="hoard-bridge-namespace" content="x"> prefixes the preview metas
+  // (x-preview-session, x-preview-revision), the events (x:canvas-changed, x:preview-updated) and the stored cursor
+  // poses; <meta name="hoard-bridge-source-attribute" content="data-..."> names the attribute that ties an element to
+  // its source file. Without them: "hoard" and data-hoard-src. Pages that use neither see no difference.
+  const metaValue = (name) => document.querySelector(`meta[name="${name}"]`)?.content || '';
+  const namespace = () => (/^[a-z][a-z0-9-]{0,40}$/.test(metaValue('hoard-bridge-namespace')) ? metaValue('hoard-bridge-namespace') : 'hoard');
+  const sourceAttribute = () => (/^data-[a-z0-9-]{1,40}$/.test(metaValue('hoard-bridge-source-attribute'))
+    ? metaValue('hoard-bridge-source-attribute') : 'data-hoard-src');
+  // A presence hint names one source as `source` (`vsrc` is accepted as the older spelling) or several as `sources`.
+  const hintSource = (hint) => hint?.source ?? hint?.vsrc;
 
   function fail(code, message, candidates) {
     const error = new Error(message);
@@ -87,14 +97,14 @@ BRIDGE_JS = r"""// App Dock page bridge. Served after the copilot launcher, with
   }
 
   function presenceTarget(hint, selector = '*') {
-    const sources = hint.vsrc ? [hint.vsrc] : hint.sources || [];
+    const sources = hintSource(hint) ? [hintSource(hint)] : hint.sources || [];
     let candidates = [];
     try {
       if (hint.selector) candidates = [...document.querySelectorAll(hint.selector)];
-      else if (sources.length) candidates = [...document.querySelectorAll('[data-vsrc]')];
+      else if (sources.length) candidates = [...document.querySelectorAll('[' + sourceAttribute() + ']')];
     } catch (_) { return; }
     const matches = candidates.filter(node => node.matches(selector) && visible(node) &&
-      (!sources.length || sources.includes(node.getAttribute('data-vsrc'))));
+      (!sources.length || sources.includes(node.getAttribute(sourceAttribute()))));
     if (hint.box && matches.length > 1) {
       const distance = node => {
         const rect = node.getBoundingClientRect();
@@ -106,7 +116,7 @@ BRIDGE_JS = r"""// App Dock page bridge. Served after the copilot launcher, with
   }
 
   function actionTarget(args, selector, presence) {
-    if ((!presence?.vsrc && !presence?.selector) || args.ref || args.text || args.label) return target(args, selector);
+    if ((!hintSource(presence) && !presence?.selector) || args.ref || args.text || args.label) return target(args, selector);
     const element = presenceTarget(presence, selector);
     if (!element) fail('not_found', 'The preview selection is no longer visible');
     return element;
@@ -156,14 +166,14 @@ BRIDGE_JS = r"""// App Dock page bridge. Served after the copilot launcher, with
       .cursor{position:absolute;left:0;top:0;opacity:0;will-change:transform;pointer-events:none}
       .cursor.fading{transition:opacity .24s ease-out}
       .arrow{display:block;width:30px;height:34px;filter:drop-shadow(0 1px 2px #101828b3)}
-      .annotation{position:absolute;left:0;top:0;display:grid;justify-items:start;gap:4px;
+      .annotation{position:absolute;left:0;top:0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:4px;
         width:max-content;max-width:min(240px,60vw)}
       .name,.note{box-sizing:border-box;max-width:100%;padding:4px 8px;border-radius:5px;
         color:#f8fafc;background:#192333;font:600 14px/1.35 'Source Sans 3',system-ui,sans-serif;
         box-shadow:0 2px 6px #0005;border:1px solid #ffffff85}
       .name{display:flex;align-items:center;gap:6px;white-space:nowrap}
       .name::before{content:'';flex:none;width:8px;height:8px;border-radius:2px;background:var(--actor-color);border:1px solid #ffffff90}
-      .name span{overflow:hidden;text-overflow:ellipsis}
+      .name span{min-width:0;overflow:hidden;text-overflow:ellipsis}
       .note{font-size:12px;font-weight:400;overflow-wrap:anywhere}
       .note:empty{display:none}
       .ring{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border:2px solid var(--actor-color);border-radius:50%;opacity:0;box-sizing:border-box}
@@ -188,8 +198,8 @@ BRIDGE_JS = r"""// App Dock page bridge. Served after the copilot launcher, with
   }
 
   function poseKey(id) {
-    const session = document.querySelector('meta[name="vitruvius-preview-session"]')?.content;
-    return session ? 'vitruvius-cursor:' + session + ':' + id : null;
+    const session = metaValue(namespace() + '-preview-session');
+    return session ? namespace() + '-cursor:' + session + ':' + id : null;
   }
 
   function readPose(key) {
@@ -375,7 +385,7 @@ BRIDGE_JS = r"""// App Dock page bridge. Served after the copilot launcher, with
       },
       changed(element) {
         if (presence && element.isConnected) {
-          document.dispatchEvent(new CustomEvent('vitruvius:canvas-changed', {detail: element}));
+          document.dispatchEvent(new CustomEvent(namespace() + ':canvas-changed', {detail: element}));
         }
       },
       note(text) {
@@ -638,12 +648,12 @@ BRIDGE_JS = r"""// App Dock page bridge. Served after the copilot launcher, with
 
   async function preparePresence(message) {
     const remaining = message.expires_at - Date.now();
-    const revision = document.querySelector('meta[name="vitruvius-preview-revision"]')?.content;
+    const revision = document.querySelector('meta[name="' + namespace() + '-preview-revision"]')?.content;
     const hint = message.target || {};
     let shown = false;
     if (remaining > 0 && revision === message.revision) {
       const actor = message.actor || {};
-      const explicit = hint.vsrc || hint.selector;
+      const explicit = hintSource(hint) || hint.selector;
       const fallback = !explicit && !hint.box ? scrollDestination(scrollY) || document.querySelector('main') || document.body : null;
       const element = presenceTarget(hint) || fallback;
       if (element || hint.box) {
@@ -738,7 +748,7 @@ BRIDGE_JS = r"""// App Dock page bridge. Served after the copilot launcher, with
       }
     };
     window.addEventListener('resize', positionCursors);
-    window.addEventListener('vitruvius:preview-updated', positionCursors);
+    window.addEventListener(namespace() + ':preview-updated', positionCursors);
     window.addEventListener('pagehide', () => { for (const cursor of actors.values()) rememberPose(cursor); });
     document.addEventListener('scroll', positionCursors, true);
     for (const method of ['pushState', 'replaceState']) {

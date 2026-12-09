@@ -8,7 +8,10 @@ What the panel learns about the page (``contextProvider``): the app (``origin``)
 language), the text selected, and the objects open in the view, guessed from the route: pairs ``/<kind>/<id>`` where the
 id looks like an id (digits, a ULID, a UUID); ``new`` is never an object. An app adds or overrides any of it by defining
 ``window.hoardCopilot = { context: async () => ({ project, active_objects, ... }), onTurnEnd() {...} }``; returning
-``active_objects: []`` drops the guesses from the URL.
+``active_objects: []`` drops the guesses from the URL. Two more optional hooks: ``onTurn(fields)`` sees the message and
+context of each turn right before it is sent (JSON or multipart; a failing hook never stops the turn) and
+``onDestination(value)`` hears which Faustus answers (``pc``, ``spark:3``...) whenever the relay reports a change through
+``X-Hoard-Copilot-Destination``; the same value travels in the ``hoard:copilot-destination`` window event.
 
 Where the button sits: bottom right by default; an app whose own controls live there moves it with the CSS variables
 ``--hoard-copilot-bottom`` / ``--hoard-copilot-right`` (or ``--hoard-copilot-left`` with
@@ -67,24 +70,64 @@ LAUNCHER_JS = r"""
   }
 
   const TURN_WAIT_S = 600;
-  const STOP_WAIT_MS = 12000;
-  // This upstream path stays the same when the host sets a local module prefix.
-  const CHAT_PATH = ["", "api", "chat_stream"].join("/");
   // Apps that refuse state-changing requests without their anti-CSRF header (``X-Hoard-Request: 1``) accept the
   // relay like any other call of their own page; apps that do not check it ignore the header.
   const APP_HEADERS = { 'X-Hoard-Request': '1' };
 
-  function relayFetch(input, init = {}, onTurn) {
+  // The text and context of a turn about to be sent, from a JSON body or the fields of a multipart one (attachments).
+  async function turnFields(envelope, bytes) {
+    if (envelope.body && typeof envelope.body === 'object') return envelope.body;
+    if (!String(envelope.content_type || '').startsWith('multipart/form-data')) return null;
+    const data = await new Response(bytes, { headers: { 'Content-Type': envelope.content_type } }).formData();
+    const fields = {};
+    for (const name of ['message', 'user_message', 'user_input', 'prompt', 'text', 'input', 'session']) {
+      if (typeof data.get(name) === 'string') fields[name] = data.get(name);
+    }
+    for (const name of ['context', 'hoard_context']) {
+      if (typeof data.get(name) !== 'string') continue;
+      try { fields[name] = JSON.parse(data.get(name)); } catch { /* the chat still sends its own payload */ }
+    }
+    return fields;
+  }
+
+  // ``window.hoardCopilot.onTurn(fields)`` sees each turn right before it is sent; a failing hook never stops it, and
+  // the turn waits for it at most TURN_HOOK_MS (a hook that hangs must not keep the message from being sent).
+  const TURN_HOOK_MS = 2000;
+  async function announceTurn(envelope, bytes) {
+    const host = window.hoardCopilot;
+    if (!host || typeof host.onTurn !== 'function') return;
+    let timer = null;
+    try {
+      const fields = await turnFields(envelope, bytes);
+      if (!fields) return;
+      const hook = Promise.resolve().then(() => host.onTurn(fields));
+      hook.catch(() => { /* reported nowhere: the hook is the app's own business */ });
+      const deadline = new Promise((resolve) => { timer = setTimeout(resolve, TURN_HOOK_MS); });
+      await Promise.race([hook, deadline]);
+    } catch { /* the app's hook must never prevent the native chat from sending */ }
+    finally { if (timer !== null) clearTimeout(timer); }
+  }
+
+  // Which Faustus answered (``X-Hoard-Copilot-Destination`` from relays that report it): ``hoard:copilot-destination``
+  // and ``window.hoardCopilot.onDestination(value)``, once per change.
+  function showDestination(value) {
+    if (!value || !info || info.destination === value) return;
+    info.destination = value;
+    window.dispatchEvent(new CustomEvent('hoard:copilot-destination', { detail: { destination: value } }));
+    try { window.hoardCopilot && typeof window.hoardCopilot.onDestination === 'function' && window.hoardCopilot.onDestination(value); }
+    catch { /* display only */ }
+  }
+
+  function relayFetch(input, init = {}) {
     const request = new Request(input, init);
     return (async () => {
       const url = new URL(request.url);
-      const isChatTurn = url.pathname === CHAT_PATH;
       const envelope = { path: url.pathname + url.search, method: request.method, headers: {} };
+      let bytes = null;
       for (const name of ['X-Faustus-Client-Version', 'X-Odysseus-Run-Id']) {
         const value = request.headers.get(name);
         if (value) envelope.headers[name] = value;
       }
-      let bytes;
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         bytes = new Uint8Array(await request.arrayBuffer());
         const type = request.headers.get('Content-Type') || '';
@@ -92,7 +135,7 @@ LAUNCHER_JS = r"""
           envelope.body = JSON.parse(new TextDecoder().decode(bytes) || 'null');
           // Someone typing in an app waits for the answer: a turn queued behind another agent on the shared model
           // lane keeps its place (the panel shows the queue) instead of failing at the endpoint's short default.
-          if (isChatTurn && envelope.body && typeof envelope.body === 'object'
+          if (url.pathname === '/api/chat_stream' && envelope.body && typeof envelope.body === 'object'
               && envelope.body.initial_response_timeout_s == null) envelope.body.initial_response_timeout_s = TURN_WAIT_S;
         }
         else {
@@ -102,26 +145,7 @@ LAUNCHER_JS = r"""
           envelope.raw_body = btoa(binary);
         }
       }
-      if (onTurn && request.method === 'POST' && isChatTurn) {
-        if (envelope.body) await onTurn(envelope.body);
-        else if (envelope.content_type?.startsWith('multipart/form-data')) {
-          try {
-            const data = await new Response(bytes, {
-              headers: {'Content-Type': envelope.content_type},
-            }).formData();
-            const body = {};
-            for (const field of ['message', 'user_message', 'user_input', 'prompt', 'text', 'input']) {
-              if (typeof data.get(field) === 'string') body[field] = data.get(field);
-            }
-            for (const field of ['context', 'hoard_context']) {
-              if (typeof data.get(field) === 'string') {
-                try { body[field] = JSON.parse(data.get(field)); } catch { /* the chat still handles its own payload */ }
-              }
-            }
-            await onTurn(body);
-          } catch { /* an attachment must never prevent the native chat from sending */ }
-        }
-      }
+      if (request.method === 'POST' && url.pathname === '/api/chat_stream') await announceTurn(envelope, bytes);
       const response = await fetch('/api/copilot/proxy', { method: 'POST', headers: { 'Content-Type': 'application/json', ...APP_HEADERS },
         body: JSON.stringify(envelope), signal: request.signal, credentials: 'same-origin' });
       showDestination(response.headers.get('X-Hoard-Copilot-Destination'));
@@ -143,21 +167,10 @@ LAUNCHER_JS = r"""
     .hoard-copilot{position:fixed;top:var(--hoard-copilot-top,14px);right:14px;bottom:calc(var(--hoard-copilot-bottom,18px) + 48px);width:min(430px,calc(100vw - 28px));z-index:2147483001;
       display:flex;flex-direction:column;background:#17141f;color:#f4f1ff;border:1px solid rgba(127,127,127,.4);
       border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.45);font:14px/1.4 system-ui,sans-serif}
-    .hoard-copilot[data-inline]{position:static;width:100%;height:clamp(250px,46dvh,435px);min-width:0;z-index:auto;box-shadow:none}
-    .hoard-copilot[data-inline]:not(:has(faustus-chat)){height:auto}
-    .hoard-copilot-conversation-tools{display:none;padding:6px 12px;border-bottom:1px solid rgba(127,127,127,.25)}
-    .hoard-copilot[data-inline] .hoard-copilot-conversation-tools{display:block}
-    .hoard-copilot-conversation-tools p{margin:0}
-    .hoard-copilot-conversation-tools form{display:flex;flex-wrap:wrap;align-items:end;gap:6px;margin-top:6px}
-    .hoard-copilot-conversation-tools label{min-width:0;flex:1 1 10ch}
-    .hoard-copilot-conversation-tools input{display:block;width:100%;box-sizing:border-box}
-    .hoard-copilot-conversation-tools :is(input,button){font:inherit;color:inherit;background:#242132;border:1px solid #91879d;border-radius:4px;padding:3px 6px}    .hoard-copilot .hoard-copilot-loading{margin:12px}
-    .hoard-copilot details summary{cursor:pointer}
     .hoard-copilot[hidden]{display:none}
     .hoard-copilot header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;
       border-bottom:1px solid rgba(127,127,127,.25)}
     .hoard-copilot header button{background:transparent;border:0;color:inherit;font-size:20px;line-height:1;cursor:pointer;padding:2px 6px}
-    .hoard-copilot .hoard-copilot-progress{margin:0;padding:8px 12px;border-top:1px solid rgba(127,127,127,.25)}
     .hoard-copilot .hoard-copilot-body{flex:1;min-height:0;display:flex}
     .hoard-copilot faustus-chat{flex:1;min-height:0;border:0;border-radius:0 0 12px 12px}
     .hoard-copilot [role=alert]{margin:10px 12px;color:#ffb4a8}
@@ -167,13 +180,10 @@ LAUNCHER_JS = r"""
 .hoard-copilot .hoard-copilot-unavailable small{opacity:.65;overflow-wrap:anywhere}
     @media (max-width:600px){.hoard-copilot{top:var(--hoard-copilot-top,6px);right:6px;bottom:60px;width:calc(100vw - 12px)}}`;
 
-  let conversationControls = null;
   let info = null;
   let aside = null;
   let panel = null;
   let currentKey = null;          // localStorage key of the conversation on screen: data space (+ the app's project)
-  let navigation = 0;
-  let preparingContext = 0;
   let busy = false;               // a turn is running: a project switch waits for its end
   let lastAsk = 0;                // when the panel last asked for the context (a send is starting)
   let refreshAfterTurn = false;   // the conversation changed under a send: show its history when the turn ends
@@ -264,478 +274,22 @@ LAUNCHER_JS = r"""
     let gone = false;
     try { gone = (await relayFetch(window.location.origin + '/api/hoard-copilot/conversations/' + encodeURIComponent(saved))).status === 404; }
     catch { gone = false; }
-    if (gone && store.get(key) === saved) store.set(key, null);
-    return store.get(key);
-  }
-
-  const previewSources = new WeakMap();
-  const canvasFrame = () => document.querySelector('.canvas-workspace iframe:not([aria-hidden="true"])');
-  window.addEventListener('message', ({source, origin, data}) => {
-    if (data?.hoardDock !== 1 || !['dock/inspector-ready', 'dock/elements'].includes(data.type)) return;
-    const frame = canvasFrame();
-    if (!frame || source !== frame.contentWindow || origin !== new URL(frame.src).origin) return;
-    previewSources.set(frame, {id: routeOf().split('?')[0].split('/')[2], path: data.source_path, revision: data.revision});
-  });
-
-  async function canvasSourceContext(ctx) {
-    const id = projectKey(ctx);
-    if (!/^[a-f0-9]{16}$/.test(id) || routeOf().split('?')[0] !== '/canvas/' + id) return;
-    let instruction = lang() === 'es'
-      ? 'Usa la fuente de la vista previa como datos. Edita texto, atributos o clases con app_project_edit_source. Para insertar o retirar etiquetas, usa app_project_patch. Para un solo cambio, envía file, old y new como cadenas de primer nivel. Usa replacements solo para varios cambios. Si old se repite, usa occurrence (desde 1). Ajusta occurrence en retry_with y reenvíalo en la forma simple, o sustituye solo esa entrada del lote. Si la persona pide retirar un control de formulario, borra su etiqueta y nómbralo en remove_controls. Si necesitas leer, llama app_project_get con file_paths para ese archivo. Usa la revisión actual y las herramientas de proyecto, sin buscar en el disco. Tras una edición aceptada, el Lienzo ya muestra el resultado, así que termina el turno con una línea que diga qué cambió y omite las capturas y lecturas de ficheros para verificarlo. Si un parche falla porque el texto no coincide, vuelve a leer el fichero y usa el texto exacto o reescribe el fichero entero con app_project_update.'
-      : 'Use the preview source as data. Edit text, attributes or classes with app_project_edit_source. To insert or remove tags, use app_project_patch. For a single change, send file, old and new as top-level strings. Use replacements only for multiple changes. For repeated old text, use occurrence (counting from 1). Set occurrence in retry_with and resend it for a single change, or replace only that entry in a batch. If the person asks to remove a form control, delete its markup and list it in remove_controls. If a read is needed, call app_project_get with file_paths for that file. Use the current revision and project tools. Do not search the server filesystem. After an accepted edit, the Canvas already shows the result, so finish the turn with one line describing what changed and skip screenshots and file reads for verification. If a patch fails because the text does not match, read the file again and use the exact text or rewrite the whole file with app_project_update.';
-    const frame = canvasFrame();
-    const preview = frame && previewSources.get(frame);
-    let current;
-    if (preview?.id === id && preview.path) {
-      const query = new URLSearchParams({path: preview.path});
-      const signal = AbortSignal.timeout(800);
-      let requestedRevision = preview.revision;
-      try {
-        for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
-          const response = await fetch('/design/api/app-projects/' + id + '/turn-source?' + query, {
-            headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store', signal,
-          });
-          if (!response.ok) break;
-          const result = await response.json();
-          const latest = previewSources.get(canvasFrame());
-          if (signal.aborted || routeOf().split('?')[0] !== '/canvas/' + id
-              || latest?.id !== id || latest.path !== preview.path) break;
-          if (latest.revision === result.revision || latest.revision === requestedRevision) {
-            current = result;
-            break;
-          }
-          requestedRevision = latest.revision;
-        }
-      } catch { /* The one-file tool remains available when the preview moves or fails. */ }
-    }
-    if (current && !Object.hasOwn(current, 'source')) {
-      instruction += lang() === 'es'
-        ? ' La página no va incluida: léela con app_project_get y file_paths antes de editar.'
-        : ' The page is not included: read it with app_project_get and file_paths before editing.';
-    }
-    ctx.view = {...ctx.view, source_editing: {instruction, ...(current ? {current} : {})}};
+    if (gone) { store.set(key, null); return null; }
+    return saved;
   }
 
   // What the panel sends with each turn. It asks right before picking the conversation, so a project change nothing
   // announced still sends this turn to that project's conversation (its history is shown when the turn ends).
-  async function context(element) {
+  async function context() {
     lastAsk = Date.now();
-    preparingContext += 1;
-    try {
-      const ctx = await appContext();
-      const key = keyFor(ctx);
-      const changed = key !== currentKey;
-      const session = changed ? await savedSession(key) : null;
-      await canvasSourceContext(ctx);
-      if (panel !== element) throw new DOMException('Conversation changed', 'AbortError');
-      if (changed) {
-        currentKey = key;
-        element.session = session;
-        syncRename(element);
-        refreshAfterTurn = true;
-      }
-      return ctx;
-    } finally {
-      preparingContext -= 1;
+    const ctx = await appContext();
+    const key = keyFor(ctx);
+    if (panel && key !== currentKey) {
+      currentKey = key;
+      panel.session = await savedSession(key);
+      refreshAfterTurn = true;
     }
-  }
-
-  function messageText(value) {
-    if (typeof value === 'string') return value;
-    const content = value?.content ?? value;
-    if (typeof content === 'string') return content;
-    if (Array.isArray(content)) {
-      return content.filter(part => ['text', 'input_text', 'output_text'].includes(part?.type))
-        .map(part => typeof part.text === 'string' ? part.text : '').filter(Boolean).join('\n');
-    }
-    return typeof value?.text === 'string' ? value.text : '';
-  }
-
-  function requestText(body) {
-    const messages = Array.isArray(body?.messages) ? body.messages : Array.isArray(body?.input) ? body.input : [];
-    const user = messages.findLast(message => message?.role === 'user');
-    const candidates = [body?.message, body?.user_message, body?.user_input, user, body?.text,
-      typeof body?.input === 'string' ? body.input : null, body?.prompt];
-    return candidates.filter(value => !value?.role || value.role === 'user').map(messageText).find(text => text.trim()) || '';
-  }
-
-  let turnSequence = 0;
-  const textEvents = new Set(['delta', 'text', 'text_delta', 'assistant_delta', 'assistant_text', 'content_block_delta']);
-  const textBoundaries = new Set(['tool_input', 'tool_start', 'tool_call', 'tool_use', 'tool_output', 'tool_result', 'text_end', 'message_stop']);
-
-  function publishConversation(turn, role, text, speaker, part = turn.part) {
-    const suffix = role === 'user' ? 'request' : part;
-    window.dispatchEvent(new CustomEvent('hoard:copilot-conversation', {
-      detail: { projectId: turn.projectId, id: 'copilot:' + turn.id + ':' + suffix, role, text, speaker },
-    }));
-  }
-
-  async function publishControlRemovals(turn, after) {
-    const before = await turn.journal;
-    if (!before || !after) return;
-    const known = new Set(before.map(step => step.id));
-    turn.controlRemovalSteps ??= new Set();
-    for (const step of after) {
-      if (!step.id || known.has(step.id) || turn.controlRemovalSteps.has(step.id) || !step.removed_controls?.length) continue;
-      // Only a removal credited to this panel's own tool call is the assistant's.
-      // A concurrent removal by another agent stays in the history under its author.
-      if (step.author?.via !== 'copilot') continue;
-      turn.controlRemovalSteps.add(step.id);
-      for (const [index, { form, control }] of step.removed_controls.entries()) {
-        const es = turn.editLang === 'es';
-        const text = es ? 'El asistente quitó el control ' + control + ' (formulario ' + form + ') a petición.'
-          : 'The assistant removed control ' + control + ' (form ' + form + ') as requested.';
-        publishConversation(turn, 'assistant', text, es ? 'Edición guardada' : 'Saved edit', 'removal:' + step.id + ':' + index);
-      }
-    }
-  }
-
-  function recordAssistantText(turn, event) {
-    if (!turn || event.thinking || (event.role && event.role !== 'assistant')) return false;
-    if (textBoundaries.has(event.type)) {
-      if (turn.text) { turn.part++; turn.text = ''; }
-      return false;
-    }
-    if (event.type === 'response_replace') {
-      const text = messageText(event);
-      if (!text.trim()) return false;
-      const part = turn.lastAssistantPart ?? turn.part;
-      if (part === turn.part) turn.text = text;
-      turn.lastAssistantPart = part;
-      publishConversation(turn, 'assistant', text, event.actor?.name || turn.speaker, part);
-      return true;
-    }
-    const full = event.type === 'assistant_message' || event.type === 'message' && event.message?.role === 'assistant';
-    if (!full && !textEvents.has(event.type)) return false;
-    if (event.type === 'content_block_delta' && event.delta?.type !== 'text_delta') return false;
-    if (event.type === 'delta' && typeof event.delta !== 'string') return false;
-    const delta = typeof event.delta === 'string' ? event.delta : event.delta?.text;
-    const text = typeof delta === 'string' ? delta : messageText(event.message || event);
-    if (!text) return false;
-    if (full) {
-      if (turn.text && !text.startsWith(turn.text)) turn.part++;
-      turn.text = text;
-    } else if (event.type === 'assistant_text' && typeof delta !== 'string') {
-      turn.text = text;
-    } else {
-      turn.text += text;
-    }
-    const visible = Boolean(turn.text.trim());
-    if (visible) {
-      turn.lastAssistantPart = turn.part;
-      turn.speaker = event.actor?.name || turn.speaker;
-      publishConversation(turn, 'assistant', turn.text, turn.speaker);
-    }
-    if (full) { turn.part++; turn.text = ''; }
-    return visible;
-  }
-
-  const workLabels = {
-    es: { tool: 'Herramienta en curso…', finished: 'Paso terminado. El agente sigue trabajando…', reply: 'Respondiendo…' },
-    en: { tool: 'Running a tool…', finished: 'Step finished. The agent is still working…', reply: 'Replying…' },
-  };
-  const preparationLabel = /^(?:Preparando el trabajo|Preparing (?:the )?work)(?:…|\.{3})$/;
-
-  function workProgress(element) {
-    let phase = '';
-    let masked;
-    function render() {
-      if (panel !== element) return;
-      const progress = conversationControls.progress;
-      const label = (workLabels[lang()] || workLabels.en)[phase] || '';
-      if (progress.textContent !== label) progress.textContent = label;
-      progress.hidden = !label;
-      const root = element.shadowRoot || element;
-      // The embedded chat owns its other notices, including queue, failures and reconnects.
-      const stale = label ? [...root.querySelectorAll('[role=status], [aria-live]')].find(
-        node => (node === masked || !node.hidden) && preparationLabel.test(node.textContent.trim()),
-      ) : undefined;
-      if (stale === masked) return;
-      if (masked) masked.hidden = false;
-      masked = stale;
-      if (masked) masked.hidden = true;
-    }
-    const observer = new MutationObserver(render);
-    return (next) => {
-      if (next === phase) return;
-      if (!phase && next) observer.observe(element.shadowRoot || element, {
-        subtree: true, childList: true, characterData: true,
-      });
-      if (!next) observer.disconnect();
-      phase = next;
-      render();
-    };
-  }
-
-  const cutReasons = new Map([
-    ['timeout', 'time'], ['time_limit', 'time'], ['deadline_exceeded', 'time'], ['timed_out', 'time'],
-    ['rounds_exhausted', 'rounds'], ['max_rounds', 'rounds'], ['round_limit', 'rounds'], ['max_rounds_reached', 'rounds'],
-    ['budget_exhausted', 'limit'], ['cancelled', 'stopped'], ['canceled', 'stopped'],
-    ['aborted', 'stopped'], ['user_stopped', 'stopped'],
-  ]);
-
-  function cutoff(detail) {
-    if (detail?.type === 'harness_check' && detail.reason === 'turn_wall_clock_ceiling') return 'time';
-    for (const value of [detail?.reason, detail?.code, detail?.finish_reason, detail?.status, detail?.type]) {
-      if (cutReasons.has(value)) return cutReasons.get(value);
-    }
-    return '';
-  }
-
-  function canvasIsOpen(projectId) {
-    return /^[a-f0-9]{16}$/.test(projectId) && routeOf().split('?')[0] === '/canvas/' + projectId;
-  }
-
-  function canvasSummary() {
-    return conversationControls?.summaryNotice;
-  }
-
-  function clearCanvasSummary(output) {
-    if (!output) return;
-    output.hidden = true;
-    output.textContent = '';
-    delete output.dataset.projectId;
-  }
-
-  async function bindEditTurn(turn, active) {
-    if (!turn.editTrace) return false;
-    try {
-      const response = await fetch('/design/api/app-projects/' + turn.projectId + '/edit-turn', {
-        method: 'POST', headers: {'Content-Type': 'application/json', ...APP_HEADERS},
-        credentials: 'same-origin', signal: AbortSignal.timeout(800),
-        body: JSON.stringify({turn: turn.editTrace, lang: turn.editLang, active}),
-      });
-      return response.ok && (await response.json()).active === active;
-    } catch { return false; }
-  }
-
-  async function readEditRejections(turn) {
-    if (!turn.editTrace) return [];
-    try {
-      const response = await fetch('/design/api/app-projects/' + turn.projectId + '/edit-rejections?turn=' + turn.editTrace, {
-        headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(800),
-      });
-      if (response.ok) return (await response.json()).rejections || [];
-    } catch { /* The journal remains readable if a poll fails. */ }
-    return [];
-  }
-
-  async function canvasTurnHistory(projectId) {
-    try {
-      const response = await fetch('/design/api/app-projects/' + encodeURIComponent(projectId), {
-        headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(1000),
-      });
-      if (!response.ok) return null;
-      const project = await response.json();
-      return project.id === projectId && Array.isArray(project.history) ? project.history : null;
-    } catch { return null; }
-  }
-
-  function trackCanvasTurn(turn, event) {
-    if (!turn?.journal || turn.closed) return;
-    if (!event.type || ['harness_check', 'done', 'turn_end', 'error'].includes(event.type) || cutReasons.has(event.type)) {
-      turn.cutoff = cutoff(event) || turn.cutoff;
-    }
-    const { type, tool, call_id: id } = event;
-    if (typeof tool !== 'string' || !tool) return;
-    if (type === 'tool_start') {
-      if (!id || !turn.pending.some(step => step.id === id)) turn.pending.push({ tool, id });
-    } else if (type === 'tool_output') {
-      if (id && turn.completed.has(id)) return;
-      if (id) turn.completed.add(id);
-      const exact = id ? turn.pending.findIndex(step => step.id === id) : -1;
-      // The embedded component forwards the tool name but can omit the ID on the start.
-      const index = exact >= 0 ? exact : turn.pending.findIndex(step => step.tool === tool && (!id || !step.id));
-      if (index >= 0) turn.pending.splice(index, 1);
-    }
-  }
-
-  function closureText(before, after, pending, reason, es) {
-    const headings = es
-      ? { time: 'El turno alcanzó el límite de tiempo.', rounds: 'El turno alcanzó el límite de rondas.',
-          limit: 'El turno alcanzó un límite.', stopped: 'El turno se detuvo.', empty: 'El turno terminó sin respuesta final.' }
-      : { time: 'The turn reached the time limit.', rounds: 'The turn reached the round limit.',
-          limit: 'The turn reached a limit.', stopped: 'The turn was stopped.', empty: 'The turn ended without a final reply.' };
-    let saved = es ? 'Guardado durante el turno: sin datos verificables.' : 'Saved during the turn: verification unavailable.';
-    if (before && after) {
-      const known = new Set(before.map(entry => entry?.id));
-      const changes = after.filter(entry => entry?.id && !known.has(entry.id) && entry.author?.kind === 'agent');
-      const files = [...new Set(changes.flatMap(entry =>
-        Array.isArray(entry.files) ? entry.files.filter(file => typeof file === 'string' && file).map(file => file.slice(0, 120)) : []
-      ))].slice(0, 3);
-      const count = changes.length;
-      saved = es ? 'Guardado durante el turno: ' + count + (count === 1 ? ' revisión' : ' revisiones')
-        : 'Saved during the turn: ' + count + (count === 1 ? ' revision' : ' revisions');
-      if (files.length) saved += (es ? ' en ' : ' in ') + files.join(', ');
-      saved += '.';
-    }
-    const unconfirmed = es
-      ? 'Sin confirmar: ' + (pending ? pending + (pending === 1 ? ' paso y ' : ' pasos y ') : '') + 'la finalización del encargo.'
-      : 'Unconfirmed: ' + (pending ? pending + (pending === 1 ? ' step and ' : ' steps and ') : '') + 'completion of the request.';
-    return headings[reason || 'empty'] + ' ' + saved + ' ' + unconfirmed;
-  }
-
-  function showDestination(value) {
-    if (!conversationControls || typeof value !== 'string') return;
-    const es = lang() === 'es';
-    const spark = /^spark:(\d+)$/.exec(value);
-    const labels = {
-      searching: es ? 'Buscando Faustus…' : 'Looking for Faustus…',
-      pc: 'Faustus · PC',
-      spark: 'Faustus · Spark',
-      remote: es ? 'Faustus · Servidor remoto' : 'Faustus · Remote server',
-      connection_lost: es ? 'Se ha perdido la conexión con Faustus.' : 'The connection to Faustus was lost.',
-      unavailable: es ? 'Ningún Faustus responde.' : 'No Faustus server is responding.',
-    };
-    const label = spark ? 'Faustus · Spark ' + spark[1] : labels[value];
-    if (typeof label !== 'string') return;
-    conversationControls.destination.textContent = label;
-    conversationControls.destination.hidden = false;
-  }
-
-  let discovery = 0;
-  async function readInfo() {
-    const request = ++discovery;
-    showDestination('searching');
-    let destination = 'unavailable';
-    try {
-      const response = await fetch('/api/copilot/info?recheck=1', { headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store' });
-      if (!response.ok) {
-        destination = response.headers.get('X-Hoard-Copilot-Destination') || 'unavailable';
-        throw new Error((await response.text()) || ('HTTP ' + response.status));
-      }
-      const data = await response.json();
-      destination = data.destination;
-      return data;
-    } finally {
-      if (request === discovery) {
-        if (destination) showDestination(destination);
-        else conversationControls.destination.hidden = true;
-      }
-    }
-  }
-
-  function syncRename(element) {
-    const controls = conversationControls;
-    const session = element?.session || null;
-    if (!controls || (controls.element === element && controls.session === session)) return;
-    controls.element = element;
-    controls.session = session;
-    controls.rename.hidden = !session;
-    controls.rename.open = false;
-    controls.field.value = '';
-    controls.notice.textContent = '';
-  }
-
-  function makeConversationControls() {
-    const es = lang() === 'es';
-    const root = document.createElement('div');
-    root.className = 'hoard-copilot-conversation-tools';
-    const destination = document.createElement('p');
-    destination.setAttribute('role', 'status');
-    destination.hidden = true;
-    const progress = document.createElement('p');
-    progress.className = 'hoard-copilot-progress';
-    progress.setAttribute('role', 'status');
-    progress.hidden = true;
-    const rename = document.createElement('details');
-    rename.hidden = true;
-    const summary = document.createElement('summary');
-    summary.textContent = es ? 'Renombrar conversación' : 'Rename conversation';
-    const form = document.createElement('form');
-    const label = document.createElement('label');
-    label.textContent = es ? 'Nuevo nombre' : 'New name';
-    const field = document.createElement('input');
-    field.required = true;
-    label.appendChild(field);
-    const save = document.createElement('button');
-    save.type = 'submit';
-    save.textContent = es ? 'Guardar' : 'Save';
-    const notice = document.createElement('p');
-    notice.setAttribute('role', 'status');
-    form.append(label, save);
-    rename.append(summary, form);
-    const stopNotice = document.createElement('p');
-    stopNotice.setAttribute('role', 'alert');
-    stopNotice.hidden = true;
-    const summaryNotice = document.createElement('p');
-    summaryNotice.setAttribute('role', 'status');
-    summaryNotice.dataset.copilotTurnSummary = '';
-    summaryNotice.hidden = true;
-    root.append(destination, stopNotice, rename, notice, summaryNotice);
-
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (save.disabled) return;
-      const element = panel;
-      const session = element?.session;
-      const key = currentKey;
-      const name = field.value.trim();
-      if (!session || !name) {
-        notice.textContent = es ? 'Escribe un nombre para la conversación.' : 'Enter a name for the conversation.';
-        return;
-      }
-      save.disabled = true;
-      notice.textContent = '';
-      const stillCurrent = () => panel === element && currentKey === key && element.session === session;
-      try {
-        if (keyFor(await appContext()) !== key || !stillCurrent()) {
-          schedule();
-          return;
-        }
-        const encoded = encodeURIComponent(session);
-        const response = await relayFetch(location.origin + '/api/session/' + encoded,
-          { method: 'PATCH', body: new URLSearchParams({ name }) });
-        if (!stillCurrent()) return;
-        let unsupported = [405, 501].includes(response.status);
-        if (response.status === 404) {
-          const existing = await relayFetch(location.origin + '/api/hoard-copilot/conversations/' + encoded);
-          unsupported = existing.ok;
-        }
-        if (!stillCurrent()) return;
-        if (unsupported) {
-          notice.textContent = es ? 'Este Faustus no permite renombrar conversaciones.' : 'This Faustus does not support renaming conversations.';
-          return;
-        }
-        if (!response.ok) throw new Error('Rename failed');
-        const result = await response.json();
-        if (!stillCurrent()) return;
-        if (result?.id !== session || result.name !== name) throw new Error('Rename not confirmed');
-        rename.open = false;
-        field.value = '';
-        notice.textContent = es ? 'Nombre guardado.' : 'Name saved.';
-        summary.focus();
-        try { await element.refreshConversations?.(); } catch { /* the rename already persisted */ }
-      } catch {
-        if (stillCurrent()) notice.textContent = es ? 'No se pudo guardar el nombre. Vuelve a intentarlo.' : 'Could not save the name. Try again.';
-      } finally {
-        save.disabled = false;
-      }
-    });
-    return { root, destination, progress, rename, field, notice, stopNotice, summaryNotice };
-  }
-
-  function stopErrorFrame(message) {
-    // End the local observer without treating an unconfirmed remote stop as success.
-    return '\n\ndata: ' + JSON.stringify({type: 'error', error: message}) + '\n\ndata: [DONE]\n\n';
-  }
-
-  function observeTurn(response, turn) {
-    const transport = new TransformStream({
-      start(controller) {
-        turn.end = () => {
-          try {
-            controller.enqueue(new TextEncoder().encode(stopErrorFrame(turn.warning)));
-          } catch {
-            return; // The stream already ended. A pending resume will receive the error instead.
-          }
-          controller.terminate();
-        };
-      },
-    });
-    const body = response.body.pipeThrough(transport);
-    if (turn.warning) turn.end();
-    return new Response(body, response);
+    return ctx;
   }
 
   function buildPanel(sessionId) {
@@ -743,189 +297,19 @@ LAUNCHER_JS = r"""
     element.server = window.location.origin;
     element.locale = lang();
     element.theme = 'dark';
-    let requestProject = '';
-    let turn;
-    let activeTurn;
-    const progress = workProgress(element);
-    let latestTurnId;
-    async function showEditRejections(observed, transport, detail) {
-      const rows = await readEditRejections(observed);
-      const es = observed.editLang === 'es';
-      for (const row of rows) {
-        if (observed.editSeen.has(row.id)) continue;
-        observed.editSeen.add(row.id);
-        const attempted = es ? 'El asistente intentó ' : 'The assistant tried ';
-        const rejected = es ? ' y la edición se rechazó: ' : ' and the edit was rejected: ';
-        const text = attempted + row.tool + (row.file ? ' (' + row.file + ')' : '') + rejected + row.message;
-        publishConversation(observed, 'assistant', text, es ? 'Edición rechazada' : 'Edit rejected', 'rejection:' + row.id);
-        if (row.consecutive >= 3 && !observed.editLimitNotice) {
-          observed.editLimitNotice = true;
-          const note = es ? 'Tres ediciones seguidas fueron rechazadas. Revisa el último motivo antes de continuar.'
-            : 'Three edits in a row were rejected. Review the last reason before continuing.';
-          publishConversation(observed, 'assistant', note, es ? 'Estado del turno' : 'Turn status', 'rejection-limit');
-        }
-      }
-      if (!detail || turn !== observed || activeTurn !== transport || observed.limitShown) return;
-      const output = typeof detail.output === 'string' ? detail.output : JSON.stringify(detail.output || {});
-      const rejectionId = output.match(/"rejection_id"\s*:\s*"([a-f0-9]{32})"/)?.[1];
-      const confirmed = rows.find(row => row.id === rejectionId);
-      if (!confirmed) {
-        observed.editStreak = 0;
-        return;
-      }
-      if (observed.editCounted.has(rejectionId)) return;
-      observed.editCounted.add(rejectionId);
-      observed.editStreak += 1;
-      const third = observed.editStreak >= 3 && confirmed.consecutive >= 3;
-      if (!third) return;
-      observed.limitShown = true;
-      // Only a confirmed run ID plus a matching tool receipt may stop a remote turn.
-      if (!transport?.runId || !element.session) return;
-      transport.rejectStop = true;
-      const path = ['', 'api', 'chat', 'stop', encodeURIComponent(element.session)].join('/');
-      try {
-        await element.fetch(location.origin + path, {
-          method: 'POST', headers: {'X-Odysseus-Run-Id': transport.runId},
-        });
-      } catch { /* Stop recovery reports a missing acknowledgement. */ }
-    }
-    async function closeCanvasTurn(active, reason) {
-      if (!active?.journal || active.closed) return;
-      active.closed = true;
-      if (!reason && active.hasReply) return;
-      const [before, after] = await Promise.all([active.journal, canvasTurnHistory(active.projectId)]);
-      void publishControlRemovals(active, after);
-      const es = lang() === 'es';
-      const text = closureText(before, after, active.pending.length, reason, es);
-      if (panel === element && latestTurnId === active.id && canvasIsOpen(active.projectId)) {
-        const output = canvasSummary();
-        output.dataset.projectId = active.projectId;
-        output.textContent = text;
-        output.hidden = false;
-      }
-      publishConversation(active, 'assistant', text, es ? 'Estado del turno' : 'Turn status', 'closure');
-    }
-    const onTurn = (body) => {
-      const projectId = projectKey(body.context) || projectKey(body.hoard_context) || requestProject;
-      const text = requestText(body);
-      if (!projectId || !text) return;
-      if (!turn?.closed && turn?.projectId === projectId && turn.request === text) return;
-      if (turn?.editTrace) {
-        clearInterval(turn.editPoll);
-        void bindEditTurn(turn, false);
-      }
-      turn = { projectId, request: text, id: ++turnSequence, part: 0, text: '' };
-      latestTurnId = turn.id;
-      clearCanvasSummary(canvasSummary());
-      publishConversation(turn, 'user', text);
-      if (!canvasIsOpen(projectId)) return;
-      turn.pending = [];
-      turn.completed = new Set();
-      turn.journal = canvasTurnHistory(projectId);
-      turn.editTrace = globalThis.crypto?.randomUUID?.();
-      turn.editLang = lang() === 'es' ? 'es' : 'en';
-      turn.editSeen = new Set();
-      turn.editCounted = new Set();
-      turn.editStreak = 0;
-      turn.editQueue = Promise.resolve();
-      if (turn.editTrace) {
-        const observed = turn;
-        observed.editPoll = setInterval(() => {
-          if (!element.isConnected) clearInterval(observed.editPoll);
-          else void showEditRejections(observed);
-        }, 1200);
-      }
-      return Promise.all([turn.journal, bindEditTurn(turn, true)]);
-    };
-    const stopUnavailable = (stopping) => {
-      if (!stopping || stopping !== activeTurn || stopping.warning || panel !== element) return;
-      stopping.warning = lang() === 'es'
-        ? 'No se pudo confirmar que el trabajo se haya detenido. Revisa los cambios antes de volver a enviar el mensaje.'
-        : 'The stop could not be confirmed. Check for changes before sending the message again.';
-      conversationControls.stopNotice.textContent = stopping.warning;
-      conversationControls.stopNotice.hidden = false;
-      stopping.end?.();
-    };
-    element.fetch = async (input, init) => {
-      const request = new Request(input, init);
-      const path = new URL(request.url).pathname;
-      const resume = request.method === 'GET' && /^\/api\/chat\/resume\/[^/]+$/.test(path);
-      if (request.method === 'POST' && path === CHAT_PATH) {
-        if (panel !== element) throw new DOMException('Conversation changed', 'AbortError');
-        activeTurn = {};
-        conversationControls.stopNotice.hidden = true;
-      } else if (resume) {
-        activeTurn ??= {};
-        if (activeTurn.warning) {
-          return new Response(stopErrorFrame(activeTurn.warning), {headers: {'Content-Type': 'text/event-stream'}});
-        }
-      }
-      const current = activeTurn;
-      if (request.method === 'POST' && /^\/api\/chat\/stop\/[^/]+$/.test(path)) {
-        const stopping = turn;
-        if (current) current.stopRequested = true;
-        const signal = AbortSignal.any([request.signal, AbortSignal.timeout(STOP_WAIT_MS)]);
-        try {
-          const response = await relayFetch(request, { signal });
-          if (response.ok && (await response.clone().json()).stopped === true) {
-            if (current?.rejectStop && stopping) {
-              const text = stopping.editLang === 'es' ? 'El turno se detuvo tras tres ediciones rechazadas.'
-                : 'The turn stopped after three rejected edits.';
-              publishConversation(stopping, 'assistant', text, stopping.editLang === 'es' ? 'Estado del turno' : 'Turn status', 'rejection-stopped');
-            }
-            void closeCanvasTurn(stopping, stopping?.cutoff || 'stopped');
-          } else {
-            stopUnavailable(current);
-          }
-          return response;
-        } catch (error) {
-          stopUnavailable(current);
-          throw error;
-        }
-      }
-      const response = await relayFetch(request, {}, onTurn);
-      const runId = response.headers.get('X-Odysseus-Run-Id');
-      if (current && runId && (path === CHAT_PATH || resume)) current.runId = runId;
-      if (current && current === activeTurn && response.ok && response.body
-          && response.headers.get('Content-Type')?.startsWith('text/event-stream')) {
-        return observeTurn(response, current);
-      }
-      return response;
-    };
+    element.fetch = relayFetch;
     element.onOpenSettings = () => window.open(info.settings_url, '_blank', 'noopener');
-    element.contextProvider = async () => {
-      const value = await context(element);
-      requestProject = projectKey(value);
-      return value;
-    };
+    element.contextProvider = context;
     if (sessionId) element.session = sessionId;
     element.addEventListener('faustus:session-change', (event) => {
-      if (panel !== element) return;
       if (currentKey) store.set(currentKey, event.detail && event.detail.sessionId);
-      syncRename(element);
     });
-    element.addEventListener('faustus:turn-start', () => { if (panel === element) busy = true; });
+    element.addEventListener('faustus:turn-start', () => { busy = true; });
     // A completed tool can already have saved changes while the model is still answering.
     // Keep the panel and turn mounted; hosts only reload their own saved views.
     element.addEventListener('faustus:event', (event) => {
       const detail = event.detail || {};
-      trackCanvasTurn(turn, detail);
-      const replying = recordAssistantText(turn, detail);
-      if (replying) turn.hasReply = true;
-      if (busy && turn) {
-        if (detail.type === 'tool_start') progress('tool');
-        else if (detail.type === 'tool_output') progress('finished');
-        else if (replying) progress('reply');
-      }
       if (detail.type !== 'tool_output') return;
-      if (turn?.editTrace && typeof detail.tool === 'string' && /(?:^|__)app_project_(patch|edit_source|update|canvas_edit|edit_template_data)$/.test(detail.tool)) {
-        const observed = turn;
-        const transport = activeTurn;
-        observed.editQueue = observed.editQueue.then(() => showEditRejections(observed, transport, detail));
-        if (detail.exit_code == null || detail.exit_code === 0) {
-          void canvasTurnHistory(observed.projectId).then(after => publishControlRemovals(observed, after));
-        }
-      }
       window.dispatchEvent(new CustomEvent('hoard:copilot-change', { detail }));
       try {
         const host = window.hoardCopilot;
@@ -933,29 +317,12 @@ LAUNCHER_JS = r"""
         if (typeof refresh === 'function') Promise.resolve(refresh.call(host, detail)).catch(() => {});
       } catch { /* a host refresh must never interrupt the turn */ }
     });
-    element.addEventListener('faustus:error', (event) => {
-      progress('');
-      trackCanvasTurn(turn, event.detail || {});
-    });
     element.addEventListener('faustus:turn-end', (event) => {
-      progress('');
-      const ending = activeTurn;
-      const finished = turn;
-      const reason = finished?.cutoff || cutoff(event.detail);
-      activeTurn = undefined;
-      if (panel === element) busy = false;
-      turn = undefined;
-      if (finished?.editTrace) {
-        clearInterval(finished.editPoll);
-        void showEditRejections(finished);
-        void bindEditTurn(finished, false);
-      }
-      // A local Stop only counts as confirmed after its POST explicitly acknowledges it.
-      if (!ending?.stopRequested || (reason && reason !== 'stopped')) void closeCanvasTurn(finished, reason);
+      busy = false;
       window.dispatchEvent(new CustomEvent('hoard:copilot-turn-end', { detail: event.detail || {} }));
       try { window.hoardCopilot && typeof window.hoardCopilot.onTurnEnd === 'function' && window.hoardCopilot.onTurnEnd(event.detail || {}); }
       catch { /* the app's refresh must never break the panel */ }
-      if (panel === element && refreshAfterTurn) {
+      if (refreshAfterTurn) {
         refreshAfterTurn = false;
         if (typeof element.loadHistory === 'function') element.loadHistory().catch(() => {});
       }
@@ -964,62 +331,45 @@ LAUNCHER_JS = r"""
     return element;
   }
 
+  let panelImportRetries = 0;
+
   async function mount(body, title) {
-    info = await readInfo();
-    if (aside?.hasAttribute('data-inline')) {
-      const status = document.createElement('p');
-      status.className = 'hoard-copilot-loading';
-      status.setAttribute('role', 'status');
-      status.textContent = lang() === 'es' ? 'Cargando conversación…' : 'Loading conversation…';
-      body.replaceChildren(status);
-    }
+    const response = await fetch('/api/copilot/info?recheck=1', { headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) throw new Error((await response.text()) || ('HTTP ' + response.status));
+    info = await response.json();
     title.textContent = 'Faustus · ' + (info.app_name || info.app_id);
-    await import(info.panel_url);
+    const panelUrl = new URL(info.panel_url, window.location.href);
+    // A browser remembers a failed module import for the life of the page: a retry asks for a fresh URL.
+    if (panelImportRetries) panelUrl.searchParams.set('retry', String(panelImportRetries));
+    try { await import(panelUrl.href); }
+    catch (error) { panelImportRetries += 1; throw error; }
+    // The panel relay may have reached a different Faustus since the first metadata read.
+    const current = await fetch('/api/copilot/info', { headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store' })
+      .then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
+    if (current && current.settings_url) info.settings_url = current.settings_url;
     // One conversation per app data space (and per project when the app names one): the route of every turn travels
     // in the context, so moving around the app keeps the thread instead of scattering it over one chat per page.
-    let key, session, revision, route;
-    do {
-      revision = navigation;
-      route = routeOf();
-      key = keyFor(await appContext());
-      session = await savedSession(key);
-    } while (revision !== navigation || route !== routeOf());
-    currentKey = key;
-    panel = buildPanel(session);
+    currentKey = keyFor(await appContext());
+    panel = buildPanel(await savedSession(currentKey));
     body.replaceChildren(panel);
-    syncRename(panel);
     if (typeof panel.loadHistory === 'function') await panel.loadHistory();
   }
 
   // A different project in the app is a different conversation: put that one (or a fresh one) on screen. Never in the
   // middle of a turn or of a send that is asking for its context.
   async function checkProject() {
-    const previous = panel;
-    const displayedKey = currentKey;
-    const revision = navigation;
-    const route = routeOf();
-    const canSwitch = () => previous && panel === previous && info && aside && !aside.hidden
-      && revision === navigation && route === routeOf() && currentKey === displayedKey
-      && !busy && !preparingContext && Date.now() - lastAsk >= 3000;
-    if (!canSwitch()) return;
+    if (!panel || !info || !aside || aside.hidden || busy || Date.now() - lastAsk < 3000) return;
     const key = keyFor(await appContext());
-    if (!canSwitch() || key === currentKey) return;
-    const session = await savedSession(key);
-    if (!canSwitch()) return;
-    const next = buildPanel(session);
+    if (key === currentKey || busy || Date.now() - lastAsk < 3000) return;
     currentKey = key;
+    const next = buildPanel(await savedSession(key));
+    panel.replaceWith(next);
     panel = next;
-    previous.replaceWith(next);
-    conversationControls.stopNotice.hidden = true;
-    syncRename(next);
     if (typeof next.loadHistory === 'function') await next.loadHistory();
   }
 
   let checkTimer = 0;
   function schedule() {
-    navigation += 1;
-    const output = canvasSummary();
-    if (output?.dataset.projectId && !canvasIsOpen(output.dataset.projectId)) clearCanvasSummary(output);
     clearTimeout(checkTimer);
     checkTimer = setTimeout(() => { checkProject().catch(() => {}); }, 250);
   }
@@ -1043,7 +393,6 @@ LAUNCHER_JS = r"""
   // ``--hoard-copilot-top``.
   // An app that sets ``--hoard-copilot-top`` itself keeps its value.
   function fitBelowHeader() {
-    if (aside?.hasAttribute('data-inline')) return;
     if (!aside) return;
     aside.style.removeProperty('--hoard-copilot-top');
     if (getComputedStyle(document.documentElement).getPropertyValue('--hoard-copilot-top').trim()) return;
@@ -1086,76 +435,36 @@ LAUNCHER_JS = r"""
     box.className = 'hoard-copilot-unavailable';
     const text = document.createElement('p');
     text.textContent = es
-      ? 'Ningún Faustus responde ahora mismo. La aplicación sigue funcionando y tu borrador se conserva; vuelve a intentarlo cuando Faustus esté en marcha.'
-      : 'No Faustus server is responding right now. The app keeps working and your draft is kept; try again once Faustus is running.';
+      ? 'Faustus no está disponible ahora mismo. La aplicación sigue funcionando y tu borrador se conserva; vuelve a intentarlo cuando Faustus esté en marcha.'
+      : 'Faustus is not available right now. The app keeps working and your draft is kept; try again once Faustus is running.';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = es ? 'Reintentar' : 'Try again';
     retry.addEventListener('click', () => { attach(body, title); });
     const detail = document.createElement('small');
     detail.textContent = String(error && error.message || error || '');
-    box.append(text, retry);
-    if (aside?.hasAttribute('data-inline')) {
-      const disclosure = document.createElement('details');
-      const label = document.createElement('summary');
-      label.textContent = es ? 'Detalles técnicos' : 'Technical details';
-      disclosure.append(label, detail);
-      box.appendChild(disclosure);
-    } else box.appendChild(detail);
+    box.append(text, retry, detail);
     body.replaceChildren(box);
   }
 
   function attach(body, title) {
-    if (aside?.hasAttribute('data-inline')) body.replaceChildren();
-    mounting = mount(body, title).catch((error) => { panel = null; syncRename(null); conversationControls.destination.hidden = true; unavailable(body, title, error); }).finally(() => { mounting = null; });
+    if (mounting) return mounting;   // a second click while the panel loads waits for the same mount
+    mounting = mount(body, title).catch((error) => { panel = null; unavailable(body, title, error); }).finally(() => { mounting = null; });
     return mounting;
   }
 
   let mounting = null;
   let mountTarget = null;
-  let returnFocus = null;
 
-  function placeAside(container) {
-    const inline = container instanceof HTMLElement && container.isConnected;
-    const destination = inline ? container : layer;
-    const previous = aside.hasAttribute('data-inline') ? aside.parentElement : null;
-    aside.toggleAttribute('data-inline', inline);
-    if (aside.parentElement !== destination) {
-      if (previous) window.dispatchEvent(new CustomEvent('hoard:copilot-visibility', {
-        detail: { container: previous, visible: false },
-      }));
-      if (aside.isConnected && typeof destination.moveBefore === 'function') destination.moveBefore(aside, null);
-      else destination.appendChild(aside);
-    }
-  }
-
-  function setVisible(toggle, visible) {
-    aside.hidden = !visible;
-    toggle.setAttribute('aria-expanded', String(visible));
-    if (aside.hasAttribute('data-inline')) {
-      window.dispatchEvent(new CustomEvent('hoard:copilot-visibility', {
-        detail: { container: aside.parentElement, visible },
-      }));
-    }
-  }
-
-  function open(toggle, container, trigger) {
-    returnFocus = trigger || toggle;
+  function open(toggle) {
     if (aside) {
-      placeAside(container); setVisible(toggle, true); fitBelowHeader();
-      if (!panel && !mounting && mountTarget) attach(mountTarget.body, mountTarget.title);
-      else {
-        if (panel && aside.hasAttribute('data-inline')) {
-          readInfo().then(({ settings_url }) => { if (info) info.settings_url = settings_url; }).catch(() => {});
-        }
-        schedule();
-      }
+      aside.hidden = false; fitBelowHeader(); toggle.setAttribute('aria-expanded', 'true');
+      if (!panel && !mounting && mountTarget) attach(mountTarget.body, mountTarget.title); else schedule();
       return;
     }
     aside = document.createElement('aside');
     aside.className = 'hoard-copilot';
     aside.setAttribute('aria-label', 'Faustus');
-    aside.tabIndex = -1;
     const header = document.createElement('header');
     const title = document.createElement('strong');
     title.textContent = 'Faustus';
@@ -1163,24 +472,20 @@ LAUNCHER_JS = r"""
     close.type = 'button';
     close.textContent = '×';
     close.setAttribute('aria-label', lang() === 'es' ? 'Cerrar Faustus' : 'Close Faustus');
-    close.addEventListener('click', () => {
-      setVisible(toggle, false);
-      (returnFocus?.getClientRects().length ? returnFocus : toggle).focus();
-    });
+    close.addEventListener('click', () => { aside.hidden = true; toggle.setAttribute('aria-expanded', 'false'); toggle.focus(); });
     header.append(title, close);
     const body = document.createElement('div');
     body.className = 'hoard-copilot-body';
-    conversationControls = makeConversationControls();
-    aside.append(header, conversationControls.root, body, conversationControls.progress);
+    aside.append(header, body);
     stopKeys(aside);
     // Escape closes the panel (inside an app dialog it stays for the dialog; the chat may claim it first).
     aside.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !modalOrder.length && !event.defaultPrevented) close.click();
     });
-    placeAside(container);
-    setVisible(toggle, true);
+    layer.appendChild(aside);
     fitBelowHeader();
     window.addEventListener('resize', () => { if (aside && !aside.hidden) fitBelowHeader(); });
+    toggle.setAttribute('aria-expanded', 'true');
     mountTarget = { body, title };
     attach(body, title);
   }
@@ -1199,21 +504,12 @@ LAUNCHER_JS = r"""
     toggle.setAttribute('aria-label', 'Faustus');
     toggle.title = 'Faustus';
     toggle.setAttribute('aria-expanded', 'false');
-    toggle.addEventListener('click', () => {
-      const slot = document.querySelector('[data-hoard-copilot-inline-slot]');
-      if (aside && !aside.hidden && aside.getClientRects().length) setVisible(toggle, false);
-      else open(toggle, slot?.getClientRects().length ? slot : null);
-    });
+    toggle.addEventListener('click', () => (aside && !aside.hidden ? (aside.hidden = true, toggle.setAttribute('aria-expanded', 'false')) : open(toggle)));
     layer.appendChild(toggle);
     const modalObserver = new MutationObserver(placeLayer);
     modalObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
     placeLayer();
-    window.addEventListener('hoard:copilot-open', (event) => open(toggle, event.detail?.container, event.detail?.trigger));
-    window.addEventListener('hoard:copilot-release', (event) => {
-      if (!aside || aside.parentElement !== event.detail?.container) return;
-      setVisible(toggle, false);
-      placeAside(null);
-    });
+    window.addEventListener('hoard:copilot-open', () => open(toggle));
     for (const name of ['pushState', 'replaceState']) {
       const original = history[name];
       if (typeof original !== 'function') continue;

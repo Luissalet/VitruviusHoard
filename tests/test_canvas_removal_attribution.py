@@ -363,7 +363,7 @@ def test_panel_shape_relay_keeps_multiple_reports_without_values(client, upstrea
 
 
 def test_panel_shape_storage_error_is_logged_without_project_data(caplog):
-    from vitruvius_hoard.hoard_link.copilot import observe_removals
+    from vitruvius_hoard.copilot_canvas import observe_removals
 
     secret = "private-project-id"
 

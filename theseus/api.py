@@ -478,7 +478,7 @@ def create_app(data=None, port=5217, recover=True):
     app.state.perf = perf
     from vitruvius_hoard.software.cleanup import Shutdown
     app.state.shutdown = Shutdown(sessions.shutdown, comparisons.shutdown, comparisons.frida_sessions.shutdown)
-    install_copilot(app, "theseus", str(store.directory), app_name="Theseus's Hoard")
+    install_copilot(app, "theseus", str(store.directory), app_name="Theseus's Hoard", probe_head_start=0.15)
     install_guard(app, port_getter=lambda: port, allowed_env="THESEUS_ALLOWED_HOSTS", strict_ports=True)
 
     @app.middleware("http")

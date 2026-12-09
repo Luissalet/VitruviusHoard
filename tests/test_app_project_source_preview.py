@@ -138,7 +138,8 @@ def test_custom_runtime_keeps_its_preview_behavior(tmp_path):
     try:
         preview = projects.preview(project["id"])
         with urlopen(preview["url"], timeout=5) as response:
-            assert b"data-vsrc" not in response.read()
+            # No element carries a source position (the bridge meta only names the attribute).
+            assert b"data-vsrc=" not in response.read()
         with zipfile.ZipFile(projects.export(project["id"])["path"]) as archive:
             assert archive.read("server.py") == original_runtime.encode()
     finally:

@@ -1,16 +1,17 @@
 """Thin family transport for the Faustus copilot HTTP/stream contract."""
-import asyncio
 import json
 import logging
-import math
-import re
-import time
 import urllib.request
-from urllib.parse import unquote, urlsplit
+
+_log = logging.getLogger(__name__)
 
 
 def multipart_context(body, content_type, origin, *, fields=None):
-    """Replace only a context field; keep uploaded bytes and MIME framing exact."""
+    """Replace only a context field; keep uploaded bytes and MIME framing exact.
+
+    ``fields`` (a dict), when given, receives the parsed ``context`` / ``hoard_context`` and the ``session`` text, so
+    the relay can tell which conversation and project a turn belongs to."""
+    import re
     from email.message import Message
     from email.parser import BytesHeaderParser
     header = Message()
@@ -51,6 +52,7 @@ def allowed_route(path):
 
     Dot segments are refused, plain or percent-encoded (``/api/chat/../settings``, ``/api/chat/%2e%2e/settings``): an
     upstream that resolves them would otherwise be reached outside the list with the server's token."""
+    from urllib.parse import unquote, urlsplit
     if not isinstance(path, str) or not path.startswith("/") or path.startswith("//") or "\\" in path:
         return False
     parts = urlsplit(path)
@@ -97,112 +99,18 @@ class CopilotClient:
 
 
 DESTINATION_HEADER = "X-Hoard-Copilot-Destination"
-
-
-async def observe_removals(chunks, projects, project, *, diagnose=False):
-    """Filter edit shapes on every delivery and record diagnostics on the original turn."""
-    from starlette.concurrency import run_in_threadpool
-    from ..app_projects import AppProjects
-
-    first_report = diagnose
-    async def record(recorder, *args):
-        try:
-            await run_in_threadpool(recorder, project, *args)
-        except (LookupError, ValueError):
-            pass  # The project may have been archived while the turn ran.
-        except OSError:
-            logging.getLogger(__name__).warning("Could not save panel data (storage_error)")
-
-    async def inspect(line):
-        nonlocal first_report
-        if not line.startswith(b"data:"):
-            return line
-        try:
-            event = json.loads(line[5:])
-        except (ValueError, RecursionError):
-            if re.search(rb'"type"\s*:\s*"panel_edit_shape"', line):
-                return None
-            return line
-        if not isinstance(event, dict):
-            return line
-        kind = event.get("type")
-        if kind == "panel_edit_shape":
-            shape = AppProjects.validate_panel_edit_shape(event)
-            if shape is None:
-                return None
-            clean = {"type": kind, **shape}
-            if diagnose and project is not None:
-                await record(projects.record_panel_edit_shape, clean)
-            return b"data: " + json.dumps(clean, separators=(",", ":")).encode("ascii") + line[len(line.rstrip(b"\r\n")):]
-        if project is not None and len(line) <= 512 * 1024:
-            if kind == "tool_output":
-                receipt = removal_receipt(event, project)
-                if receipt is not None:
-                    await record(projects.credit_assistant_removal, *receipt)
-            elif kind == "panel_tools" and first_report:
-                first_report = False
-                await record(projects.record_panel_tools, event)
-        return line
-
-    # The producer emits one JSON object per data line. Wait for that line,
-    # since a diagnostic may arrive split anywhere across transport chunks.
-    pending = bytearray()
-    discard_separator = False
-    async for chunk in chunks:
-        *lines, tail = chunk.split(b"\n")
-        for part in lines:
-            pending.extend(part)
-            pending.append(10)
-            line = bytes(pending)
-            pending.clear()
-            if discard_separator and line in (b"\n", b"\r\n"):
-                discard_separator = False
-                continue
-            output = await inspect(line)
-            discard_separator = output is None
-            if output is not None:
-                yield output
-        pending.extend(tail)
-    if pending:
-        output = await inspect(bytes(pending))
-        if output is not None:
-            yield output
-
-
-def removal_receipt(event, project):
-    try:
-        if (event.get("exit_code") != 0
-                or not isinstance(event.get("call_id"), str) or not event["call_id"]
-                or not re.fullmatch(r"mcp__[A-Za-z0-9_-]+__app_project_(update|patch|edit_source|canvas_edit|add_voice_assistant|refresh_voice_assistant)",
-                                    event.get("tool", ""))):
-            return None
-        output = event["output"]
-        receipt = json.loads(output) if isinstance(output, str) else output
-        undo = (receipt.get("undo") or {}).get("arguments") or {}
-        ts = receipt.get("updated_ts", undo.get("expected_updated_ts"))
-        revision = receipt.get("revision")
-        if (receipt.get("id", undo.get("id")) == project and receipt.get("changed") is not False
-                and isinstance(revision, str) and re.fullmatch(r"[a-f0-9]{20}", revision)
-                and type(ts) is float and math.isfinite(ts)):
-            return revision, ts
-    except (ValueError, TypeError, AttributeError, KeyError, RecursionError):
-        return None
-    return None
-
-
-def panel_turn(fields):
-    context = fields.get("hoard_context") or fields.get("context")
-    project = context.get("project") if isinstance(context, dict) else None
-    ident = project.get("external_project_id") if isinstance(project, dict) else None
-    session = fields.get("session")
-    if not isinstance(session, str) or not 0 < len(session) <= 160:
-        return None
-    project = ident if isinstance(ident, str) and re.fullmatch(r"[a-f0-9]{16}", ident) else None
-    return session, project
+SETTINGS_PATH = "/api/copilot/settings"
+PANEL_PATH = "/api/hoard-copilot/panel.js"
+RUN_HEADER = "x-odysseus-run-id"
+RESUME_PATH = "/api/chat/resume/"
+STOP_PATH = "/api/chat/stop/"
+# A panel turn is admitted, builds its context and connects the origin app before Faustus sends headers.
+RELAY_HEADER_TIMEOUT = 300
+PANEL_LOAD_TIMEOUT = 10
 
 
 def copilot_data_space_id(data_dir, *, create=False):
-    """Read the identity of this profile. Only the panel setup may create it."""
+    """The data space identity of this app profile (``copilot-space-id``). Only the relay setup creates it."""
     from pathlib import Path
     from uuid import uuid4
 
@@ -217,18 +125,61 @@ def copilot_data_space_id(data_dir, *, create=False):
     return space_file.read_text(encoding="utf-8").strip()
 
 
-# A panel turn is admitted, builds its context and connects the origin app before Faustus sends headers.
-RELAY_HEADER_TIMEOUT = 300
-PANEL_LOAD_TIMEOUT = 10
-PANEL_PATH = "/api/hoard-copilot/panel.js"
-RUN_HEADER = "x-odysseus-run-id"
-RESUME_PATH = "/api/chat/resume/"
-STOP_PATH = "/api/chat/stop/"
+def endpoint_destination(base):
+    """``pc`` for a loopback endpoint, ``remote`` for any other one, ``unknown`` before any publication."""
+    from ipaddress import ip_address
+    from urllib.parse import urlsplit
+
+    if not base:
+        return "unknown"
+    host = urlsplit(base).hostname
+    try:
+        return "pc" if ip_address(host).is_loopback else "remote"
+    except ValueError:
+        return "pc" if host in ("localhost", "localhost.") else "remote"
+
+
+def copilot_info(app_id, app_name, space_id, base, destination=None):
+    """Describe the published endpoint for either HTTP transport."""
+    return {"app_id": app_id, "app_name": app_name or app_id, "data_space_id": space_id,
+            "panel_url": "/api/copilot/panel.js", "server": "/", "tool_server_id": app_id,
+            "settings_url": base + "/studio/settings" if base else None,
+            "destination": destination or endpoint_destination(base)}
+
+
+def panel_turn(fields):
+    """``(session, project)`` of a turn the panel starts, from its body or multipart fields; ``None`` without a session.
+
+    ``project`` is the context's ``project.external_project_id`` when it is a short id, else ``None``."""
+    import re
+
+    if not isinstance(fields, dict):
+        return None
+    context = fields.get("hoard_context") or fields.get("context")
+    project = context.get("project") if isinstance(context, dict) else None
+    ident = project.get("external_project_id") if isinstance(project, dict) else None
+    session = fields.get("session")
+    if not isinstance(session, str) or not 0 < len(session) <= 160:
+        return None
+    project = ident if isinstance(ident, str) and re.fullmatch(r"[A-Za-z0-9._:-]{1,160}", ident) else None
+    return session, project
+
+
+class RelayTurn:
+    """What a ``stream_hook`` learns about one streamed answer of the relay."""
+
+    __slots__ = ("request", "app_id", "route", "method", "resume", "replay", "session", "project", "status")
+
+    def __init__(self, **values):
+        for name in self.__slots__:
+            setattr(self, name, values.get(name))
 
 
 async def relay_response(client, request, receive, *, stream, timeout):
-    """Wait for a complete module or for the headers that open a proxied stream."""
-    async with asyncio.timeout(timeout):
+    """Wait for a complete module or for the headers that open a proxied stream; ``None`` when the browser left first."""
+    import asyncio
+
+    async def wait():
         if receive is None:
             return await client.send(request, stream=stream)
 
@@ -250,16 +201,40 @@ async def relay_response(client, request, receive, *, stream, timeout):
                 sending.cancel()
             await asyncio.gather(sending, watching, return_exceptions=True)
 
+    if timeout is None:
+        return await wait()
+    try:
+        return await asyncio.wait_for(wait(), timeout)
+    except asyncio.TimeoutError as exc:  # a distinct class before Python 3.11
+        raise TimeoutError(str(exc)) from exc
 
-def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_name=None):
+
+def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_name=None, stream_hook=None,
+                        probe_head_start=None, header_timeout=None, panel_timeout=None):
     """Mount a thin local relay; all panel/chat/agent behavior stays in Faustus.
 
     FastAPI is optional for the library; only hosting apps import this factory.
-    """
+
+    ``stream_hook(chunks, turn)``, when given, wraps every ``text/event-stream`` answer: it receives the async byte
+    iterator and a ``RelayTurn`` (the request, route, method, whether it resumes a run or replays one, the session and
+    the project the run was started for) and returns the async iterator the browser gets. Apps observe or filter their
+    own stream events there without changing this package.
+
+    ``probe_head_start`` (seconds): ``None`` checks the endpoints one after the other (the configured ones first, then
+    the Hub's placement). A number checks them together, the preferred one (the last that answered, else the first
+    configured) that long ahead of the rest, and keeps the first that answers.
+
+    ``header_timeout`` bounds the wait for an upstream answer's headers (a turn waits its admission before them) and
+    ``panel_timeout`` the load of the panel module; both answer 504 when they run out. ``None`` (the default) waits
+    without a bound; ``RELAY_HEADER_TIMEOUT`` and ``PANEL_LOAD_TIMEOUT`` are the values a panel host can pass.
+    Either way a browser that leaves before the headers cancels the upstream request."""
+    import asyncio
     import base64
-    from fastapi import APIRouter, HTTPException, Request
-    from fastapi.responses import Response, StreamingResponse
+    import time
+    from urllib.parse import unquote, urlsplit
     from anyio import CancelScope
+    from fastapi import APIRouter, HTTPException, Request
+    from fastapi.responses import RedirectResponse, Response, StreamingResponse
     import httpx
     from .config import LinkConfig
 
@@ -272,11 +247,14 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
     space_id = copilot_data_space_id(data_dir, create=True)
     selected = None
     last_good = None
+    started_check = completed_check = 0
     runs = {}
 
     class RelayStream(StreamingResponse):
-        def __init__(self, source, upstream, client, headers):
-            super().__init__(source, status_code=upstream.status_code, headers=headers)
+        """Close the upstream answer and its client even when the browser leaves mid-stream."""
+
+        def __init__(self, source, upstream, client, forwarded):
+            super().__init__(source, status_code=upstream.status_code, headers=forwarded)
             self.upstream = upstream
             self.client = client
 
@@ -290,51 +268,69 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
                     finally:
                         await self.client.aclose()
 
+    async def probe(client, base, delay):
+        if delay:
+            await asyncio.sleep(delay)
+        try:
+            response = await client.get(base + "/api/hoard-copilot/capabilities", headers=headers,
+                                        timeout=3 if base.startswith("http://127.") else 8)
+            if response.status_code == 200:
+                capabilities = response.json()
+                if isinstance(capabilities, dict) and capabilities.get("contract_version"):
+                    return base
+        except (httpx.HTTPError, ValueError):
+            pass
+        return None
+
     async def locate(*, recheck=False):
         from . import where
 
-        nonlocal selected, last_good
-        previous = selected
-        if not recheck and previous and time.monotonic() < previous["until"]:
-            return previous
-        placement = await asyncio.to_thread(where.current, config.hub_url)
-        candidates = list(dict.fromkeys(where.faustus_urls(urls, placement)))
-        if last_good in candidates:
-            candidates.remove(last_good)
-            candidates.insert(0, last_good)
-
+        nonlocal selected, last_good, started_check, completed_check
+        if not recheck and selected and time.monotonic() < selected["until"]:
+            return selected
+        started_check += 1
+        check = started_check
+        # Faustus may have been moved to a Spark by the Hub's "Run on": the placed address is tried after the
+        # configured ones (they refuse at once when it is off here). The choice is re-checked every few seconds.
+        candidates = await asyncio.to_thread(where.faustus_urls, urls, None, hub=config.hub_url)
+        candidates = list(dict.fromkeys(base.rstrip("/") for base in candidates))
+        found = None
         async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
-            async def probe(base, preferred):
-                # Give the last good or configured first endpoint a short head start.
-                if not preferred:
-                    await asyncio.sleep(0.15)
+            if probe_head_start is None:
+                for base in candidates:
+                    found = await probe(client, base, 0)
+                    if found:
+                        break
+            else:
+                if last_good in candidates:
+                    candidates.remove(last_good)
+                    candidates.insert(0, last_good)
+                probes = [asyncio.create_task(probe(client, base, 0 if index == 0 else probe_head_start))
+                          for index, base in enumerate(candidates)]
                 try:
-                    response = await client.get(base + "/api/hoard-copilot/capabilities", headers=headers,
-                                                timeout=3 if base.startswith("http://127.") else 8)
-                    if response.status_code == 200:
-                        capabilities = response.json()
-                        if isinstance(capabilities, dict) and capabilities.get("contract_version"):
-                            return base
-                except (httpx.HTTPError, ValueError):
-                    pass
-                return None
-
-            probes = [asyncio.create_task(probe(base, index == 0)) for index, base in enumerate(candidates)]
-            try:
-                for completed in asyncio.as_completed(probes):
-                    base = await completed
-                    if base is not None:
-                        last_good = base
-                        selected = {"url": base, "destination": where.faustus_destination(base, placement),
-                                    "until": time.monotonic() + 20}
-                        return selected
-            finally:
-                for task in probes:
-                    task.cancel()
-                await asyncio.gather(*probes, return_exceptions=True)
-
-        if selected is previous:
-            selected = None
+                    for completed in asyncio.as_completed(probes):
+                        found = await completed
+                        if found:
+                            break
+                finally:
+                    for task in probes:
+                        task.cancel()
+                    await asyncio.gather(*probes, return_exceptions=True)
+        target = None
+        if found:
+            last_good = found
+            destination = endpoint_destination(found)
+            if destination != "pc":
+                # Name the Spark the Hub placed Faustus on (``spark:3``) from the same short-lived placement cache.
+                destination = where.faustus_destination(found, await asyncio.to_thread(where.current, config.hub_url))
+            target = {"url": found, "destination": destination, "until": time.monotonic() + 20}
+        # Checks can finish out of order. Only the newest started one publishes; an older success reports the current
+        # publication, which a newer failure may already have cleared. An older failure still fails its own request.
+        if check > completed_check:
+            completed_check = check
+            selected = target
+        if target is not None and selected is not None:
+            return selected
         raise HTTPException(503, "Faustus copilot is unavailable on the configured endpoints",
                             headers={DESTINATION_HEADER: "unavailable"})
 
@@ -347,6 +343,7 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
                      if sid == session and saved["until"] > now), None)
 
     def observe_run(target, upstream, media_type, turn, resume_session):
+        """Remember which Faustus runs a streamed turn, so its resume and stop reach the same one."""
         if not upstream.is_success or media_type != "text/event-stream":
             return None
         run = upstream.headers.get(RUN_HEADER)
@@ -364,24 +361,26 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
         return project
 
     async def relay(path, method="GET", body=None, content_type="application/json", extra_headers=None, *,
-                    projects=None, turn=None, receive=None):
+                    turn=None, request=None):
         nonlocal selected
         extra_headers = extra_headers or {}
         route = urlsplit(path).path
         resume = method == "GET" and route.startswith(RESUME_PATH)
         stop = method == "POST" and route.startswith(STOP_PATH)
         session = unquote(route.removeprefix(RESUME_PATH if resume else STOP_PATH)) if resume or stop else None
-        saved = find_run(session, extra_headers.get(RUN_HEADER)) if session else None
+        run_header = next((value for name, value in extra_headers.items() if name.lower() == RUN_HEADER), None)
+        saved = find_run(session, run_header) if session else None
         target = saved["target"] if saved else await locate()
 
         client = httpx.AsyncClient(timeout=None, trust_env=False)
         upstream = None
         panel_asset = route == PANEL_PATH
+        receive = request.receive if request is not None else None
         try:
-            request = client.build_request(method, target["url"] + path, content=body,
-                                           headers={**headers, **extra_headers, "Content-Type": content_type})
-            upstream = await relay_response(client, request, receive, stream=not panel_asset,
-                                            timeout=PANEL_LOAD_TIMEOUT if panel_asset else RELAY_HEADER_TIMEOUT)
+            outgoing = client.build_request(method, target["url"] + path, content=body,
+                                            headers={**headers, **extra_headers, "Content-Type": content_type})
+            upstream = await relay_response(client, outgoing, receive, stream=not panel_asset,
+                                            timeout=panel_timeout if panel_asset else header_timeout)
         except (httpx.HTTPError, TimeoutError) as exc:
             if selected is target:
                 selected = None
@@ -390,50 +389,58 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
             if isinstance(exc, TimeoutError):
                 detail = ("Faustus copilot did not load the conversation panel in time" if panel_asset
                           else "Faustus copilot did not send response headers in time")
-                raise HTTPException(504, detail,
-                                    headers={DESTINATION_HEADER: "connection_lost"}) from exc
+                raise HTTPException(504, detail, headers={DESTINATION_HEADER: "connection_lost"}) from exc
             raise HTTPException(503, "Faustus copilot connection failed",
                                 headers={DESTINATION_HEADER: "connection_lost"}) from exc
         finally:
             if upstream is None:
                 await client.aclose()
         if upstream is None:
-            return Response(status_code=499)
+            return Response(status_code=499)  # the browser left before Faustus answered
 
-        media_type = upstream.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-        project = observe_run(target, upstream, media_type, turn, session if resume else None)
-        if projects is None:
-            project = None
-        filter_diagnostics = app_id == "vitruvius" and media_type == "text/event-stream" and (
-            route == "/api/chat_stream" or resume
-        )
-
-        stream = upstream.aiter_bytes()
-        if filter_diagnostics:
-            # The report belongs to the stream that opens a new run, not to a resume or a replay.
-            diagnose = method == "POST" and not upstream.headers.get("x-faustus-idempotent-replay")
-            stream = observe_removals(stream, projects, project, diagnose=diagnose)
-        forwarded = {key: value for key, value in upstream.headers.items() if key.lower() in (
-            "content-type", RUN_HEADER, "x-faustus-idempotent-replay", "x-faustus-api-version")}
-        forwarded[DESTINATION_HEADER] = target["destination"]
-        return RelayStream(stream, upstream, client, forwarded)
-
+        try:
+            media_type = upstream.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+            project = observe_run(target, upstream, media_type, turn, session if resume else None)
+            stream = upstream.aiter_bytes()
+            if stream_hook is not None and media_type == "text/event-stream":
+                try:
+                    stream = stream_hook(stream, RelayTurn(
+                        request=request, app_id=app_id, route=route, method=method, resume=resume,
+                        replay=bool(upstream.headers.get("x-faustus-idempotent-replay")),
+                        session=(turn[0] if turn else session), project=project, status=upstream.status_code))
+                except Exception:  # noqa: BLE001 - the app's hook must not cost the person their turn
+                    _log.exception("copilot stream_hook of %s failed; relaying the answer without it", app_id)
+            forwarded = {key: value for key, value in upstream.headers.items() if key.lower() in (
+                "content-type", RUN_HEADER, "x-faustus-idempotent-replay", "x-faustus-api-version")}
+            forwarded[DESTINATION_HEADER] = target["destination"]
+            return RelayStream(stream, upstream, client, forwarded)
+        except BaseException:
+            # Nothing owns the open answer yet: close it and its client here, then report the failure.
+            with CancelScope(shield=True):
+                try:
+                    await upstream.aclose()
+                finally:
+                    await client.aclose()
+            raise
 
     @router.get("/info")
     async def info(recheck: bool = False):
-        """Identify this app. A plain read answers from memory with the destination last
-        published by the relay or a recheck ("unknown" before any) and starts no check, so
-        an agent reading the data space is never held by the network. The panel asks with
-        ``recheck=1`` to see which Faustus answers now."""
+        """Identify this app. A plain read answers from memory with the destination last published by the relay or a
+        recheck ("unknown" before any) and starts no check, so an agent reading the data space is never held by the
+        network. The panel asks with ``recheck=1`` to see which Faustus answers now."""
         target = await locate(recheck=True) if recheck else selected
-        return {"app_id": app_id, "app_name": app_name or app_id, "data_space_id": space_id,
-                "panel_url": "/api/copilot/panel.js", "server": "/", "tool_server_id": app_id,
-                "settings_url": target["url"] + "/studio/settings" if target else None,
-                "destination": target["destination"] if target else "unknown"}
+        return copilot_info(app_id, app_name, space_id, target["url"] if target else None,
+                            target["destination"] if target else None)
+
+    @router.get("/settings")
+    async def settings():
+        """Open Faustus's settings wherever it answers now (usable from metadata served before any check)."""
+        target = await locate()
+        return RedirectResponse(target["url"] + "/studio/settings", status_code=302, headers={"Cache-Control": "no-store"})
 
     @router.get("/panel.js")
     async def panel(request: Request):
-        return await relay(PANEL_PATH, receive=request.receive)
+        return await relay(PANEL_PATH, request=request)
 
     @router.post("/proxy")
     async def proxy(request: Request):
@@ -459,12 +466,10 @@ def make_copilot_router(app_id, data_dir, *, faustus_urls=None, token=None, app_
                             payload[field]["origin"] = {**payload[field].get("origin", {}), "app_id": app_id, "data_space_id": space_id}
                     fields = payload
                 body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            forwarded_headers = {name.lower(): value for name, value in (envelope.get("headers") or {}).items()
+            forwarded_headers = {name: value for name, value in (envelope.get("headers") or {}).items()
                                  if name.lower() in ("x-faustus-client-version", RUN_HEADER)}
-            services = getattr(request.app.state, "services", None) if app_id == "vitruvius" else None
-            projects = getattr(services, "app_projects", None)
             return await relay(path, method, body, envelope.get("content_type", "application/json"), forwarded_headers,
-                               projects=projects, turn=panel_turn(fields) if is_start else None, receive=request.receive)
+                               turn=panel_turn(fields) if is_start else None, request=request)
         except (ValueError, TypeError, AttributeError) as exc:
             raise HTTPException(400, "Invalid copilot transport request") from exc
 
@@ -554,13 +559,19 @@ class CopilotInjectMiddleware:
         await self.app(scope, receive, wrapped)
 
 
-def install_copilot(app, app_id, data_dir, *, app_name=None, faustus_urls=None, token=None, inject=True, config_path=None):
+def install_copilot(app, app_id, data_dir, *, app_name=None, faustus_urls=None, token=None, inject=True, config_path=None,
+                    launcher_js=None, **relay_options):
     """Give a FastAPI Hoard the Faustus copilot: the relay (``/api/copilot/info``, ``panel.js``, ``proxy``), the launcher
     (``/api/copilot/launcher.js``) and, with ``inject``, the launcher added to every HTML page the app serves. Apps that
     already mount their own panel component pass ``inject=False``. Routes go before any SPA catch-all.
 
     The panel's conversation, model and tools live in Faustus; the app keeps no loop and no history. Faustus is found
-    through ``faustus_urls`` (or ``HOARD_FAUSTUS_URL`` / the link config) and the token stays on the server."""
+    through ``faustus_urls`` (or ``HOARD_FAUSTUS_URL`` / the link config) and the token stays on the server.
+
+    ``relay_options`` go to ``make_copilot_router`` (``stream_hook``, ``probe_head_start``, ``header_timeout``,
+    ``panel_timeout``): an app tunes or observes its relay there instead of editing this package. ``launcher_js``
+    replaces the shared launcher script with the app's own (kept in the app, outside this package); the page bridge
+    is still appended to it."""
     import os
     from starlette.responses import Response
     from .config import LinkConfig
@@ -574,10 +585,11 @@ def install_copilot(app, app_id, data_dir, *, app_name=None, faustus_urls=None, 
             faustus_urls = [env_url] if env_url else list(link.faustus_urls)
         if token is None:
             token = link.faustus_token
-    router = make_copilot_router(app_id, data_dir, faustus_urls=faustus_urls, token=token, app_name=app_name)
+    router = make_copilot_router(app_id, data_dir, faustus_urls=faustus_urls, token=token, app_name=app_name,
+                                 **relay_options)
 
     async def launcher():
-        return Response(LAUNCHER_JS + "\n" + BRIDGE_JS, media_type="application/javascript", headers={"Cache-Control": "no-cache"})
+        return Response((LAUNCHER_JS if launcher_js is None else launcher_js) + "\n" + BRIDGE_JS, media_type="application/javascript", headers={"Cache-Control": "no-cache"})
 
     router.add_api_route("/launcher.js", launcher, methods=["GET"], include_in_schema=False)
     before = len(getattr(app.router, "routes", []))

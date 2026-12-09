@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import asyncio
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from . import SERVICE, __version__
 from .api import ROUTERS
 from .api.health import health_extra
 from .config import Config
+from .copilot_host import install_app_copilot
 from .hoard_link import family
 from .hoard_link.guard import install_guard
 from .hoard_link.service import health_router, install_error_handlers, install_pwa, install_spa
@@ -53,6 +55,8 @@ def create_app(config: Config | None = None, services: Services | None = None) -
         app.include_router(router)
     install_pwa(app, name="Vitruvius's Hoard", short_name="Vitruvius", theme="#1b2f9e", background="#0b1130",
                 cache="vitruvius-hoard-assets", lang="en", static_dir=STATIC_DIR, version=__version__)
+    # The relay with the live canvas's options; install_spa then finds it and adds no plain one.
+    install_app_copilot(app, os.path.dirname(str(config.token_path)), app_name=app.title)
     install_spa(app, STATIC_DIR)
     return app
 

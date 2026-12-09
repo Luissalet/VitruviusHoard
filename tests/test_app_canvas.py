@@ -20,7 +20,9 @@ def test_injection_preserves_html_and_script_order():
     ).replace("</BODY>", deferred + "</BODY>")
     assert inject_scripts("<p>fragment", scripts) == inspector + "<p>fragment" + deferred
     document = '<html><head><title>Sample</title></head><body><textarea></body></textarea></body></html>'
-    metadata = '<meta name="vitruvius-preview-revision" content="new">'
+    metadata = ('<meta name="hoard-bridge-namespace" content="vitruvius">'
+                '<meta name="hoard-bridge-source-attribute" content="data-vsrc">'
+                '<meta name="vitruvius-preview-revision" content="new">')
     assert inject_scripts(document, scripts, "new") == document.replace(
         "</head>", metadata + inspector + "</head>",
     ).replace("</textarea></body>", "</textarea>" + deferred + "</body>")

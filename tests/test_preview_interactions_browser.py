@@ -41,7 +41,8 @@ def preview_frame(page, *, tail=""):
                                    body="window.assistantStarts = (window.assistantStarts || 0) + 1")
         if url != ORIGIN + "/preview":
             return request.abort()
-        body = f"""<!doctype html><meta name="vitruvius-preview-revision" content="{view['revision']}">
+        body = f"""<!doctype html><meta name="hoard-bridge-namespace" content="vitruvius"><meta name="hoard-bridge-source-attribute" content="data-vsrc">
+          <meta name="vitruvius-preview-revision" content="{view['revision']}">
           <main id="schedule" data-vsrc="pages/index.html:1:1">
             <template id="entry" data-vsrc="pages/index.html:2:1"><p>{view['template']}</p>
               <script>window.inertScriptRan = true;</script>
