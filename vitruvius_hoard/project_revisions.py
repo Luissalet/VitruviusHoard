@@ -1,6 +1,16 @@
 """Read and compare saved application source revisions."""
 
 from difflib import unified_diff
+import json
+
+
+def create_variant(projects, id, revision, name, *, author):
+    source = projects.get(id, revision)
+    files = source["files"]
+    spec = json.loads(files["project.json"])
+    spec["name"] = name
+    files = {**files, "project.json": json.dumps(spec, ensure_ascii=False, indent=2) + "\n"}
+    return projects.create_from_files(name, source["template"], files, author=author)
 
 
 def compare(projects, id, base_revision=None, target_revision=None, path=None):

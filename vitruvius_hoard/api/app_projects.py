@@ -17,7 +17,7 @@ from ..agent_tools import (
 from ..app_creation import ProjectCreationError
 from ..app_projects import templates
 from ..app_project_results import turn_source
-from ..project_revisions import compare as compare_project_revisions
+from ..project_revisions import compare as compare_project_revisions, create_variant
 from ..preview_inspector import StaleSelection, inspector_script, read_selection, write_selection
 from ..hoard_link.agentkit import AppError
 from ..preview_comments import list_comments
@@ -159,6 +159,17 @@ def project_refresh_voice_assistant(request: Request, id: str, body: VoiceAssist
 @router.get("/{id}")
 def project_get(request: Request, id: str, revision: str | None = None):
     return execute(lambda: services(request).app_projects.get(id, revision))
+
+
+class VariantBody(BaseModel):
+    revision: str
+    name: str
+
+
+@router.post("/{id}/variants", status_code=201)
+def project_variant(request: Request, id: str, body: VariantBody):
+    return execute(lambda: create_variant(services(request).app_projects, id, body.revision, body.name,
+                                          author={"kind": "person"}))
 
 
 @router.get("/{id}/compare")

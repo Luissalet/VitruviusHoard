@@ -5,6 +5,9 @@ import { api } from "../api.js";
 export default function ProjectCompare({ param: id }) {
   const { lang, t } = useApp();
   const es = lang === "es";
+  const [variantName, setVariantName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [variantError, setVariantError] = useState(false);
   const [results, setResults] = useState(null);
   const [selection, setSelection] = useState({});
   const [diff, setDiff] = useState(null);
@@ -47,6 +50,20 @@ export default function ProjectCompare({ param: id }) {
     setPath(name);
   };
 
+  const createVariant = async (event) => {
+    event.preventDefault();
+    setCreating(true);
+    setVariantError(false);
+    try {
+      const project = await api.appProjectVariant(id, { revision: results.target_revision, name: variantName.trim() });
+      window.location.hash = "#/projects/" + encodeURIComponent(project.id);
+    } catch {
+      setVariantError(true);
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const revision = (key, label) => (
     <label className="label min-w-0">
       {label}
@@ -77,6 +94,18 @@ export default function ProjectCompare({ param: id }) {
           {revision("base_revision", es ? "Versión de partida" : "Base revision")}
           {revision("target_revision", es ? "Versión de destino" : "Target revision")}
         </div>
+        <form className="flex items-end gap-2 flex-wrap" onSubmit={createVariant}>
+          <label className="label min-w-0">
+            {es ? "Nombre de la nueva aplicación" : "New application name"}
+            <input className="field" value={variantName} onChange={(event) => setVariantName(event.target.value)} />
+          </label>
+          <button type="submit" className="btn" disabled={creating || !variantName.trim()}>
+            {creating ? (es ? "Creando…" : "Creating…") : (es ? "Crear desde la versión de destino" : "Create from target revision")}
+          </button>
+          {variantError && <p className="basis-full" role="alert">
+            {es ? "No se pudo crear la variante. Vuelve a intentarlo." : "Could not create the variant. Try again."}
+          </p>}
+        </form>
         {results.changes.length === 0 && <p role="status" className="help">
           {results.revisions.length < 2
             ? (es ? "Guarda otra versión para compararlas." : "Save another revision to compare them.")

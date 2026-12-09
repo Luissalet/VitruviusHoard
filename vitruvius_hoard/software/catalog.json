@@ -1560,6 +1560,40 @@
     "module": "design"
   },
   {
+    "name": "app_project_variant",
+    "description": "Create an independent application from a saved source revision. Crear variante.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "name"
+      ],
+      "title": "AppProjectVariantArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "app_project_compare",
     "description": "Compare saved application revisions and read a file diff. Comparar versiones guardadas.",
     "annotations": {
