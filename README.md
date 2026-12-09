@@ -106,6 +106,7 @@ The manifest declares production handoffs from a production brief to an interfac
 - Workspace tools include `software_modules`, `software_module_set`, `software_projects`, `software_project_read`, `software_references`, `software_environment_link`, `software_check`, `software_inspect`, `software_analysis_start` and `software_result_retain`. To undo a module setting, pass the values from `previous` back to `software_module_set`.
 - The reference libraries expose `showcase_recipes`, `showcase_recipe`, `showcase_source`, `showcase_remake`, `web_guide_search`, `web_guide_read`, `web_legacy_scan`, `craft_search`, `craft_read`, `craft_page`, `craft_model_site`, `ui_set_install` and `ui_set_fetch`.
 - The [native catalogue](vitruvius_hoard/software/catalog.json) lists all Design, Babel and Theseus tool schemas.
+- Mopple's Hoard comparison (read side of `design_search` only): the setting `knowledge_backend` (`PUT /api/settings`, body `{"knowledge_backend": "local"|"shadow"|"mopple"}`) defaults to `local`, which changes nothing. With `shadow` the local answer is returned exactly as before and, in a background worker, the same question is asked to Mopple's Hoard restricted to origin app `vitruvius`; the comparison (document and rule ids, overlap, timings, never text) is appended to `mopple-shadow.jsonl` in the data folder (last 2000 lines), and the `knowledge` block of `/api/health` and `/api/status` reports backend, comparisons, mean overlap, errors and dropped comparisons. `mopple` behaves as `shadow` for now: Mopple does not answer yet.
 
 ## Screens
 

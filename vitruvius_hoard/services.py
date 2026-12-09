@@ -17,6 +17,7 @@ from . import SERVICE, __version__
 from . import assay as assay_mod
 from . import critique as critique_mod
 from . import library as library_mod
+from . import mopple_shadow as shadow_mod
 from . import lint as lint_mod
 from . import references as references_mod
 from . import design_galleries as galleries_mod
@@ -113,6 +114,8 @@ class Services:
         from .dense import DenseIndex, default_cache_dir, make_embedder
         self.embedder = make_embedder(config.embed_backend, config.embed_model, default_cache_dir(config.data_dir))
         self.dense = DenseIndex(self.db, self.embedder, emit=self._emit_event)
+        # shadow comparison of design_search against Mopple (`knowledge_backend` setting); idle (no thread, no file) until it is used
+        self.shadow = shadow_mod.Shadow(config.data_dir, index=shadow_mod.LocalIndex(self.db))
 
         from .remake import RemakeRunner
         self.remake = RemakeRunner(self)  # "Rehacer": a reference page rebuilt round by round until it matches
@@ -147,7 +150,7 @@ class Services:
             import asyncio
             if self._link is not None:
                 asyncio.run(self._link.aclose())
-        steps = (self.benchmarks.close, self.remake.close, self.ingest_runner.stop, dense, self.app_projects.close,
+        steps = (self.shadow.close, self.benchmarks.close, self.remake.close, self.ingest_runner.stop, dense, self.app_projects.close,
                  self.browser.stop, app_browser, link, self.db.close)
         completed = getattr(self, '_stop_completed', 0)
         while completed < len(steps):
@@ -224,7 +227,31 @@ class Services:
 
     # ---------------- library ----------------
     def library_search(self, query: str, **kwargs) -> list[dict[str, Any]]:
-        return library_mod.search(self.db, query, dense=self.dense, **kwargs)
+        if self._knowledge_backend() == "local":
+            return library_mod.search(self.db, query, dense=self.dense, **kwargs)
+        # shadow: the local answer is computed and returned as always; the same question is queued for Mopple (never blocks, never raises)
+        trace: list = []
+        started = time.perf_counter()
+        items = library_mod.search(self.db, query, dense=self.dense, trace=trace, **kwargs)
+        local_ms = (time.perf_counter() - started) * 1000
+        try:
+            self.shadow.submit(query, trace, local_ms, filtered=bool(kwargs.get("kind") or kwargs.get("source") or kwargs.get("area")),
+                               limit=kwargs.get("limit") or 8, rules=bool(kwargs.get("area")))
+        except Exception:  # noqa: BLE001
+            log.warning("could not queue the shadow comparison", exc_info=True)
+        return items
+
+    def _knowledge_backend(self) -> str:
+        """`local` (default), `shadow` or `mopple` (behaves as shadow); anything else stored reads as local."""
+        try:
+            value = self.db.get_setting(shadow_mod.SETTING, "local")
+        except Exception:  # noqa: BLE001
+            return "local"
+        return value if value in shadow_mod.BACKENDS else "local"
+
+    def knowledge_status(self) -> dict[str, Any]:
+        """The `knowledge` block of the status: which backend answers design_search and how the Mopple comparison is going."""
+        return self.shadow.summary(self._knowledge_backend())
 
     def embeddings_build(self, wait: bool = False) -> dict[str, Any]:
         """Embed every chunk that has no vector yet (multilingual model, CPU)."""
@@ -1062,6 +1089,7 @@ class Services:
             "widths": list(self.db.get_setting("widths", [390, 1024, 1440])),
             "video_enabled": bool(self.db.get_setting("video_enabled", True)),
             "language": self.db.get_setting("language", "en"),
+            "knowledge_backend": self._knowledge_backend(),
             **self._figma_token_state(),
         }
 
@@ -1071,6 +1099,10 @@ class Services:
         return {"figma_token_set": bool(token), "figma_token_hint": ("…" + token[-4:]) if len(token) >= 8 else ""}
 
     def update_settings(self, patch: dict[str, Any]) -> dict[str, Any]:
+        if "knowledge_backend" in patch:
+            if patch["knowledge_backend"] not in shadow_mod.BACKENDS:
+                raise ValueError(f"knowledge_backend must be one of: {', '.join(shadow_mod.BACKENDS)}.")
+            self.db.set_setting(shadow_mod.SETTING, patch["knowledge_backend"])
         if "backend" in patch and patch["backend"] is not None:
             write_json_atomic(self.config.backend_json_path, patch["backend"], indent=2)
         if "vision_enabled" in patch:
@@ -1117,6 +1149,6 @@ class Services:
             "service": SERVICE, "version": __version__, "data_dir": str(self.config.data_dir),
             "started_at": self.started_at, "now": self.clock(), "browser": browser_status,
             "ffmpeg": ffmpeg_available(), "git": git_available(), "assay": assay_mod.available(),
-            "embeddings": self.dense.status(),
+            "embeddings": self.dense.status(), "knowledge": self.knowledge_status(),
             "counts": counts, "models": link_status,
         }

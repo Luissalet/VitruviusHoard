@@ -21,4 +21,5 @@ def health_extra(request: Request) -> dict:
     resolution (network probes) lives in /api/status."""
     svc = services(request)
     return {"dataDirConfigured": request.app.state.config.data_dir_configured, "browser": svc.browser_status(),
-            "ffmpeg": ffmpeg_available(), "git": git_available(), "counts": svc.counts()}
+            "ffmpeg": ffmpeg_available(), "git": git_available(), "counts": svc.counts(),
+            "knowledge": svc.knowledge_status()}

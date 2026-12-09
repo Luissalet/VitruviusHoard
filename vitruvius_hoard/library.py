@@ -73,12 +73,15 @@ def _chunk_rows(db: Database, ids: list[int], kind: Optional[str], source: Optio
 
 
 def search(db: Database, query: str, *, kind: Optional[str] = None, source: Optional[str] = None,
-           area: Optional[str] = None, limit: int = 8, dense: Any = None, mode: str = "auto") -> list[dict[str, Any]]:
+           area: Optional[str] = None, limit: int = 8, dense: Any = None, mode: str = "auto",
+           trace: Optional[list] = None) -> list[dict[str, Any]]:
     """bm25 over FTS5, fused by reciprocal rank with multilingual dense vectors when they exist.
 
     mode: auto (hybrid when vectors exist, else bm25), hybrid, bm25, dense.
+    trace: when given, receives one key per returned item (("chunk", chunk id) or ("rule", rule id)); the answer is the same.
     """
     items: list[dict[str, Any]] = []
+    keys: list[tuple] = []  # what each item is, parallel to items (read only when `trace` is given)
     loose_bm25 = False  # True when no passage had every word and bm25 fell back to any-word matches
     fts_and = _fts_query(query, "and")
     rows: list[Any] = []
@@ -136,6 +139,7 @@ def search(db: Database, query: str, *, kind: Optional[str] = None, source: Opti
                 "text": r["text"], "kind": r["doc_kind"], "heading": r["heading"], "match": match,
                 "similarity": round(dense_scores[cid], 3) if cid in dense_scores else None,
             })
+            keys.append(("chunk", cid))
     else:
         for r in rows:
             items.append({
@@ -148,10 +152,11 @@ def search(db: Database, query: str, *, kind: Optional[str] = None, source: Opti
                 "heading": r["heading"],
                 "match": "bm25",
             })
+            keys.append(("chunk", int(r["chunk_id"])))
 
     if area:
         rule_rows = db.query(
-            "SELECT source_id, title, text, severity, check_id FROM rules WHERE area = ? LIMIT ?",
+            "SELECT id, source_id, title, text, severity, check_id FROM rules WHERE area = ? LIMIT ?",
             (area, max(0, limit - len(items))),
         )
         for r in rule_rows:
@@ -160,16 +165,21 @@ def search(db: Database, query: str, *, kind: Optional[str] = None, source: Opti
                 "score": 0.0, "text": r["text"], "kind": "rule", "heading": r["title"],
                 "severity": r["severity"], "check_id": r["check_id"],
             })
+            keys.append(("rule", int(r["id"])))
 
     # The same passage vendored twice in a repo (plugin/ and skill/ copies) counts once.
     seen: set[str] = set()
     unique = []
-    for item in items:
+    unique_keys = []
+    for item, item_key in zip(items, keys):
         key = re.sub(r"\s+", " ", (item.get("text") or "")[:400]).strip().lower()
         if key in seen:
             continue
         seen.add(key)
         unique.append(item)
+        unique_keys.append(item_key)
+    if trace is not None:
+        trace.extend(unique_keys[:limit])
     return unique[:limit]
 
 
