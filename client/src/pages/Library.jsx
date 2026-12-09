@@ -22,7 +22,7 @@ function SearchPanel({ t }) {
 
   const run = async (e) => {
     e?.preventDefault();
-    if (!query.trim()) return;
+    if (!query.trim() || busy) return;
     setBusy(true);
     setErr(null);
     try {
@@ -45,7 +45,7 @@ function SearchPanel({ t }) {
           onChange={(e) => setQuery(e.target.value)}
           aria-label={t("library_search_placeholder")}
         />
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <select className="field" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t("library_kind")}>
             <option value="">{t("library_kind")}</option>
             {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
@@ -62,11 +62,15 @@ function SearchPanel({ t }) {
       </form>
       <div className="mt-3"><MemorySearch query={query} lang={lang} /></div>
 
-      {err && <div className="help mt-3" style={{ color: "var(--danger)" }}>{err}</div>}
+      {err && <div role="alert" className="help mt-3" style={{ color: "var(--danger)" }}>
+        {lang === "es" ? "No se pudo buscar en la biblioteca." : "Could not search the library."}{" "}
+        <button type="button" className="btn-link" disabled={!query.trim()} onClick={run}>{t("retry")}</button>
+      </div>}
 
-      <div className="mt-4 flex flex-col gap-3">
-        {items === null && <div className="help">{t("library_empty")}</div>}
-        {items !== null && items.length === 0 && <div className="help">{t("library_no_results")}</div>}
+      <div className="mt-4 flex flex-col gap-3" aria-busy={busy}>
+        {busy && <p className="help" role="status">{lang === "es" ? "Buscando en la biblioteca…" : "Searching the library…"}</p>}
+        {!busy && !err && items === null && <div className="help">{t("library_empty")}</div>}
+        {!busy && !err && items?.length === 0 && <div className="help" role="status">{t("library_no_results")}</div>}
         {items?.map((item, i) => (
           <div key={i} className="card">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -78,7 +82,14 @@ function SearchPanel({ t }) {
                   <span className="chip" title={t("match_hint")}>{t(`match_${item.match}`)}{item.similarity != null ? ` · ${item.similarity}` : ""}</span>
                 )}
               </div>
-              <CopyButton value={item.cite} t={t} />
+              <div className="flex items-center flex-wrap gap-2">
+                {item.open_path && <a className="btn btn-sm" href={item.open_path}>
+                  {item.open_path.includes("kind=rule")
+                    ? (lang === "es" ? "Abrir regla" : "Open rule")
+                    : (lang === "es" ? "Abrir fragmento" : "Open passage")}
+                </a>}
+                <CopyButton value={item.cite} t={t} />
+              </div>
             </div>
             {item.heading && <div className="mt-2 text-[12px] font-semibold" style={{ color: "var(--light)" }}>{item.heading}</div>}
             <div className="mt-1 text-[13px]" style={{ color: "var(--ink)" }}>{item.text}</div>

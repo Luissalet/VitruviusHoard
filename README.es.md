@@ -17,7 +17,7 @@ El trabajo con modelos de lenguaje usa solo el modelo global elegido a través d
 ## Qué hace
 
 ### Biblioteca y reglas de diseño
-- El buscador puede consultar la memoria central y abrir cada resultado en su aplicación, con la sección citada cuando existe.
+- Desde un resultado local se puede abrir directamente su regla o fragmento. El buscador también puede consultar la memoria central y abrir cada resultado en su aplicación, con la sección citada cuando existe.
 - **Preparar biblioteca**, en el banco de trabajo, añade sin conexión los ejemplos de Diseño incluidos en la instalación e informa de lo que queda disponible. Se puede repetir para incorporar ejemplos incluidos que falten.
 - Biblioteca consultable de criterios de diseño, estilos, paletas y parejas tipográficas, y una galería de referencias con colecciones, patrones HTML originales y galerías de diseño curadas que se pueden capturar como referencias.
 - El patrón Controles de formulario incluye un desplegable con tokens, fecha y hora localizadas y un grupo de opciones accesible por teclado. Render lo propone cuando detecta un formulario. El lint de navegador avisa de los controles visibles que conservan la apariencia predeterminada en páginas con tokens.

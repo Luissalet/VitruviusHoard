@@ -18,7 +18,7 @@ Use `app_project_canvas_view` to read the project preview open in Applications a
 
 The Canvas rail opens the regular copilot conversation scoped to the application project (the shared launcher, extended only through its page extension points by `vitruvius_hoard/copilot_canvas_page.py`). It shows the person's request before the agent acts, the agent's visible speech, and collapsed groups of clicks, scrolling and navigation. Source history remains below the conversation, including affected files, example IDs and a token system ID when supplied. `app_project_update` accepts `examples` and `tokens_id` and also recognises the library metadata in `project.json`. Use `app_project_change_undo` with a history step ID and the current revision and timestamp. It reverses that step while preserving later edits to other files. A conflict on the same file keeps the later source, and success includes an undo call.
 
-`family_memory_search` searches central memory from Design and returns matches with addresses and passage locators. The Library has the same search at `GET /design/api/family/memory`.
+Local library search returns an `open_path` for the cited passage or rule. `family_memory_search` searches central memory from Design and returns matches with addresses and passage locators. The Library has the same search at `GET /design/api/family/memory`.
 
 `app_project_publish` publishes a project card with its title, description and stable address. In the interface, use the action on the project page. The API is `POST /design/api/app-projects/{id}/publish`.
 

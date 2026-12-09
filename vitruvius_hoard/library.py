@@ -58,7 +58,7 @@ def _chunk_rows(db: Database, ids: list[int], kind: Optional[str], source: Optio
     if not ids:
         return {}
     sql = (
-        "SELECT c.id AS chunk_id, c.heading, c.text, d.path, d.kind AS doc_kind, d.source_id, s.license "
+        "SELECT c.id AS chunk_id, c.document_id, c.heading, c.text, d.path, d.kind AS doc_kind, d.source_id, s.license "
         "FROM chunks c JOIN documents d ON d.id = c.document_id JOIN sources s ON s.id = d.source_id "
         f"WHERE c.id IN ({','.join('?' * len(ids))})"
     )
@@ -88,7 +88,7 @@ def search(db: Database, query: str, *, kind: Optional[str] = None, source: Opti
     use_dense = dense is not None and mode in ("auto", "hybrid", "dense") and dense.usable()
     if fts_and and mode != "dense":
         sql = (
-            "SELECT c.id AS chunk_id, c.heading, c.text, d.path, d.kind AS doc_kind, d.source_id, "
+            "SELECT c.id AS chunk_id, c.document_id, c.heading, c.text, d.path, d.kind AS doc_kind, d.source_id, "
             "s.license, bm25(chunks_fts) AS rank "
             "FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid "
             "JOIN documents d ON d.id = c.document_id JOIN sources s ON s.id = d.source_id "
@@ -138,6 +138,7 @@ def search(db: Database, query: str, *, kind: Optional[str] = None, source: Opti
                 "source": r["source_id"], "license": r["license"], "score": round(fused * 1000, 3),
                 "text": r["text"], "kind": r["doc_kind"], "heading": r["heading"], "match": match,
                 "similarity": round(dense_scores[cid], 3) if cid in dense_scores else None,
+                "open_path": f"#/library/item?kind=document&id={r['document_id']}&chunk={cid}",
             })
             keys.append(("chunk", cid))
     else:
@@ -151,6 +152,7 @@ def search(db: Database, query: str, *, kind: Optional[str] = None, source: Opti
                 "kind": r["doc_kind"],
                 "heading": r["heading"],
                 "match": "bm25",
+                "open_path": f"#/library/item?kind=document&id={r['document_id']}&chunk={r['chunk_id']}",
             })
             keys.append(("chunk", int(r["chunk_id"])))
 
@@ -164,6 +166,7 @@ def search(db: Database, query: str, *, kind: Optional[str] = None, source: Opti
                 "cite": f"[vitruvius: {r['source_id']} rule]", "source": r["source_id"], "license": "",
                 "score": 0.0, "text": r["text"], "kind": "rule", "heading": r["title"],
                 "severity": r["severity"], "check_id": r["check_id"],
+                "open_path": f"#/library/item?kind=rule&id={r['id']}",
             })
             keys.append(("rule", int(r["id"])))
 
