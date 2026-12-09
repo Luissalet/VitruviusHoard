@@ -18,7 +18,7 @@ from .app_canvas import project_tool_caller
 from .app_project_results import project_source, render_summary, source_summary
 from .app_projects import templates as app_templates
 from .project_revisions import compare as compare_project_revisions, create_variant
-from .family_memory import search as search_family_memory
+from .family_memory import publish_project, search as search_family_memory
 from .app_source_map import source_position
 from .app_template_data import edit_project_template_data
 from .preview_inspector import read_selection
@@ -254,6 +254,10 @@ class CanvasTarget(BaseModel):
     vsrc: str | None = Field(None, max_length=512, description="Source position in the displayed revision.")
     selector: str | None = Field(None, max_length=512, description="Stable CSS selector in the preview.")
     box: CanvasBox | None = Field(None, description="Optional document-relative selection box (x, y, w, h).")
+
+
+class AppProjectPublishArgs(BaseModel):
+    id: str
 
 
 class FamilyMemorySearchArgs(BaseModel):
@@ -945,6 +949,10 @@ def run_app_project_get(services: Services, args: AppProjectGetArgs) -> dict:
     return {**result, "preview_open": projects.canvas.has_preview(args.id)}
 
 
+def run_app_project_publish(services: Services, args: AppProjectPublishArgs) -> dict:
+    return publish_project(services.app_projects, args.id)
+
+
 def run_family_memory_search(_services: Services, args: FamilyMemorySearchArgs) -> dict:
     return search_family_memory(args.query)
 
@@ -1176,6 +1184,8 @@ TOOLS: list[Tool] = [
         AppProjectGetArgs, ann(True), run_app_project_get, capped=False),
     Tool("family_memory_search", "Find saved items in central memory with openable addresses. Buscar en la memoria central.",
         FamilyMemorySearchArgs, ann(True), run_family_memory_search),
+    Tool("app_project_publish", "Publish a saved project card to central memory. Publicar ficha del proyecto.",
+        AppProjectPublishArgs, ann(False, False, False, True), run_app_project_publish),
     Tool("app_project_variant", "Create an independent application from a saved source revision. Crear variante.",
         AppProjectVariantArgs, ann(False, False, True), run_app_project_variant, capped=False),
     Tool("app_project_compare", "Compare saved application revisions and read a file diff. Comparar versiones guardadas.",

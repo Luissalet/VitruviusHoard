@@ -1584,6 +1584,30 @@
     "module": "design"
   },
   {
+    "name": "app_project_publish",
+    "description": "Publish a saved project card to central memory. Publicar ficha del proyecto.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "AppProjectPublishArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "app_project_variant",
     "description": "Create an independent application from a saved source revision. Crear variante.",
     "annotations": {

@@ -151,6 +151,7 @@ export const api = {
   appProject: (id, revision) => request("GET", `/design/api/app-projects/${encodeURIComponent(id)}`, { params: { revision } }),
   appProjectCompare: (id, params) => request("GET", `/design/api/app-projects/${encodeURIComponent(id)}/compare`, { params }),
   appProjectVariant: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/variants`, { body }),
+  publishProjectMemory: (id) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/publish`),
   appProjectCreate: (body, uiLang) => request("POST", "/design/api/app-projects", { body, params: { ui_lang: uiLang } }),
   appProjectArchive: (id, body) => request("POST", "/design/api/app-projects/" + encodeURIComponent(id) + "/archive", { body }),
   appProjectDelete: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/delete`, { body }),

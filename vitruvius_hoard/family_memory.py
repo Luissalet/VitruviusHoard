@@ -1,6 +1,26 @@
 """Work with records in the central memory through the family client."""
 
+import hashlib
+import json
+
 from .hoard_link import fam_know
+
+
+def publish_project(projects, id: str) -> dict:
+    project = projects.get(id)
+    spec = json.loads(project["files"]["project.json"])
+    uri = f"hoard://vitruvius/project/{project['id']}"
+    item = {
+        "uri": uri,
+        "kind": "project",
+        "title": project["name"],
+        "text": "\n".join(dict.fromkeys(filter(None, (spec.get("description"), spec.get("description_es"))))),
+        "by_app": "vitruvius",
+    }
+    encoded = json.dumps(item, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    key = hashlib.sha256(encoded).hexdigest()
+    result = fam_know.remember(item, idempotency_key="vitruvius-project-" + key, timeout_s=5)
+    return {"ok": bool(result.get("ok")), "queued": bool(result.get("queued")), "uri": uri}
 
 
 def search(query: str) -> dict:

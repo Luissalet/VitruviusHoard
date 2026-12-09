@@ -12,6 +12,7 @@ import Motion from "./pages/Motion.jsx";
 import Diagrams from "./pages/Diagrams.jsx";
 import Projects from "./pages/Projects.jsx";
 import ProjectCompare from "./pages/ProjectCompare.jsx";
+import ProjectMemoryAction from "./components/ProjectMemoryAction.jsx";
 import Canvas from "./pages/Canvas.jsx";
 import Audit from "./pages/Audit.jsx";
 import Marks from "./pages/Marks.jsx";
@@ -156,6 +157,7 @@ export default function App() {
               <a className="btn" href={"#/project-compare/" + encodeURIComponent(route.param)}>
                 {lang === "es" ? "Comparar versiones" : "Compare revisions"}
               </a>
+              <ProjectMemoryAction key={route.param} id={route.param} lang={lang} />
             </div>
           )}
           <Component key={page.path === COMPARE_PAGE.path ? route.param : undefined} param={route.param} />
