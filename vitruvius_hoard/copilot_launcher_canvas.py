@@ -2,7 +2,9 @@
 
 A fork of the shared launcher (``hoard_link.copilot_launcher``) kept in the app, outside the vendored package: the live
 canvas's inline mode, conversation tools, the canvas source context, ``publishControlRemovals`` and the wait for a
-stop. ``install_copilot(..., launcher_js=LAUNCHER_JS)`` serves it with the shared page bridge appended."""
+stop. It honours the shared page hooks too (``window.hoardCopilot.context``, ``onTurn``, ``onDestination``, ``onChange`` /
+``onTurnEnd`` and the ``hoard:copilot-destination`` event). ``install_copilot(..., launcher_js=LAUNCHER_JS)`` serves it
+with the shared page bridge appended."""
 import json
 
 from .hoard_link.copilot_launcher import FAUSTUS_BRAND, FAUSTUS_MARK_SVG
@@ -42,6 +44,31 @@ LAUNCHER_JS = r"""
   // relay like any other call of their own page; apps that do not check it ignore the header.
   const APP_HEADERS = { 'X-Hoard-Request': '1' };
 
+  // The shared launcher's page hooks: ``window.hoardCopilot.onTurn(fields)`` sees each turn right before it is sent (a
+  // failing hook never stops it, and the turn waits for it at most TURN_HOOK_MS), and ``onDestination(value)`` with the
+  // ``hoard:copilot-destination`` window event hear which assistant answers, once per change.
+  const TURN_HOOK_MS = 2000;
+  async function announceTurn(fields) {
+    const host = window.hoardCopilot;
+    if (!host || typeof host.onTurn !== 'function') return;
+    let timer = null;
+    try {
+      const hook = Promise.resolve().then(() => host.onTurn(fields));
+      hook.catch(() => { /* the hook is the page's own business */ });
+      await Promise.race([hook, new Promise((resolve) => { timer = setTimeout(resolve, TURN_HOOK_MS); })]);
+    } catch { /* the page's hook must never prevent the native chat from sending */ }
+    finally { if (timer !== null) clearTimeout(timer); }
+  }
+
+  let announcedDestination = null;
+  function announceDestination(value) {
+    if (typeof value !== 'string' || !value || value === 'searching' || value === announcedDestination) return;
+    announcedDestination = value;
+    window.dispatchEvent(new CustomEvent('hoard:copilot-destination', { detail: { destination: value } }));
+    try { window.hoardCopilot && typeof window.hoardCopilot.onDestination === 'function' && window.hoardCopilot.onDestination(value); }
+    catch { /* display only */ }
+  }
+
   function relayFetch(input, init = {}, onTurn) {
     const request = new Request(input, init);
     return (async () => {
@@ -70,25 +97,28 @@ LAUNCHER_JS = r"""
           envelope.raw_body = btoa(binary);
         }
       }
-      if (onTurn && request.method === 'POST' && isChatTurn) {
-        if (envelope.body) await onTurn(envelope.body);
-        else if (envelope.content_type?.startsWith('multipart/form-data')) {
+      if (request.method === 'POST' && isChatTurn) {
+        let fields = envelope.body;
+        if (!fields && envelope.content_type?.startsWith('multipart/form-data')) {
           try {
             const data = await new Response(bytes, {
               headers: {'Content-Type': envelope.content_type},
             }).formData();
-            const body = {};
-            for (const field of ['message', 'user_message', 'user_input', 'prompt', 'text', 'input']) {
-              if (typeof data.get(field) === 'string') body[field] = data.get(field);
+            fields = {};
+            for (const field of ['message', 'user_message', 'user_input', 'prompt', 'text', 'input', 'session']) {
+              if (typeof data.get(field) === 'string') fields[field] = data.get(field);
             }
             for (const field of ['context', 'hoard_context']) {
               if (typeof data.get(field) === 'string') {
-                try { body[field] = JSON.parse(data.get(field)); } catch { /* the chat still handles its own payload */ }
+                try { fields[field] = JSON.parse(data.get(field)); } catch { /* the chat still handles its own payload */ }
               }
             }
-            await onTurn(body);
-          } catch { /* an attachment must never prevent the native chat from sending */ }
+          } catch { fields = null; /* an attachment must never prevent the native chat from sending */ }
         }
+        if (fields && onTurn) {
+          try { await onTurn(fields); } catch { /* the canvas bookkeeping must never stop the turn */ }
+        }
+        if (fields && typeof fields === 'object') await announceTurn(fields);
       }
       const response = await fetch('/api/copilot/proxy', { method: 'POST', headers: { 'Content-Type': 'application/json', ...APP_HEADERS },
         body: JSON.stringify(envelope), signal: request.signal, credentials: 'same-origin' });
@@ -544,6 +574,7 @@ LAUNCHER_JS = r"""
   }
 
   function showDestination(value) {
+    announceDestination(value);
     if (!conversationControls || typeof value !== 'string') return;
     const es = lang() === 'es';
     const spark = /^spark:(\d+)$/.exec(value);

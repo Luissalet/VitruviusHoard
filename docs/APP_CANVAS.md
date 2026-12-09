@@ -64,7 +64,7 @@ The current styles stay active until all replacement sheets are ready, including
 
 When Vitruvius is docked, the outer App Dock continues to address the Vitruvius page. **Applications** hosts the preview in an inner frame with `referrerPolicy="origin"`. The inner handshake and calls use the existing `dock/hello`, `dock/ready`, `dock/call` and `dock/result` messages. Each host checks its own frame's window and origin. A project-specific event stream connects the Applications page to the canvas tools without opening a tab.
 
-The browser includes its displayed revision in the canvas stream request. This gives consecutive agent edits a short window to let the previous revision reach the visible frame. The inner host relays `canvas/presence {id, actor, revision, target, expires_at}` for source edits on the same stream as tool calls. The preview checks its served revision before using the target's `vsrc`, `selector`, inferred `sources` or `box`. It measures the element in the live document when it can resolve one. It acknowledges through `dock/result` after the pulse starts, or immediately when reduced motion is enabled. The committed revision still arrives on the revision stream. A mutating `dock/call` may carry `presence` with locator hints for the same cursor and outline behavior.
+The browser includes its displayed revision in the canvas stream request. This gives consecutive agent edits a short window to let the previous revision reach the visible frame. The inner host relays `canvas/presence {id, actor, revision, target, expires_at}` for source edits on the same stream as tool calls. The preview checks its served revision before using the target's `vsrc`, `selector`, inferred `sources` or `box`. It measures the element in the live document when it can resolve one. It acknowledges through `dock/result` after the pulse starts, or immediately when reduced motion is enabled. The committed revision still arrives on the revision stream. A mutating `dock/call` may carry `presence` with locator hints for the same cursor and outline behavior. When the preview then shows the new revision (patched in place or reloaded) while that cursor is still on screen, the host sends the same presence once more for the new revision, so the cursor lands on the element now at the edit's source position, also when the edit removed or replaced the element it first pointed at.
 
 The copilot relay keeps the agent's first-round tool report of each panel turn
 (`panel_tools`: whether the canvas edit tools were offered, a reason code and
@@ -86,5 +86,11 @@ original contents.
 This observation is Vitruvius's `stream_hook` for the shared relay
 (`vitruvius_hoard/copilot_canvas.py`, passed with the rest of the relay options in
 `vitruvius_hoard/copilot_host.py`). The panel launcher is the app's own
-(`vitruvius_hoard/copilot_launcher_canvas.py`), served in place of the shared one.
+(`vitruvius_hoard/copilot_launcher_canvas.py`), served in place of the shared one;
+it honours the shared page hooks (`window.hoardCopilot.context`, `onTurn`,
+`onDestination`, `onChange`/`onTurnEnd`, the `hoard:copilot-destination` event).
 The vendored `hoard_link/` copies stay identical to the shared package.
+
+`tests/test_canvas_copilot_e2e.py` (with `VITRUVIUS_BROWSER_TESTS=1`) walks the canvas with the panel end to end in
+headless Chrome: a separate app process on a free port with a temporary data folder, and two simulated assistant
+endpoints (one configured, one placed by a simulated Hub) that serve a minimal panel and scripted turns.

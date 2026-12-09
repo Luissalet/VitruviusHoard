@@ -1,10 +1,39 @@
 import { useEffect, useRef } from "react";
 import { conversationEntry } from "../canvas/canvasConversation.js";
 
+// How long after an edit's presence the preview still shows that agent's cursor (the bridge's 4 s presence linger).
+const PRESENCE_LINGER_MS = 4000;
+// The window a repeated presence has to place the cursor again.
+const FOLLOW_WINDOW_MS = 1500;
+
+/**
+ * The presence to send again once the preview shows `revision`, or null.
+ *
+ * An edit's presence points the agent's cursor at the element its change starts at, before the change is saved. The
+ * live refresh can then replace or remove that element (a removed field, a replaced block), and the bridge only keeps
+ * following a target that is still in the page. Sent again for the new revision, the same hint (source positions) places
+ * the same cursor on the element now at that position, while the cursor is still on screen.
+ */
+export function followPresence(last, revision, now = Date.now()) {
+  if (!last || !revision || last.revision === revision || now >= last.until) return null;
+  return {
+    type: "canvas/presence", id: "follow-" + last.id, actor: last.actor, target: last.target, revision,
+    expires_at: now + FOLLOW_WINDOW_MS,
+  };
+}
+
+export function presenceRecord(call, now = Date.now()) {
+  if (call?.type !== "canvas/presence" || typeof call.id !== "string" || !call.target || typeof call.revision !== "string") return null;
+  const expires = Number.isFinite(call.expires_at) ? call.expires_at : now;
+  return { id: call.id, actor: call.actor, target: call.target, revision: call.revision, until: expires + PRESENCE_LINGER_MS };
+}
+
 // Vitruvius hosts a second Dock frame while its own Dock bridge remains a page.
 export function useProjectCanvas(frameRef, projectId, previewUrl, revision, locale, onActivity) {
   const report = useRef(onActivity);
   report.current = onActivity;
+  // The last edit presence of this project, kept across the frame's reconnections to the new revision.
+  const presence = useRef(null);
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame || !projectId || !previewUrl) return undefined;
@@ -43,6 +72,11 @@ export function useProjectCanvas(frameRef, projectId, previewUrl, revision, loca
         if (entry) report.current?.(entry);
       }
       if (message.type === "dock/ready" && !events) {
+        const follow = presence.current?.projectId === projectId ? followPresence(presence.current, revision) : null;
+        if (follow) {
+          presence.current = null;
+          send(follow);
+        }
         const query = revision ? "?revision=" + encodeURIComponent(revision) : "";
         events = new EventSource(route + "/events" + query);
         events.addEventListener("ready", (event) => {
@@ -64,6 +98,8 @@ export function useProjectCanvas(frameRef, projectId, previewUrl, revision, loca
             state: "active",
             expiresAt: edit ? call.expires_at : Date.now() + 47000,
           } : null;
+          const record = edit ? presenceRecord(call) : null;
+          if (record) presence.current = { ...record, projectId };
           if (call.id) pending.set(call.id, activity);
           if (activity) report.current?.(activity);
           send(call);

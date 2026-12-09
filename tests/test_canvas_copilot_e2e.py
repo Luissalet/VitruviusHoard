@@ -1,0 +1,536 @@
+"""End to end: the live canvas with the assistant panel, against a running instance and a simulated assistant.
+
+The app runs as its own process (another port, a temporary data folder, invented data); two small HTTP servers stand
+in for the assistant: one configured on this computer and one the Hub places on a Spark (the same server answers the
+Hub's placement). The panel module they serve is a minimal ``<faustus-chat>`` that sends turns through the page's
+relay, reads the event stream, stops and resumes runs. Headless Chrome walks the canvas.
+
+Run with ``VITRUVIUS_BROWSER_TESTS=1`` (and the built client in ``vitruvius_hoard/static``)."""
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILT_CLIENT = ROOT / "vitruvius_hoard" / "static" / "index.html"
+TOKEN = "fixture-token"
+SESSION = "e2e-session"
+ACTOR = {"id": "assistant", "name": "Asistente de prueba"}
+FILE = "pages/index.html"
+# Taller than the field after it, so the element at the change's source position is a different size after the edit.
+PHONE = '<label style="display:block;padding:40px 0">Teléfono <input name="phone"></label>'
+PAGE = ('<h1>Registro de socios</h1>\n<form id="signup">\n<label>Nombre <input name="name"></label>\n'
+        '<label>Empresa <input name="company"></label>\n' + PHONE + '\n'
+        '<label>Código postal <input name="postal"></label>\n<button>Enviar</button>\n</form>\n')
+EDIT_REQUEST = "Quita el campo de teléfono del formulario."
+LONG_REQUEST = "Revisa el resto del formulario."
+REMOVAL = "El asistente quitó el control phone (formulario signup) a petición."
+
+pytestmark = [
+    pytest.mark.skipif(os.environ.get("VITRUVIUS_BROWSER_TESTS") != "1",
+                       reason="Set VITRUVIUS_BROWSER_TESTS=1 to run the end-to-end canvas test"),
+    pytest.mark.skipif(not BUILT_CLIENT.is_file(), reason="the canvas page needs the built client (npm run build)"),
+]
+
+# The simulated assistant's panel: a composer, Send and Stop, the turn's events dispatched as the real panel does, and a
+# run left open on reload resumed from its saved id.
+PANEL_JS = r"""
+customElements.define('faustus-chat', class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const root = this.attachShadow({mode: 'open'});
+    this.input = document.createElement('textarea');
+    this.input.setAttribute('aria-label', 'Mensaje');
+    const send = document.createElement('button');
+    send.textContent = 'Enviar';
+    send.onclick = () => { void this.send(this.input.value); };
+    const stop = document.createElement('button');
+    stop.textContent = 'Detener';
+    stop.onclick = () => { void this.stop(); };
+    this.output = document.createElement('div');
+    this.output.setAttribute('role', 'log');
+    root.append(this.input, send, stop, this.output);
+    this.dataset.state = 'idle';
+  }
+  get runKey() { return 'e2e-run:' + this.session; }
+  async send(message) {
+    if (!this.session) {
+      this.session = 'e2e-session';
+      this.dispatchEvent(new CustomEvent('faustus:session-change', {detail: {sessionId: this.session}}));
+    }
+    const context = await this.contextProvider();
+    this.input.value = '';
+    await this.run(signal => this.fetch(this.server + '/api/chat_stream', {
+      method: 'POST', signal, headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({session: this.session, message, context}),
+    }));
+  }
+  async run(open) {
+    this.controller = new AbortController();
+    this.dataset.state = 'running';
+    this.dispatchEvent(new CustomEvent('faustus:turn-start'));
+    let detail = {};
+    try {
+      const response = await open(this.controller.signal);
+      const run = response.headers.get('X-Odysseus-Run-Id');
+      if (run) { this.runId = run; localStorage.setItem(this.runKey, run); }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, {stream: true});
+        let at;
+        while ((at = buffer.indexOf('\n\n')) >= 0) {
+          const frame = buffer.slice(0, at);
+          buffer = buffer.slice(at + 2);
+          for (const line of frame.split('\n')) {
+            if (!line.startsWith('data:')) continue;
+            const data = line.slice(5).trim();
+            if (data === '[DONE]') { localStorage.removeItem(this.runKey); continue; }
+            const event = JSON.parse(data);
+            if (event.type === 'turn_end') { detail = event; continue; }
+            this.dispatchEvent(new CustomEvent(event.type === 'error' ? 'faustus:error' : 'faustus:event', {detail: event}));
+            if (typeof event.delta === 'string') this.output.append(event.delta);
+          }
+        }
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') this.dataset.failure = String(error.message || error);
+    } finally {
+      this.dataset.state = 'idle';
+      this.dataset.ended = String(Number(this.dataset.ended || 0) + 1);
+      this.dispatchEvent(new CustomEvent('faustus:turn-end', {detail}));
+    }
+  }
+  async stop() {
+    const response = await this.fetch(this.server + '/api/chat/stop/' + encodeURIComponent(this.session), {
+      method: 'POST', headers: {'X-Odysseus-Run-Id': this.runId || ''},
+    });
+    this.dataset.stopped = String(response.ok && (await response.json()).stopped === true);
+  }
+  async loadHistory() {
+    const run = this.session && localStorage.getItem(this.runKey);
+    if (!run) return;
+    this.runId = run;
+    void this.run(signal => this.fetch(this.server + '/api/chat/resume/' + encodeURIComponent(this.session), {
+      signal, headers: {'X-Odysseus-Run-Id': run},
+    }));
+  }
+});
+"""
+
+# Records, inside the preview frame, the assistant's cursor and where the bridge would put it on its target (the
+# element whose source attribute the canvas named), on every change.
+CURSOR_RECORDER = r"""
+if (window.top !== window) {
+  window.__cursorLog = [];
+  let sources = [];
+  const atSource = () => sources.map(source => document.querySelector('[data-vsrc="' + CSS.escape(source) + '"]')).find(Boolean) || null;
+  let first = null;
+  addEventListener('message', event => {
+    if (event.data?.type !== 'canvas/presence') return;
+    sources = event.data.target?.sources || [event.data.target?.vsrc].filter(Boolean);
+    first = atSource();
+  });
+  // The bridge's pointer rule for a target rectangle.
+  const point = rect => {
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+    const x = clamp((rect.left + rect.right) / 2, 4, innerWidth - 34);
+    const y = clamp((rect.top + rect.bottom) / 2 - 9, 4, innerHeight - 38);
+    const fitsRight = rect.right >= 0 && rect.right + 34 <= innerWidth;
+    if (fitsRight && rect.right - rect.left < innerWidth / 2) return [rect.right + 4, y];
+    if (rect.left >= 36 && rect.left < innerWidth) return [rect.left - 32, y];
+    if (fitsRight) return [rect.right + 4, y];
+    if (rect.top >= 40 && rect.top < innerHeight) return [x, rect.top - 36];
+    if (rect.bottom >= 0 && rect.bottom + 38 <= innerHeight) return [x, rect.bottom + 4];
+    return [x, y];
+  };
+  let last = '';
+  setInterval(() => {
+    const node = document.querySelector('[data-hoard-dock-layer]')?.shadowRoot?.querySelector('.cursor[data-actor="assistant"]');
+    if (!node) return;
+    node.__e2e ??= Math.random().toString(36).slice(2);
+    const match = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(node.style.transform || '');
+    const row = {
+      node: node.__e2e, name: node.querySelector('.name span')?.textContent, opacity: node.style.opacity,
+      x: match ? Math.round(+match[1]) : null, y: match ? Math.round(+match[2]) : null,
+      revision: document.querySelector('meta[name="vitruvius-preview-revision"]')?.content,
+      // The element the presence named, still in the page or not, and the element at that source position now.
+      first: first?.tagName || null, firstConnected: Boolean(first?.isConnected),
+      source: atSource()?.getAttribute('data-vsrc') || null,
+      expected: atSource() ? point(atSource().getBoundingClientRect()).map(Math.round) : null,
+    };
+    const key = JSON.stringify(row);
+    if (key !== last) { last = key; window.__cursorLog.push({...row, t: Date.now()}); }
+  }, 30);
+}
+"""
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def call(url, *, method="GET", body=None, headers=None, timeout=60):
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(url, data=data, method=method, headers={
+        "Content-Type": "application/json", "X-Hoard-Request": "1", **(headers or {})})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read() or b"null")
+
+
+class Assistant:
+    """One simulated assistant endpoint (and, for the placed one, the Hub's placement)."""
+
+    def __init__(self, name, world):
+        self.name, self.world = name, world
+        self.available = True
+        self.requests = []
+        handler = self._handler()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self.server.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def chat_requests(self):
+        return [(method, path) for method, path, _ in self.requests if "/api/chat" in path]
+
+    def _handler(self):
+        owner = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.0"
+
+            def log_message(self, *args):
+                pass
+
+            def reply(self, status, payload, content_type="application/json"):
+                body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def body(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                return json.loads(self.rfile.read(length) or b"null") if length else None
+
+            def do_GET(self):
+                owner.requests.append(("GET", self.path, self.headers.get("X-Odysseus-Run-Id")))
+                if self.path == "/api/placement":
+                    return self.reply(200, owner.world.placement())
+                if self.headers.get("Authorization") != "Bearer " + TOKEN:
+                    return self.reply(401, {"error": "token"})
+                if self.path == "/api/hoard-copilot/capabilities":
+                    return self.reply(200 if owner.available else 503, {"contract_version": "1.0"})
+                if self.path == "/api/hoard-copilot/panel.js":
+                    return self.reply(200, PANEL_JS.encode(), "application/javascript")
+                if self.path.startswith("/api/hoard-copilot/conversations/"):
+                    return self.reply(200, {"session_id": SESSION, "name": "Registro"})
+                if self.path == "/api/chat/resume/" + SESSION:
+                    return owner.world.resume(owner, self)
+                return self.reply(404, {"error": "unknown"})
+
+            def do_POST(self):
+                owner.requests.append(("POST", self.path, self.headers.get("X-Odysseus-Run-Id")))
+                if self.headers.get("Authorization") != "Bearer " + TOKEN:
+                    return self.reply(401, {"error": "token"})
+                if self.path == "/api/chat_stream":
+                    return owner.world.turn(owner, self, self.body())
+                if self.path == "/api/chat/stop/" + SESSION:
+                    stopped = owner.world.stop(self.headers.get("X-Odysseus-Run-Id"))
+                    return self.reply(200, {"stopped": stopped})
+                return self.reply(404, {"error": "unknown"})
+
+        return Handler
+
+
+class World:
+    """The simulated assistant's runs: an edit turn that removes a form control and a long turn to stop."""
+
+    def __init__(self, app_url, token_file):
+        self.app_url, self.token_file = app_url, token_file
+        self.spark = None
+        self.stopped = threading.Event()
+        self.long_run = None
+        self.edit = {}
+
+    def placement(self):
+        return {"location": "sparks", "node": "Spark 3", "urls": {"faustus": self.spark.url}, "job": {"running": False}}
+
+    @staticmethod
+    def start_stream(handler, run):
+        handler.send_response(200)
+        handler.send_header("Content-Type", "text/event-stream")
+        handler.send_header("Cache-Control", "no-cache")
+        handler.send_header("X-Odysseus-Run-Id", run)
+        handler.end_headers()
+
+    @staticmethod
+    def emit(handler, event):
+        payload = event if isinstance(event, str) else json.dumps(event, ensure_ascii=False)
+        handler.wfile.write(("data: " + payload + "\n\n").encode())
+        handler.wfile.flush()
+
+    def turn(self, endpoint, handler, body):
+        message = body.get("message")
+        project = body["context"]["project"]["external_project_id"]
+        if message == EDIT_REQUEST:
+            self.start_stream(handler, "run-edit")
+            self.emit(handler, {"type": "panel_tools", "edit_tools": True, "reason": "ok", "candidates": 1})
+            tool = "mcp__vitruvius__app_project_patch"
+            self.emit(handler, {"type": "tool_start", "tool": tool, "call_id": "call-edit"})
+            current = call(f"{self.app_url}/design/api/app-projects/{project}")
+            token = Path(self.token_file).read_text(encoding="utf-8").strip()
+            receipt = call(self.app_url + "/api/agent/call", method="POST", headers={"Authorization": "Bearer " + token},
+                           body={"name": "app_project_patch", "arguments": {
+                               "id": project, "expected_revision": current["revision"], "file": FILE,
+                               "old": PHONE + "\n", "new": "", "remove_controls": [{"file": FILE, "form": "signup", "control": "phone"}],
+                               "actor": ACTOR, "lang": "es"}})
+            self.edit.update(receipt=receipt, endpoint=endpoint.name)
+            self.emit(handler, {"type": "tool_output", "tool": tool, "call_id": "call-edit", "exit_code": 0,
+                                "output": json.dumps(receipt)})
+            self.emit(handler, {"type": "delta", "delta": "He quitado el campo de teléfono."})
+            self.emit(handler, "[DONE]")
+            return
+        assert message == LONG_REQUEST, message
+        self.long_run = {"endpoint": endpoint.name, "project": project}
+        self.start_stream(handler, "run-long")
+        self.emit(handler, {"type": "tool_start", "tool": "mcp__vitruvius__app_project_get", "call_id": "call-read"})
+        self.hold(handler)
+
+    def resume(self, endpoint, handler):
+        if not self.long_run:
+            return handler.reply(404, {"error": "no run"})
+        self.long_run["resumed_on"] = endpoint.name
+        self.start_stream(handler, "run-long")
+        self.emit(handler, {"type": "delta", "delta": "Sigo revisando."})
+        self.hold(handler)
+
+    def hold(self, handler):
+        """Keep the run open until it is stopped; a browser that leaves closes only this connection."""
+        deadline = time.monotonic() + 90
+        try:
+            while not self.stopped.wait(0.3):
+                if time.monotonic() > deadline:
+                    return
+                handler.wfile.write(b": keep-alive\n\n")
+                handler.wfile.flush()
+            self.emit(handler, {"type": "turn_end", "reason": "cancelled"})
+            self.emit(handler, "[DONE]")
+        except OSError:
+            return
+
+    def stop(self, run):
+        if run != "run-long" or not self.long_run:
+            return False
+        self.stopped.set()
+        return True
+
+
+@pytest.fixture
+def instance(tmp_path):
+    base = Path(os.environ.get("VITRUVIUS_E2E_DIR") or tmp_path)
+    data = base / "data"
+    (data).mkdir(parents=True, exist_ok=True)
+    # The design module on from the first start: no first-run library preparation.
+    (data / "software-modules.json").write_text(json.dumps({"version": 1, "modules": {
+        "design": {"enabled": True, "automatic": False}}}), encoding="utf-8")
+    port = free_port()
+    app_url = f"http://127.0.0.1:{port}"
+    world = World(app_url, data / "mcp-token")
+    pc, spark = Assistant("pc", world), Assistant("spark", world)
+    world.spark = spark
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("HOARD_", "VITRUVIUS_"))}
+    env.update(PORT_STRICT="1", HOARD_COPILOT="1", VITRUVIUS_FAUSTUS_URL=pc.url, HOARD_FAUSTUS_TOKEN=TOKEN,
+               HOARD_HUB_URL=spark.url, HOARD_GPU_LEASE="0", VITRUVIUS_AUTOSTART="0", VITRUVIUS_EMBED="none",
+               VITRUVIUS_EMBED_AUTO="0", PYTHONIOENCODING="utf-8")
+    log = (base / "app.log").open("wb")
+    process = subprocess.Popen([sys.executable, "-m", "vitruvius_hoard", "--port", str(port), "--data-dir", str(data),
+                                "--no-browser"], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        deadline = time.monotonic() + 90
+        while True:
+            try:
+                call(app_url + "/design/api/app-projects", timeout=5)
+                break
+            except (urllib.error.URLError, OSError, ValueError):
+                if process.poll() is not None or time.monotonic() > deadline:
+                    raise RuntimeError("the app did not start: " + (base / "app.log").read_text(errors="replace")[-3000:])
+                time.sleep(0.5)
+        yield {"url": app_url, "world": world, "pc": pc, "spark": spark, "data": data, "base": base}
+    finally:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        else:
+            process.kill()
+        process.wait(timeout=30)
+        log.close()
+        pc.close()
+        spark.close()
+
+
+def test_canvas_assistant_end_to_end(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url, world, pc, spark = instance["url"], instance["world"], instance["pc"], instance["spark"]
+    pc.available = False  # the configured endpoint is off: the placed Spark answers
+    created = call(url + "/design/api/app-projects?ui_lang=es", method="POST", body={
+        "name": "Registro de socios", "template": "custom", "lang": "es", "files": {FILE: PAGE}})
+    project = created["id"]
+    errors = []
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True, args=["--disable-gpu", "--mute-audio"])
+        try:
+            context = browser.new_context(locale="es-ES", viewport={"width": 1440, "height": 900}, service_workers="block")
+            context.add_init_script("localStorage.setItem('vitruvius-lang', 'es')")
+            context.add_init_script(CURSOR_RECORDER)
+            page = context.new_page()
+            page.on("console", lambda message: message.type == "error" and errors.append(message.text))
+            page.on("pageerror", lambda error: errors.append(str(error)))
+
+            # 1. The project opens in the canvas; the preview carries the bridge's two metas.
+            page.goto(f"{url}/design/#/canvas/{project}", wait_until="domcontentloaded")
+            page.get_by_role("button", name="Abrir vista previa").click(timeout=30000)
+            frame_element = page.locator(".canvas-workspace iframe:not([aria-hidden='true'])")
+            expect(frame_element).to_be_visible(timeout=30000)
+            preview = frame_element.element_handle().content_frame()
+            preview.locator("form#signup input[name=phone]").wait_for(timeout=30000)
+            metas = preview.evaluate("""() => Object.fromEntries(['hoard-bridge-namespace', 'hoard-bridge-source-attribute']
+                .map(name => [name, document.querySelector(`meta[name="${name}"]`)?.content ?? null]))""")
+            assert metas == {"hoard-bridge-namespace": "vitruvius", "hoard-bridge-source-attribute": "data-vsrc"}
+            assert preview.locator("[data-vsrc]").count() > 0
+
+            # 2. The assistant panel shows which assistant answers (and the page's own hooks hear it).
+            page.evaluate("""() => {
+              window.__e2e = {turns: [], destinations: []};
+              addEventListener('hoard:copilot-destination', event => __e2e.destinations.push(event.detail.destination));
+              window.hoardCopilot.onDestination = value => __e2e.destinations.push('hook:' + value);
+              window.hoardCopilot.onTurn = fields => { __e2e.turns.push(fields.message); };
+            }""")
+            page.get_by_role("button", name="Abrir conversación").click()
+            panel = page.locator("#canvas-conversation .hoard-copilot")
+            # Both simulated endpoints listen on this computer, so the relay names either «PC» (a placed address on the
+            # loopback is this computer); which one answered is checked on the endpoints themselves below.
+            destination = panel.locator(".hoard-copilot-conversation-tools > p[role=status]").first
+            expect(destination).to_have_text("Faustus · PC", timeout=15000)
+            chat = panel.locator("faustus-chat")
+            expect(chat.get_by_role("textbox", name="Mensaje")).to_be_visible(timeout=15000)
+
+            # 3. A turn whose simulated flow removes a form control.
+            chat.get_by_role("textbox", name="Mensaje").fill(EDIT_REQUEST)
+            chat.get_by_role("button", name="Enviar").click()
+            expect(chat).to_have_attribute("data-ended", "1", timeout=60000)
+            receipt = world.edit["receipt"]
+            assert page.evaluate("window.__e2e") == {"turns": [EDIT_REQUEST], "destinations": ["pc", "hook:pc"]}
+            assert world.edit["endpoint"] == "spark"
+            expect(preview.locator("input[name=phone]")).to_have_count(0, timeout=15000)
+            history = page.locator("#canvas-history-entries")
+            more = page.get_by_role("button", name="Ver el historial completo")
+            if more.count():  # only offered once the history is longer than its recent part
+                more.click()
+            expect(history.get_by_text(REMOVAL, exact=True)).to_be_visible(timeout=10000)
+            saved = call(f"{url}/design/api/app-projects/{project}")
+            step = next(step for step in saved["history"] if step.get("revision") == receipt["revision"])
+            assert step["author"].get("via") == "copilot", step["author"]
+            tools = call(f"{url}/design/api/app-projects/{project}/panel-tools")
+            assert [{key: row[key] for key in ("edit_tools", "reason", "candidates")} for row in tools["turns"]] == [
+                {"edit_tools": True, "reason": "ok", "candidates": 1}]
+
+            # 4. The assistant's cursor, with its name, went to the element with the source attribute, stayed through
+            # the live refresh and moved to its target there.
+            log = preview.evaluate("window.__cursorLog")
+            (instance["base"] / "cursor.json").write_text(json.dumps(log, indent=1, ensure_ascii=False), encoding="utf-8")
+            assert log, "the assistant cursor never appeared in the preview"
+            shown = [row for row in log if row["opacity"] == "1" and row["x"] is not None]
+            assert shown and {row["name"] for row in shown} == {ACTOR["name"]}
+            assert len({row["node"] for row in log}) == 1, "the cursor was recreated instead of kept"
+            before = [row for row in shown if row["revision"] == created["revision"]]
+            after = [row for row in shown if row["revision"] == receipt["revision"]]
+            # Before the refresh it points at the element the change starts at: the field being removed.
+            assert before and before[-1]["source"] == FILE + ":5:1", log
+            assert (before[-1]["x"], before[-1]["y"]) == tuple(before[-1]["expected"]), log
+            assert after, ("the cursor did not survive the live refresh", log)
+            settled = after[-1]
+            # After it, the next field holds that source position (and a different height): the cursor moved onto it.
+            assert settled["source"] == FILE + ":5:1" and settled["expected"], log
+            assert settled["y"] != before[-1]["y"], log
+            assert abs(settled["x"] - settled["expected"][0]) <= 2 and abs(settled["y"] - settled["expected"][1]) <= 2, log
+
+            # 5. Stop in the middle of a turn and resume with the page reloaded: the same assistant answers.
+            chat.get_by_role("textbox", name="Mensaje").fill(LONG_REQUEST)
+            chat.get_by_role("button", name="Enviar").click()
+            expect(chat).to_have_attribute("data-state", "running")
+            deadline = time.monotonic() + 15
+            while not world.long_run and time.monotonic() < deadline:
+                time.sleep(0.1)
+            assert world.long_run["endpoint"] == "spark"
+            spark.available, pc.available = False, True  # a new check now picks the configured endpoint
+            page.reload(wait_until="domcontentloaded")
+            page.get_by_role("button", name="Abrir conversación").click()
+            chat = page.locator("#canvas-conversation faustus-chat")
+            expect(chat).to_have_attribute("data-state", "running", timeout=20000)
+            deadline = time.monotonic() + 15
+            while "resumed_on" not in world.long_run and time.monotonic() < deadline:
+                time.sleep(0.1)
+            assert world.long_run.get("resumed_on") == "spark"
+            status = page.locator("#canvas-conversation .hoard-copilot-conversation-tools > p[role=status]").first
+            expect(status).to_have_text("Faustus · PC", timeout=10000)
+            chat.get_by_role("button", name="Detener").click()
+            expect(chat).to_have_attribute("data-stopped", "true", timeout=15000)
+            expect(chat).to_have_attribute("data-state", "idle", timeout=15000)
+            expect(page.get_by_text("No se pudo confirmar que el trabajo se haya detenido.", exact=False)).to_have_count(0)
+            assert ("POST", "/api/chat/stop/" + SESSION) in spark.chat_requests()
+            assert pc.chat_requests() == [], pc.requests
+
+            # 6. The workspace's root page opens the shared launcher.
+            root = context.new_page()
+            root.on("console", lambda message: message.type == "error" and errors.append("root: " + message.text))
+            root.on("pageerror", lambda error: errors.append("root: " + str(error)))
+            root.goto(url + "/", wait_until="domcontentloaded")
+            root.locator(".hoard-copilot-toggle").click()
+            aside = root.locator("aside.hoard-copilot")
+            expect(aside.locator("faustus-chat")).to_be_attached(timeout=15000)
+            expect(aside.locator(".hoard-copilot-conversation-tools")).to_have_count(0)
+            from hoard_link.copilot_launcher import LAUNCHER_JS
+            served = root.evaluate("async () => (await fetch('/api/copilot/launcher.js')).text()")
+            assert served.startswith(LAUNCHER_JS)
+            root.close()
+        except BaseException:
+            # What the run saw, next to the app's log, for the person reading the failure.
+            try:
+                (instance["base"] / "diagnostics.json").write_text(json.dumps({
+                    "errors": errors, "pc": pc.requests, "spark": spark.requests, "long_run": world.long_run,
+                    "edit": world.edit, "frames": [(frame.url, frame.is_detached()) for frame in page.frames],
+                    "conversation": page.locator("#canvas-conversation").inner_html(timeout=2000),
+                }, indent=1, ensure_ascii=False), encoding="utf-8")
+            except Exception:  # noqa: BLE001 - diagnostics must not hide the failure
+                pass
+            raise
+        finally:
+            browser.close()
+
+    # 7. No errors in the browser console.
+    assert errors == []
