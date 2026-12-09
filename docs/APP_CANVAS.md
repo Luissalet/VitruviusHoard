@@ -85,11 +85,21 @@ original contents.
 
 This observation is Vitruvius's `stream_hook` for the shared relay
 (`vitruvius_hoard/copilot_canvas.py`, passed with the rest of the relay options in
-`vitruvius_hoard/copilot_host.py`). The panel launcher is the app's own
-(`vitruvius_hoard/copilot_launcher_canvas.py`), served in place of the shared one;
-it honours the shared page hooks (`window.hoardCopilot.context`, `onTurn`,
-`onDestination`, `onChange`/`onTurnEnd`, the `hoard:copilot-destination` event).
-The vendored `hoard_link/` copies stay identical to the shared package.
+`vitruvius_hoard/copilot_host.py`). The panel launcher is the shared one, served
+unchanged and followed by the canvas's page script
+(`vitruvius_hoard/copilot_canvas_page.py`), which uses only the launcher's opt-in
+page extension points (`mount`, `slots`, `onState`, `onTurnStart`, `onEvent`,
+`onError`, `fetch` and their `api`): the inline panel in the canvas's conversation
+area, the destination, rename, stop warning and turn summary above the chat, the
+work progress below it, the canvas source context of each turn, the turn's
+conversation events, the edit journal with the stop after three rejected edits, a
+Stop confirmed by the assistant within 12 s, and a fresh `/info` read when the
+inline panel opens again. The page's own hooks (`context`, `onTurn`,
+`onDestination`, `onChange`/`onTurnEnd`, the `hoard:copilot-destination` event)
+keep working beside it. Two details lean on the panel's markup instead of a hook:
+the «Loading conversation…» line in `.hoard-copilot-body` and the app's wording of
+the unavailable notice. The vendored `hoard_link/` copies stay identical to the
+shared package.
 
 `tests/test_canvas_copilot_e2e.py` (with `VITRUVIUS_BROWSER_TESTS=1`) walks the canvas with the panel end to end in
 headless Chrome: a separate app process on a free port with a temporary data folder, and two simulated assistant

@@ -3,11 +3,12 @@ import logging
 import os
 
 from .copilot_canvas import stream_hook
-from .copilot_launcher_canvas import LAUNCHER_JS
+from .copilot_canvas_page import LAUNCHER_JS
 from .hoard_link.copilot import PANEL_LOAD_TIMEOUT, RELAY_HEADER_TIMEOUT
 
 #: The design app's relay: the live canvas's stream hook, the endpoints probed together with a short head start for the
-#: preferred one, bounded waits for an answer's headers and for the panel module, and Vitruvius's own launcher.
+#: preferred one, bounded waits for an answer's headers and for the panel module, and the shared launcher followed by
+#: the live canvas's page script (``copilot_canvas_page``).
 RELAY_OPTIONS = dict(stream_hook=stream_hook, probe_head_start=0.15, header_timeout=RELAY_HEADER_TIMEOUT,
                      panel_timeout=PANEL_LOAD_TIMEOUT, launcher_js=LAUNCHER_JS)
 

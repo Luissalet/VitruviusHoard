@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from vitruvius_hoard.copilot_launcher_canvas import LAUNCHER_JS
+from vitruvius_hoard.copilot_canvas_page import PAGE_JS as LAUNCHER_JS
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not on PATH")
 

@@ -56,7 +56,7 @@ def test_installed_design_launcher_keeps_rename_upstream_path(monkeypatch, tmp_p
     with TestClient(host) as client:
         launcher = client.get("/design/api/copilot/launcher.js")
         assert launcher.status_code == 200
-        route = re.search(r"relayFetch\(location\.origin \+ '([^']+/session/)' \+ encoded", launcher.text)
+        route = re.search(r"relayFetch\((?:window\.)?location\.origin \+ '([^']+/session/)' \+ encoded", launcher.text)
         assert route
         response = client.post("/design/api/copilot/proxy", json={
             "path": route[1] + "fixture", "method": "PATCH", "raw_body": b64encode(b"name=Renamed").decode(), "content_type": "application/x-www-form-urlencoded;charset=UTF-8",
@@ -66,6 +66,27 @@ def test_installed_design_launcher_keeps_rename_upstream_path(monkeypatch, tmp_p
         assert conversation
         deleted = client.post("/design/api/copilot/proxy", json={"path": conversation[1] + "fixture"})
         assert deleted.status_code == 404
+
+
+def test_installed_design_launcher_is_the_shared_one_with_upstream_chat_paths(monkeypatch, tmp_path):
+    """The module prefix only reaches the launcher's own relay URLs: the chat, stop and resume paths the panel sends
+    through the relay stay upstream paths, so the shared launcher recognises a send and a Stop under ``/design``."""
+    from vitruvius_hoard.copilot_canvas_page import PAGE_JS
+    from vitruvius_hoard.hoard_link.copilot_launcher import LAUNCHER_JS as SHARED
+
+    async def upstream(request):
+        return httpx.Response(200, json={"contract_version": "fixture"})
+
+    host, _ = make_design(monkeypatch, tmp_path, upstream)
+    with TestClient(host) as client:
+        served = client.get("/design/api/copilot/launcher.js").text
+    prefixed = lambda text: re.sub(r"(?<=[\"'`])/api/copilot/", "/design/api/copilot/", text)  # noqa: E731
+    assert served.startswith(prefixed(SHARED) + "\n" + prefixed(PAGE_JS))
+    for literal in ("path === '/api/chat_stream'", "'/api/chat/stop/' + encodeURIComponent(session)",
+                    "/^\\/api\\/chat\\/stop\\/[^/]+$/", "/^\\/api\\/chat\\/resume\\/[^/]+$/", "const CHAT_PATH = '/api/chat_stream';"):
+        assert literal in served, literal
+    assert "/design/api/chat" not in served
+    assert "fetch('/design/api/copilot/info?recheck=1'" in served and "fetch('/design/api/copilot/proxy'" in served
 
 
 @pytest.mark.parametrize("with_run_header", [True, False])
@@ -230,7 +251,7 @@ def test_browser_disconnect_releases_relay_before_headers(monkeypatch, tmp_path)
 
 def test_late_conversation_cannot_send_from_the_previous_project():
     playwright = pytest.importorskip("playwright.sync_api")
-    from vitruvius_hoard.copilot_launcher_canvas import LAUNCHER_JS
+    from vitruvius_hoard.copilot_canvas_page import LAUNCHER_JS
 
     root = "https://vitruvius.test.invalid"
     page_html = """<!doctype html><html lang="es"><body>
