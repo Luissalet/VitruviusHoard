@@ -5,6 +5,7 @@ import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from "../copilot
 import { Empty } from "../components/ui.jsx";
 import PreviewSelection from "../components/PreviewSelection.jsx";
 import CaptureWarning from "../components/CaptureWarning.jsx";
+import FamilyRelated from "../components/FamilyRelated.jsx";
 import { prepareProjectCreation, projectCreationError } from "./projectCreation.js";
 import { PreviewFrames, previewAllow, useProjectPreviewCanvas } from "../canvas/projectPreview.jsx";
 import { rememberProject } from "../canvas/recentProject.js";
@@ -374,6 +375,7 @@ export default function Projects({ param }) {
           </div>}
           {preview?.state === "running" && visiblePreview && <p className="help mt-3">{visiblePreview.revision === project.selected_revision ? (es ? "Vista previa de esta versión" : "Preview of this revision") : (es ? "La vista previa muestra otra versión" : "Preview shows another revision")}</p>}
         </div>
+        {project.id === param && <FamilyRelated projectId={project.id} lang={lang} />}
         {preview?.state === "running" && <PreviewFrames frames={previewFrames} frameRef={attachFrame} allow={previewAllow(project)} title={es ? "Vista previa de aplicación" : "Application preview"} />}
         <PreviewSelection project={project} preview={preview} frameRef={previewFrame} frameKey={previewFrames[0]?.key} es={es} notify={notify} />
         <div className="panel">
