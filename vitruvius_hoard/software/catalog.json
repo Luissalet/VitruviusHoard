@@ -1608,6 +1608,35 @@
     "module": "design"
   },
   {
+    "name": "app_project_workspace",
+    "description": "Read the shared workspace link or create and link it with link=true. Consultar o crear proyecto compartido.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "link": {
+          "default": false,
+          "title": "Link",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "AppProjectLinkWorkspaceArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "app_project_variant",
     "description": "Create an independent application from a saved source revision. Crear variante.",
     "annotations": {

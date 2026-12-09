@@ -22,6 +22,8 @@ The Canvas rail opens the regular copilot conversation scoped to the application
 
 `app_project_publish` publishes a project card with its title, description and stable address. In the interface, use the action on the project page. The API is `POST /design/api/app-projects/{id}/publish`.
 
+`app_project_workspace` reads the shared project link. Pass `link: true` to create the shared Atlas project and add a reference back to the application. The same operations are available on the project page and at `GET` and `POST /design/api/app-projects/{id}/shared-workspace`.
+
 In Applications, `app_project_compare` compares two saved source revisions. It lists changed paths and returns the unified diff when `path` is supplied. The same comparison is available on the project page and at `GET /design/api/app-projects/{id}/compare`. `app_project_variant` creates a separate project from the specified saved revision, using the supplied project name. The API is `POST /design/api/app-projects/{id}/variants`.
 
 The Canvas panel also lists the active page’s elements and open comments. Selected cards show the element type and name. Technical details reveal the selector and source. Opening the comment rail keeps the same preview document and respects reduced motion. The person can jump to comment anchors, resolve comments and undo the latest source change from the history. Verified in-place edits to a project text field preserve the related comment anchor while the bound element remains. Call `app_project_get` with `include_files: true` to read the source and `history` with recorded transitions, authors and the last applicable source undo. Older saved revisions remain accessible with their existing IDs.

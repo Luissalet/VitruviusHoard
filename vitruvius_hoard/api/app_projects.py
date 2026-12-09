@@ -19,6 +19,7 @@ from ..app_projects import templates
 from ..app_project_results import turn_source
 from ..project_revisions import compare as compare_project_revisions, create_variant
 from ..family_memory import publish_project
+from ..project_family import link_shared_workspace, shared_workspace
 from ..preview_inspector import StaleSelection, inspector_script, read_selection, write_selection
 from ..hoard_link.agentkit import AppError
 from ..preview_comments import list_comments
@@ -171,6 +172,16 @@ class VariantBody(BaseModel):
 def project_variant(request: Request, id: str, body: VariantBody):
     return execute(lambda: create_variant(services(request).app_projects, id, body.revision, body.name,
                                           author={"kind": "person"}))
+
+
+@router.get("/{id}/shared-workspace")
+def project_workspace(request: Request, id: str):
+    return execute(lambda: shared_workspace(services(request).app_projects, id))
+
+
+@router.post("/{id}/shared-workspace")
+def project_workspace_link(request: Request, id: str):
+    return execute(lambda: link_shared_workspace(services(request).app_projects, id))
 
 
 @router.post("/{id}/publish")
