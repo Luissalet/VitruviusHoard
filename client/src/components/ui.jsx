@@ -44,20 +44,21 @@ export function LicenseBadge({ license, t }) {
   );
 }
 
-export function CopyButton({ value, t, small = true }) {
+export function CopyButton({ value, t, small = true, label, onError }) {
   const [copied, setCopied] = useState(false);
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(value);
     } catch {
-      // clipboard may be unavailable; fail silently
+      onError?.();
+      return;
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
   return (
-    <button type="button" className={`btn ${small ? "btn-sm" : ""}`} onClick={onCopy} aria-label={t("copy")}>
-      {copied ? t("copied") : t("copy")}
+    <button type="button" className={`btn ${small ? "btn-sm" : ""}`} onClick={onCopy} aria-label={label || t("copy")}>
+      {copied ? t("copied") : label || t("copy")}
     </button>
   );
 }

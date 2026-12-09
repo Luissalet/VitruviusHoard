@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api } from "./api.js";
 import { initialLang, makeT, saveLang } from "./i18n.js";
-import { Icon } from "./components/ui.jsx";
+import { CopyButton, Icon } from "./components/ui.jsx";
 import { useCopilotRefresh } from "./copilot-hooks.js";
 import Library from "./pages/Library.jsx";
 import Critique from "./pages/Critique.jsx";
@@ -158,6 +158,10 @@ export default function App() {
               <a className="btn" href={"#/project-compare/" + encodeURIComponent(route.param)}>
                 {lang === "es" ? "Comparar versiones" : "Compare revisions"}
               </a>
+              <CopyButton t={t} small={false} key={"address-" + route.param}
+                value={"hoard://vitruvius/project/" + route.param}
+                label={lang === "es" ? "Copiar dirección" : "Copy address"}
+                onError={() => notify(lang === "es" ? "No se pudo copiar la dirección." : "Could not copy the address.")} />
               <ProjectMemoryAction key={"memory-" + route.param} id={route.param} lang={lang} />
               <SharedWorkspaceAction key={"workspace-" + route.param} id={route.param} lang={lang} />
             </div>
