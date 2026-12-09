@@ -6,6 +6,17 @@ import { Empty } from "../components/ui.jsx";
 import PreviewSelection from "../components/PreviewSelection.jsx";
 import CaptureWarning from "../components/CaptureWarning.jsx";
 import FamilyRelated from "../components/FamilyRelated.jsx";
+import LinkedText from "../components/LinkedText.jsx";
+
+/** The brief written when the project was created (the `description` of its project.json), shown with family links. */
+export function projectDescription(project) {
+  try {
+    const spec = JSON.parse(project?.files?.["project.json"] || "{}");
+    return spec && typeof spec.description === "string" ? spec.description.trim() : "";
+  } catch {
+    return "";
+  }
+}
 import { prepareProjectCreation, projectCreationError } from "./projectCreation.js";
 import { PreviewFrames, previewAllow, useProjectPreviewCanvas } from "../canvas/projectPreview.jsx";
 import { rememberProject } from "../canvas/recentProject.js";
@@ -350,6 +361,7 @@ export default function Projects({ param }) {
         : (es ? "Selecciona un proyecto para editarlo y probarlo." : "Select a project to edit and test it.")}</Empty> : <div className="min-w-0 flex flex-col gap-4">
         <div className="panel">
           <h2 className="text-[16px] font-semibold break-words">{project.name}</h2>
+          <LinkedText as="p" className="help mt-1 whitespace-pre-wrap break-words" data-testid="project-description" text={projectDescription(project)} lang={lang} />
           <div className="flex gap-2 items-center flex-wrap mt-3">
             <label className="label">{es ? "Versión" : "Revision"}<select aria-label={es ? "Versión" : "Revision"} className="field" value={project.selected_revision} onChange={(event) => loadProject(project.id, event.target.value)}>{project.revisions.map((revision, index) => <option key={revision} value={revision}>{index + 1}{revision === project.revision ? (es ? " · actual" : " · current") : ""}</option>)}</select></label>
             <a className="btn" href={`#/canvas/${project.id}`}>{es ? "Abrir en el Lienzo" : "Open in Canvas"}</a>

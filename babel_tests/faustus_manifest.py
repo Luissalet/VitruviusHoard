@@ -18,13 +18,16 @@ from typing import Any, Dict, List
 SCHEMA = 1
 TOP_LEVEL_KEYS = {
     "schema", "id", "name", "purpose", "capabilities",
-    "app", "mcp", "placeholders", "defaults", "provides", "notes",
-    "x-family",
+    "app", "mcp", "placeholders", "defaults", "provides", "notes", "data_language",
+    "skills", "x-family",
 }
 APP_KEYS = {"url_default", "ui_url", "health", "identify", "launch_hint"}
 MCP_KEYS = {"transport", "command", "args", "env", "optional_env"}
 HEALTH_KEYS = {"path", "expect"}
 PROVIDES_KEYS = {"skills", "recipes", "knowledge"}
+#: The procedures from the skill library the app's work needs: the ones named
+#: (``slugs``) plus, up to ``limit``, the ones that share ``tags`` or a category.
+SKILLS_KEYS = {"slugs", "tags", "categories", "limit"}
 
 
 class ManifestError(ValueError):
@@ -114,6 +117,17 @@ def validate(data: Any) -> Dict[str, Any]:
     _unknown(provides, PROVIDES_KEYS, "'provides'")
     if not isinstance(data.get("notes") or "", str):
         raise ManifestError("'notes' must be a string")
+    language = data.get("data_language")
+    if language is not None and not isinstance(language, str):
+        _str_list(language, "'data_language'")
+
+    wanted = data.get("skills") or {}
+    _unknown(wanted, SKILLS_KEYS, "'skills'")
+    for key in ("slugs", "tags", "categories"):
+        _str_list(wanted.get(key), f"'skills.{key}'")
+    limit = wanted.get("limit")
+    if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 0):
+        raise ManifestError("'skills.limit' must be a whole number, zero or more")
 
     # Faustus fills `{X_DIR}` from the running app's working directory when an
     # mcp arg names a file under it, or when that directory holds this same

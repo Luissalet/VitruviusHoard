@@ -1387,3 +1387,18 @@ table.table th { color: var(--hoard-text-dim); font-size: 12px; }
 :root[data-theme="light"] .badge-neutral,
 :root[data-theme="light"] .badge-pending { background: var(--border); }
 :root[data-theme="light"] .detail-backdrop { background: rgba(10, 5, 15, 0.25); }
+
+/* Narrow screens: the family chrome above fixes the sidebar at --hoard-sidebar-w, which left a phone with a third of
+   its width for the documentation. Below 720px it becomes an icon rail and the page gets the rest. */
+@media (max-width: 720px) {
+  .sidebar { width: 56px; padding: 0 6px 10px; }
+  .sidebar-brand { margin: 0 -6px 10px; padding: 0; justify-content: center; }
+  .sidebar-brand-text,
+  .nav-item span,
+  .sidebar-footer-text { display: none; }
+  .nav-item { justify-content: center; padding: 0; }
+  .sidebar-footer { justify-content: center; padding: 10px 0; }
+  .header { padding: 0 12px; gap: 8px; }
+  .header-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .content { padding: 16px 12px 48px; }
+}

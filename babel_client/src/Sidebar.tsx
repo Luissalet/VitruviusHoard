@@ -42,7 +42,7 @@ export function Sidebar({ view, onChange, lang }: { view: View; onChange: (v: Vi
         })}
       </div>
       <div className="sidebar-footer">
-        <span className="status-dot" /> {t(lang, "local_only")}
+        <span className="status-dot" title={t(lang, "local_only")} /> <span className="sidebar-footer-text">{t(lang, "local_only")}</span>
       </div>
     </nav>
   );

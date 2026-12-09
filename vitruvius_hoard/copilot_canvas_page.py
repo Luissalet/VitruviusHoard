@@ -3,8 +3,9 @@
 ``/api/copilot/launcher.js`` serves the shared launcher (``hoard_link.copilot_launcher.LAUNCHER_JS``) unchanged and
 ``PAGE_JS`` right after it (``LAUNCHER_JS`` below; ``install_copilot`` appends the page bridge as for any app).
 ``PAGE_JS`` keeps no copy of the launcher: it uses only the launcher's opt-in page extension points on
-``window.hoardCopilot`` (``mount``, ``slots``, ``onState``, ``onTurnStart``, ``onEvent``, ``onError``, ``fetch`` and the
-``api`` object, docs/FAMILY.md "Page extension points") and adds them to the object the page already defines.
+``window.hoardCopilot`` (``mount``, ``slots``, ``onState``, ``renderUnavailable``, ``onTurnStart``, ``onEvent``,
+``onError``, ``fetch`` and the ``api`` object, docs/FAMILY.md "Page extension points") and adds them to the object the
+page already defines.
 
 What it adds to the shared panel:
 
@@ -20,13 +21,14 @@ What it adds to the shared panel:
   edits in a row;
 - a Stop that waits at most ``STOP_WAIT_MS`` and only counts when the assistant confirms it; otherwise the turn ends on
   screen with a warning;
-- a fresh read of the assistant's address (``/api/copilot/info``) when the inline panel opens again, for its settings
-  link and the destination it shows; the first destination the panel learns is announced like later changes
-  (``hoard:copilot-destination`` and ``onDestination``).
+- a fresh read of the assistant's address when the inline panel opens again (``api.recheck()``: the launcher takes the
+  settings link and announces a new destination), for the destination it shows; the first destination the panel
+  learns is announced like later changes (``hoard:copilot-destination`` and ``onDestination``).
 
-Two details lean on the shared panel's markup rather than on a hook: the «Loading conversation…» line goes into
-``.hoard-copilot-body`` once the panel's title changes (the launcher has read ``/info``), and the unavailable notice
-(``.hoard-copilot-unavailable``) keeps this app's wording."""
+The launcher's own hooks carry what used to lean on its markup: the «Loading conversation…» line is written when the
+state reaches ``stage: 'mounting'`` (``/info`` read, the chat loading) instead of watching the panel's title; the
+unavailable notice keeps this app's wording through ``renderUnavailable(box, state, api)``; the inline panel's
+``tabindex="-1"`` (so the canvas can focus it) is the launcher's default."""
 
 from .hoard_link.copilot_launcher import LAUNCHER_JS as SHARED_LAUNCHER_JS
 
@@ -491,32 +493,20 @@ PAGE_JS = r"""
     ui.notice.textContent = '';
   }
 
-  // The inline panel opened again: read which assistant answers now, for the label and the settings link.
+  // The inline panel opened again: ask the launcher to read which assistant answers now (it keeps the settings link
+  // and announces a new destination); the label follows its answer.
   let discovery = 0;
-  let freshSettings = null;       // { url } from the last such read
-  async function recheck() {
+  async function recheck(api) {
     const request = ++discovery;
     showDestination('searching');
-    let destination = 'unavailable';
-    try {
-      const response = await fetch('/api/copilot/info?recheck=1', { headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store' });
-      if (!response.ok) {
-        destination = response.headers.get('X-Hoard-Copilot-Destination') || 'unavailable';
-        return;
-      }
-      const data = await response.json();
-      destination = data.destination;
-      freshSettings = { url: data.settings_url };
-    } catch { /* the panel keeps working; the label says no assistant answers */ }
-    finally {
-      if (request === discovery && ui) {
-        if (destination) showDestination(destination);
-        else ui.destination.hidden = true;
-      }
-    }
+    const result = await api.recheck();
+    if (request !== discovery || !ui) return;
+    const destination = result && result.ok ? result.destination : 'unavailable';
+    if (destination) showDestination(destination);
+    else ui.destination.hidden = true;
   }
 
-  // Each panel the launcher builds: the canvas source context joins its turns, and its settings link uses the last read.
+  // Each panel the launcher builds: the canvas source context joins its turns.
   const wired = new WeakSet();
   function wire(element) {
     if (!element || wired.has(element)) return;
@@ -531,17 +521,13 @@ PAGE_JS = r"""
         return value;
       };
     }
-    const openSettings = element.onOpenSettings;
-    element.onOpenSettings = () => (freshSettings ? window.open(freshSettings.url, '_blank', 'noopener')
-      : typeof openSettings === 'function' ? openSettings.call(element) : undefined);
     syncRename(element, element.session || null);
   }
 
   const bodyOf = (api) => api.root && api.root.querySelector(':scope > .hoard-copilot-body');
-  const titleOf = (api) => api.root && api.root.querySelector(':scope > header > strong');
 
-  // Inline, the body says the conversation is loading from the moment the launcher has read /info (it names the app in
-  // the title) until the chat replaces it.
+  // Inline, the body says the conversation is loading from the ``mounting`` stage (the launcher has read /info) until
+  // the chat replaces it.
   let loading = false;
   function showLoading(api) {
     loading = false;
@@ -554,23 +540,9 @@ PAGE_JS = r"""
     body.replaceChildren(status);
   }
 
-  let watched = false;
-  function watch(api) {
-    if (watched || !api.root) return;
-    watched = true;
-    api.root.tabIndex = -1;   // the canvas gives the panel the focus when it opens it
-    new MutationObserver((records) => {
-      const element = api.panel;
-      if (element && api.root.contains(element)) wire(element);
-      const title = titleOf(api);
-      if (loading && title && records.some((record) => record.target === title || record.target.parentNode === title)) showLoading(api);
-    }).observe(api.root, { childList: true, subtree: true, characterData: true });
-  }
-
-  // Faustus unreachable: this app's wording, and inline the technical details folded away.
-  function restyleUnavailable(api) {
-    const box = bodyOf(api)?.querySelector(':scope > .hoard-copilot-unavailable');
-    if (!box) return;
+  // Faustus unreachable: the launcher hands its notice over (``renderUnavailable``); this app's wording, and inline the
+  // technical details folded away.
+  function renderUnavailable(box, state) {
     const es = lang() === 'es';
     const text = box.querySelector(':scope > p');
     if (text) {
@@ -579,7 +551,7 @@ PAGE_JS = r"""
         : 'No Faustus server is responding right now. The app keeps working and your draft is kept; try again once Faustus is running.';
     }
     const detail = box.querySelector(':scope > small');
-    if (detail && api.root.hasAttribute('data-inline')) {
+    if (detail && state && state.inline) {
       const disclosure = document.createElement('details');
       const label = document.createElement('summary');
       label.textContent = es ? 'Detalles técnicos' : 'Technical details';
@@ -604,14 +576,16 @@ PAGE_JS = r"""
 
   function onState(state, api) {
     launcher = api;
-    watch(api);
     if (!build(api)) return;
     const change = state.change;
     if (change === 'status' && state.status === 'searching') {
       discovery += 1;   // an earlier read no longer speaks for the panel
       showDestination('searching');
-      loading = Boolean(api.root && api.root.hasAttribute('data-inline'));
+      loading = Boolean(state.inline);
       if (loading) bodyOf(api)?.replaceChildren();
+    } else if (change === 'mounting') {
+      if (loading) showLoading(api);
+      wire(api.panel);
     } else if (change === 'status' && state.status === 'ready') {
       loading = false;
       if (state.destination) showDestination(state.destination);
@@ -623,7 +597,6 @@ PAGE_JS = r"""
       announceDestination(state.destination || 'unavailable');
       ui.destination.hidden = true;
       syncRename(null, null);
-      restyleUnavailable(api);
     } else if (change === 'destination') {
       showDestination(state.destination);
     } else if (change === 'session') {
@@ -633,7 +606,7 @@ PAGE_JS = r"""
       wire(api.panel);
       syncRename(api.panel, state.session);
     } else if (change === 'visibility') {
-      if (state.visible && state.inline && state.status === 'ready' && api.panel) void recheck();
+      if (state.visible && state.inline && state.status === 'ready' && api.panel) void recheck(api);
       checkSummary();
     }
   }
@@ -863,6 +836,7 @@ PAGE_JS = r"""
     mount: { container: () => document.querySelector('[data-hoard-copilot-inline-slot]') },
     slots: ['top', 'bottom'],
     onState,
+    renderUnavailable,
     onTurnStart(detail, api) { launcher = api; busy = true; },
     onEvent,
     onError(detail) {

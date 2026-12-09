@@ -23,8 +23,12 @@ def test_the_served_launcher_is_the_shared_one_and_the_page_script_keeps_no_copy
                   "hoard:copilot-open", "panel_url"):
         assert owned not in PAGE_JS, owned
     hooks = re.search(r"const hooks = \{(.*?)\n  \};", PAGE_JS, re.S)[1]
-    assert re.findall(r"^    (\w+)[:(,]", hooks, re.M) == ["mount", "slots", "onState", "onTurnStart", "onEvent",
-                                                          "onError", "fetch"]
+    assert re.findall(r"^    (\w+)[:(,]", hooks, re.M) == ["mount", "slots", "onState", "renderUnavailable",
+                                                          "onTurnStart", "onEvent", "onError", "fetch"]
+    # The launcher's hooks replace the old reads of its markup: no title watcher, no tabindex of its own, no /info read.
+    for retouch in ("header > strong", "tabIndex", ".hoard-copilot-unavailable", "/api/copilot/info"):
+        assert retouch not in PAGE_JS, retouch
+    assert "api.recheck()" in PAGE_JS and "change === 'mounting'" in PAGE_JS
     if shutil.which("node"):
         result = subprocess.run(["node", "--check", "--input-type=module"], input=LAUNCHER_JS, capture_output=True,
                                 encoding="utf-8", timeout=60)
@@ -61,7 +65,7 @@ def test_inline_and_floating_layout_hooks_and_first_destination(monkeypatch, tmp
             page.route("**/*", serve(client))
             page.goto(HOST)
             assert sorted(page.evaluate("Object.keys(window.hoardCopilot)")) == sorted(
-                ["context", "mount", "slots", "onState", "onTurnStart", "onEvent", "onError", "fetch"])
+                ["context", "mount", "slots", "onState", "renderUnavailable", "onTurnStart", "onEvent", "onError", "fetch"])
             page.evaluate("""() => {
               window.destinations = [];
               addEventListener('hoard:copilot-destination', event => destinations.push(event.detail.destination));

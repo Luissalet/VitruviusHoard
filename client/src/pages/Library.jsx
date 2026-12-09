@@ -465,12 +465,12 @@ export default function Library({ param }) {
     <div className="flex flex-col gap-6">
       <h1 className="text-[20px] font-semibold">{t("nav_library")}</h1>
       {param === "item" && <LibraryItem />}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-6">
           <SearchPanel t={t} />
           <BriefPanel t={t} />
         </div>
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <SourcesPanel t={t} notify={notify} />
           <CatalogPanel t={t} />
         </div>

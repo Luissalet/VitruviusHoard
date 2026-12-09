@@ -38,7 +38,7 @@ export function LicenseBadge({ license, t }) {
   if (!license) return null;
   const unverified = license === "check";
   return (
-    <span className={unverified ? "chip chip-amber" : "chip"} title={unverified ? t("license_check") : undefined}>
+    <span className={unverified ? "chip chip-amber" : "chip chip-wrap max-w-full"} title={unverified ? t("license_check") : undefined}>
       {unverified ? t("license_check") : license}
     </span>
   );

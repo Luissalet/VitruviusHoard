@@ -1,0 +1,8 @@
+.module-off{max-width:34rem;margin:12vh auto;padding:1.5rem;font-family:var(--hoard-font-sans,system-ui,sans-serif);color:var(--hoard-text,#e8ecff);line-height:1.5}
+.module-off h1{font-size:1.4rem;margin:.75rem 0 .5rem}
+.module-off .why{color:var(--hoard-text-muted,#aab3d6);font-size:.92rem}
+.module-off .actions{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-top:1.25rem}
+.module-off button{font:inherit;padding:.55rem 1rem;border-radius:var(--hoard-radius,.5rem);border:1px solid var(--hoard-accent,#5b74ff);background:var(--hoard-accent,#5b74ff);color:var(--hoard-accent-ink,#fff);cursor:pointer;min-height:44px}
+.module-off button:disabled{opacity:.6;cursor:progress}
+.module-off a{color:var(--hoard-accent,#8ea0ff)}
+.module-off #status{min-height:1.5em;color:var(--hoard-danger,#ff8f8f)}

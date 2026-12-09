@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { ColorSwatch, LicenseBadge, StatusPill } from "../components/ui.jsx";
+import LinkedText from "../components/LinkedText.jsx";
 
 // Query parameters of the hash route (#/page/param?a=1&b=2), re-read on every hash change.
 export function useHashQuery() {
@@ -63,21 +64,24 @@ function Field({ label, children }) {
 
 // #/library/item?kind=document&id=12&chunk=34 : one item of the design library, a document with its passage marked.
 export function LibraryItem() {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const params = useHashQuery();
   const kind = params.get("kind") || "";
   const id = params.get("id") || "";
   const chunk = params.get("chunk") || "";
-  const [data, setData] = useState(null);
+  // The answer is kept with the item it belongs to: right after a hash change the page renders the new kind once
+  // before the new answer arrives, and the previous item's answer must not be read as the new kind's.
+  const [loaded, setLoaded] = useState(null);
+  const data = loaded && loaded.key === `${kind}:${id}` ? loaded.res : null;
   const [error, setError] = useState(null);
   const target = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
-    setData(null);
+    setLoaded(null);
     setError(null);
     api.libraryItem(kind, id)
-      .then((res) => { if (!cancelled) setData(res); })
+      .then((res) => { if (!cancelled) setLoaded({ key: `${kind}:${id}`, res }); })
       .catch((e) => { if (!cancelled) setError(e.status === 404 ? t("open_not_found") : e.message); });
     return () => { cancelled = true; };
   }, [kind, id]);
@@ -109,7 +113,7 @@ export function LibraryItem() {
               <Field label={t("item_license")}>{data.source.license && <LicenseBadge license={data.source.license} t={t} />}</Field>
               <Field label={t("item_category")}>{data.source.category}</Field>
               <Field label={t("item_counts")}>{`${data.source.docs ?? 0} ${t("docs")} · ${data.source.chunks ?? 0} ${t("chunks")}`}</Field>
-              <Field label={t("item_note")}>{data.source.note}</Field>
+              <Field label={t("item_note")}>{data.source.note && <LinkedText text={data.source.note} lang={lang} />}</Field>
             </>
           )}
           {kind !== "source" && <Field label={t("item_source")}>{data.source_id}</Field>}
@@ -133,7 +137,7 @@ export function LibraryItem() {
           )}
           {kind === "style" && (
             <>
-              <Field label={t("item_description")}>{item.description}</Field>
+              <Field label={t("item_description")}>{item.description && <LinkedText text={item.description} lang={lang} />}</Field>
               {!!item.keywords?.length && <div className="flex flex-wrap gap-1">{item.keywords.map((k) => <span key={k} className="chip">{k}</span>)}</div>}
               {!!item.colors?.length && <div className="flex flex-wrap gap-1">{item.colors.slice(0, 12).map((c, i) => <span key={i} className="swatch" style={{ background: c, width: 20, height: 20, display: "inline-block" }} title={c} />)}</div>}
               <Field label={t("item_css")}>{item.css_hints && <span className="mono">{item.css_hints}</span>}</Field>
@@ -143,7 +147,7 @@ export function LibraryItem() {
             <>
               <Field label={t("item_product")}>{item.product_type}</Field>
               <div className="flex flex-wrap gap-3">{(item.colors || []).map((c, i) => <ColorSwatch key={i} hex={c.hex} label={c.role} />)}</div>
-              <Field label={t("item_note")}>{item.notes}</Field>
+              <Field label={t("item_note")}>{item.notes && <LinkedText text={item.notes} lang={lang} />}</Field>
             </>
           )}
           {kind === "font-pairing" && (
@@ -153,7 +157,7 @@ export function LibraryItem() {
               {item.mono && <div className="mono">{item.mono}</div>}
               <Field label={t("item_category")}>{item.category}</Field>
               <Field label={t("item_mood")}>{item.mood}</Field>
-              <Field label={t("item_note")}>{item.notes}</Field>
+              <Field label={t("item_note")}>{item.notes && <LinkedText text={item.notes} lang={lang} />}</Field>
             </>
           )}
           {kind === "rule" && (
@@ -161,7 +165,7 @@ export function LibraryItem() {
               <Field label={t("item_area")}>{item.area}</Field>
               <Field label={t("item_severity")}>{item.severity}</Field>
               <Field label={t("item_check")}>{item.check_id && <span className="mono">{item.check_id}</span>}</Field>
-              <div className="text-[13px] whitespace-pre-wrap">{item.text}</div>
+              <LinkedText as="div" className="text-[13px] whitespace-pre-wrap break-words" text={item.text} lang={lang} />
             </>
           )}
         </div>

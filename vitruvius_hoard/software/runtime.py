@@ -107,6 +107,13 @@ class Module:
 
     async def __call__(self, scope, receive, send):
         if self.state != "on":
+            from . import module_off
+            if module_off.wants_page(scope):
+                # A browser opening an address of this module: explain and offer to turn it on (an explicit click).
+                from starlette.responses import HTMLResponse
+                html = module_off.page(self.name, self.state, self.automatic, module_off.language(scope))
+                await HTMLResponse(html, status_code=409, headers={"Cache-Control": "no-store"})(scope, receive, send)
+                return
             from starlette.responses import JSONResponse
             await JSONResponse({"error": "Module is " + self.state, "module": self.name,
                                 "controls": "/"}, status_code=409)(scope, receive, send)
