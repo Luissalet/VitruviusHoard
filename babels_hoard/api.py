@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import gc
+import logging
 import sys
 import time
 from pathlib import Path
@@ -85,6 +86,10 @@ class DocsLibrariesArgs(BaseModel):
     env: str | None = None
     limit: int = 15  # a small-context model pages with offset
     offset: int = 0
+
+
+class SettingsArgs(BaseModel):
+    knowledge_backend: str | None = None  # where docs_search is answered from: local (default), shadow or mopple (behaves as shadow)
 
 
 class DocsSearchArgs(BaseModel):
@@ -220,9 +225,13 @@ def create_app(
     app.state.link_factory = link_factory
     app.state.link = link if link is not None else link_factory()
     from vitruvius_hoard.software.cleanup import Shutdown
+    from vitruvius_hoard import mopple_shadow
+    # Shadow comparison of docs_search against Mopple's Hoard (`knowledge_backend` setting); idle (no thread, no file) until used.
+    knowledge = mopple_shadow.Shadow(data_dir, lane=mopple_shadow.BabelLane(database.conn))
+    app.state.knowledge = knowledge
     async def close_link():
         await app.state.link.aclose()
-    app.state.shutdown = Shutdown(job_mgr.stop, close_link, database.close_all)
+    app.state.shutdown = Shutdown(knowledge.close, job_mgr.stop, close_link, database.close_all)
 
     # The per-tool routes run the assistant's tools, some of them destructive: they need the same bearer token as
     # POST /api/agent/call (data/mcp-token), which the MCP adapter sends. Without it any local process that passed
@@ -240,6 +249,31 @@ def create_app(
         """This thread's own connection (request threads and the job worker
         never share one)."""
         return database.conn()
+
+    def knowledge_backend() -> str:
+        """`local` (default), `shadow` or `mopple` (behaves as shadow); anything else stored reads as local."""
+        try:
+            row = C().execute("SELECT value FROM settings WHERE key = ?", (mopple_shadow.SETTING,)).fetchone()
+        except Exception:  # noqa: BLE001
+            return "local"
+        value = row["value"] if row is not None else "local"
+        return value if value in mopple_shadow.BACKENDS else "local"
+
+    def searched(conn, query: str, **kwargs) -> dict[str, Any]:
+        """search.search, plus (in shadow) the same question queued for Mopple; the answer is the same either way."""
+        if knowledge_backend() == "local":
+            return search.search(conn, query, **kwargs)
+        started = time.perf_counter()
+        out = search.search(conn, query, **kwargs)
+        local_ms = (time.perf_counter() - started) * 1000
+        try:
+            ids = [hit["id"] for hit in out.get("results") or [] if isinstance(hit, dict) and hit.get("id") is not None]
+            filters = {name: kwargs[name] for name in ("library", "ecosystem", "env") if kwargs.get(name)}
+            knowledge.submit(query, ids, local_ms, filtered=bool(filters or kwargs.get("kind")),
+                             limit=max(1, min(int(kwargs.get("limit") or 8), 50)), context=filters)
+        except Exception:  # noqa: BLE001
+            logging.getLogger("babel.mopple_shadow").warning("could not queue the shadow comparison", exc_info=True)
+        return out
 
     @app.exception_handler(AgentError)
     async def _agent_error_handler(_request: Request, exc: AgentError):
@@ -339,6 +373,7 @@ def create_app(
             "entries": n_entries,
             "environments": n_envs,
             "jobs_running": running,
+            "knowledge": knowledge.summary(knowledge_backend()),
         }
 
     # ----------------------------------------------------- agent surface --
@@ -363,7 +398,7 @@ def create_app(
     def agent_docs_search(args: DocsSearchArgs):
         def run(conn):
             env_filter = environments.resolve_env(conn, args.env)["id"] if args.env else None
-            return search.search(
+            return searched(
                 conn, args.query, library=args.library, ecosystem=args.ecosystem, kind=args.kind, env=env_filter, limit=args.limit
             )
 
@@ -515,6 +550,21 @@ def create_app(
         await old_link.aclose()
         return await backend.backend_status(app.state.link, data_dir)
 
+    @app.get("/api/settings")
+    def ui_settings():
+        return {"knowledge_backend": knowledge_backend()}
+
+    @app.put("/api/settings")
+    def ui_settings_update(args: SettingsArgs):
+        if args.knowledge_backend is not None:
+            if args.knowledge_backend not in mopple_shadow.BACKENDS:
+                raise AgentError("invalid_arguments", "knowledge_backend must be one of: " + ", ".join(mopple_shadow.BACKENDS) + ".")
+            conn = C()
+            conn.execute("INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                         (mopple_shadow.SETTING, args.knowledge_backend))
+            conn.commit()
+        return {"knowledge_backend": knowledge_backend()}
+
     @app.post("/api/ask")
     async def ui_ask(args: AskArgs):
         """"Ask the docs": not an MCP tool, not recorded as an assistant
@@ -600,7 +650,7 @@ def create_app(
 
     @app.get("/api/search")
     def ui_search(q: str, library: str | None = None, ecosystem: str | None = None, kind: str | None = None, env: str | None = None, limit: int = 8):
-        return search.search(C(), q, library=library, ecosystem=ecosystem, kind=kind, env=env, limit=limit)
+        return searched(C(), q, library=library, ecosystem=ecosystem, kind=kind, env=env, limit=limit)
 
     @app.get("/api/lookup")
     def ui_lookup(symbol: str, env: str | None = None, library: str | None = None):

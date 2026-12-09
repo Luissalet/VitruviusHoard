@@ -105,7 +105,7 @@ def test_shadow_returns_exactly_the_local_answer_and_records_a_comparison(svc):
     assert svc.library_search("contrast", limit=8) == before
     assert svc.shadow.drain()
     (row,) = log_rows_in(svc.config.data_dir)
-    assert set(row) == {"ts", "query", "filtered", "local_ids", "mopple_ids", "overlap_at_k", "k", "missing_in_mopple", "missing_in_local",
+    assert set(row) == {"ts", "query_sha", "query_len", "filtered", "local_ids", "mopple_ids", "overlap_at_k", "k", "missing_in_mopple", "missing_in_local",
                         "unmapped_mopple_uris", "local_ms", "mopple_ms", "error"}
     assert row["mopple_ids"] == [f"document:{d['a']}", f"document:{d['a2']}", f"document:{d['b']}"]
     assert sorted(row["local_ids"]) == sorted(set(row["local_ids"])) and row["k"] == 8 and row["filtered"] is False
