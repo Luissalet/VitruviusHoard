@@ -54,7 +54,8 @@ def test_read_only_hints_correct():
     write_names.update({"app_project_edit_source", "app_project_edit_template_data",
                         "app_project_canvas_edit", "app_project_change_undo"})
     write_names.add("app_project_add_voice_assistant")
-    read_only_names.add("app_project_critique_loop")
+    read_only_names.update({"app_project_critique_loop", "app_project_compare", "family_memory_search"})
+    write_names.update({"app_project_variant", "app_project_publish", "app_project_workspace"})
     write_names.update({"app_project_critique_round", "app_project_critique_round_undo"})
     assert read_only_names | write_names == set(TOOLS_BY_NAME)
     for name in read_only_names:
