@@ -49,6 +49,7 @@ export const api = {
     if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || `Error ${r.status}`); }
     return r.blob();
   },
+  memorySearch: (query) => request("GET", "/api/family/memory", { params: { query } }),
   status: () => request("GET", "/design/api/status"),
   parityList: (limit) => request("GET", "/design/api/parity", { params: { limit } }),
   parity: (id) => request("GET", `/design/api/parity/${encodeURIComponent(id)}`),

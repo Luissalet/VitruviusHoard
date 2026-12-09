@@ -17,6 +17,7 @@ Language-model work in the app uses only the globally selected model through Fau
 ## What it does
 
 ### Design library and rules
+- The library can search central memory and open matches in their owning app, including the cited section when available.
 - **Prepare library** in the workbench adds the bundled Design examples offline and reports what is available. It can be run again after the first start to add missing bundled examples.
 - Searchable library of design criteria, styles, palettes and font pairings, plus a reference gallery with collections, original HTML patterns and curated design galleries that can be captured as references.
 - The Form controls pattern provides a token-styled select, localised date and time fields, and a keyboard-accessible option group. Render recommends it when a form is detected. The browser lint reports visible controls that still use the default appearance on pages with design tokens.

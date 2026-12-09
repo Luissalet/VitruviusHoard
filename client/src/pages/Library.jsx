@@ -4,11 +4,13 @@ import { useApp } from "../App.jsx";
 import { useCopilotForm, useCopilotRefresh } from "../copilot-hooks.js";
 import { Empty, StatusPill, LicenseBadge, CopyButton, Tabs, ColorSwatch } from "../components/ui.jsx";
 import { LibraryItem } from "./OpenItem.jsx";
+import MemorySearch from "../components/MemorySearch.jsx";
 
 const KINDS = ["skill", "guide", "rule", "catalog", "reference", "readme", "other"];
 const AREAS = ["typography", "color", "layout", "motion", "a11y", "forms", "performance", "content"];
 
 function SearchPanel({ t }) {
+  const { lang } = useApp();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const [source, setSource] = useState("");
@@ -58,6 +60,7 @@ function SearchPanel({ t }) {
           {t("search") || "Search"}
         </button>
       </form>
+      <div className="mt-3"><MemorySearch query={query} lang={lang} /></div>
 
       {err && <div className="help mt-3" style={{ color: "var(--danger)" }}>{err}</div>}
 
