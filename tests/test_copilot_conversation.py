@@ -13,7 +13,7 @@ import pytest
 
 from hoard_link import copilot as shared_copilot, where as shared_where
 from vitruvius_hoard.copilot_host import RELAY_OPTIONS
-from vitruvius_hoard.hoard_link import copilot, where
+from vitruvius_hoard.hoard_link import copilot, fam_open, where
 from vitruvius_hoard.hoard_link.service import install_error_handlers
 
 
@@ -200,6 +200,7 @@ def count_placements(monkeypatch):
 
 
 def test_a_cold_plain_read_answers_from_memory_and_checks_nothing(monkeypatch, tmp_path):
+    monkeypatch.setattr(fam_open, "installed_script", lambda: None)
     client, state = fake_app(monkeypatch, tmp_path)
     placements = count_placements(monkeypatch)
     space = (tmp_path / "copilot-space-id").read_text(encoding="utf-8").strip()
