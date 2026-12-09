@@ -93,9 +93,14 @@ def test_confirmed_tool_deletion_receipt_and_other_projects(client):
     assert files and any(path.startswith("runs/") for path in files)
     assert any(path.startswith("data/") for path in files)
 
+    # Stopping the preview discards its temporary source copy before the inventory is taken.
+    counted = {path: data for path, data in files.items()
+               if not (path.startswith("runs/") and "/source/" in path)}
+    assert counted and len(counted) < len(files)
+
     receipt = call_tool(client.svc, "app_project_delete", {"id": id, **_conditions(target)})
     assert receipt == {"id": id, "name": target["name"], "path": str(directory),
-                       "files": len(files), "bytes": sum(map(len, files.values())), "deleted": True, "cleanup_complete": True}
+                       "files": len(counted), "bytes": sum(map(len, counted.values())), "deleted": True, "cleanup_complete": True}
     assert not Path(receipt["path"]).exists()
     assert process.poll() is not None
     assert preview["state"] == "running" and projects.status(id)["state"] == "stopped"
