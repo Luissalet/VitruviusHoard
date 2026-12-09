@@ -460,7 +460,16 @@ def test_canvas_assistant_end_to_end(instance):
                 {"edit_tools": True, "reason": "ok", "candidates": 1}]
 
             # 4. The assistant's cursor, with its name, went to the element with the source attribute, stayed through
-            # the live refresh and moved to its target there.
+            # the live refresh and moved to its target there. The cursor glides to the new position, so wait (bounded)
+            # until its latest recorded position on the new revision is the expected one before reading the log.
+            try:
+                preview.wait_for_function("""revision => {
+                  const last = (window.__cursorLog || []).at(-1);
+                  return Boolean(last && last.revision === revision && last.expected && last.x !== null
+                    && Math.abs(last.x - last.expected[0]) <= 2 && Math.abs(last.y - last.expected[1]) <= 2);
+                }""", arg=receipt["revision"], timeout=10000)
+            except Exception:  # noqa: BLE001 - the assertions below report the log the cursor left
+                pass
             log = preview.evaluate("window.__cursorLog")
             (instance["base"] / "cursor.json").write_text(json.dumps(log, indent=1, ensure_ascii=False), encoding="utf-8")
             assert log, "the assistant cursor never appeared in the preview"
