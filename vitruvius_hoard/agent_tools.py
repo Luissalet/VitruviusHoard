@@ -17,6 +17,7 @@ from .transfer_assistant import assistant_assets
 from .app_canvas import project_tool_caller
 from .app_project_results import project_source, render_summary, source_summary
 from .app_projects import templates as app_templates
+from .project_revisions import compare as compare_project_revisions
 from .app_source_map import source_position
 from .app_template_data import edit_project_template_data
 from .preview_inspector import read_selection
@@ -252,6 +253,13 @@ class CanvasTarget(BaseModel):
     vsrc: str | None = Field(None, max_length=512, description="Source position in the displayed revision.")
     selector: str | None = Field(None, max_length=512, description="Stable CSS selector in the preview.")
     box: CanvasBox | None = Field(None, description="Optional document-relative selection box (x, y, w, h).")
+
+
+class AppProjectCompareArgs(BaseModel):
+    id: str
+    base_revision: str | None = None
+    target_revision: str | None = None
+    path: str | None = None
 
 
 class AppProjectListArgs(BaseModel):
@@ -926,6 +934,10 @@ def run_app_project_get(services: Services, args: AppProjectGetArgs) -> dict:
     return {**result, "preview_open": projects.canvas.has_preview(args.id)}
 
 
+def run_app_project_compare(services: Services, args: AppProjectCompareArgs) -> dict:
+    return compare_project_revisions(services.app_projects, **args.model_dump())
+
+
 def run_app_project_update(services: Services, args: AppUpdateToolArgs) -> dict:
     projects = services.app_projects
     projects.canvas.wait_for_revision(args.id, args.expected_revision)
@@ -1142,6 +1154,8 @@ TOOLS: list[Tool] = [
         "omitted_files lists paths, byte sizes and SHA-256 hashes of sources left out. "
         "preview_open reports whether the project has a live Canvas tab. Indica si el Lienzo está abierto.",
         AppProjectGetArgs, ann(True), run_app_project_get, capped=False),
+    Tool("app_project_compare", "Compare saved application revisions and read a file diff. Comparar versiones guardadas.",
+        AppProjectCompareArgs, ann(True), run_app_project_compare, capped=False),
     Tool("app_project_refresh_voice_assistant",
          "Update embedded voice assistant assets with undo. Actualizar el asistente de voz incrustado con deshacer.",
          AppVoiceAssistantRefreshArgs, ann(False, False, True),

@@ -17,6 +17,7 @@ from ..agent_tools import (
 from ..app_creation import ProjectCreationError
 from ..app_projects import templates
 from ..app_project_results import turn_source
+from ..project_revisions import compare as compare_project_revisions
 from ..preview_inspector import StaleSelection, inspector_script, read_selection, write_selection
 from ..hoard_link.agentkit import AppError
 from ..preview_comments import list_comments
@@ -158,6 +159,12 @@ def project_refresh_voice_assistant(request: Request, id: str, body: VoiceAssist
 @router.get("/{id}")
 def project_get(request: Request, id: str, revision: str | None = None):
     return execute(lambda: services(request).app_projects.get(id, revision))
+
+
+@router.get("/{id}/compare")
+def project_compare(request: Request, id: str, base_revision: str | None = None,
+                    target_revision: str | None = None, path: str | None = None):
+    return execute(lambda: compare_project_revisions(services(request).app_projects, id, base_revision, target_revision, path))
 
 
 def _encode_revision(change):

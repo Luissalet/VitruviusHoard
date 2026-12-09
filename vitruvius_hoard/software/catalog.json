@@ -1560,6 +1560,66 @@
     "module": "design"
   },
   {
+    "name": "app_project_compare",
+    "description": "Compare saved application revisions and read a file diff. Comparar versiones guardadas.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "base_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Revision"
+        },
+        "target_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Revision"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "AppProjectCompareArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "app_project_refresh_voice_assistant",
     "description": "Update embedded voice assistant assets with undo. Actualizar el asistente de voz incrustado con deshacer.",
     "annotations": {

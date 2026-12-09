@@ -1,0 +1,35 @@
+"""Read and compare saved application source revisions."""
+
+from difflib import unified_diff
+
+
+def compare(projects, id, base_revision=None, target_revision=None, path=None):
+    target = projects.get(id, target_revision)
+    revisions = target["revisions"]
+    previous = max(0, revisions.index(target["selected_revision"]) - 1)
+    base = projects.get(id, base_revision or revisions[previous])
+    before, after = base["files"], target["files"]
+    changes = []
+    for name in sorted(before.keys() | after.keys()):
+        old, new = before.get(name), after.get(name)
+        if old == new:
+            continue
+        status = "added" if old is None else "removed" if new is None else "modified"
+        changes.append({"path": name, "status": status})
+    diff = None
+    if path is not None:
+        old, new = before.get(path), after.get(path)
+        if old is None and new is None:
+            raise LookupError("File not found in either revision")
+        diff = list(unified_diff(
+            [] if old is None else old.split("\n"),
+            [] if new is None else new.split("\n"),
+            fromfile="/dev/null" if old is None else f"a/{path}",
+            tofile="/dev/null" if new is None else f"b/{path}",
+            lineterm="",
+        ))
+    return {
+        "id": id, "name": target["name"], "revisions": revisions,
+        "base_revision": base["selected_revision"], "target_revision": target["selected_revision"],
+        "changes": changes, "diff": diff,
+    }

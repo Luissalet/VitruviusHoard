@@ -11,6 +11,7 @@ import Settings from "./pages/Settings.jsx";
 import Motion from "./pages/Motion.jsx";
 import Diagrams from "./pages/Diagrams.jsx";
 import Projects from "./pages/Projects.jsx";
+import ProjectCompare from "./pages/ProjectCompare.jsx";
 import Canvas from "./pages/Canvas.jsx";
 import Audit from "./pages/Audit.jsx";
 import Marks from "./pages/Marks.jsx";
@@ -40,6 +41,7 @@ const PAGES = [
 
 // Not in the navigation: #/open?uri=hoard://vitruvius/... resolves a central-memory item and goes to it.
 const OPEN_PAGE = { path: "open", component: OpenItem };
+const COMPARE_PAGE = { path: "project-compare", component: ProjectCompare };
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -104,7 +106,7 @@ export default function App() {
   const notify = useCallback((message) => setToast(message), []);
   const value = useMemo(() => ({ health, refresh, notify, t, lang }), [health, refresh, notify, t, lang]);
 
-  const page = route.page === OPEN_PAGE.path ? OPEN_PAGE : PAGES.find((p) => p.path === route.page) || PAGES[0];
+  const page = [OPEN_PAGE, COMPARE_PAGE, ...PAGES].find((item) => item.path === route.page) || PAGES[0];
   const Component = page.component;
 
   const switchLang = () => {
@@ -149,7 +151,14 @@ export default function App() {
               {t("unreachable")}: {error}. <button type="button" className="btn-link" onClick={refresh}>{t("retry")}</button>
             </div>
           )}
-          <Component param={route.param} />
+          {page.path === "projects" && route.param && (
+            <div className="flex flex-wrap gap-2 mb-4">
+              <a className="btn" href={"#/project-compare/" + encodeURIComponent(route.param)}>
+                {lang === "es" ? "Comparar versiones" : "Compare revisions"}
+              </a>
+            </div>
+          )}
+          <Component key={page.path === COMPARE_PAGE.path ? route.param : undefined} param={route.param} />
           <div className="mt-8 md:hidden">
             <button type="button" className="btn btn-sm" onClick={switchLang}>{t("language")}</button>
           </div>
