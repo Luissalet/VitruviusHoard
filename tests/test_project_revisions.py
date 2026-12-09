@@ -7,7 +7,7 @@ def test_project_comparison_reads_saved_revisions_through_api_and_tools(client):
     response = client.get(path + "/compare", params=args)
     assert response.status_code == 200
     assert response.json()["changes"] == [{"path": "notes.txt", "status": "added"}]
-    assert "+New notes" in response.json()["diff"]
+    assert response.json()["diff"] == ["--- /dev/null", "+++ b/notes.txt", "@@ -0,0 +1 @@", "+New notes"]
     from vitruvius_hoard.agent_tools import AppProjectCompareArgs, run_app_project_compare
     tool_result = run_app_project_compare(client.svc, AppProjectCompareArgs(id=project["id"], **args))
     assert tool_result == response.json()

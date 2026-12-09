@@ -31,13 +31,17 @@ def compare(projects, id, base_revision=None, target_revision=None, path=None):
         old, new = before.get(path), after.get(path)
         if old is None and new is None:
             raise LookupError("File not found in either revision")
-        diff = list(unified_diff(
-            [] if old is None else old.split("\n"),
-            [] if new is None else new.split("\n"),
+        lines = unified_diff(
+            [] if old is None else old.splitlines(keepends=True),
+            [] if new is None else new.splitlines(keepends=True),
             fromfile="/dev/null" if old is None else f"a/{path}",
             tofile="/dev/null" if new is None else f"b/{path}",
-            lineterm="",
-        ))
+        )
+        diff = []
+        for line in lines:
+            diff.append(line.removesuffix("\n"))
+            if not line.endswith("\n"):
+                diff.append(r"\ No newline at end of file")
     return {
         "id": id, "name": target["name"], "revisions": revisions,
         "base_revision": base["selected_revision"], "target_revision": target["selected_revision"],

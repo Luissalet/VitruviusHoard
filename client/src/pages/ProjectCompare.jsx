@@ -94,18 +94,6 @@ export default function ProjectCompare({ param: id }) {
           {revision("base_revision", es ? "Versión de partida" : "Base revision")}
           {revision("target_revision", es ? "Versión de destino" : "Target revision")}
         </div>
-        <form className="flex items-end gap-2 flex-wrap" onSubmit={createVariant}>
-          <label className="label min-w-0">
-            {es ? "Nombre de la nueva aplicación" : "New application name"}
-            <input className="field" value={variantName} onChange={(event) => setVariantName(event.target.value)} />
-          </label>
-          <button type="submit" className="btn" disabled={creating || !variantName.trim()}>
-            {creating ? (es ? "Creando…" : "Creating…") : (es ? "Crear desde la versión de destino" : "Create from target revision")}
-          </button>
-          {variantError && <p className="basis-full" role="alert">
-            {es ? "No se pudo crear la variante. Vuelve a intentarlo." : "Could not create the variant. Try again."}
-          </p>}
-        </form>
         {results.changes.length === 0 && <p role="status" className="help">
           {results.revisions.length < 2
             ? (es ? "Guarda otra versión para compararlas." : "Save another revision to compare them.")
@@ -131,6 +119,18 @@ export default function ProjectCompare({ param: id }) {
             </pre>}
           </section>}
         </>}
+        <form className="flex items-end gap-2 flex-wrap" onSubmit={createVariant}>
+          <label className="label min-w-0">
+            {es ? "Nombre de la nueva aplicación" : "New application name"}
+            <input className="field" value={variantName} onChange={(event) => setVariantName(event.target.value)} />
+          </label>
+          <button type="submit" className="btn" disabled={creating || !variantName.trim()}>
+            {creating ? (es ? "Creando…" : "Creating…") : (es ? "Crear desde la versión de destino" : "Create from target revision")}
+          </button>
+          {variantError && <p className="basis-full" role="alert">
+            {es ? "No se pudo crear la variante. Vuelve a intentarlo." : "Could not create the variant. Try again."}
+          </p>}
+        </form>
       </>}
     </section>
   );

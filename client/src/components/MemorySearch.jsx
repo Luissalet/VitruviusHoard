@@ -24,11 +24,11 @@ export default function MemorySearch({ query, lang }) {
     if (!active || !result?.items?.length || !list.current) return undefined;
     const element = list.current;
     let handle;
-    let active = true;
+    let mounted = true;
     loadFamilyLinks().then((links) => {
-      if (active && links && element.isConnected) handle = links.enhance(element, { endpoint: LINKS_ENDPOINT, lang, describe: false });
+      if (mounted && links && element.isConnected) handle = links.enhance(element, { endpoint: LINKS_ENDPOINT, lang, describe: false });
     });
-    return () => { active = false; handle?.disconnect(); };
+    return () => { mounted = false; handle?.disconnect(); };
   }, [active, result, lang]);
 
   const search = () => {
