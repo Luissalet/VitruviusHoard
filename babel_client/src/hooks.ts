@@ -73,7 +73,7 @@ export function useLang(): [Lang, (l: Lang) => void] {
 
 export function useHashView<T extends string>(views: readonly T[], fallback: T): [T, (v: T) => void] {
   const read = (): T => {
-    const h = window.location.hash.replace(/^#\/?/, "") as T;
+    const h = window.location.hash.replace(/^#\/?/, "").split("?")[0] as T;
     return views.includes(h) ? h : fallback;
   };
   const [view, setViewState] = useState<T>(read);

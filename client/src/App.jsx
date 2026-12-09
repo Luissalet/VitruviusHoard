@@ -18,6 +18,7 @@ import Protocols from "./pages/Protocols.jsx";
 import Studies from "./pages/Studies.jsx";
 import Parity from "./pages/Parity.jsx";
 import Remake from "./pages/Remake.jsx";
+import OpenItem from "./pages/OpenItem.jsx";
 
 const PAGES = [
   { path: "motion", key: "nav_motion", icon: "M4 4h16v16H4zM9 8l7 4-7 4z", component: Motion },
@@ -36,6 +37,9 @@ const PAGES = [
   { path: "canvas", key: "nav_canvas", icon: "M3 4h18v13H3zM8 21h8M12 17v4M14 8l3 3-3 3", component: Canvas },
   { path: "settings", key: "nav_settings", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L6.8 7.3 5 7 4 10l2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z", component: Settings },
 ];
+
+// Not in the navigation: #/open?uri=hoard://vitruvius/... resolves a central-memory item and goes to it.
+const OPEN_PAGE = { path: "open", component: OpenItem };
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -100,7 +104,7 @@ export default function App() {
   const notify = useCallback((message) => setToast(message), []);
   const value = useMemo(() => ({ health, refresh, notify, t, lang }), [health, refresh, notify, t, lang]);
 
-  const page = PAGES.find((p) => p.path === route.page) || PAGES[0];
+  const page = route.page === OPEN_PAGE.path ? OPEN_PAGE : PAGES.find((p) => p.path === route.page) || PAGES[0];
   const Component = page.component;
 
   const switchLang = () => {

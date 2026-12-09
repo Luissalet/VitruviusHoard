@@ -171,6 +171,12 @@ export const dict = {
     ask_cite_unknown: "Not one of the excerpts the model was given",
     ask_answered_by: "Answered by",
     ask_answer_failed: "The model call failed",
+    open_title: "Open from the memory",
+    open_resolving: "Finding the item…",
+    open_missing: "The item address (uri) is missing.",
+    open_not_found: "This item is no longer indexed here (removed or re-indexed under another id).",
+    open_to_search: "Go to search",
+    open_line: "Line",
   },
   es: {
     appName: "Vitruvius · APIs",
@@ -342,6 +348,12 @@ export const dict = {
     ask_cite_unknown: "No es ninguno de los extractos que recibió el modelo",
     ask_answered_by: "Respondido por",
     ask_answer_failed: "La llamada al modelo falló",
+    open_title: "Abrir desde la memoria",
+    open_resolving: "Buscando el elemento…",
+    open_missing: "Falta la dirección (uri) del elemento.",
+    open_not_found: "Este elemento ya no está indexado aquí (se quitó o se reindexó con otro id).",
+    open_to_search: "Ir a la búsqueda",
+    open_line: "Línea",
   },
 } as const;
 

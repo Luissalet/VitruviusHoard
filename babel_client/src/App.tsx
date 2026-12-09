@@ -7,6 +7,7 @@ import { DocsetsPage } from "./DocsetsPage";
 import { useHashView, useLang, useTheme } from "./hooks";
 import { t } from "./i18n";
 import { LibrariesPage } from "./LibrariesPage";
+import { OpenPage, useHashRoute, useOpenHighlight } from "./OpenPage";
 import { SearchPage } from "./SearchPage";
 import { SettingsPage } from "./SettingsPage";
 import type { View } from "./Sidebar";
@@ -27,6 +28,10 @@ export default function App() {
   const [lang, setLang] = useLang();
   const [theme, setTheme] = useTheme();
   const [runningJobs, setRunningJobs] = useState<Job[]>([]);
+  // #/open?uri=... (from the central memory) resolves first; ?open=<kind>:<id> marks a row on the page it lands on
+  const route = useHashRoute();
+  const opening = route.path === "open";
+  useOpenHighlight(opening ? null : route.params.get("open"));
 
   useEffect(() => {
     const load = () =>
@@ -44,7 +49,7 @@ export default function App() {
       <Sidebar view={view} onChange={setView} lang={lang} />
       <div className="main">
         <div className="header">
-          <div className="header-title">{t(lang, TITLE_KEY[view])}</div>
+          <div className="header-title">{t(lang, opening ? "open_title" : TITLE_KEY[view])}</div>
           <div className="header-actions">
             {runningJobs.length > 0 && (
               <span className="badge badge-indexing" title={runningJobs.map((j) => j.message ?? j.kind).join("\n")}>
@@ -69,12 +74,13 @@ export default function App() {
           </div>
         </div>
         <div className="content">
-          {view === "search" && <SearchPage lang={lang} />}
-          {view === "libraries" && <LibrariesPage lang={lang} />}
-          {view === "check" && <CheckPage lang={lang} />}
-          {view === "docsets" && <DocsetsPage lang={lang} />}
-          {view === "activity" && <ActivityPage lang={lang} />}
-          {view === "settings" && <SettingsPage lang={lang} setLang={setLang} theme={theme} setTheme={setTheme} />}
+          {opening && <OpenPage lang={lang} params={route.params} />}
+          {!opening && view === "search" && <SearchPage lang={lang} />}
+          {!opening && view === "libraries" && <LibrariesPage lang={lang} />}
+          {!opening && view === "check" && <CheckPage lang={lang} />}
+          {!opening && view === "docsets" && <DocsetsPage lang={lang} />}
+          {!opening && view === "activity" && <ActivityPage lang={lang} />}
+          {!opening && view === "settings" && <SettingsPage lang={lang} setLang={setLang} theme={theme} setTheme={setTheme} />}
         </div>
       </div>
     </div>

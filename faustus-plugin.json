@@ -139,6 +139,20 @@
   "notes": "Three independent modules and automatic work start OFF. Cold110-tool discovery never instantiates factories/stores or workers. Global LLM uses exact Sparks selection through Faustus938. Theseus development is incomplete and in progress, resumed on 20 October 2026; this incorporation does not complete its pending reverse-engineering scope.",
   "x-family": {
     "status_path": {"design": "/design/api/health", "docs": "/babel/api/health"},
+    "open": [
+      {"uri": "hoard://vitruvius/project/{id}", "path": "/design/#/projects/{id}"},
+      {"uri": "hoard://vitruvius/document/{id}", "locator": "section:{section}", "path": "/design/#/open?uri={uri}&locator={locator}"},
+      {"uri": "hoard://vitruvius/source/{id}", "path": "/design/#/open?uri={uri}"},
+      {"uri": "hoard://vitruvius/document/{id}", "path": "/design/#/open?uri={uri}"},
+      {"uri": "hoard://vitruvius/style/{id}", "path": "/design/#/open?uri={uri}"},
+      {"uri": "hoard://vitruvius/palette/{id}", "path": "/design/#/open?uri={uri}"},
+      {"uri": "hoard://vitruvius/font-pairing/{id}", "path": "/design/#/open?uri={uri}"},
+      {"uri": "hoard://vitruvius/rule/{id}", "path": "/design/#/open?uri={uri}"},
+      {"uri": "hoard://babel/document/{id}", "locator": "symbol:{symbol}", "path": "/babel/#/open?uri={uri}&locator={locator}"},
+      {"uri": "hoard://babel/document/{id}", "path": "/babel/#/open?uri={uri}"},
+      {"uri": "hoard://babel/library/{id}", "path": "/babel/#/open?uri={uri}"},
+      {"uri": "hoard://babel/docset/{id}", "path": "/babel/#/open?uri={uri}"}
+    ],
     "isolated_instance": {
       "data_env": "VITRUVIUS_PROFILE_DIR",
       "port_env": "VITRUVIUS_PORT",

@@ -676,6 +676,21 @@ def create_app(
             raise AgentError("unknown_environment", str(exc), status=404) from exc
         return checker.api_check_code(conn, args.code, env_row=env_row, language=args.language)
 
+    from vitruvius_hoard.open_uri import BabelResolver, OpenError
+    opener = BabelResolver(database.conn)
+    app.state.opener = opener
+
+    @app.get("/api/open")
+    def ui_open(uri: str, locator: str | None = None):
+        """Where a ``hoard://babel/...`` URI of the central memory opens in this interface (read only):
+        ``{ok, kind, id, title, locator_found, path}``; 400 ``bad_uri``, 404 ``not_found``."""
+        if len(uri) > 2048 or (locator is not None and len(locator) > 512):
+            raise AgentError("bad_uri", "uri or locator is too long")
+        try:
+            return opener.resolve(uri, locator)
+        except OpenError as exc:
+            raise AgentError(exc.code, str(exc), status=exc.status) from exc
+
     @app.get("/api/entries/{entry_id:path}")
     def ui_read_entry(entry_id: str, offset: int = 0, max_chars: int = 4000):
         return search.read_entry(C(), entry_id, offset, max_chars)

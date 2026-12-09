@@ -84,6 +84,11 @@ export const api = {
   },
   packages: (envId: string, q = "", limit = 300) =>
     request<PackageList>(`/babel/api/environments/${encodeURIComponent(envId)}/packages?q=${encodeURIComponent(q)}&limit=${limit}`),
+  openUri: (uri: string, locator?: string) => {
+    const qs = new URLSearchParams({ uri });
+    if (locator) qs.set("locator", locator);
+    return request<{ ok: boolean; kind: string; id: string; title?: string; locator_found: boolean; path: string }>(`/babel/api/open?${qs}`);
+  },
   readEntry: (id: string, offset = 0, max_chars = 4000) =>
     request<{ found: boolean; text: string; signature?: string | null; total_chars: number; has_more: boolean; next_offset: number | null }>(
       `/babel/api/entries/${encodeURIComponent(id)}?offset=${offset}&max_chars=${max_chars}`

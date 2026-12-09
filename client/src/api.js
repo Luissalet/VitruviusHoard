@@ -71,6 +71,8 @@ export const api = {
   benchmarkCompare: (before, after) => request("POST", "/api/benchmarks/compare", { body: { before, after } }),
 
   librarySearch: (params) => request("GET", "/design/api/library/search", { params }),
+  libraryItem: (kind, id) => request("GET", "/design/api/library/item", { params: { kind, id } }),
+  openUri: (uri, locator) => request("GET", "/design/api/open", { params: { uri, locator } }),
   embeddings: () => request("GET", "/design/api/library/embeddings"),
   embeddingsBuild: () => request("POST", "/design/api/library/embeddings", { body: {} }),
   libraryBrief: (body) => request("POST", "/design/api/library/brief", { body }),

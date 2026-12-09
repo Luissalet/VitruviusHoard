@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { useCopilotForm, useCopilotRefresh } from "../copilot-hooks.js";
 import { Empty, StatusPill, LicenseBadge, CopyButton, Tabs, ColorSwatch } from "../components/ui.jsx";
+import { LibraryItem } from "./OpenItem.jsx";
 
 const KINDS = ["skill", "guide", "rule", "catalog", "reference", "readme", "other"];
 const AREAS = ["typography", "color", "layout", "motion", "a11y", "forms", "performance", "content"];
@@ -458,11 +459,12 @@ function BriefPanel({ t }) {
   );
 }
 
-export default function Library() {
+export default function Library({ param }) {
   const { t, notify } = useApp();
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-[20px] font-semibold">{t("nav_library")}</h1>
+      {param === "item" && <LibraryItem />}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
           <SearchPanel t={t} />

@@ -230,7 +230,7 @@ function EnvCard({ env, lang, onChanged, reloadKey }: { env: Environment; lang: 
       {current.length === 0 && <div className="text-dim small">{t(lang, "libraries_none_indexed")}</div>}
       <div>
         {current.map((lib) => (
-          <div className="lib-row" key={lib.id}>
+          <div className="lib-row" key={lib.id} data-open-id={`library:${lib.id}`}>
             <div className="lib-main">
               <span className="lib-name">{lib.name.replace(/^stdlib\//, "")}</span>
               <span className="lib-version">{lib.name.startsWith("stdlib/") ? `stdlib ${lib.version}` : lib.version}</span>

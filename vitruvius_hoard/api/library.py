@@ -1,12 +1,16 @@
-"""/api/library/*, /api/catalog/*, /api/sources*."""
+"""/api/library/*, /api/catalog/*, /api/sources*, /api/open (a central-memory URI back to the library item it names)."""
 
 from __future__ import annotations
 
+import asyncio
+import json
 from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from ..open_uri import CATALOGS, DesignResolver, OpenError
 from .deps import services
 
 router = APIRouter(prefix="/api")
@@ -99,5 +103,75 @@ def sources_add(request: Request, body: SourceAddBody):
 def sources_ingest(request: Request, source_id: str):
     try:
         return services(request).source_ingest(source_id)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+def _resolver(request: Request) -> DesignResolver:
+    svc = services(request)
+    resolver = getattr(svc, "_open_resolver", None)
+    if resolver is None:
+        resolver = svc._open_resolver = DesignResolver(svc.db, getattr(svc, "app_projects", None))
+    return resolver
+
+
+@router.get("/open")
+async def open_uri(request: Request, uri: str = Query(..., min_length=1, max_length=2048), locator: Optional[str] = Query(None, max_length=512)):
+    """Where a ``hoard://vitruvius/...`` URI of the central memory opens in this module (read only): ``{ok, kind, id,
+    chunk?, locator_found, path}``; ``path`` is the interface's hash route. 400 ``bad_uri``, 404 ``not_found``."""
+    try:
+        return await asyncio.to_thread(_resolver(request).resolve, uri, locator)
+    except OpenError as error:
+        return JSONResponse(error.to_dict(), status_code=error.status)
+
+
+def _loads(value: Any, default: Any) -> Any:
+    try:
+        return json.loads(value) if isinstance(value, str) and value else default
+    except ValueError:
+        return default
+
+
+def _item(svc: Any, kind: str, id: str) -> dict[str, Any]:
+    db = svc.db
+    if kind == "source":
+        row = db.one("SELECT * FROM sources WHERE id = ?", (id,))
+        if row is None:
+            raise LookupError("Unknown source")
+        return {"kind": kind, "id": id, "title": id, "source": svc._source_dict(row)}
+    try:
+        local = int(id)
+    except ValueError as error:
+        raise LookupError("Unknown item") from error
+    if kind == "document":
+        row = db.one("SELECT * FROM documents WHERE id = ?", (local,))
+        if row is None:
+            raise LookupError("Unknown document")
+        chunks = [{"id": c["id"], "ordinal": c["ordinal"], "heading": c["heading"], "text": c["text"]}
+                  for c in db.query("SELECT id, ordinal, heading, text FROM chunks WHERE document_id = ? ORDER BY ordinal, id", (local,))]
+        return {"kind": kind, "id": local, "title": row["title"] or row["path"], "source_id": row["source_id"], "path": row["path"],
+                "doc_kind": row["kind"], "lang": row["lang"], "chunks": chunks}
+    table = CATALOGS[kind][0]
+    row = db.one(f"SELECT * FROM {table} WHERE id = ?", (local,))
+    if row is None:
+        raise LookupError("Unknown item")
+    data = dict(row)
+    for key in ("keywords", "colors", "effects", "best_for", "avoid"):
+        if key in data:
+            data[key] = _loads(data[key], [])
+    if "typography" in data:
+        data["typography"] = _loads(data["typography"], {})
+    data.pop("raw", None)
+    title = {"style": data.get("name"), "palette": data.get("name"), "rule": data.get("title"),
+             "font-pairing": " / ".join(x for x in (data.get("heading"), data.get("body")) if x)}[kind]
+    return {"kind": kind, "id": local, "title": title or kind, "source_id": data.get("source_id"), "item": data}
+
+
+@router.get("/library/item")
+def library_item(request: Request, kind: str = Query(..., pattern="^(source|document|style|palette|font-pairing|rule)$"),
+                 id: str = Query(..., min_length=1, max_length=200)):
+    """One item of the design library as the interface shows it (a document with all its chunks)."""
+    try:
+        return _item(services(request), kind, id)
     except LookupError as error:
         raise HTTPException(404, str(error)) from error

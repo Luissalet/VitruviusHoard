@@ -76,7 +76,7 @@ function FolderCard({ lang }: { lang: Lang }) {
       {error && <div className="finding" style={{ marginTop: 10 }}>{error}</div>}
       {done && <div className="finding-ok small" style={{ marginTop: 10 }}>{done}</div>}
       {folders.map((f) => (
-        <div className="lib-row" key={f.id}>
+        <div className="lib-row" key={f.id} data-open-id={`library:${f.id}`}>
           <div className="lib-main">
             <span className="lib-name">{f.name}</span>
             <span className="text-dim small mono">{f.source.replace(/^folder:/, "")}</span>
@@ -161,7 +161,7 @@ export function DocsetsPage({ lang }: { lang: Lang }) {
           </div>
         )}
         {installed.map((d) => (
-          <div className="lib-row" key={d.slug}>
+          <div className="lib-row" key={d.slug} data-open-id={`docset:${d.slug}`}>
             <div>
               <span className="lib-name">{d.name}</span>
               {d.version && (

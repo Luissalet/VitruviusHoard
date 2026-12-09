@@ -5,6 +5,7 @@ import { changedFields } from "./copilot-context";
 import { useContextProvider, useCopilotRefresh } from "./hooks";
 import type { DetailTarget } from "./EntryDetail";
 import { EntryDetail } from "./EntryDetail";
+import { useHashRoute } from "./OpenPage";
 import type { Lang } from "./i18n";
 import { kindLabel, t } from "./i18n";
 import { InlineMarkdown } from "./Markdown";
@@ -78,6 +79,14 @@ export function SearchPage({ lang }: { lang: Lang }) {
   const [environments, setEnvironments] = useState<Environment[]>([]);
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [selected, setSelected] = useState<DetailTarget | null>(null);
+  // #/search?entry=<id>&qualname=...&kind=...&library=...&env=... (a central-memory link resolved by #/open): show that entry
+  const route = useHashRoute();
+  const openEntry = route.params.get("entry");
+  useEffect(() => {
+    if (!openEntry) return;
+    const p = route.params;
+    setSelected({ id: openEntry, qualname: p.get("qualname") ?? openEntry, kind: p.get("kind") ?? "symbol", library: p.get("library"), env_id: p.get("env") });
+  }, [openEntry, route.params]);
   const [llmReason, setLlmReason] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [askResult, setAskResult] = useState<AskResult | null>(null);
