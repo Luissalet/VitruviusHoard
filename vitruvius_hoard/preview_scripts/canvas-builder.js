@@ -24,6 +24,7 @@
     root,
     getSelection,
     describe,
+    targetLabel,
     hitAt,
     choose,
     post,
@@ -167,7 +168,7 @@
           after: name("Después de", "After"),
         }[placement] +
         " · " +
-        (el.getAttribute("aria-label") || el.id || el.localName);
+        targetLabel(el).slice(0, 64);
       label.hidden = false;
       position(
         label,
@@ -429,7 +430,7 @@
       preview,
       nextDrop,
       pickDestination,
-      layerDestination(el, placement, reveal) {
+      showDestination(el, placement, reveal) {
         if (el?.isConnected && ["inside", "before", "after"].includes(placement)) {
           layerTarget = { el, placement };
           if (reveal) el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });

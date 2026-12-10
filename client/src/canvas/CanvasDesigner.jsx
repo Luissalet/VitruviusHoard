@@ -106,15 +106,24 @@ export function ComponentPalette({ es, onInsert, frameRef, send, selection, mult
   const [preferred, setPreferred] = useState("inside");
   const container = canContainPiece(selection?.tag);
   const placement = preferred === "inside" && !container ? "after" : preferred;
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const hint = value => sendRef.current({ type: "inspect/insertion-hint", placement: value, revision: selection?.revision });
+  useEffect(() => () => sendRef.current({ type: "inspect/insertion-hint", placement: null }),
+    [selection?.selector, selection?.revision]);
   return (
     <div className="piece-palette">
-      {selection ? <fieldset className="palette-placement">
+      {selection ? <fieldset className="palette-placement"
+        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) hint(null); }}
+        onPointerLeave={event => { if (event.pointerType === "mouse") hint(null); }}>
         <legend>{multiple
           ? (es ? "Insertar respecto a la primera pieza" : "Insert relative to the first piece")
           : (es ? "Insertar respecto a la selección" : "Insert relative to selection")}</legend>
         <div>{[["before", "Antes", "Before"], ["inside", "Dentro", "Inside"], ["after", "Después", "After"]].map(row =>
           <button type="button" key={row[0]} aria-pressed={placement === row[0]} disabled={row[0] === "inside" && !container}
-            onClick={() => setPreferred(row[0])}>{row[ix]}</button>)}</div>
+            onFocus={() => hint(row[0])} onPointerEnter={event => {
+              if (!event.currentTarget.disabled && event.pointerType === "mouse") hint(row[0]);
+            }} onClick={() => { setPreferred(row[0]); hint(row[0]); }}>{row[ix]}</button>)}</div>
       </fieldset> : <p className="canvas-empty">{es
         ? "Elige una pieza y pulsa su destino en el lienzo, o arrástrala hasta allí."
         : "Choose a component and click its destination on the canvas, or drag it there."}</p>}

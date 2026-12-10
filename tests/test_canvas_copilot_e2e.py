@@ -447,8 +447,11 @@ def test_palette_inserts_before_and_after_a_selected_field(instance):
             expect(group.get_by_role("button", name="Inside")).to_be_disabled()
             for position, selector in [("Before", "button + #draft"), ("After", "#draft + button")]:
                 group.get_by_role("button", name=position).tap()
+                expect(frame.locator(".piece-drop-label")).to_have_text(position + " · Draft")
+                expect(frame.locator(".piece-drop")).to_be_visible()
                 page.locator(".piece-tile").filter(has_text="Button").first.tap()
                 expect(frame.locator(selector)).to_have_count(1)
+                expect(frame.locator(".piece-drop")).to_be_hidden()
                 expect(draft).to_have_value("Keep this draft")
                 if position == "Before":
                     draft.click()
@@ -492,7 +495,7 @@ def test_choose_a_layer_destination_with_the_keyboard(instance):
             position.select_option("after")
             frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
             target.focus()
-            expect(frame.locator(".piece-drop-label")).to_have_text("After · other")
+            expect(frame.locator(".piece-drop-label")).to_have_text("After · Stored")
             expect(frame.locator(".piece-drop")).to_be_visible()
             target.press("Enter")
             expect(frame.locator("#to > #other + #sample")).to_have_count(1)

@@ -1245,6 +1245,7 @@
     if (!builder && root && canvasHost && window.installCanvasBuilder) {
       builder = window.installCanvasBuilder({root, getSelection: () => selected,
         describe: el => ({...describeElement(el, env), revision: revision()}), hitAt: elementAt,
+        targetLabel: el => displayLabel(el, tagOf(el)) || (el.matches('button,a,label,h1,h2,h3,h4,h5,h6') && textOf(el)) || el.id || tagOf(el),
         choose: el => {post('dock/piece-chosen'); selected = [el]; expired = []; schedule(); report();}, post,
         active: () => canvasHost && mode, es: () => (hostLanguage || document.documentElement.lang) === 'es', repaint: schedule});
     }
@@ -1585,7 +1586,11 @@
     if (data.type === 'inspect/layer-destination' && canvasHost) {
       const current = mode && data.page === pageId() && data.revision === revision();
       const element = current && listedElements.get(data.id);
-      builder?.layerDestination(element, data.placement, data.reveal);
+      builder?.showDestination(element, data.placement, data.reveal);
+    }
+    if (data.type === 'inspect/insertion-hint' && canvasHost) {
+      const element = mode && data.placement && data.revision === revision() && selected[0];
+      builder?.showDestination(element, data.placement, false);
     }
     if (data.type === 'inspect/pick-destination' || data.type === 'inspect/place-component') {
       if (!mode) setMode(true);
