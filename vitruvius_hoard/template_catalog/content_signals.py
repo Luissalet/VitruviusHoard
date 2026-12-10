@@ -42,6 +42,9 @@ ATTR_FEATURES = {
     "data-expandable-rows": "tabla con detalles por fila", "data-resource-tree": "árbol plegable de recursos",
     "data-choice-tiles": "tarjetas de selección exclusiva", "data-review-status": "cambio de estado de revisión",
     "data-counted-filters": "filtros con recuento", "data-page-size-control": "tamaño de página ajustable",
+    "data-column-picker": "columnas configurables", "data-collapsible-spec": "apartados de valores plegables",
+    "data-inline-signpost": "ayuda contextual de campo", "data-editable-tags": "entrada de etiquetas editables",
+    "data-local-hotkeys": "atajos de teclado locales", "data-breadcrumb-overflow": "ruta de navegación plegable",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

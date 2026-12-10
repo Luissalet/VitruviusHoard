@@ -47,6 +47,9 @@ FEATURES_EN = {
     "tabla con detalles por fila": "expandable table rows", "arbol plegable de recursos": "collapsible resource tree",
     "tarjetas de seleccion exclusiva": "single-choice tiles", "cambio de estado de revision": "review status change",
     "filtros con recuento": "filters with counts", "tamano de pagina ajustable": "adjustable page size",
+    "columnas configurables": "configurable columns", "apartados de valores plegables": "collapsible property groups",
+    "ayuda contextual de campo": "contextual field help", "entrada de etiquetas editables": "editable tag input",
+    "atajos de teclado locales": "local keyboard shortcuts", "ruta de navegacion plegable": "collapsible breadcrumb trail",
 }
 
 FEATURE_ALIASES_EN = {
@@ -102,6 +105,12 @@ FEATURE_ALIASES_EN = {
     "cambio de estado de revision": ("approve or return to draft", "review and approve an order"),
     "filtros con recuento": ("count for every filter", "item counts for each filter"),
     "tamano de pagina ajustable": ("choose how many results per page", "change the number of results per page"),
+    "columnas configurables": ("choose which columns to show", "show or hide columns", "column visibility picker"),
+    "apartados de valores plegables": ("expand and collapse all property groups", "foldable key value groups"),
+    "ayuda contextual de campo": ("help next to a field", "show help next to the input"),
+    "entrada de etiquetas editables": ("add and remove tags", "add and remove text tags"),
+    "atajos de teclado locales": ("keyboard shortcuts for saving notes", "local shortcuts for an editor"),
+    "ruta de navegacion plegable": ("breadcrumbs with hidden levels", "breadcrumb overflow", "expand hidden ancestors"),
 }
 
 PAGE_LABELS_EN = {

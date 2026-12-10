@@ -13,6 +13,7 @@ VALID_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 STATE_FLAGS = {"checked", "disabled", "hidden", "multiple", "open", "readonly", "required", "selected"}
 INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-controls", "aria-expanded", "aria-pressed", "aria-selected"}
 SUBMITTED_FIELDS = {"button", "input", "option", "select", "textarea"}
+PREFORMATTED = {"pre", "textarea"}
 
 
 def slug(value):
@@ -78,12 +79,15 @@ class PageShape(HTMLParser):
         self.tags = []
         self.text = []
         self.skip = None
+        self.preformatted = []
 
     def handle_starttag(self, tag, attrs):
         if tag in {"script", "style"}:
             self.skip = tag
         if self.skip:
             return
+        if tag in PREFORMATTED:
+            self.preformatted.append(tag)
         behavior = [(name, self.attribute_value(name, value)) for name, value in attrs if name.startswith("on")
                     or name in INTERACTION_STATE
                     or (tag in SUBMITTED_FIELDS and name in {"name", "value"})
@@ -114,13 +118,21 @@ class PageShape(HTMLParser):
             if self.skip == tag:
                 self.skip = None
             return
+        if self.preformatted and self.preformatted[-1] == tag:
+            self.preformatted.pop()
         self.canonical.append("/" + tag)
         self.tags.append("/" + tag)
 
     def handle_data(self, data):
-        if not self.skip and data.strip():
+        if self.skip or not (data.strip() or self.preformatted):
+            return
+        if self.preformatted:
+            snapshot = repr(("literal", data.replace("\r\n", "\n").replace("\r", "\n")))
+            self.canonical.append(snapshot)
+            self.tags.append(snapshot)
+        else:
             self.canonical.append(" ".join(data.split()))
-            self.text.extend(slug(data).split("-"))
+        self.text.extend(slug(data).split("-"))
 
 
 def page_shape(source):

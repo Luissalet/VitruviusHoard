@@ -453,6 +453,9 @@ def test_comma_separated_exclusions_preserve_following_requirements(client, serv
     for description in (
         "Una página sin gráficos, tablas ni diálogos, con panel de lectura y filtro de mensajes pendientes y en oscuro",
         "A page with a reading pane and unread message filter without charts, tables, or dialogs and in dark mode",
+        "Una página con panel de lectura y filtro de mensajes pendientes que no incluya gráficos, tablas ni diálogos y en oscuro",
+        "A page with a reading pane and unread message filter with no charts, tables, or dialogs and in dark mode",
+        "A page with a reading pane and unread message filter; don't include charts, tables, or dialogs and in dark mode",
     ):
         result = client.post(PATH + "/recommend", json={"description": description}).json()
         assert result["excluded_features"] == ["dialogo", "grafica", "tabla"]
@@ -469,4 +472,13 @@ def test_near_duplicate_shape_keeps_form_payload_and_control_target():
     for alternative in (first.replace('value="paper"', 'value="linen"'), first.replace('name="lot"', 'name="supply"'),
                         first.replace('for="sample"', 'for="another"'), first.replace('aria-controls="summary"', 'aria-controls="details"')):
         other_exact, other_structure, _ = bundle_shape({"pages/index.html": alternative})
+        assert other_exact != exact and other_structure != structure
+
+
+def test_duplicate_shape_preserves_preformatted_layout_and_field_contents():
+    page = '<pre><code>id  estado\n14  listo</code></pre><textarea>nota\n  corta</textarea>'
+    exact, structure, _ = bundle_shape({"pages/index.html": page})
+    assert bundle_shape({"pages/index.html": page.replace("\n", "\r\n")})[:2] == (exact, structure)
+    for changed in (page.replace("14  listo", "14 listo"), page.replace("\n  corta", " corta")):
+        other_exact, other_structure, _ = bundle_shape({"pages/index.html": changed})
         assert other_exact != exact and other_structure != structure

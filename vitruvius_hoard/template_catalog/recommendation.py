@@ -37,7 +37,11 @@ EXCLUSION_END = (
     r"(?:y\s+)?(?:con|en\s+(?:oscuro|claro|modo|estilo|tema))|"
     r"(?:and\s+)?(?:with|in\s+(?:an?\s+)?(?:dark|light))|pero|but)\b|[,.;!?]|$"
 )
-EXCLUDES = re.compile(rf"\b(?:sin|without|evita|exclude)\s+([^,.;!?]+?)(?={EXCLUSION_END})", re.I)
+EXCLUDES = re.compile(
+    rf"\b(?:sin|without|evita|exclude|que\s+no\s+(?:tenga|incluya|lleve)|"
+    rf"with\s+no|(?:do\s+not|don['’]t)\s+include)\s+([^,.;!?]+?)(?={EXCLUSION_END})",
+    re.I,
+)
 EXCLUSION_TAIL = re.compile(rf",\s*([^,.;!?]+?)(?={EXCLUSION_END})", re.I)
 EXCLUSION_LIST_SEPARATORS = re.compile(r"\b(?:y|ni|and|or|nor)\s+")
 ARTICLES = re.compile(r"^(?:un|una|el|la|los|las|a|an|the) ")
@@ -156,6 +160,12 @@ FEATURE_INTENT = {
     "cambio de estado de revision": ("cambio de estado de revision", "aprobar y volver a borrador", "revisar y aprobar una orden"),
     "filtros con recuento": ("filtros con recuento", "contador en cada filtro", "recuento de elementos por filtro"),
     "tamano de pagina ajustable": ("tamano de pagina ajustable", "elegir cuantos resultados aparecen por pagina", "cambiar el numero de resultados por pagina"),
+    "columnas configurables": ("columnas configurables", "elegir que columnas mostrar", "mostrar u ocultar columnas"),
+    "apartados de valores plegables": ("apartados de valores plegables", "desplegar y plegar todos los apartados"),
+    "ayuda contextual de campo": ("ayuda contextual de campo", "ayuda junto al campo", "ayuda al lado de un campo"),
+    "entrada de etiquetas editables": ("entrada de etiquetas editables", "anadir y quitar etiquetas", "anadir y borrar etiquetas"),
+    "atajos de teclado locales": ("atajos de teclado locales", "atajos para guardar notas", "guardar notas con el teclado"),
+    "ruta de navegacion plegable": ("ruta de navegacion plegable", "migas con niveles ocultos", "desplegar los niveles intermedios"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {

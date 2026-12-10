@@ -72,3 +72,7 @@ Las exclusiones admiten listas separadas por comas. Por ejemplo, «sin gráficas
 En la mesa de revisión de Shoelace, los valores de la ficha se colocan debajo de sus etiquetas cuando se estrecha el panel. El ajuste conserva los identificadores de los controles y se instala al reimportar la revisión de la adaptación.
 
 La hoja de estilo adaptada de Carbon indica que se retiraron las reglas de fuentes y las referencias a recursos externos. El proyecto conserva ese aviso y la licencia Apache al exportarse.
+
+Clarity aporta una página con columnas configurables, apartados de valores plegables y ayuda contextual junto a un campo. Blueprint aporta una entrada de etiquetas, un editor con atajos locales y una página con niveles de navegación plegables. Las hojas se guardan en la biblioteca con sus avisos MIT y Apache y sin dependencias tipográficas externas. El archivo adaptado de Blueprint indica los cambios de normalización.
+
+La recomendación reconoce exclusiones como «que no incluya gráficas» y «with no charts» o «don't include charts», además de las listas por comas. La deduplicación conserva el espacio del texto preformateado y de los valores iniciales de las áreas de texto. Normaliza los saltos de línea de Windows y Unix.
