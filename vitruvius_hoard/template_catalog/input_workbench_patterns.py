@@ -102,7 +102,7 @@ text.addEventListener("input", updateCount);
 """),
     "numeric-count-keypad": Pattern(
         "Teclado numérico con borrado", "herramientas",
-        "Página con teclas numéricas, borrado del último dígito y un recuento editable por teclado.",
+        "Bloque con teclas numéricas, borrado del último dígito y un recuento editable por teclado.",
         "src/lib/components/Keyboard.ts", "onKeyPress",
         """<section class="work-surface number-pad" data-numeric-keypad>
 <h2>Recuento de material</h2><p>Introduce hasta tres dígitos en la caja de recuento.</p>
@@ -130,7 +130,7 @@ document.querySelector("#pieces-keys").addEventListener("click", event => {
   showCount();
 });
 count.addEventListener("input", showCount);
-""", kind="page"),
+"""),
 }
 
 

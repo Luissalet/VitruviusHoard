@@ -14,7 +14,7 @@ from vitruvius_hoard.template_catalog.ingest import metadata, save
 from vitruvius_hoard.template_catalog.markup import annotate, page_shape
 from vitruvius_hoard.template_catalog.multisite import normalize_site
 from vitruvius_hoard.template_catalog.normalize import MEDIA, infer_tokens, normalize, vector_data
-from vitruvius_hoard.template_catalog.recommendation import interpret
+from vitruvius_hoard.template_catalog.recommendation import interpret, prioritize
 from vitruvius_hoard.template_catalog.site_curation import adapt_site
 
 PATH = "/api/app-template-catalog"
@@ -595,3 +595,14 @@ def test_near_duplicate_shape_keeps_keyboard_hints_and_spoken_values():
                     source.replace('enterkeyhint="done"', 'enterkeyhint="search"'),
                     source.replace("Expanded", "Compact")):
         assert page_shape(source)[1] != page_shape(changed)[1]
+
+
+def test_recommendation_prioritizes_the_requested_control_over_an_empty_format_match():
+    brief = interpret("A block with a numeric keypad with backspace but no slider with tick marks and in dark mode", None)
+    common = {"origin": "imported", "category": "herramientas", "mode": "dark", "provenance": {"origin": "Fixture"}}
+    counter = {**common, "id": "counter", "name": "Contador", "kind": "block", "tags": ["numeric"],
+               "features": ["cantidad con botones de incremento"]}
+    keypad = {**common, "id": "keypad", "name": "Teclado", "kind": "page", "tags": ["keypad"],
+              "features": ["teclado numérico con borrado"]}
+    picked = prioritize([counter, keypad], brief, ["counter", "keypad"], {"counter"}, [], lambda _: [])
+    assert picked[0][0] == "keypad"

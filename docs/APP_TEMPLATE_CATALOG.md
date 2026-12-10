@@ -102,3 +102,5 @@ noUiSlider aporta un intervalo de dos tiradores que filtra muestras por gramaje 
 Pickr aporta un selector de opacidad con dos fondos y un degradado con dos paradas y ángulo editable. Simple Keyboard aporta un teclado de caracteres especiales que respeta el cursor y la selección, y un teclado numérico con borrado. Los proyectos conservan las hojas de estilos locales y los avisos MIT.
 
 «Sin tabla con filtros» excluye las tablas filtrables y permite las tablas sencillas. «No slider with tick marks» excluye los deslizadores con marcas y permite los deslizadores de ángulo. Al comparar fuentes parecidas se conservan el modo de entrada, la acción indicada al teclado y la descripción hablada de los valores.
+
+La recomendación da prioridad a las fichas que contienen alguno de los controles concretos solicitados. El formato inferido por la descripción ayuda a ordenar las opciones. El parámetro explícito `kind` limita la búsqueda al formato indicado.

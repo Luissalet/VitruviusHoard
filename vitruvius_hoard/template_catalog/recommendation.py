@@ -384,18 +384,18 @@ def prioritize(rows, brief, text_order, exact, semantic_order, style_options):
             score += .001 * (row.get("quality") or {}).get("score", 0)
         match = ("both" if meaning_index is not None else "text") if lexical else (
             "semantic" if meaning_index is not None else "fallback")
-        scored.append((evidence, score, id, domains, match, requested))
-    scored.sort(key=lambda hit: (not hit[0], -hit[1], by_id[hit[2]]["origin"] != "original", hit[2]))
+        scored.append((evidence, score, id, domains, match, requested, bool(structural)))
+    scored.sort(key=lambda hit: (not hit[0], not hit[-1], -hit[1], by_id[hit[2]]["origin"] != "original", hit[2]))
 
     choices = []
     groups = set()
     while scored and len(choices) < 3:
         best = scored[0]
-        comparable = next((hit for hit in scored if hit[0] == best[0] and hit[1] >= best[1] - .035
+        comparable = next((hit for hit in scored if hit[0] == best[0] and hit[-1] == best[-1] and hit[1] >= best[1] - .035
                            and group(by_id[hit[2]]) not in groups), best)
         scored.remove(comparable)
         groups.add(group(by_id[comparable[2]]))
-        choices.append(comparable[2:])
+        choices.append(comparable[2:-1])
     return choices
 
 
