@@ -10,12 +10,14 @@ from zipfile import ZipFile
 
 from ..hoard_link.atomic import write_json_atomic, write_text_atomic
 from ..hoard_link.agentkit import AppError
-from .catalog import HERE, VERIFIED_LICENSES, content, records
+from .catalog import HERE, VERIFIED_LICENSES, content, document, records
 from .curated import adapt
-from .markup import fingerprint, slug
+from .curated_more import adapt_more
+from .dedup import Duplicates
+from .markup import page_shape, slug
 from .normalize import TONE, infer_tokens, normalize
 from .originals import ORIGINALS
-from .render import QUALITY_MINIMUM, render
+from .render import QUALITY_MINIMUM, render, thumbnail_path
 
 CATEGORIES = {
     "analytics-dashboard": "panel de datos, dashboard, indicadores, análisis",
@@ -59,14 +61,19 @@ SPANISH_GROUPS = {
     "pagination": "paginación", "product-cards": "tarjetas de producto",
     "product-collections": "colecciones de productos", "progress-bars": "barras de progreso",
     "radio-groups": "selección exclusiva", "sections": "secciones de portada",
-    "selects": "selectores", "side-menu": "men? lateral", "skip-links": "enlaces de salto",
+    "selects": "selectores", "side-menu": "menú lateral", "skip-links": "enlaces de salto",
     "steps": "secuencias de pasos", "tabs": "pestañas", "team-sections": "equipo",
     "timelines": "cronologías", "toasts": "notificaciones", "toggles": "interruptores",
-    "vertical-menu": "men? vertical",
+    "vertical-menu": "menú vertical",
 }
 BOOTSTRAP_BLOCKS = {"badges", "breadcrumbs", "buttons", "dropdowns", "features", "footers", "grid", "headers", "heroes",
                     "jumbotrons", "list-groups", "modals", "navbars", "offcanvas", "sidebars"}
 BOOTSTRAP_APPS = {"dashboard", "checkout", "sign-in"}
+
+
+def source_ids():
+    registry = json.loads((HERE / "sources.json").read_text(encoding="utf-8"))
+    return [source["id"] for source in registry["sources"]]
 
 
 def downloaded(cache, filename, url, expected):
@@ -101,7 +108,7 @@ def collection(cache, source, extras):
             with tarfile.open(dependency(name), "r:gz") as package:
                 return package.extractfile("package/" + member).read().decode("utf-8")
 
-        framework = source["id"]
+        framework = source.get("adapter", source["id"])
         dependencies = {}
         default_css = None
         if framework == "hyperui":
@@ -116,6 +123,30 @@ def collection(cache, source, extras):
             dependencies["https://cdn.jsdelivr.net/npm/chart.js@4.3.2/dist/chart.umd.js"] = npm(chart, "dist/chart.umd.js")
             license_text += "\n\nChart.js (MIT, 4.3.2)\n\n" + npm(chart, "LICENSE.md")
             paths = [name for name in members if re.fullmatch(r"[\w-]+/index.html", name) and not name.endswith("-rtl/index.html")]
+        elif framework == "bulma":
+            license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
+            for version in ("1.0.2", "1.0.4"):
+                artifact = f"bulma-{version}.tgz"
+                dependencies[f"https://unpkg.com/bulma@{version}/css/bulma.min.css"] = npm(artifact, "css/bulma.min.css")
+                license_text += f"\n\nBulma {version} (MIT)\n\n" + npm(artifact, "LICENSE")
+            paths = [name for name in members if re.fullmatch(r"templates/[\w\[\]-]+\.html", name)
+                     and name != "templates/index.html"]
+        elif framework == "startbootstrap":
+            license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
+            bootstrap = "bootstrap-5.2.3.tgz"
+            dependencies["https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"] = npm(
+                bootstrap, "dist/js/bootstrap.bundle.min.js")
+            license_text += "\n\nBootstrap 5.2.3 (MIT)\n\n" + npm(bootstrap, "LICENSE")
+            if source["id"] == "start-admin":
+                chart = "chart-2.8.0.tgz"
+                grid = "datatables-7.1.2.tgz"
+                dependencies["https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.8.0/Chart.min.js"] = npm(chart, "dist/Chart.min.js")
+                dependencies["https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/style.min.css"] = npm(grid, "dist/style.css")
+                dependencies["https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/umd/simple-datatables.min.js"] = npm(
+                    grid, "dist/umd/simple-datatables.js")
+                license_text += "\n\nChart.js 2.8.0 (MIT)\n\n" + npm(chart, "LICENSE.md")
+                license_text += "\n\nSimple DataTables 7.1.2 (MIT)\n\n" + npm(grid, "LICENSE")
+            paths = [name for name in members if re.fullmatch(r"dist/[\w-]+\.html", name)]
         else:
             license_text = read("LICENSE.md")
             for version, package in (("2", "2.1.1"), ("1", "1.5.13")):
@@ -137,6 +168,12 @@ def metadata(source, path):
     posix = PurePosixPath(path)
     group = posix.parent.name
     sample = posix.stem
+    adapter = source.get("adapter", collection_id)
+    if adapter == "bulma":
+        group = slug(sample)
+    elif adapter == "startbootstrap":
+        group = {"start-shop": "storefront", "start-sidebar": "app-shells", "start-blog": "blog"}.get(
+            collection_id, "dashboard" if sample == "index" else sample)
     family = posix.parent.parent.name
     kind = "block"
     if collection_id == "hyperui" and family == "templates":
@@ -145,9 +182,38 @@ def metadata(source, path):
         kind = "application" if group in BOOTSTRAP_APPS else "block" if group in BOOTSTRAP_BLOCKS else "page"
     elif collection_id == "pico":
         kind = "application" if "sign-in" in group else "page"
+    elif adapter == "bulma":
+        kind = "application" if group in {"admin", "inbox", "forum", "kanban", "kanban-search", "login",
+                                          "loginpage", "newloginpage", "register", "search", "app-page"} else "page"
+    elif adapter == "startbootstrap":
+        kind = "application" if collection_id != "start-blog" and sample not in {"401", "404", "500"} else "page"
     label = group.replace("-", " ")
     id = slug("-".join((collection_id, family if collection_id == "hyperui" else "", group, sample)))
     category, *tags = CATEGORIES.get(group, SPANISH_GROUPS.get(group, label)).split(", ")
+    if adapter in {"bulma", "startbootstrap"}:
+        category, *extra_tags = {
+            "dashboard": "panel de operaciones, gráficos, analítica, indicadores",
+            "admin": "panel de operaciones, datos, administración, métricas",
+            "app-shells": "estructura de aplicación, navegación lateral, menú",
+            "app-page": "ficha de aplicación, producto, descarga, tienda",
+            "blog-tailsaw": "blog, revista, portada editorial, artículos",
+            "blogpost-tailsaw": "artículo, crónica, lectura, blog",
+            "contact": "contacto, mensaje, formulario, consulta",
+            "documentation": "documentación, manual, código, guía",
+            "hero": "portada, landing, presentación, producto",
+            "kanban-search": "kanban, tareas, tarjetas, tablero",
+            "login": "inicio de sesión, acceso, cuenta",
+            "loginpage": "inicio de sesión, acceso, cuenta",
+            "newloginpage": "inicio de sesión, acceso, cuenta",
+            "neumorphic-login": "inicio de sesión, acceso, cuenta",
+            "register": "registro, alta, cuenta, formulario",
+            "password": "recuperación de acceso, contraseña, cuenta",
+            "401": "página de acceso restringido, estado, error",
+            "404": "página no encontrada, estado, error",
+            "500": "página de error, estado, servidor",
+            "tables": "tabla de administración, inventario, registros",
+        }.get(group, category).split(", ")
+        tags.extend(extra_tags)
     collection_label = category[:1].upper() + category[1:]
     description = {"block": "Bloque de interfaz", "page": "Página de ejemplo",
                    "application": "Aplicación de ejemplo"}[kind] + f" de {collection_label.lower()}."
@@ -160,15 +226,32 @@ def metadata(source, path):
         collection_label = "Operaciones semanales"
         description = "Panel de almacén con una serie semanal y una tabla de órdenes ficticias."
         tags.extend(["almacén", "operaciones", "gráfica", "inventario"])
+    curated = {
+        ("start-shop", "index"): ("Almacén de papel", "Escaparate con productos, precios y cesta de ejemplo."),
+        ("start-sidebar", "index"): ("Archivo del taller", "Aplicación con menú lateral plegable y dos secciones enlazadas."),
+        ("start-blog", "index"): ("Notas de imprenta", "Portada editorial con artículo principal y un archivo de notas."),
+        ("bulma-templates", "kanban"): ("Tablero de montaje", "Tablero de tres estados con tarjetas que se pueden mover."),
+        ("bulma-templates", "documentation"): ("Manual del inventario", "Manual de almacén con navegación por operaciones y ejemplos."),
+        ("bulma-templates", "contact"): ("Consulta de taller", "Página de contacto con correo, consulta y validación local."),
+        ("start-admin", "login"): ("Acceso al espacio", "Formulario compacto de inicio de sesión con validación local."),
+        ("start-admin", "password"): ("Recuperación de acceso", "Formulario de solicitud con validación del correo."),
+        ("start-admin", "register"): ("Registro de cuenta", "Formulario de alta con campos de contacto y contraseña."),
+    }.get((collection_id, sample))
+    if curated:
+        collection_label, description = curated
+        if adapter == "bulma":
+            provenance["adaptation"] = "curated"
     if "content_license" in source:
         provenance["content_license"] = source["content_license"]
-    if collection_id in {"hyperui", "pico"}:
+    if re.fullmatch(r"[a-f0-9]{40}", source["version"]):
         provenance["file_url"] = f'{source["url"]}/blob/{source["version"]}/{path}'
     return dict(id=id, name=collection_label + (f" · {sample}" if sample.isdigit() else ""), framework={
-        "hyperui": "tailwind", "bootstrap": "bootstrap", "pico": "pico"}[collection_id],
+        "hyperui": "tailwind", "bootstrap": "bootstrap", "pico": "pico",
+        "bulma": "bulma", "startbootstrap": "bootstrap"}[adapter],
         kind=kind, category=category, tone=TONE.get(family, "sobrio"), density="compacta" if family == "application" else "media",
         mode="light", tags=list(dict.fromkeys(filter(None, [label, *tags, collection_id, family]))),
-        description=description, origin="imported", provenance=provenance)
+        description=description, origin="imported", provenance=provenance,
+        **({"style_modes": ["light", "dark"]} if adapter == "bulma" and curated else {}))
 
 
 def save(root, record, source, assets):
@@ -192,7 +275,7 @@ def save(root, record, source, assets):
 def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maximum=None, rebuild=False, progress=None):
     registry = json.loads((HERE / "sources.json").read_text(encoding="utf-8"))
     installed = {row["id"]: row for row in records(root)}
-    seen = {row["fingerprint"]: id for id, row in installed.items() if row.get("fingerprint")}
+    seen = Duplicates(root, installed)
     report = []
     for source in registry["sources"]:
         if source["id"] not in source_ids:
@@ -211,37 +294,47 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                 report.append({"id": id, "status": "license_pending"})
                 continue
             if (not rebuild and cached.get("provenance") == row["provenance"] and cached.get("score_min") == minimum
-                    and cached.get("import_format") == 1
+                    and cached.get("import_format") in {1, 2}
                     and (root / "thumbnails" / (cached["thumbnail_key"] + ".webp")).is_file()):
                 if any(cached.get(key) != value for key, value in row.items()):
                     save(root, {**cached, **row}, None, {})
                 report.append({"id": id, "status": "retained", "score": cached["quality"]["score"]})
                 continue
             try:
-                adapted = adapt(source["id"], path, html)
+                adapted = adapt_more(source["id"], path, adapt(source["id"], path, html))
                 files, assets = normalize(adapted, row, path, read, dependencies,
                                           default_css=default_css if "/component.css" not in html else None)
-                signature = fingerprint(files["pages/index.html"])
-                if signature in seen and seen[signature] != id:
-                    report.append({"id": id, "status": "duplicate", "of": seen[signature]})
+                page = {**files, **assets}
+                shape = page_shape(files["pages/index.html"])
+                if row["kind"] == "page" and shape[2] <= {"start", "here", "hello", "world"}:
+                    report.append({"id": id, "status": "placeholder_only"})
+                    continue
+                duplicate = seen.exact_match(row, shape)
+                if duplicate:
+                    report.append({"id": id, "status": "duplicate", "of": duplicate, "method": "canonical"})
                     continue
                 extracted = infer_tokens(files["pages/index.html"], assets)
-                thumbnail, quality = render(browser, root, {**files, **assets}, inspect=True)
+                thumbnail, quality = render(browser, root, page, inspect=True, kind=row["kind"])
                 unusable = {"quality/script-error", "quality/broken-image", "layout.horizontal-overflow",
                             "layout.sideways-scroll"}
                 if quality["score"] < minimum or any(f["check_id"] in unusable for f in quality["findings"]):
                     report.append({"id": id, "status": "lint_rejected", "score": quality["score"],
                                    "findings": quality["findings"]})
                     continue
+                duplicate = seen.visual_match(row, shape, thumbnail)
+                if duplicate:
+                    report.append({"id": id, "status": "duplicate", "of": duplicate, "method": "structure-text-image"})
+                    continue
                 notice = (f'{row["provenance"]["origin"]} · {row["provenance"]["author"]}\n'
                           f'{row["provenance"]["url"]} · {row["provenance"]["version"]}\n{path}\n\n'
                           'Adaptación: fuentes locales, contenido de muestra, identificadores de lienzo y variantes de estilo.\n')
                 files.update(LICENSE=license_text, **{"ATTRIBUTION.txt": notice})
-                row.update(fingerprint=signature, quality=quality, thumbnail_key=thumbnail.stem,
+                mobile = thumbnail_path(root, document(page), row["kind"], 390)
+                row.update(fingerprint=shape[0], quality=quality, thumbnail_key=thumbnail.stem, thumbnail_mobile_key=mobile.stem,
                            tokens=extracted, accent_families=extracted["accent_families"],
-                           score_min=minimum, import_format=1)
+                           score_min=minimum, import_format=2)
                 save(root, row, files, assets)
-                seen[signature] = id
+                seen.add(row, shape, thumbnail)
                 report.append({"id": id, "status": "imported", "score": quality["score"]})
             except (ValueError, OSError, AppError) as error:
                 report.append({"id": id, "status": "invalid", "error": str(error)})
@@ -255,8 +348,10 @@ def render_originals(root, browser):
     report = []
     for id, (source, _, _) in ORIGINALS.items():
         row = dict(source)
-        path, quality = render(browser, root, content(root, row, "original"), inspect=True)
-        row.update(quality=quality, thumbnail_key=path.stem)
+        page = content(root, row, "original")
+        path, quality = render(browser, root, page, inspect=True, kind=row["kind"])
+        mobile = thumbnail_path(root, document(page), row["kind"], 390)
+        row.update(quality=quality, thumbnail_key=path.stem, thumbnail_mobile_key=mobile.stem)
         save(root, row, None, {})
         report.append({"id": id, "status": "original", "score": quality["score"]})
     return report

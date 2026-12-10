@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from vitruvius_hoard.browser import BrowserWorker
 from vitruvius_hoard.hoard_link.atomic import write_json_atomic
 from vitruvius_hoard.template_catalog.catalog import catalog_dir
-from vitruvius_hoard.template_catalog.ingest import ingested, render_originals
+from vitruvius_hoard.template_catalog.ingest import ingested, render_originals, source_ids
 from vitruvius_hoard.template_catalog.render import QUALITY_MINIMUM
 
 
@@ -19,7 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description="Importar plantillas abiertas y renderizar miniaturas.")
     parser.add_argument("--data-dir", type=Path, required=True, help="Carpeta de datos del módulo Diseño.")
     parser.add_argument("--cache", type=Path, help="Carpeta de descargas verificadas. Por defecto, en los datos.")
-    parser.add_argument("--source", action="append", choices=("hyperui", "bootstrap", "pico"))
+    parser.add_argument("--source", action="append", choices=source_ids())
     parser.add_argument("--minimum", type=int, default=QUALITY_MINIMUM, choices=range(0, 101), metavar="0–100")
     parser.add_argument("--maximum-per-source", type=int)
     parser.add_argument("--originals-only", action="store_true")
@@ -37,7 +37,7 @@ def main():
         if not args.skip_originals:
             report.extend(render_originals(root, browser))
         if not args.originals_only:
-            report.extend(ingested(root, browser, cache, args.source or ["hyperui", "bootstrap", "pico"],
+            report.extend(ingested(root, browser, cache, args.source or source_ids(),
                                    minimum=args.minimum, maximum=args.maximum_per_source, rebuild=args.rebuild,
                                    progress=lambda row: print(json.dumps(row, ensure_ascii=True), flush=True)))
     finally:

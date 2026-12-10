@@ -1,32 +1,147 @@
 {
   "sources": [
     {
-      "id": "hyperui", "title": "HyperUI", "author": "Mark Mead",
-      "license": "MIT", "url": "https://github.com/markmead/hyperui",
-      "version": "01d8d6d95a86c2a854d1cec2818bdfd5890b2380", "license_path": "LICENSE",
-      "archive": "hyperui.zip", "download": "https://codeload.github.com/markmead/hyperui/zip/01d8d6d95a86c2a854d1cec2818bdfd5890b2380",
+      "id": "hyperui",
+      "title": "HyperUI",
+      "author": "Mark Mead",
+      "license": "MIT",
+      "url": "https://github.com/markmead/hyperui",
+      "version": "01d8d6d95a86c2a854d1cec2818bdfd5890b2380",
+      "license_path": "LICENSE",
+      "archive": "hyperui.zip",
+      "download": "https://codeload.github.com/markmead/hyperui/zip/01d8d6d95a86c2a854d1cec2818bdfd5890b2380",
       "sha256": "df065e1ee9927cd556c13c83b7fab1313cb0f8dfdd546d6c3448404fc84ebcc0"
     },
     {
-      "id": "bootstrap", "title": "Bootstrap Examples", "author": "Mark Otto, Jacob Thornton and Bootstrap contributors",
-      "license": "MIT", "content_license": "CC-BY-3.0", "url": "https://github.com/twbs/bootstrap/releases/tag/v5.3.8",
-      "version": "5.3.8", "archive": "bootstrap-5.3.8-examples.zip",
+      "id": "bootstrap",
+      "title": "Bootstrap Examples",
+      "author": "Mark Otto, Jacob Thornton and Bootstrap contributors",
+      "license": "MIT",
+      "content_license": "CC-BY-3.0",
+      "url": "https://github.com/twbs/bootstrap/releases/tag/v5.3.8",
+      "version": "5.3.8",
+      "archive": "bootstrap-5.3.8-examples.zip",
       "download": "https://github.com/twbs/bootstrap/releases/download/v5.3.8/bootstrap-5.3.8-examples.zip",
       "sha256": "b851efe3b1589a4487c44a6b55671bbba54abb7740673be9c47a1e271ead1782"
     },
     {
-      "id": "pico", "title": "Pico CSS Examples", "author": "Pico CSS contributors",
-      "license": "MIT", "url": "https://github.com/picocss/examples",
-      "version": "b16820790d80d95d0dea55415cf72b75da9cfde1", "license_path": "LICENSE.md",
-      "archive": "pico-examples.zip", "download": "https://codeload.github.com/picocss/examples/zip/b16820790d80d95d0dea55415cf72b75da9cfde1",
+      "id": "pico",
+      "title": "Pico CSS Examples",
+      "author": "Pico CSS contributors",
+      "license": "MIT",
+      "url": "https://github.com/picocss/examples",
+      "version": "b16820790d80d95d0dea55415cf72b75da9cfde1",
+      "license_path": "LICENSE.md",
+      "archive": "pico-examples.zip",
+      "download": "https://codeload.github.com/picocss/examples/zip/b16820790d80d95d0dea55415cf72b75da9cfde1",
       "sha256": "31828e57a59702e4168a50c3cb3fe2967a901d72a6de3abc6000e6d2ef72b6e2"
+    },
+    {
+      "id": "bulma-templates",
+      "title": "Bulma Templates",
+      "author": "Bulma Templates contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "url": "https://github.com/BulmaTemplates/bulma-templates",
+      "version": "188672e66bccc5e2e946440ebc6214d600860969",
+      "adapter": "bulma",
+      "archive": "bulma-templates.zip",
+      "download": "https://codeload.github.com/BulmaTemplates/bulma-templates/zip/188672e66bccc5e2e946440ebc6214d600860969",
+      "sha256": "0fb261804b2bbfcd787d651cd73e8345299f63535c23ec87a98cb8bc7bb112e9"
+    },
+    {
+      "id": "start-shop",
+      "title": "Start Bootstrap Shop Homepage",
+      "author": "Start Bootstrap LLC",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "url": "https://github.com/StartBootstrap/startbootstrap-shop-homepage",
+      "version": "fb3a49020b840cdbcb0a588fdbda8fc019710a6f",
+      "adapter": "startbootstrap",
+      "archive": "start-shop.zip",
+      "download": "https://codeload.github.com/StartBootstrap/startbootstrap-shop-homepage/zip/fb3a49020b840cdbcb0a588fdbda8fc019710a6f",
+      "sha256": "3aa0479d8fd126b5aa65aeb74c615095ab1530b6660e41cbdaa70ba2b296b61b"
+    },
+    {
+      "id": "start-sidebar",
+      "title": "Start Bootstrap Simple Sidebar",
+      "author": "Start Bootstrap LLC",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "url": "https://github.com/StartBootstrap/startbootstrap-simple-sidebar",
+      "version": "72f0de1eda0350496100c8a077795fe93752d419",
+      "adapter": "startbootstrap",
+      "archive": "start-sidebar.zip",
+      "download": "https://codeload.github.com/StartBootstrap/startbootstrap-simple-sidebar/zip/72f0de1eda0350496100c8a077795fe93752d419",
+      "sha256": "76387ae8a4a0cc173b1cba77dd1e8143dce7e0c6ad171f1c39779d3eca9e84c4"
+    },
+    {
+      "id": "start-admin",
+      "title": "Start Bootstrap SB Admin",
+      "author": "Start Bootstrap LLC",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "url": "https://github.com/StartBootstrap/startbootstrap-sb-admin",
+      "version": "adde34b9616b9840c4da756323131f59ac445090",
+      "adapter": "startbootstrap",
+      "archive": "start-admin.zip",
+      "download": "https://codeload.github.com/StartBootstrap/startbootstrap-sb-admin/zip/adde34b9616b9840c4da756323131f59ac445090",
+      "sha256": "0aca1517e8ecfa8737b7d067d5ab0a6f3c9f33264e35ee4d4cfe24def903b445"
+    },
+    {
+      "id": "start-blog",
+      "title": "Start Bootstrap Blog Home",
+      "author": "Start Bootstrap LLC",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "url": "https://github.com/StartBootstrap/startbootstrap-blog-home",
+      "version": "422704554a5a0c62d8818a247f3a741cf6831ff3",
+      "adapter": "startbootstrap",
+      "archive": "start-blog.zip",
+      "download": "https://codeload.github.com/StartBootstrap/startbootstrap-blog-home/zip/422704554a5a0c62d8818a247f3a741cf6831ff3",
+      "sha256": "f93a3f8a2eed29aceb1a805711f20f27467ad94f3bc080120fe703fe17b89553"
     }
   ],
   "assets": {
-    "bootstrap-LICENSE": ["https://raw.githubusercontent.com/twbs/bootstrap/v5.3.8/LICENSE", "4620c84ad5ce8602ff65640ed6b7c8b78ebb9e036584f0eBC1ccc88206a4bb51"],
-    "bootstrap-DOCS-LICENSE": ["https://creativecommons.org/licenses/by/3.0/legalcode.txt", "e6bc9e9c474700b708f568bac9e5a8a9bcB2b1dad53442f5ba449fcb848b8e76"],
-    "chart-4.3.2.tgz": ["https://registry.npmjs.org/chart.js/-/chart.js-4.3.2.tgz", "9d68b053ca7636229be309cbce54bb2f666a8c3c32515f477cc073cd29326ac7"],
-    "pico-1.5.13.tgz": ["https://registry.npmjs.org/@picocss/pico/-/pico-1.5.13.tgz", "00d3863ce80adc8067567b06d57d05d609a3645687c8450dc218d000ec42c672"],
-    "pico-2.1.1.tgz": ["https://registry.npmjs.org/@picocss/pico/-/pico-2.1.1.tgz", "4affbb56f49df6d5325610b06762156f1dcdbc6ef57cea5c136d7e8a00a8cd24"]
+    "bootstrap-LICENSE": [
+      "https://raw.githubusercontent.com/twbs/bootstrap/v5.3.8/LICENSE",
+      "4620c84ad5ce8602ff65640ed6b7c8b78ebb9e036584f0eBC1ccc88206a4bb51"
+    ],
+    "bootstrap-DOCS-LICENSE": [
+      "https://creativecommons.org/licenses/by/3.0/legalcode.txt",
+      "e6bc9e9c474700b708f568bac9e5a8a9bcB2b1dad53442f5ba449fcb848b8e76"
+    ],
+    "chart-4.3.2.tgz": [
+      "https://registry.npmjs.org/chart.js/-/chart.js-4.3.2.tgz",
+      "9d68b053ca7636229be309cbce54bb2f666a8c3c32515f477cc073cd29326ac7"
+    ],
+    "pico-1.5.13.tgz": [
+      "https://registry.npmjs.org/@picocss/pico/-/pico-1.5.13.tgz",
+      "00d3863ce80adc8067567b06d57d05d609a3645687c8450dc218d000ec42c672"
+    ],
+    "pico-2.1.1.tgz": [
+      "https://registry.npmjs.org/@picocss/pico/-/pico-2.1.1.tgz",
+      "4affbb56f49df6d5325610b06762156f1dcdbc6ef57cea5c136d7e8a00a8cd24"
+    ],
+    "bulma-1.0.4.tgz": [
+      "https://registry.npmjs.org/bulma/-/bulma-1.0.4.tgz",
+      "4a3669880f72a69d13c34eafc294073ca106927e3ca8c534f56828a837b99105"
+    ],
+    "bulma-1.0.2.tgz": [
+      "https://registry.npmjs.org/bulma/-/bulma-1.0.2.tgz",
+      "3c14c39cb7d8b0f92f1fe8979f58d7d6425006f1000e70a61743fdadd419a5dd"
+    ],
+    "bootstrap-5.2.3.tgz": [
+      "https://registry.npmjs.org/bootstrap/-/bootstrap-5.2.3.tgz",
+      "60afd8571df30c32c5dd89146c000bc82c28885015d55bfc0b0fe56c03b41a9d"
+    ],
+    "chart-2.8.0.tgz": [
+      "https://registry.npmjs.org/chart.js/-/chart.js-2.8.0.tgz",
+      "591accc24df5afb21a8cd8feac602ff00467b9eb5cfda1e2367b5a7df5654271"
+    ],
+    "datatables-7.1.2.tgz": [
+      "https://registry.npmjs.org/simple-datatables/-/simple-datatables-7.1.2.tgz",
+      "95558695a00aba572d29b90a344216a935669076a657811d9b0dc638aa27f3ce"
+    ]
   }
 }

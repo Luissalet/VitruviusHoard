@@ -74,6 +74,9 @@ class LocalHTML(HTMLParser):
             text = clean_css(text)
         if suffix == ".js":
             text = re.sub(r"(?m)^\s*//# sourceMappingURL=.*$", "", text)
+        if suffix == ".js" and ref.endswith("/bulma.js") and "burger.dataset.target" in text:
+            text = text.replace("    var menu =", "    if (!burger) return;\n    var menu =")
+            text = text.replace("    burger.addEventListener", "    if (!menu) return;\n    burger.addEventListener")
         if suffix == ".js" and self.path == "dashboard/index.html" and ref == "dashboard.js":
             for en, es in zip(("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"),
                               ("Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado")):
@@ -230,7 +233,7 @@ def infer_tokens(html, assets):
         if key in variables:
             continue
         if ("font" in key or any(key.startswith("--color-" + family + "-") for family in families)
-                or re.match(r"--(?:bs|pico)-(?:primary|secondary|body-bg|body-color|background|color)$", key)):
+                or re.match(r"--(?:bs|pico|bulma)-(?:primary(?:-[hsl])?|secondary|body-bg|body-color|background|color)$", key)):
             variables[key] = value.strip()
     colors = Counter(re.findall(r"(?<!\w)#[a-fA-F0-9]{6}\b", html + stylesheet))
     return {"variables": variables, "colors": [value for value, _ in colors.most_common(10)],

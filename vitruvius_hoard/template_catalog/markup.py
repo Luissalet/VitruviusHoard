@@ -8,6 +8,10 @@ import re
 import unicodedata
 
 
+ATTRIBUTE = re.compile(r"""\s+(?P<name>[^\s=/>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?""")
+VALID_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+
+
 def slug(value):
     ascii_value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", ascii_value.lower()).strip("-")
@@ -21,31 +25,16 @@ class Elements(HTMLParser):
 
     def __init__(self, source):
         super().__init__(convert_charrefs=False)
-        self.source = source
         self.lines = [0, *(match.end() for match in re.finditer("\n", source))]
-        self.edits = []
-        self.counts = Counter()
+        self.tags = []
         self.feed(source)
         self.close()
 
     def handle_starttag(self, tag, attrs):
         if tag in self.excluded:
             return
-        attrs = dict(attrs)
-        label = attrs.get("data-vid") or attrs.get("id") or attrs.get("name") or attrs.get("aria-label") or tag
-        key = slug(label)[:48] or tag
-        self.counts[key] += 1
-        identifier = key if self.counts[key] == 1 else f"{key}-{self.counts[key]}"
-        while identifier in self.counts and identifier != key:
-            identifier += "-node"
-        if identifier != key:
-            self.counts[identifier] = 1
         line, column = self.getpos()
-        start = self.lines[line - 1] + column
-        original = self.get_starttag_text()
-        opening = re.sub(r"""\sdata-vid(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?""", "", original, flags=re.I)
-        tagged = re.sub(r"\s*(/?>)$", lambda end: f' data-vid="{escape(identifier)}"{end[1]}', opening)
-        self.edits.append((start, start + len(original), tagged))
+        self.tags.append((self.lines[line - 1] + column, self.get_starttag_text(), tag, dict(attrs)))
 
     handle_startendtag = handle_starttag
 
@@ -54,13 +43,75 @@ def annotate(source):
     parsed = Elements(source)
     parts = []
     position = 0
-    for start, end, opening in parsed.edits:
+    reserved = {attrs["data-vid"] for _, _, _, attrs in parsed.tags
+                if VALID_ID.fullmatch(attrs.get("data-vid") or "")}
+    used = set()
+    counts = Counter()
+    for start, original, tag, attrs in parsed.tags:
+        identifier = attrs.get("data-vid")
+        if identifier in reserved and identifier not in used:
+            opening = original
+        else:
+            label = identifier or attrs.get("id") or attrs.get("name") or attrs.get("aria-label") or tag
+            key = slug(label)[:48] or tag
+            identifier = key
+            while identifier in reserved or identifier in used:
+                counts[key] += 1
+                identifier = f"{key}-{counts[key] + 1}"
+            clean = ATTRIBUTE.sub(lambda match: "" if match["name"].lower() == "data-vid" else match[0], original)
+            opening = re.sub(r"\s*(/?>)$", lambda end: f' data-vid="{escape(identifier)}"{end[1]}', clean)
+        used.add(identifier)
         parts.extend((source[position:start], opening))
-        position = end
+        position = start + len(original)
     parts.append(source[position:])
     return "".join(parts)
 
 
-def fingerprint(source):
-    source = re.sub(r"<!--.*?-->", "", source, flags=re.S)
-    return sha256(re.sub(r"\s+", " ", source).strip().encode()).hexdigest()
+class PageShape(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.canonical = []
+        self.tags = []
+        self.text = []
+        self.skip = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style"}:
+            self.skip = tag
+        if self.skip:
+            return
+        self.tags.append(tag)
+        stable = []
+        for name, value in attrs:
+            if name in {"data-vid", "data-vsrc"}:
+                continue
+            if name == "class":
+                value = " ".join(sorted((value or "").split()))
+            stable.append((name, value or ""))
+        self.canonical.append(repr((tag, sorted(stable))))
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        self.handle_endtag(tag)
+
+    def handle_endtag(self, tag):
+        if self.skip:
+            if self.skip == tag:
+                self.skip = None
+            return
+        self.canonical.append("/" + tag)
+        self.tags.append("/" + tag)
+
+    def handle_data(self, data):
+        if not self.skip and data.strip():
+            self.canonical.append(" ".join(data.split()))
+            self.text.extend(slug(data).split("-"))
+
+
+def page_shape(source):
+    parsed = PageShape()
+    parsed.feed(source)
+    parsed.close()
+    checksum = sha256("\n".join(parsed.canonical).encode()).hexdigest()
+    structure = sha256("/".join(parsed.tags).encode()).hexdigest()
+    return checksum, structure, set(filter(None, parsed.text))
