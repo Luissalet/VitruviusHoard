@@ -1,20 +1,17 @@
 """«Related across the family» in the project view: the routes under the design module, the question the server
-builds (name and description only, never the project's files), the scope it imposes and the element in the page.
+builds (saved name or title only, never the project's files), the scope it imposes and the element in the page.
 
 The family memory is never reached: ``fam_know.recall`` and the hub's app list are replaced by invented answers. All
 data is invented."""
 from __future__ import annotations
 
 import json
-import re
-from pathlib import Path
 
 import pytest
 
 from vitruvius_hoard.api import family_related as fr
 from vitruvius_hoard.hoard_link import fam_related
 
-ROOT = Path(__file__).resolve().parents[1]
 PERSONAL = {"sphere": "personal", "project": None, "world": None}
 WORK = {"sphere": "work", "project": "Atalaya", "world": None}
 SECRET = "Contenido-secreto-del-fichero"
@@ -81,7 +78,7 @@ def test_the_server_builds_the_question_from_the_project_and_imposes_the_scope(c
     asked = memory[-1]
     assert asked["scope"] == {"sphere": "personal"}
     assert asked["query"].startswith("Vivero Las Encinas")
-    assert "autóctonas" in asked["query"] or "catálogo" in asked["query"].lower()
+    assert asked["query"] == "Vivero Las Encinas"
     # the page's words and the project's files never reach the memory
     for word in ("Otro", "página", SECRET.lower(), "zarzaparrilla", "<h1", "html"):
         assert word.lower() not in asked["query"].lower(), word
@@ -96,11 +93,15 @@ def test_the_server_builds_the_question_from_the_project_and_imposes_the_scope(c
     assert all(entry["scope"] == {"sphere": "personal"} for entry in memory)
 
 
-def test_question_reads_only_the_name_and_the_description(client):
+def test_question_reads_the_name_without_opening_the_project_snapshot(client, monkeypatch):
     pid = new_project(client, description="Encargo: una web sobria para el vivero " * 40)
+    def unexpected_snapshot(*args):
+        pytest.fail("A title-only query must not load project files")
+
+    monkeypatch.setattr(client.svc.app_projects, "_read_snapshot", unexpected_snapshot)
     question = fr.project_question(client.svc, pid)
     assert question["uri"] == f"hoard://vitruvius/project/{pid}" and question["title"] == "Vivero Las Encinas"
-    assert len(question["text"]) <= fr.DESCRIPTION_CHARS and SECRET not in question["text"]
+    assert "text" not in question
     assert question["scope"] == {"sphere": "personal"}
 
 
@@ -134,20 +135,29 @@ def test_open_relays_the_hub(client, monkeypatch):
     assert body["ok"] and body["exact"] and seen == {"uri": "hoard://links/link/7", "locator": "p2"}
 
 
-def test_the_project_view_mounts_the_element_for_the_open_project():
-    page = (ROOT / "client/src/pages/Projects.jsx").read_text(encoding="utf-8")
-    component = (ROOT / "client/src/components/FamilyRelated.jsx").read_text(encoding="utf-8")
-    assert 'import FamilyRelated from "../components/FamilyRelated.jsx"' in page
-    assert "{project.id === param && <FamilyRelated projectId={project.id} lang={lang} />}" in page
-    # in the project summary, not inside the live canvas or the preview
-    assert page.index("<FamilyRelated") < page.index("<PreviewFrames")
-    for name in ("Canvas.jsx", "projectCanvas.js", "projectLivePreview.js"):
-        assert "FamilyRelated" not in (ROOT / "client/src/pages" / name).read_text(encoding="utf-8")
-    assert 'const SCRIPT = "/design/api/family/related.js"' in component
-    assert "`/design/api/app-projects/${encodeURIComponent(projectId)}/related`" in component
-    assert "uri={`hoard://vitruvius/project/${projectId}`}" in component
-    assert "key={projectId}" in component
-    tag = re.search(r"<hoard-related[^>]*/>", component, re.S).group(0)
-    # nothing but the project's identity goes from the page: no title, no text, no scope
-    for attribute in ("title=", "text-from=", "scope=", "item-title="):
-        assert attribute not in tag, attribute
+def test_document_relations_use_the_imported_address_and_only_the_title(client, memory):
+    db = client.svc.db
+    db.execute("INSERT INTO sources(id) VALUES (?)", ("fixture",))
+    db.execute("INSERT INTO documents(source_id, path, title) VALUES (?, ?, ?)", ("fixture", "notes.md", "Vivero anterior"))
+    document_id = db.execute("INSERT INTO documents(source_id, path, title) VALUES (?, ?, ?)",
+                             ("fixture", "notes.md", "Vivero Las Encinas")).lastrowid
+    db.execute("INSERT INTO chunks(document_id, ordinal, text) VALUES (?, ?, ?)", (document_id, 0, SECRET))
+    item = client.get("/api/library/item", params={"kind": "document", "id": document_id}).json()
+    assert client.get("/api/open", params={"uri": item["uri"]}).json()["id"] == document_id
+
+    answer = client.get(f"/api/library/documents/{document_id}/related", params={"title": "Leaked", "text": SECRET}).json()
+    assert answer["ok"] and memory[-1]["query"] == "Vivero Las Encinas"
+    assert client.get(f"/api/library/documents/{document_id}/related").json()["cached"]
+    assert len(memory) == 1
+
+    db.execute("UPDATE documents SET title = '' WHERE id = ?", (document_id,))
+    answer = client.get(f"/api/library/documents/{document_id}/related").json()
+    assert answer["reason"] == "declined" and len(memory) == 1
+
+
+@pytest.mark.parametrize("target", ["javascript:alert(1)", "//example.invalid", "https://example.invalid", "http://localhost@example.invalid"])
+def test_open_does_not_return_non_local_targets(client, monkeypatch, target):
+    pid = new_project(client)
+    monkeypatch.setattr(fam_related, "open_target", lambda *args: {"ok": True, "url": target})
+    response = client.get(f"/api/app-projects/{pid}/related/open", params={"uri": "hoard://links/link/7"})
+    assert response.json() == {"ok": False, "reason": "unavailable"}

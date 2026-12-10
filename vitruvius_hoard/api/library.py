@@ -108,7 +108,10 @@ def sources_ingest(request: Request, source_id: str):
 
 
 def _resolver(request: Request) -> DesignResolver:
-    svc = services(request)
+    return design_resolver(services(request))
+
+
+def design_resolver(svc: Any) -> DesignResolver:
     resolver = getattr(svc, "_open_resolver", None)
     if resolver is None:
         resolver = svc._open_resolver = DesignResolver(svc.db, getattr(svc, "app_projects", None))
@@ -143,6 +146,8 @@ def _item(svc: Any, kind: str, id: str) -> dict[str, Any]:
         local = int(id)
     except ValueError as error:
         raise LookupError("Unknown item") from error
+    if not 0 < local < 2**63:
+        raise LookupError("Unknown item")
     if kind == "document":
         row = db.one("SELECT * FROM documents WHERE id = ?", (local,))
         if row is None:
@@ -172,6 +177,13 @@ def library_item(request: Request, kind: str = Query(..., pattern="^(source|docu
                  id: str = Query(..., min_length=1, max_length=200)):
     """One item of the design library as the interface shows it (a document with all its chunks)."""
     try:
-        return _item(services(request), kind, id)
+        svc = services(request)
+        item = _item(svc, kind, id)
+        if kind == "document":
+            try:
+                item["uri"], item["related_title"] = design_resolver(svc).document_metadata(item["id"])
+            except LookupError:
+                pass  # A local document can outlive its imported source.
+        return item
     except LookupError as error:
         raise HTTPException(404, str(error)) from error

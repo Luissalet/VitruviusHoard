@@ -383,6 +383,7 @@ export function SearchPage({ lang }: { lang: Lang }) {
 
       {selected && (
         <EntryDetail
+          fromFamily={selected.id === openEntry}
           target={selected}
           lang={lang}
           refreshTick={refreshTick}

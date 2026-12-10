@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
+import { isModuleHash, markFamilyArrival } from "../../client/src/familyArrival.js";
 import type { Lang } from "./i18n";
 import { t } from "./i18n";
 
@@ -18,34 +19,29 @@ export function useHashRoute(): { path: string; params: URLSearchParams } {
   return route;
 }
 
-/** `?open=<kind>:<id>` on a list page: scroll to the row that carries `data-open-id` and mark it until the hash changes. */
-export function useOpenHighlight(token: string | null) {
+/** Let the owning view load its rows before focusing the exact destination. */
+export function useOpenHighlight(token: string | null, lang: Lang) {
   useEffect(() => {
     if (!token) return;
-    let marked: HTMLElement | null = null;
-    let tries = 0;
+    let cleanup: (() => void) | undefined;
     const find = () => {
-      const el = Array.from(document.querySelectorAll<HTMLElement>("[data-open-id]")).find((e) => e.dataset.openId === token);
-      if (el) {
-        marked = el;
-        el.classList.add("open-target");
-        el.setAttribute("aria-current", "true");
-        el.tabIndex = -1;
-        el.scrollIntoView({ block: "center" });
-        el.focus({ preventScroll: true });
-        return;
-      }
-      if (++tries < 40) timer = window.setTimeout(find, 100);
+      const row = Array.from(document.querySelectorAll<HTMLElement>("[data-open-id]"))
+        .find((element) => element.dataset.openId === token);
+      if (!row) return false;
+      cleanup = markFamilyArrival(row, row.querySelector(".lib-name")?.textContent?.trim() || "", lang);
+      return true;
     };
-    let timer = window.setTimeout(find, 0);
+    if (find()) return cleanup;
+    const observer = new MutationObserver(() => {
+      if (find()) observer.disconnect();
+    });
+    const main = document.querySelector(".content");
+    if (main) observer.observe(main, { childList: true, subtree: true });
     return () => {
-      window.clearTimeout(timer);
-      if (marked) {
-        marked.classList.remove("open-target");
-        marked.removeAttribute("aria-current");
-      }
+      observer.disconnect();
+      cleanup?.();
     };
-  }, [token]);
+  }, [token, lang]);
 }
 
 /** #/open?uri=hoard://babel/...&locator=... : asks the module where that memory item lives and goes there. */
@@ -64,7 +60,9 @@ export function OpenPage({ lang, params }: { lang: Lang; params: URLSearchParams
     api
       .openUri(uri, locator || undefined)
       .then((res) => {
-        if (!cancelled) window.location.replace(res.path);
+        if (cancelled) return;
+        if (!isModuleHash(res.path)) throw new Error(t(lang, "open_failed"));
+        window.location.replace(res.path);
       })
       .catch((e) => {
         if (!cancelled) setError(e instanceof ApiError && e.status === 404 ? t(lang, "open_not_found") : String(e?.message ?? e));
@@ -85,9 +83,6 @@ export function OpenPage({ lang, params }: { lang: Lang; params: URLSearchParams
       {error && (
         <div className="card" role="alert">
           <div>{error}</div>
-          <div className="text-dim small mono" style={{ marginTop: 8, wordBreak: "break-all" }}>
-            {uri}
-          </div>
           <a className="btn btn-ghost" style={{ marginTop: 10 }} href="#/search">
             {t(lang, "open_to_search")}
           </a>

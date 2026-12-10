@@ -1,33 +1,43 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
+import { LINKS_ENDPOINT, loadFamilyLinks } from "../familyLinks.js";
 
-// «Related across the family»: the family's shared <hoard-related> element, served by the design module at
-// /design/api/family/related.js. The element only names the project on screen; the server builds the question from
-// the project's name and description (never its files) and fixes the scope. Loaded once, on demand: without the
-// route (an older server) the element stays an empty tag.
 const SCRIPT = "/design/api/family/related.js";
-let loading = null;
+let loading;
 
-export function loadRelatedElement() {
-  if (typeof window === "undefined" || !window.customElements || window.customElements.get("hoard-related")) return;
-  if (!loading) loading = import(/* @vite-ignore */ SCRIPT).catch(() => { loading = null; });
-}
+export const relatedEndpoint = (projectId) => "/design/api/app-projects/" + encodeURIComponent(projectId) + "/related";
 
-export const relatedEndpoint = (projectId) => `/design/api/app-projects/${encodeURIComponent(projectId)}/related`;
+export default function FamilyRelated({ uri, title, endpoint, lang, revision, inactive = false }) {
+  const panel = useRef(null);
+  useEffect(() => {
+    const element = panel.current;
+    if (!element) return;
+    if (!window.customElements.get("hoard-related")) {
+      loading ||= import(/* @vite-ignore */ SCRIPT).catch(() => { loading = null; });
+    }
+    const open = async (event) => {
+      const link = event.composedPath().find((node) => node instanceof HTMLAnchorElement && node.dataset.uri);
+      if (!link || (event.type === "auxclick" && event.button !== 1)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      link.setAttribute("data-hoard-uri", link.dataset.uri);
+      if (link.dataset.locator) link.setAttribute("data-hoard-locator", link.dataset.locator);
+      const links = await loadFamilyLinks();
+      if (!links || !link.isConnected) return;
+      const handle = links.enhance(element, { endpoint: LINKS_ENDPOINT, lang, describe: false });
+      await handle.open(link, { tab: event.ctrlKey || event.metaKey || event.button === 1 });
+    };
+    element.addEventListener("click", open, true);
+    element.addEventListener("auxclick", open, true);
+    return () => {
+      element.removeEventListener("click", open, true);
+      element.removeEventListener("auxclick", open, true);
+    };
+  }, [lang, uri, title, revision, inactive]);
 
-/** What the other apps know about one design project. The element does not follow attribute changes while it is
- * off the page and keeps no list per item, so the key remounts it whenever the project changes. */
-export default function FamilyRelated({ projectId, lang, limit = 6 }) {
-  useEffect(loadRelatedElement, []);
-  if (!projectId) return null;
+  if (!uri || !title || inactive) return null;
   return (
-    <div className="min-w-0" data-testid="project-related">
-      <hoard-related
-        key={projectId}
-        uri={`hoard://vitruvius/project/${projectId}`}
-        endpoint={relatedEndpoint(projectId)}
-        lang={lang}
-        limit={String(limit)}
-      />
+    <div className="min-w-0 pb-[72px]" data-testid="family-related">
+      <hoard-related key={revision} ref={panel} uri={uri} item-title={title} endpoint={endpoint} lang={lang} limit="6" />
     </div>
   );
 }

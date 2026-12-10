@@ -1,16 +1,9 @@
-"""«Related across the family» for a design project: what the other apps of the family know about it.
-
-The page only names the project on screen (``GET /design/api/app-projects/{id}/related``). The server builds the
-question itself from the project's name and the first words of its description (the ``description`` field of its
-``project.json``), never from the pages, styles or code of the project, and fixes the scope, so whatever the page
-sends as ``title``, ``text`` or ``scope`` is ignored. The shared element (``hoard_link.related_element``) is served at
-``/design/api/family/related.js``; each entry opens through ``.../related/open`` (the hub's ``/api/open`` relayed with
-the app's token, ``hoard_link.fam_related.open_target``)."""
+"""Serve title-only family queries from saved design records."""
 
 from __future__ import annotations
 
-import asyncio
-import json
+from ipaddress import ip_address
+from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
@@ -18,57 +11,90 @@ from fastapi.responses import JSONResponse, Response
 from ..hoard_link import fam_related
 from ..hoard_link.related_element import RELATED_JS
 from .deps import services
+from .library import design_resolver
 
 router = APIRouter()
-
-#: design projects carry no sphere of their own: they all live in the personal sphere of the family memory
 SCOPE = {"sphere": "personal"}
-#: this app and the modules it hosts (the API docs library came from Babel): never "another app"
 OWN_APPS = ("vitruvius", "babel")
-#: how much of the description the question is built from (only a few distinctive words of it are sent on)
-DESCRIPTION_CHARS = 400
 NO_STORE = {"Cache-Control": "no-store"}
-
-
-def project_uri(id: str) -> str:
-    return f"hoard://vitruvius/project/{id}"
+RELATED_TIMEOUT_S = 4.0
 
 
 def project_question(svc, id: str) -> dict:
-    """``{uri, title, text, scope}`` for an active project; ``LookupError`` for an unknown or archived one."""
-    project = svc.app_projects.get(id)
-    description = ""
+    project = svc.app_projects.family_metadata(id)
+    return {"uri": f"hoard://vitruvius/project/{project['id']}", "title": project["name"], "scope": dict(SCOPE)}
+
+
+def document_question(svc, id: int) -> dict:
+    uri, title = design_resolver(svc).document_metadata(id)
+    return {"uri": uri, "title": title, "scope": dict(SCOPE)}
+
+
+def _question(lookup, svc, id):
     try:
-        spec = json.loads(project.get("files", {}).get("project.json") or "{}")
+        return lookup(svc, id)
+    except (LookupError, ValueError) as error:
+        raise HTTPException(404, "Item not found") from error
+
+
+def _local_link(url, host):
+    if not isinstance(url, str):
+        return False
+    try:
+        target = urlsplit(url)
+        if target.scheme not in ("http", "https") or target.username is not None or not target.hostname:
+            return False
+        return target.hostname in {"localhost", host} or ip_address(target.hostname).is_loopback
     except ValueError:
-        spec = {}
-    if isinstance(spec, dict) and isinstance(spec.get("description"), str):
-        description = " ".join(spec["description"].split())[:DESCRIPTION_CHARS]
-    return {"uri": project_uri(project["id"]), "title": str(project.get("name") or ""), "text": description,
-            "scope": dict(SCOPE)}
+        return False
 
 
-def _question(request: Request, id: str) -> dict:
-    try:
-        return project_question(services(request), id)
-    except (LookupError, ValueError) as error:          # unknown, archived or not a project id at all
-        raise HTTPException(404, str(error) or "Project not found") from error
+def _related(request, question, limit):
+    title = question["title"]
+    if not title or len(title.split()) < 2:
+        return JSONResponse(fam_related.declined(), headers=NO_STORE)
+    body = fam_related.related(**question, exclude_app=list(OWN_APPS), limit=limit, timeout_s=RELATED_TIMEOUT_S)
+    # The shared element gives every anchor a fallback app URL, including modifier-clicks.
+    host = request.url.hostname
+    if isinstance(body.get("apps"), list):
+        body["apps"] = [{**app, "url": app["url"] if _local_link(app.get("url"), host) else ""}
+                        for app in body["apps"]]
+    if isinstance(body.get("items"), list):
+        body["items"] = [
+            {**item, "uri": item["uri"] + "#" + quote(item["locator"], safe=":")}
+            if item.get("locator") else item
+            for item in body["items"]
+        ]
+    return JSONResponse(body, headers=NO_STORE)
+
+
+def _open(request, uri, locator):
+    body = fam_related.open_target(uri, locator or None)
+    if body.get("ok") and not _local_link(body.get("url"), request.url.hostname):
+        body = {"ok": False, "reason": "unavailable"}
+    return JSONResponse(body, headers=NO_STORE)
 
 
 @router.get("/api/app-projects/{id}/related", include_in_schema=False)
-async def related(request: Request, id: str, limit: int = fam_related.DEFAULT_LIMIT):
-    question = await asyncio.to_thread(_question, request, id)
-    body = await asyncio.to_thread(fam_related.related, uri=question["uri"], title=question["title"],
-                                   text=question["text"] or None, scope=question["scope"], exclude_app=list(OWN_APPS),
-                                   limit=limit)
-    return JSONResponse(body, headers=NO_STORE)
+def related(request: Request, id: str, limit: int = fam_related.DEFAULT_LIMIT):
+    return _related(request, _question(project_question, services(request), id), limit)
 
 
 @router.get("/api/app-projects/{id}/related/open", include_in_schema=False)
-async def related_open(request: Request, id: str, uri: str = "", locator: str | None = None):
-    await asyncio.to_thread(_question, request, id)
-    body = await asyncio.to_thread(fam_related.open_target, uri, locator or None)
-    return JSONResponse(body, headers=NO_STORE)
+def related_open(request: Request, id: str, uri: str = "", locator: str | None = None):
+    _question(project_question, services(request), id)
+    return _open(request, uri, locator)
+
+
+@router.get("/api/library/documents/{id}/related", include_in_schema=False)
+def document_related(request: Request, id: int, limit: int = fam_related.DEFAULT_LIMIT):
+    return _related(request, _question(document_question, services(request), id), limit)
+
+
+@router.get("/api/library/documents/{id}/related/open", include_in_schema=False)
+def document_related_open(request: Request, id: int, uri: str = "", locator: str | None = None):
+    _question(document_question, services(request), id)
+    return _open(request, uri, locator)
 
 
 @router.get(fam_related.SCRIPT_PATH, include_in_schema=False)

@@ -4,23 +4,25 @@
 // once, on demand: without the route (an older server) the text stays as it is.
 export const LINKS_SCRIPT = "/design/api/family/uri-links.js";
 export const LINKS_ENDPOINT = "/design/api/family/open";
-let loading = null;
+const scripts = new Map();
 
-export function loadFamilyLinks() {
+export function loadFamilyLinks(script = LINKS_SCRIPT) {
   if (typeof window === "undefined") return Promise.resolve(null);
-  if (!loading) {
-    loading = import(/* @vite-ignore */ LINKS_SCRIPT)
+  if (!scripts.has(script)) {
+    const loading = import(/* @vite-ignore */ script)
       .then((mod) => (mod && typeof mod.enhance === "function" ? mod : null))
-      .catch(() => { loading = null; return null; });
+      .catch(() => { scripts.delete(script); return null; });
+    scripts.set(script, loading);
   }
-  return loading;
+  return scripts.get(script);
 }
 
 /** Link the hoard:// addresses under `element` (and whatever is added to it later). */
-export function enhanceFamilyLinks(element, lang) {
+export function enhanceFamilyLinks(element, lang, endpoint = LINKS_ENDPOINT) {
   if (!element) return;
-  loadFamilyLinks().then((links) => {
+  const script = endpoint === LINKS_ENDPOINT ? LINKS_SCRIPT : new URL("uri-links.js", new URL(endpoint, location.origin)).pathname;
+  loadFamilyLinks(script).then((links) => {
     if (!links || !element.isConnected) return;
-    try { links.enhance(element, { endpoint: LINKS_ENDPOINT, lang: lang === "en" ? "en" : "es" }); } catch { /* text stays */ }
+    try { links.enhance(element, { endpoint, lang: lang === "en" ? "en" : "es" }); } catch { /* text stays */ }
   });
 }

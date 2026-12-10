@@ -60,15 +60,15 @@ class OpenError(Exception):
         return {"ok": False, "code": self.code, "error": str(self)}
 
 
-def parse(uri: Any, app: str, kinds: Iterable[str], locator: Any = None) -> tuple[str, str, str]:
+def parse(uri: Any, app: str, kinds: Iterable[str], locator: Any = None, *, aliases: tuple[str, ...] = ()) -> tuple[str, str, str]:
     """``(kind, id, locator)``; the URI's ``#fragment`` is the locator when none is given."""
     text = str(uri or "").strip()
     m = _URI.match(text) if len(text) <= 2048 else None
     if not m:
         raise OpenError(400, "bad_uri", "uri must look like hoard://<app>/<type>/<id>")
-    if m.group(1) != app:
-        raise OpenError(400, "bad_uri", f"this module opens hoard://{app}/... URIs only")
     kind, ident = m.group(2), unquote(m.group(3))
+    if m.group(1) != app and (m.group(1) not in aliases or kind not in kinds):
+        raise OpenError(400, "bad_uri", f"this module opens hoard://{app}/... URIs only")
     if kind not in kinds:
         raise OpenError(404, "not_found", f"{app} has no items of type {kind!r} to open")
     loc = str(locator).strip() if isinstance(locator, str) and locator.strip() else unquote(m.group(4) or "")
@@ -146,6 +146,21 @@ class DesignResolver:
                 seen[identity] = seen.get(identity, 0) + 1
                 yield kind, int(r["id"]), _digest([*identity, seen[identity]])
 
+    def document_metadata(self, document_id: int) -> tuple[str, str | None]:
+        if not 0 < document_id < 2**63:
+            raise LookupError("Unknown document")
+        row = self.db.one(
+            "SELECT d.title, d.source_id, d.path, "
+            "(SELECT count(*) FROM documents AS peer "
+            "WHERE peer.source_id = d.source_id AND peer.path = d.path AND peer.id <= d.id) AS n "
+            "FROM documents AS d JOIN sources AS s ON d.source_id = s.id WHERE d.id = ?",
+            (document_id,),
+        )
+        if row is None:
+            raise LookupError("Unknown document")
+        digest = _digest([row["source_id"], row["path"], row["n"]])
+        return f"hoard://{DESIGN_APP}/document/{digest}", row["title"]
+
     def chunk_of(self, document_id: int, locator: str) -> Optional[int]:
         """The chunk a ``section:<ordinal>:<n>:<heading>`` locator names inside a document (the importer's numbering)."""
         if not locator.startswith("section:"):
@@ -164,10 +179,10 @@ class DesignResolver:
         if kind == "project":
             if self.projects is not None:
                 try:
-                    self.projects.get(ident)
+                    self.projects.family_metadata(ident)
                 except (LookupError, ValueError) as error:
                     raise OpenError(404, "not_found", "no design project with this id") from error
-            return {**out, "id": ident, "path": f"#/projects/{quote(ident, safe='')}", "locator_found": False}
+            return {**out, "id": ident, "path": f"#/projects/{quote(ident, safe='')}?from=hoard", "locator_found": False}
         if not _DIGEST.match(ident):
             raise OpenError(404, "not_found", "design items are named by a 64-character digest")
         local = self.index.find(kind, ident)
@@ -203,7 +218,8 @@ class BabelResolver:
                 yield "document", r["id"], _digest([r["id"]])
 
     def resolve(self, uri: Any, locator: Any = None) -> dict[str, Any]:
-        kind, ident, loc = parse(uri, BABEL_APP, BABEL_KINDS, locator)
+        kinds = BABEL_KINDS[1:] if str(uri or "").strip().startswith("hoard://vitruvius/") else BABEL_KINDS
+        kind, ident, loc = parse(uri, BABEL_APP, kinds, locator, aliases=(DESIGN_APP,))
         if not _DIGEST.match(ident):
             raise OpenError(404, "not_found", "API docs items are named by a 64-character digest")
         local = self.index.find(kind, ident)
@@ -222,7 +238,9 @@ class BabelResolver:
                                    library=f"{e['name']}@{e['version']}", env=e["env_id"], line=e["source_line"])}
         if kind == "docset":
             d = conn.execute("SELECT slug, name FROM docsets WHERE slug = ?", (local,)).fetchone()
-            return {**out, "title": d["name"] if d else local, "locator_found": False, "path": _route("docsets", open=f"docset:{local}")}
+            if d is None:
+                raise OpenError(404, "not_found", "the docset was removed while opening it")
+            return {**out, "title": d["name"], "locator_found": False, "path": _route("docsets", open=f"docset:{local}")}
         lib = conn.execute("SELECT id, ecosystem, name, version, env_id FROM libraries WHERE id = ?", (local,)).fetchone()
         if lib is None:
             raise OpenError(404, "not_found", "the library was removed while opening it")

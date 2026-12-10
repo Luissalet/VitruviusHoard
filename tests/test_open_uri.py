@@ -126,7 +126,7 @@ def test_the_routes_answer_under_the_design_module(client):
     assert client.get("/api/library/item", params={"kind": "rule", "id": "999"}).status_code == 404
     assert client.get("/api/library/item", params={"kind": "chart", "id": "1"}).status_code == 400
     project = client.post("/api/app-projects", json={"name": "Vivero", "description": "Prueba"}).json()
-    assert client.get("/api/open", params={"uri": f"hoard://vitruvius/project/{project['id']}"}).json()["path"] == f"#/projects/{project['id']}"
+    assert client.get("/api/open", params={"uri": f"hoard://vitruvius/project/{project['id']}"}).json()["path"] == f"#/projects/{project['id']}?from=hoard"
     assert client.get("/api/open", params={"uri": "hoard://vitruvius/project/no-existe"}).status_code == 404
 
 
@@ -135,7 +135,7 @@ def test_the_interface_has_the_open_and_item_routes():
     page = (ROOT / "client/src/pages/OpenItem.jsx").read_text(encoding="utf-8")
     library = (ROOT / "client/src/pages/Library.jsx").read_text(encoding="utf-8")
     assert 'path: "open"' in app and "window.location.replace(res.path)" in page
-    assert '{param === "item" && <LibraryItem />}' in library and "chunk-${c.id}" in page
+    assert '{param === "item" && <LibraryItem />}' in library and 'id={"chunk-" + c.id}' in page
 
 
 def manifest_open():
@@ -161,20 +161,23 @@ def test_the_manifest_is_valid_and_resolves_under_the_hubs_own_rules():
     doc = name("document", "guía-color", "Paletas/año.md", 2)
     entry = name("document", "e1", app="babel")
     cases = [[doc, "section:1:2:Contraste"], [doc, None], [name("rule", "x", "color", None, "t", 1), None], ["hoard://vitruvius/project/p1", None],
-             [entry, "symbol:pkg.mod.func:line:12"], [name("library", "lib1", app="babel"), None], ["hoard://vitruvius/chart/1", None]]
+             [entry, "symbol:pkg.mod.func:line:12"], [name("library", "lib1", app="babel"), None], ["hoard://vitruvius/chart/1", None],
+             ["hoard://vitruvius/library/lib1", None], ["hoard://vitruvius/docset/set1", None]]
     out = subprocess.run([str(python), "-I", "-c", HUB_CHECK, str(HUB)], input=json.dumps([{"open": manifest_open()}, cases]),
                          capture_output=True, text=True, encoding="utf-8", timeout=60, check=True)
     result = json.loads(out.stdout)
-    assert result["check"]["errors"] == [] and len(result["check"]["patterns"]) == len(manifest_open()) == 12
+    assert result["check"]["errors"] == [] and len(result["check"]["patterns"]) == len(manifest_open()) == 14
     r = result["resolved"]
     base = "http://127.0.0.1:5191"
     assert r[0]["url"] == f"{base}/design/#/open?uri={quote(doc, safe='')}&locator={quote('section:1:2:Contraste', safe='')}" and r[0]["locator_used"]
     assert r[1]["url"] == f"{base}/design/#/open?uri={quote(doc, safe='')}" and r[1]["exact"]
     assert r[2]["exact"] and "/design/#/open?uri=" in r[2]["url"]
-    assert r[3]["url"] == f"{base}/design/#/projects/p1"
+    assert r[3]["url"] == f"{base}/design/#/projects/p1?from=hoard"
     assert r[4]["url"].startswith(f"{base}/babel/#/open?uri=") and r[4]["app"] == "vitruvius" and r[4]["hosted_in"] == "vitruvius"
     assert r[5]["url"] == f"{base}/babel/#/open?uri={quote(name('library', 'lib1', app='babel'), safe='')}"
     assert r[6]["exact"] is False and r[6]["reason"] == "no_match"
+    for resolved, uri in zip(r[7:], ("hoard://vitruvius/library/lib1", "hoard://vitruvius/docset/set1")):
+        assert resolved["exact"] and resolved["url"] == f"{base}/babel/#/open?uri={quote(uri, safe='')}"
 
 
 def test_the_manifest_follows_the_contract_without_the_hub():

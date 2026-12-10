@@ -5,6 +5,8 @@ import { useContextProvider } from "./hooks";
 import type { Key, Lang } from "./i18n";
 import { kindLabel, t } from "./i18n";
 import { InlineMarkdown, Markdown } from "./Markdown";
+import { markFamilyArrival } from "../../client/src/familyArrival.js";
+import { enhanceFamilyLinks } from "../../client/src/familyLinks.js";
 import { Signature } from "./Signature";
 import type { LookupResult, Param } from "./types";
 
@@ -88,6 +90,7 @@ export function EntryDetail({
   target,
   lang,
   refreshTick = 0,
+  fromFamily = false,
   onClose,
   onOpenSymbol,
 }: {
@@ -95,6 +98,7 @@ export function EntryDetail({
   lang: Lang;
   /** Bumped when the assistant finishes a turn: reloads the entry in place. */
   refreshTick?: number;
+  fromFamily?: boolean;
   onClose: () => void;
   onOpenSymbol: (qualname: string) => void;
 }) {
@@ -102,6 +106,20 @@ export function EntryDetail({
   const [section, setSection] = useState<{ text: string; signature?: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const shownKey = useRef<string | null>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const docRef = useRef<HTMLDivElement>(null);
+  const summaryRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (fromFamily && !loading && (data?.found || section)) {
+      return markFamilyArrival(sectionRef.current ?? titleRef.current, target.qualname, lang);
+    }
+  }, [fromFamily, lang, loading, target.qualname, data?.found, section]);
+  useEffect(() => {
+    for (const root of [sectionRef.current, docRef.current, summaryRef.current]) {
+      enhanceFamilyLinks(root, lang, "/babel/api/family/open");
+    }
+  }, [section, data, lang, loading]);
 
   // The open panel tells the assistant which entry it shows (the id the index uses once it is resolved).
   useContextProvider(() => ({
@@ -127,7 +145,7 @@ export function EntryDetail({
         const r = await api.readEntry(target.id, 0, 20000);
         if (!cancelled) setSection({ text: r.text, signature: r.signature });
       } else {
-        const r = await api.lookup(target.qualname, target.env_id ?? undefined);
+        const r = await api.lookup(target.qualname, target.env_id ?? undefined, fromFamily ? target.library ?? undefined : undefined);
         if (!cancelled) setData(r);
       }
       if (!cancelled) setLoading(false);
@@ -136,7 +154,7 @@ export function EntryDetail({
     return () => {
       cancelled = true;
     };
-  }, [target.id, target.qualname, target.env_id, target.kind, refreshTick]);
+  }, [target.id, target.qualname, target.env_id, target.kind, target.library, refreshTick, fromFamily]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -150,7 +168,7 @@ export function EntryDetail({
       <aside className="detail-panel" aria-label={target.qualname}>
         <div className="detail-head">
           <div style={{ minWidth: 0 }}>
-            <div className="detail-title mono">{target.qualname}</div>
+            <div ref={titleRef} className="detail-title mono">{target.qualname}</div>
             <div className="detail-sub">
               <span className="badge badge-neutral">{kindLabel(lang, data?.kind ?? target.kind)}</span>
               {(data?.library ?? target.library) && <span>{data?.library ?? target.library}</span>}
@@ -163,7 +181,7 @@ export function EntryDetail({
 
         {loading && <div className="text-dim">{t(lang, "loading")}</div>}
 
-        {!loading && section && <Markdown text={section.text} />}
+        {!loading && section && <div ref={sectionRef}><Markdown text={section.text} /></div>}
 
         {!loading && data?.found && (
           <div className="stack-gap">
@@ -182,7 +200,7 @@ export function EntryDetail({
               </div>
             )}
             {data.summary && (
-              <div className="detail-summary">
+              <div ref={summaryRef} className="detail-summary">
                 <InlineMarkdown text={data.summary} />
               </div>
             )}
@@ -229,7 +247,7 @@ export function EntryDetail({
             {data.doc && (
               <section>
                 <div className="section-title">{t(lang, "detail_doc")}</div>
-                <Markdown text={data.doc} />
+                <div ref={docRef}><Markdown text={data.doc} /></div>
               </section>
             )}
             {data.other_versions_indexed && data.other_versions_indexed.length > 0 && (

@@ -20,7 +20,7 @@ from starlette.staticfiles import StaticFiles
 
 from . import __version__, backend, checker, db, deps, docsets, environments, indexing, jobs, locales, markdown_index, node_indexing, rehearsal, search
 from .hoard_link import Link
-from .hoard_link import family, tokens
+from .hoard_link import fam_open, family, tokens
 from .hoard_link.guard import install_guard
 
 
@@ -238,6 +238,7 @@ def create_app(
     # the Host check could call them.
     token_file = data_dir / "mcp-token"
     tokens.read_or_create_token(token_file)
+    fam_open.install_fastapi(app)
 
     def require_agent_token(request: Request) -> None:
         if not tokens.check_bearer(request.headers.get("authorization"), tokens.read_token(token_file) or ""):

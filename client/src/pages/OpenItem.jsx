@@ -3,6 +3,8 @@ import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { ColorSwatch, LicenseBadge, StatusPill } from "../components/ui.jsx";
 import LinkedText from "../components/LinkedText.jsx";
+import FamilyRelated from "../components/FamilyRelated.jsx";
+import { isModuleHash, markFamilyArrival } from "../familyArrival.js";
 
 // Query parameters of the hash route (#/page/param?a=1&b=2), re-read on every hash change.
 export function useHashQuery() {
@@ -32,7 +34,11 @@ export default function OpenItem() {
       return undefined;
     }
     api.openUri(uri, locator || undefined)
-      .then((res) => { if (!cancelled) window.location.replace(res.path); })
+      .then((res) => {
+        if (cancelled) return;
+        if (!isModuleHash(res.path)) throw new Error(t("open_failed"));
+        window.location.replace(res.path);
+      })
       .catch((e) => { if (!cancelled) setError(e.status === 404 ? t("open_not_found") : e.message); });
     return () => { cancelled = true; };
   }, [uri, locator]);
@@ -44,7 +50,6 @@ export default function OpenItem() {
       {error && (
         <div className="panel" role="alert">
           <div className="text-[13px]">{error}</div>
-          <div className="mono mt-2 break-all" style={{ color: "var(--muted)" }}>{uri}</div>
           <a className="btn btn-sm mt-3 inline-block" href="#/library">{t("open_to_library")}</a>
         </div>
       )}
@@ -75,6 +80,7 @@ export function LibraryItem() {
   const data = loaded && loaded.key === `${kind}:${id}` ? loaded.res : null;
   const [error, setError] = useState(null);
   const target = useRef(null);
+  const heading = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,11 +93,8 @@ export function LibraryItem() {
   }, [kind, id]);
 
   useEffect(() => {
-    if (data && target.current) {
-      target.current.scrollIntoView({ block: "start" });
-      target.current.focus({ preventScroll: true });
-    }
-  }, [data, chunk]);
+    if (data) return markFamilyArrival(target.current ?? heading.current, data.title, lang);
+  }, [data, chunk, lang]);
 
   const item = data?.item || {};
   return (
@@ -99,13 +102,13 @@ export function LibraryItem() {
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap min-w-0">
           <span className="chip chip-accent">{t(`item_kind_${kind.replace("-", "_")}`)}</span>
-          <h2 id="library-item-title" className="text-[16px] font-semibold break-words">{data?.title || (error ? "" : t("open_resolving"))}</h2>
+          <h2 ref={heading} id="library-item-title" className="min-w-0 text-[16px] font-semibold break-words">{data?.title || (error ? "" : t("open_resolving"))}</h2>
         </div>
         <a className="btn btn-sm" href="#/library">{t("close")}</a>
       </div>
       {error && <div className="help mt-3" role="alert" style={{ color: "var(--danger)" }}>{error}</div>}
       {data && (
-        <div className="mt-3 flex flex-col gap-2">
+        <div className="mt-3 mb-4 flex flex-col gap-2">
           {kind === "source" && (
             <>
               <Field label={t("item_url")}>{data.source.url && <span className="mono">{data.source.url}</span>}</Field>
@@ -124,11 +127,10 @@ export function LibraryItem() {
                 {data.chunks.map((c) => {
                   const hit = String(c.id) === chunk;
                   return (
-                    <li key={c.id} id={`chunk-${c.id}`} ref={hit ? target : undefined} tabIndex={hit ? -1 : undefined}
-                        className={`card${hit ? " open-target" : ""}`} aria-current={hit ? "location" : undefined}
-                        style={hit ? { outline: "2px solid var(--accent)", outlineOffset: 2, scrollMarginTop: "8rem" } : undefined}>
+                    <li key={c.id} id={"chunk-" + c.id} ref={hit ? target : undefined}
+                        className="card" aria-current={hit ? "location" : undefined}>
                       {c.heading && <div className="text-[12px] font-semibold" style={{ color: "var(--light)" }}>{c.heading}</div>}
-                      <div className="mt-1 text-[13px] whitespace-pre-wrap break-words" style={{ color: "var(--ink)" }}>{c.text}</div>
+                      <LinkedText as="div" className="mt-1 text-[13px] whitespace-pre-wrap break-words" style={{ color: "var(--ink)" }} text={c.text} lang={lang} />
                     </li>
                   );
                 })}
@@ -169,6 +171,10 @@ export function LibraryItem() {
             </>
           )}
         </div>
+      )}
+      {data && kind === "document" && (
+        <FamilyRelated uri={data.uri} title={data.related_title} lang={lang}
+          endpoint={"/design/api/library/documents/" + data.id + "/related"} />
       )}
     </section>
   );

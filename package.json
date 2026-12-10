@@ -10,7 +10,7 @@
     "dev": "python scripts/dev.py",
     "start": "python -m vitruvius_hoard",
     "open": "python scripts/launch.py",
-    "test": "python -m pytest -q",
+    "test": "python -m pytest -q && python -m pytest -q babel_tests && python -m pytest -q theseus_tests && node --test client/tests/*.test.js",
     "mcp": "python mcp_server.py"
   },
   "dependencies": {

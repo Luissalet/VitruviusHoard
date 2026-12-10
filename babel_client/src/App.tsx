@@ -31,7 +31,7 @@ export default function App() {
   // #/open?uri=... (from the central memory) resolves first; ?open=<kind>:<id> marks a row on the page it lands on
   const route = useHashRoute();
   const opening = route.path === "open";
-  useOpenHighlight(opening ? null : route.params.get("open"));
+  useOpenHighlight(opening ? null : route.params.get("open"), lang);
 
   useEffect(() => {
     const load = () =>

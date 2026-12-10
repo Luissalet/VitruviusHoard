@@ -61,6 +61,9 @@ def test_libraries_and_docsets_resolve_to_the_row_of_their_page(client):
     assert open_(name("library", "lib-md")) == "#/docsets?open=library%3Alib-md"
     assert open_(name("library", "lib-ds")) == "#/docsets?open=docset%3Acss"
     assert open_(name("docset", "css", None, "lib-ds")) == "#/docsets?open=docset%3Acss"
+    for kind, identity in (("library", ("lib-py",)), ("docset", ("css", None, "lib-ds"))):
+        canonical = name(kind, *identity)
+        assert open_(canonical.replace("hoard://babel/", "hoard://vitruvius/")) == open_(canonical)
 
 
 def test_unknown_names_and_other_apps_are_refused(client):

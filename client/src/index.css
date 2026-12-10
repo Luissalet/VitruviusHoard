@@ -301,3 +301,16 @@ textarea.field.preview-comment-text { font-family: inherit; font-size: 13px; }
   :root[data-canvas-focus] .app-navigation :is(.app-brand, nav, .app-nav-footer) { padding-inline: 8px; }
   :root[data-canvas-focus] .app-navigation :is(.nav-link, .app-brand, .app-nav-footer) { justify-content: center; text-align: center; }
 }
+
+[data-hoard-arrived] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.family-arrival-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

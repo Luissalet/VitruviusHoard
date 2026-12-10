@@ -5,7 +5,9 @@ import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from "../copilot
 import { Empty } from "../components/ui.jsx";
 import PreviewSelection from "../components/PreviewSelection.jsx";
 import CaptureWarning from "../components/CaptureWarning.jsx";
-import FamilyRelated from "../components/FamilyRelated.jsx";
+import FamilyRelated, { relatedEndpoint } from "../components/FamilyRelated.jsx";
+import { markFamilyArrival } from "../familyArrival.js";
+import { useHashQuery } from "./OpenItem.jsx";
 import LinkedText from "../components/LinkedText.jsx";
 
 /** The brief written when the project was created (the `description` of its project.json), shown with family links. */
@@ -24,7 +26,9 @@ import { rememberProject } from "../canvas/recentProject.js";
 const blankBookingOption = (key) => ({ key, title: "", category: "", description: "" });
 
 export default function Projects({ param }) {
-  const { lang, notify } = useApp();
+  const { lang, notify, t } = useApp();
+  const arrived = useHashQuery().get("from") === "hoard";
+  const heading = useRef(null);
   const es = lang === "es";
   const [templates, setTemplates] = useState([]);
   const [{ active: projects, archived }, setProjects] = useState({ active: [], archived: [] });
@@ -43,6 +47,11 @@ export default function Projects({ param }) {
   const selectedTemplate = templates.find((item) => item.id === template);
   const itemLimits = selectedTemplate?.creation?.items;
   const [project, setProject] = useState(null);
+  const [missingProject, setMissingProject] = useState(null);
+  const projectName = project?.id === param ? project?.name : null;
+  useEffect(() => {
+    if (arrived && projectName) return markFamilyArrival(heading.current, projectName, lang);
+  }, [arrived, param, projectName, lang]);
   const [chosenFile, setFile] = useState(null);
   const [drafts, setDrafts] = useState({});
   const [newFile, setNewFile] = useState("");
@@ -84,11 +93,18 @@ export default function Projects({ param }) {
     try {
       const data = await api.appProject(id, revision);
       if (sequence !== loadSequence.current || currentId.current !== id) return;
+      setMissingProject(null);
       setProject(data);
       setPreview((current) => current?.state === "running" && data.preview.state === "running" ? current : data.preview);
     } catch (error) {
       if (sequence !== loadSequence.current || currentId.current !== id) return;
-      if (error.status === 404) { setProject(null); setPreview(null); setArchivePending(null); }
+      if (error.status === 404) {
+        setProject(null);
+        setPreview(null);
+        setArchivePending(null);
+        setMissingProject(id);
+        return;
+      }
       notify(error.message);
     }
   };
@@ -356,11 +372,16 @@ export default function Projects({ param }) {
           <div className="flex flex-col gap-2">{projects.map((item) => <a key={item.id} className={`btn block whitespace-normal text-left break-words ${item.id === param ? "btn-active" : ""}`} href={`#/projects/${item.id}`} aria-current={item.id === param ? "page" : undefined}>{item.name}</a>)}</div>
         </>}
       </aside>
-      {!project ? <Empty>{showArchived
+      {!project && param && missingProject === param ? (
+        <div className="panel" role="alert">
+          <p>{t("open_not_found")}</p>
+          <a className="btn btn-sm inline-block mt-3" href="#/projects">{t("open_to_projects")}</a>
+        </div>
+      ) : !project ? <Empty>{showArchived
         ? (es ? "Restaura un proyecto para volver a editarlo." : "Restore a project to edit it again.")
         : (es ? "Selecciona un proyecto para editarlo y probarlo." : "Select a project to edit and test it.")}</Empty> : <div className="min-w-0 flex flex-col gap-4">
         <div className="panel">
-          <h2 className="text-[16px] font-semibold break-words">{project.name}</h2>
+          <h2 ref={heading} className="text-[16px] font-semibold break-words">{project.name}</h2>
           <LinkedText as="p" className="help mt-1 whitespace-pre-wrap break-words" data-testid="project-description" text={projectDescription(project)} lang={lang} />
           <div className="flex gap-2 items-center flex-wrap mt-3">
             <label className="label">{es ? "Versión" : "Revision"}<select aria-label={es ? "Versión" : "Revision"} className="field" value={project.selected_revision} onChange={(event) => loadProject(project.id, event.target.value)}>{project.revisions.map((revision, index) => <option key={revision} value={revision}>{index + 1}{revision === project.revision ? (es ? " · actual" : " · current") : ""}</option>)}</select></label>
@@ -387,7 +408,6 @@ export default function Projects({ param }) {
           </div>}
           {preview?.state === "running" && visiblePreview && <p className="help mt-3">{visiblePreview.revision === project.selected_revision ? (es ? "Vista previa de esta versión" : "Preview of this revision") : (es ? "La vista previa muestra otra versión" : "Preview shows another revision")}</p>}
         </div>
-        {project.id === param && <FamilyRelated projectId={project.id} lang={lang} />}
         {preview?.state === "running" && <PreviewFrames frames={previewFrames} frameRef={attachFrame} allow={previewAllow(project)} title={es ? "Vista previa de aplicación" : "Application preview"} />}
         <PreviewSelection project={project} preview={preview} frameRef={previewFrame} frameKey={previewFrames[0]?.key} es={es} notify={notify} />
         <div className="panel">
@@ -405,6 +425,8 @@ export default function Projects({ param }) {
             <a href="#/critique" className="btn mt-2">{es ? "Revisar captura" : "Review capture"}</a>
           </div>
         )}
+        {project.id === param && <FamilyRelated uri={"hoard://vitruvius/project/" + project.id} title={project.name}
+          endpoint={relatedEndpoint(project.id)} revision={project.revision} inactive={!!draftPaths.length} lang={lang} />}
       </div>}
     </div>
   </div>;

@@ -563,6 +563,11 @@ class AppProjects:
     def _read_snapshot(root, revision):
         return json.loads((root / "revisions" / revision / "snapshot.json").read_text(encoding="utf-8"))
 
+    def family_metadata(self, id):
+        with self.lock:
+            _, index = self._load_index(id)
+            return {"id": index["id"], "name": index["name"]}
+
     def get(self, id, revision=None):
         with self.lock:
             root, index = self._load_index(id)
