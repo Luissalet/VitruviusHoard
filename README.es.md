@@ -57,6 +57,8 @@ El agente usa `app_project_canvas_operate` para modificar la selección de la pe
 
 El selector **Idioma de la aplicación** guarda el idioma del proyecto y lo declara en el HTML de sus páginas. Los textos de muestra de cada plantilla conservan su idioma de origen y se pueden editar en el lienzo.
 
+La ficha de una plantilla muestra las funciones que incluye. Una vez en el lienzo, selecciona una pieza y abre **Diseño → Aspecto y material → Colores del proyecto**. Elige **Relleno**, **Borde** o **Texto** y pulsa una muestra. La pieza queda vinculada a ese color del tema y cambia con él. Con varias piezas seleccionadas se muestran los colores que comparten. En móvil, pulsa **Navegar** para cerrar la bandeja de edición y usar la aplicación.
+
 En **Seleccionar**, pulsa una pieza para mostrar sus tiradores. Arrastra la pieza hasta otra para colocarla antes, después o dentro; la marca muestra el destino. La cruceta de la barra flotante la desplaza con guías. El menú contextual abre Diseño, la paleta y las capas. En Diseño puedes cambiar forma, relleno, borde, material, tipografía y espaciado, ajustar el tamaño al contenido o hacerlo flexible, activar scroll y anclar a la ventana o a otra pieza. La paleta admite clic y arrastre. El árbol de Elementos permite mover piezas entre contenedores.
 
 Usa Mayús + clic para seleccionar varias piezas y alinearlas o distribuirlas. Las flechas las mueven un píxel y Mayús + flecha las mueve diez. Supr borra, Ctrl/Cmd + D duplica y Ctrl/Cmd + Z deshace; añade Mayús para rehacer. Mayús al iniciar un arrastre de tamaño o margen conserva la opción de editar la regla de estilo compartida. Los cambios de la persona y del agente aparecen en el mismo historial.
