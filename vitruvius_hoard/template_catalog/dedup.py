@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 
 from PIL import Image
 
-from .catalog import read_json, record_path
+from .catalog import content, read_json, record_path
 from .markup import page_shape
 
 
@@ -41,6 +41,11 @@ def local_scripts(files):
             parsed.close()
             if parsed.scripts:
                 yield path, parsed.scripts
+
+
+def scripts_digest(assets):
+    return {path: sha256(source.encode("utf-8")).hexdigest()
+            for path, source in assets.items() if path.endswith(".js")}
 
 
 def bundle_shape(files, assets=None):
@@ -84,18 +89,24 @@ class Duplicates:
     def __init__(self, root, installed):
         self.exact = defaultdict(set)
         self.near = defaultdict(dict)
+        self.originals = set()
         for id, row in installed.items():
-            if row["origin"] != "imported" or not row.get("source_key") or not row.get("thumbnail_key"):
+            if row["origin"] == "original":
+                document = content(root, row, "original")
+                assets = scripts_digest(document)
+            elif row.get("source_key"):
+                path = record_path(root, id).parent / (row["source_key"] + ".json")
+                if not path.is_file():
+                    continue
+                document, assets = read_json(path), row.get("assets")
+            else:
                 continue
-            source = record_path(root, id).parent / (row["source_key"] + ".json")
-            path = root / "thumbnails" / (row["thumbnail_key"] + ".webp")
-            if source.is_file() and path.is_file():
-                document = read_json(source)
-                mobile = root / "thumbnails" / (row.get("thumbnail_mobile_key", "") + ".webp")
-                self.add(row, bundle_shape(document, row.get("assets")), path, mobile)
+            thumbnail = root / "thumbnails" / ((row.get("thumbnail_key") or "") + ".webp")
+            mobile = root / "thumbnails" / ((row.get("thumbnail_mobile_key") or "") + ".webp")
+            self.add(row, bundle_shape(document, assets), thumbnail, mobile)
 
     def exact_match(self, row, shape):
-        return min(self.exact[shape[0]] - {row["id"]}, default=None)
+        return min(self.exact[shape[0]] - {row["id"]}, key=lambda id: (id not in self.originals, id), default=None)
 
     def visual_match(self, row, shape, thumbnail, mobile=None):
         words = shape[2]
@@ -113,11 +124,13 @@ class Duplicates:
             distance = (image ^ other_image).bit_count()
             mobile_distance = (narrow ^ other_narrow).bit_count() if narrow is not None and other_narrow is not None else 0
             if overlap >= (.95 if whole_page else .9) and distance <= 4 and mobile_distance <= 4:
-                matches.append((-overlap, distance, mobile_distance, id))
+                matches.append((id not in self.originals, -overlap, distance, mobile_distance, id))
         return min(matches)[-1] if matches else None
 
     def add(self, row, shape, thumbnail, mobile=None):
         self.exact[shape[0]].add(row["id"])
+        if row.get("origin") == "original":
+            self.originals.add(row["id"])
         group = visual_group(row, shape)
-        if group is not None:
+        if group is not None and thumbnail.is_file():
             self.near[group][row["id"]] = shape[2], picture_pair(thumbnail, mobile)
