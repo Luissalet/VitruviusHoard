@@ -211,6 +211,10 @@ FEATURE_INTENT = {
     "campo resaltado con ayuda": ("campo resaltado con ayuda", "resaltar un campo con ayuda", "destacar un campo con instrucciones"),
     "selector de grupos con busqueda": ("selector de grupos con busqueda", "buscar entre opciones agrupadas", "selector con opciones agrupadas y buscador"),
     "seleccion multiple con limite": ("seleccion multiple con limite", "seleccionar hasta tres opciones", "seleccionar un maximo de tres actividades", "seleccion multiple con cupo"),
+    "cola local de archivos": ("cola local de archivos", "arrastrar archivos a una cola local", "elegir varios archivos y retirarlos"),
+    "validacion de archivos por tipo y tamano": ("validacion de archivos por tipo y tamano", "comprobar tipo y tamano de un archivo", "validar la extension y el tamano de un archivo"),
+    "codigo de inventario con mascara": ("codigo de inventario con mascara", "mascara de codigo de inventario", "formatear un codigo de inventario con guion"),
+    "medidas con mascara decimal": ("medidas con mascara decimal", "medidas en coma o punto", "calcular el area con medidas decimales"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {
@@ -225,8 +229,11 @@ STYLE_PHRASES = {
 }
 
 
+HYPHENS = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015", "-"))
+
+
 def words(text):
-    return slug(text).replace("-", " ")
+    return slug(text.translate(HYPHENS)).replace("-", " ")
 
 
 def contains(text, phrase):
@@ -248,9 +255,15 @@ class Brief:
     semantic_query: str
 
 
+ENGLISH_CONTROL_PHRASES = {
+    key: tuple(words(phrase) for phrase in (label, *FEATURE_ALIASES_EN.get(key, ())))
+    for key, label in FEATURES_EN.items()
+}
+
+
 def feature_signals(text):
-    english = tuple(feature for feature, label in FEATURES_EN.items()
-                    if any(contains(text, phrase) for phrase in (label, *FEATURE_ALIASES_EN.get(feature, ()))))
+    english = tuple(feature for feature, phrases in ENGLISH_CONTROL_PHRASES.items()
+                    if any(contains(text, phrase) for phrase in phrases))
     spanish = tuple(feature for feature, phrases in FEATURE_INTENT.items()
                     if any(contains(text, phrase) for phrase in phrases))
     return tuple(dict.fromkeys((*english, *spanish))), english
@@ -258,8 +271,8 @@ def feature_signals(text):
 
 def known_control_names():
     names = defaultdict(set)
-    for key in FEATURES_EN.keys() | FEATURE_INTENT.keys():
-        aliases = (key, FEATURES_EN.get(key, key), *FEATURE_ALIASES_EN.get(key, ()), *FEATURE_INTENT.get(key, ()))
+    for key in ENGLISH_CONTROL_PHRASES.keys() | FEATURE_INTENT.keys():
+        aliases = (key, *ENGLISH_CONTROL_PHRASES.get(key, ()), *FEATURE_INTENT.get(key, ()))
         for alias in aliases:
             names[alias].add(key)
     return names

@@ -11,13 +11,14 @@ import unicodedata
 ATTRIBUTE = re.compile(r"""\s+(?P<name>[^\s=/>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?""")
 VALID_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 STATE_FLAGS = {"checked", "disabled", "formnovalidate", "hidden", "multiple", "novalidate", "open",
-               "readonly", "required", "selected"}
-INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-controls", "aria-describedby", "aria-expanded", "aria-labelledby",
+               "readonly", "required", "selected", "webkitdirectory"}
+INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-controls", "aria-describedby", "aria-errormessage",
+                                   "aria-expanded", "aria-invalid", "aria-labelledby",
                                    "aria-orientation", "aria-pressed",
                                    "aria-selected", "aria-valuemax", "aria-valuemin", "aria-valuenow", "aria-valuetext",
                                    "tabindex"}
 SUBMITTED_FIELDS = {"button", "input", "option", "select", "textarea"}
-FIELD_BEHAVIOR = {"accept", "autocomplete", "enterkeyhint", "form", "inputmode", "list", "max", "maxlength", "min", "minlength",
+FIELD_BEHAVIOR = {"accept", "autocomplete", "capture", "enterkeyhint", "form", "inputmode", "list", "max", "maxlength", "min", "minlength",
                   "name", "pattern", "step", "value"}
 TABLE_BEHAVIOR = {"aria-sort", "colspan", "headers", "rowspan", "scope"}
 LINK_BEHAVIOR = {"download", "href", "target", "type"}
@@ -106,7 +107,7 @@ class PageShape(HTMLParser):
                     or name in INTERACTION_STATE
                     or (tag in SUBMITTED_FIELDS and name in FIELD_BEHAVIOR)
                     or (tag in {"th", "td"} and name in TABLE_BEHAVIOR)
-                    or (tag == "label" and name == "for")
+                    or (tag in {"label", "output"} and name == "for")
                     or (tag == "optgroup" and name == "label")
                     or (tag in {"a", "area"} and name in LINK_BEHAVIOR)
                     or (tag in {"button", "input", "select", "form"} and name in SUBMIT_BEHAVIOR)]

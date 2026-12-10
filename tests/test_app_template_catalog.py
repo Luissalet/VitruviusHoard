@@ -634,3 +634,23 @@ def test_near_duplicate_shape_keeps_help_and_option_group_associations():
     for changed in (source.replace('"hint"', '"warning"'), source.replace('"name"', '"title"'),
                     source.replace('"Morning"', '"Evening"')):
         assert page_shape(source)[1] != page_shape(changed)[1]
+
+
+
+@pytest.mark.parametrize("wording", ["multi-select", "multi select", "multi‑select"])
+def test_english_control_labels_ignore_hyphen_variants(wording):
+    label = f"{wording} with a selection limit"
+    included = interpret(f"A page with a {label} in dark mode", None)
+    assert (included.kind, included.mode, included.features) == ("page", "dark", ("seleccion multiple con limite",))
+    excluded = interpret(f"A page with a local file queue but no {label} and in dark mode", None)
+    assert excluded.excluded == ("seleccion multiple con limite",)
+    assert excluded.features == ("cola local de archivos",)
+
+
+def test_near_duplicate_shape_keeps_file_and_validation_behavior():
+    source = ('<input id="files" type="file" accept=".csv" capture="environment" webkitdirectory'
+              ' aria-invalid="true" aria-errormessage="error"><output for="files"></output>')
+    for changed in (source.replace(".csv", ".tsv"), source.replace("environment", "user"),
+                    source.replace(" webkitdirectory", ""), source.replace('"true"', '"false"'),
+                    source.replace('"error"', '"next"'), source.replace('for="files"', 'for="source"')):
+        assert page_shape(source)[1] != page_shape(changed)[1]

@@ -76,6 +76,10 @@ FEATURES_EN = {
     "campo resaltado con ayuda": "field spotlight with help",
     "selector de grupos con busqueda": "searchable grouped selector",
     "seleccion multiple con limite": "multi-select with a selection limit",
+    "cola local de archivos": "local file queue",
+    "validacion de archivos por tipo y tamano": "file type and size validation",
+    "codigo de inventario con mascara": "masked inventory code",
+    "medidas con mascara decimal": "decimal measurement mask",
 }
 
 FEATURE_ALIASES_EN = {
@@ -168,6 +172,10 @@ FEATURE_ALIASES_EN = {
     "campo resaltado con ayuda": ("highlight one field and show help", "highlight and focus a field with instructions"),
     "selector de grupos con busqueda": ("search through grouped options", "searchable options organized in groups"),
     "seleccion multiple con limite": ("pick up to three options", "select up to three activities", "multiple selection with a limit"),
+    "cola local de archivos": ("drag and drop files into a local queue", "choose multiple files and remove them"),
+    "validacion de archivos por tipo y tamano": ("validate file type and size", "check a file's type and size"),
+    "codigo de inventario con mascara": ("inventory code input mask", "format an inventory code with a hyphen"),
+    "medidas con mascara decimal": ("accept a dot or comma in measurements", "calculate an area using decimal measurements"),
 }
 
 PAGE_LABELS_EN = {
