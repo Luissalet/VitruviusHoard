@@ -623,6 +623,48 @@ def test_palette_inserts_before_and_after_a_selected_field(instance):
             browser.close()
 
 
+def test_resize_can_restore_a_concurrent_measure_without_reverting_other_styles(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    route = url + "/design/api/app-projects"
+    project = call(route, method="POST", body={"name": "Shared controls", "template": "custom", "lang": "en",
+        "files": {FILE: '<main><button id="sample" style="box-sizing:border-box;height:56px">Save</button></main>'}})
+    base = f"{route}/{project['id']}"
+    call(base + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Select", exact=True).click()
+            frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            piece = frame.locator("#sample")
+            piece.click()
+            handle = frame.locator('.canvas-handle[data-property="height"]:not([hidden])')
+            expect(handle).to_be_visible()
+            box = handle.bounding_box()
+            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x, y + 24, steps=4)
+            expect(piece).to_have_css("height", "80px")
+            call(base + "/canvas/operations", method="POST", body={"targets": ["#sample"], "operations": [
+                {"op": "style", "styles": {"height": "148px", "color": "#275298"}}]})
+            expect(piece).to_have_css("color", "rgb(39, 82, 152)")
+            page.mouse.up()
+            notice = page.locator(".canvas-size-overlap")
+            expect(notice).to_contain_text("80 px")
+            notice.get_by_role("button", name="Restore 148px").click()
+            expect(piece).to_have_css("height", "148px")
+            expect(notice).to_be_hidden()
+            expect(piece).to_have_css("color", "rgb(39, 82, 152)")
+            saved = call(base)["files"][FILE]
+            assert "148px" in saved and "#275298" in saved
+        finally:
+            browser.close()
+
+
 def test_primary_handle_nests_and_history_works_from_both_documents(instance):
     from playwright.sync_api import expect, sync_playwright
 
