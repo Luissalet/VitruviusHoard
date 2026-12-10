@@ -16,6 +16,8 @@ La herramienta `app_project_canvas_operate` edita la fuente HTML del proyecto y 
 
 Para cambiar un campo de contenedor mientras se está rellenando, envía `{"op":"relocate","to":"#archivo","placement":"inside"}`. En una misma página, la vista previa reutiliza los controles identificables y conserva su valor y sus manejadores. El árbol de Elementos ofrece al usuario la misma operación con las posiciones dentro, antes y después. Las recomendaciones del catálogo entregan `reason` y `features` en castellano y `reason_en` y `features_en` en inglés.
 
+Para insertar un botón junto a un campo, envía `{"op":"insert","component":"button","to":"#nota","placement":"after"}`. El lienzo conserva el borrador y el rango de texto de los controles que siguen en la página durante los cambios de piezas vecinas. Al recomendar una plantilla, `feature_coverage.matched` y `feature_coverage.requested` indican cuántos de los controles pedidos cubre cada propuesta.
+
 En modo Seleccionar, `app_project_selection` devuelve en `color_tokens` los nombres y los valores de los colores disponibles en cada pieza. Para que el relleno siga al color principal, usa `{"op":"style","styles":{"background":"var(--vt-primary)"}}` si ese nombre figura en la selección. Los mismos colores se pueden aplicar al borde o al texto desde el inspector. Para varias piezas, elige un nombre que compartan.
 
 ```json
