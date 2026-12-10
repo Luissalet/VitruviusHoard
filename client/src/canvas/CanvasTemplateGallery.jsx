@@ -169,7 +169,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
           {tr("No hay plantillas para esta búsqueda.", "No templates match this search.")}
         </p>
       )}
-      <div className="template-choices">
+      <div className={mode === "recommend" ? "template-choices template-recommendations" : "template-choices"}>
         {rows.map((row) => {
           const active = chosen?.id === row.id;
           const style = active ? chosen.style : row.suggested_style || "original";
@@ -188,13 +188,15 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
                 <img loading="lazy" src={thumbnail(row.thumbnail, style)} alt="" />
               </picture>
               <strong>{row.name}</strong>
-              {row.feature_coverage?.requested > 1 && <meter className="template-coverage"
-                min={0} max={row.feature_coverage.requested} value={row.feature_coverage.matched}
-                aria-label={tr("Controles solicitados que incluye", "Requested controls included")}
-                aria-valuetext={es ? `${row.feature_coverage.matched} de ${row.feature_coverage.requested}` :
-                  `${row.feature_coverage.matched} of ${row.feature_coverage.requested}`} />}
+              {row.feature_coverage?.requested > 1 && <span className="template-coverage">
+                <meter min={0} max={row.feature_coverage.requested} value={row.feature_coverage.matched}
+                  aria-label={tr("Controles solicitados que incluye", "Requested controls included")}
+                  aria-valuetext={es ? `${row.feature_coverage.matched} de ${row.feature_coverage.requested}` :
+                    `${row.feature_coverage.matched} of ${row.feature_coverage.requested}`} />
+                <small aria-hidden="true">{row.feature_coverage.matched}/{row.feature_coverage.requested} {tr("controles", "controls")}</small>
+              </span>}
               {row.page_count > 1 && <span>{row.page_count} {tr("páginas", "pages")}</span>}
-              <span>{(es ? row.reason : row.reason_en) || row.description}</span>
+              <span className="template-reason">{(es ? row.reason : row.reason_en) || row.description}</span>
             </button>
           );
         })}

@@ -465,7 +465,18 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
 }
 .template-swatches { display: flex; gap: .25rem; }
 .template-features { flex-basis: 100%; color: var(--muted); font-size: .85rem; }
-.template-coverage { display: block; width: 100%; height: .55rem; accent-color: var(--accent); }
+.template-coverage { display: flex; align-items: center; gap: .45rem; width: 100%; }
+.template-coverage meter { flex: 1; min-width: 1rem; height: .55rem; accent-color: var(--accent); }
+.template-coverage small { white-space: nowrap; font-size: .73rem; }
+@media (max-width: 760px) {
+  .canvas-start .template-recommendations { grid-template-columns: 1fr; }
+  .template-recommendations .template-choice {
+    display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-content: start; column-gap: .65rem;
+  }
+  .template-recommendations .template-choice picture { grid-column: 1; grid-row: 1 / span 2; }
+  .template-recommendations .template-choice > :not(picture) { grid-column: 2; }
+  .template-recommendations .template-choice > .template-reason { grid-column: 1 / -1; }
+}
 .template-features strong { color: var(--ink); }
 .piece-colors { min-width: 0; margin: .25rem 0; padding: 0; border: 0; }
 .piece-colors legend { margin-bottom: .35rem; padding: 0; font-weight: 600; }
