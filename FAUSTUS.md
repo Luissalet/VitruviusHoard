@@ -24,6 +24,8 @@ En modo Seleccionar, `app_project_selection` devuelve en `color_tokens` los nomb
 {"id":"proyecto","operations":[{"op":"material","value":"glass"},{"op":"resize","width":"flexible"}]}
 ```
 
+La selección rectangular del lienzo está disponible en `app_project_selection`. Una tarjeta completamente rodeada figura como una sola pieza. Para alinear por arriba el grupo seleccionado, envía `{"operations":[{"op":"align","edge":"top"}]}` junto con el identificador del proyecto a `app_project_canvas_operate`. La operación se guarda en un paso de historial.
+
 `app_project_selection` identifica el material aplicado en `material` de cada pieza. Para quitarlo, envía `{"op":"material","value":"none"}`. Se recuperan los estilos de la pieza y se conservan ajustes posteriores como el radio o el color. Los estilos de proyectos guardados antes de que el inspector identificase los materiales sirven como base.
 
 En las recomendaciones de plantillas, `excluded_features` recoge los tipos de control excluidos. Sus nombres están en `excluded_labels` y `excluded_labels_en`. El indicador `feature_coverage` cuenta los controles pedidos en positivo.

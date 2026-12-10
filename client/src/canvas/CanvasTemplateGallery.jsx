@@ -115,7 +115,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
             {tr("¿Qué quieres crear?", "What would you like to build?")}
             <textarea className="field" rows={3} value={description}
               aria-label={tr("Descripción", "Description")}
-              placeholder={tr("Un tablero de biblioteca con columnas para las tareas pendientes, en curso y terminadas…", "A library board with columns for planned, active and completed tasks…")}
+              placeholder={tr("Una bandeja con panel de lectura y filtro de mensajes pendientes, sin gráficos, tablas ni diálogos, en oscuro…", "An inbox with a reading pane and unread message filter, without charts, tables or dialogs, in dark mode…")}
               onChange={(event) => {
                 onDescriptionChange(event.target.value);
                 requestId.current++;
