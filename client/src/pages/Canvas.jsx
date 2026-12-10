@@ -63,6 +63,8 @@ export default function Canvas({ param }) {
     if(part)setSection(part);
   };
   const [panelOpen, setPanelOpen] = useState(true);
+  const [projectActions, setProjectActions] = useState(false);
+  useEffect(() => setProjectActions(false), [param]);
   const [focusMode, setFocusMode] = useState(false);
   const [liveSteps, setLiveSteps] = useState([]);
   const elementsTimer = useRef(null);
@@ -417,6 +419,9 @@ export default function Canvas({ param }) {
     setProject((held) => (held?.id === updated.id && held.updated_ts <= updated.updated_ts ? updated : held));
   };
 
+  const blankSource = project?.files?.["pages/index.html"] || "";
+  const blankPage = /<main\b[^>]*\bdata-canvas-page[\s>]/i.test(blankSource);
+  const emptyCanvas = blankPage && /^\s*<main\b[^>]*>\s*<\/main>\s*$/i.test(blankSource);
   const locale = es ? 0 : 1;
   const requestedLabel = requestedMode && MODE_TEXT[requestedMode][locale];
   const modeHint = !modes
@@ -436,8 +441,8 @@ export default function Canvas({ param }) {
     finally { setBusy(""); }
   };
 
-  return <div className="flex flex-col gap-3">
-    <div className="flex items-center gap-3 flex-wrap">
+  return <div className="canvas-page flex flex-col gap-3">
+    <div className="canvas-heading flex items-center gap-3 flex-wrap">
       <h1 className="text-[20px] font-semibold">{es ? "Lienzo" : "Canvas"}</h1>
       {(projects.length > 0 || param) && <label className="label flex-row items-center gap-2">{es ? "Aplicación" : "Application"}
         <select aria-label={es ? "Aplicación" : "Application"} className="field" value={param || ""} onChange={(event) => {
@@ -449,11 +454,12 @@ export default function Canvas({ param }) {
           {projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>}
+      {param && <button className="btn btn-sm canvas-project-toggle" type="button" aria-controls="canvas-project-actions"
+        aria-expanded={projectActions} onClick={() => setProjectActions(open => !open)}>{es ? "Proyecto" : "Project"}</button>}
+      <div id="canvas-project-actions" className="canvas-project-actions" data-expanded={projectActions}>
       {param && <a className="btn btn-sm" href="#/canvas?new=1">{es ? "Nueva aplicación" : "New application"}</a>}
       {project && <>
-        {running
-          ? <button className="btn" disabled={!!busy} onClick={() => run("stop")}>{es ? "Detener vista previa" : "Stop preview"}</button>
-          : <button className="btn btn-primary" disabled={!!busy} onClick={() => run("start")}>{busy === "start" ? (es ? "Abriendo…" : "Opening…") : (es ? "Abrir vista previa" : "Open preview")}</button>}
+        {running && <button className="btn" disabled={!!busy} onClick={() => run("stop")}>{es ? "Detener vista previa" : "Stop preview"}</button>}
         <a className="btn" href={`#/projects/${project.id}`}>{es ? "Editar archivos" : "Edit files"}</a>
         <button className="btn canvas-focus-toggle" type="button" aria-pressed={focusMode} onClick={() => setFocusMode((held) => !held)}>
           {es ? "Modo enfoque" : "Focus mode"}
@@ -462,6 +468,9 @@ export default function Canvas({ param }) {
           ? `${es ? "Vista previa" : "Preview"} · ${previewRevisionLabel}`
           : (es ? "Vista previa abierta" : "Preview open")}</span>}
       </>}
+      </div>
+      {project && !running && <button className="btn btn-primary canvas-preview-start" disabled={!!busy} onClick={() => run("start")}>
+        {busy === "start" ? (es ? "Abriendo…" : "Opening…") : (es ? "Abrir vista previa" : "Open preview")}</button>}
     </div>
     {!param && (projectsState === "loading" || recent) ? <p className="help" role="status">{es ? "Cargando aplicaciones…" : "Loading applications…"}</p>
       : !param && projectsState === "error" ? <Empty><p role="alert">{es ? "No se pudieron cargar las aplicaciones." : "Could not load applications."}</p><button type="button" className="btn" onClick={loadProjects}>{es ? "Reintentar" : "Retry"}</button></Empty>
@@ -495,17 +504,26 @@ export default function Canvas({ param }) {
             {es ? "Selección rectangular" : "Rectangle select"}
           </AreaSelectionButton>}
           {running&&<button type="button" className="btn btn-sm" onClick={()=>{if(held.current!=="select")queueMode("select");showTools("design");}}>{es?"Inspector":"Inspector"}</button>}
-          <button className="btn btn-sm" type="button" aria-expanded={panelOpen} aria-controls="canvas-rail"
+          <button className="btn btn-sm canvas-panel-toggle" type="button" aria-expanded={panelOpen} aria-controls="canvas-rail"
             onClick={() => setPanelOpen((held) => !held)}>
             {panelOpen ? (es ? "Recoger panel" : "Collapse panel") : (es ? "Mostrar panel" : "Expand panel")}
           </button>
         </div>
+        {builder.overlap && <div className="canvas-size-overlap" role="status">
+          <span>{es
+            ? `La ${builder.overlap.property === "height" ? "altura" : "anchura"} cambió durante el arrastre. Se guardó tu medida de ${Math.round(builder.overlap.local)} px.`
+            : `The ${builder.overlap.property} changed during the drag. Your ${Math.round(builder.overlap.local)} px was saved.`}</span>
+          <button type="button" className="btn btn-sm" onClick={builder.restoreSize}>{es ? "Recuperar" : "Restore"} {builder.overlap.other.label}</button>
+          <button type="button" className="btn btn-sm" onClick={builder.keepSize}>{es ? "Mantener mi medida" : "Keep my size"}</button>
+        </div>}
         {builder.menu && <PieceMenu at={builder.menu} es={es} multiple={selection.filter(n=>!n.expired).length>1}
           onClose={builder.close} show={showTools} send={send} operate={builder.operate} history={builder.history}/>}
         <div className="canvas-workspace" data-tools-open={mobileTools && panelOpen} data-panel-closed={!panelOpen || undefined}>
           {running
             ? <div className="relative min-w-0">
                 <PreviewFrames frames={frames} frameRef={attachFrame} allow={previewAllow(project)} title={es ? "Vista previa de aplicación" : "Application preview"} height="var(--canvas-navigate-height, var(--canvas-height))" />
+                {emptyCanvas && !mobileTools && !areaActive && <button type="button" className="btn canvas-first-piece"
+                  onClick={() => {queueMode("select");showTools("design","pieces");}}>{es ? "Añadir primera pieza" : "Add first component"}</button>}
                 {requestedMode && <div className="canvas-mode-shield" aria-hidden="true" onPointerDown={shieldDown}
                   onPointerUp={shieldEnd} onPointerCancel={shieldEnd} onLostPointerCapture={shieldEnd} />}
                 {areaActive && mode === "select" && !requestedMode &&
@@ -542,7 +560,7 @@ export default function Canvas({ param }) {
                 <CanvasHistory key={project.id} project={project} visibleRevision={visibleRevision} onChange={updateHistory} es={es} />
               </div>
               <div id="canvas-pane-design" role="tabpanel" aria-labelledby="canvas-tab-design" hidden={rail!=="design"}>
-                {running ? <CanvasDesigner es={es} selection={selection} operate={builder.operate} send={send}
+                {running ? <CanvasDesigner blankPage={blankPage && (!elements || elements.items.some(item => item.selector === '[data-vid="canvas"]' || item.tag === "main" && item.vsrc?.startsWith("pages/index.html:")))} es={es} selection={selection} operate={builder.operate} send={send}
                   section={section} onSection={setSection} layers={elements} frameRef={frameRef}/> : <p className="canvas-empty">{es?"Abre la vista previa para editar.":"Open the preview to edit."}</p>}
                 <p className="piece-status" role="status">{builder.status}</p>
               </div>

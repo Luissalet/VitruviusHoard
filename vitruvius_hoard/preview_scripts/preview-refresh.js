@@ -433,6 +433,9 @@
           else node.removeAttribute("data-vid");
         }
         patchStyle(node, before, after);
+        node.dispatchEvent(new CustomEvent("vitruvius:source-style", {
+          bubbles: true, detail: { before: before.style, after: after.style },
+        }));
         touched.push(node);
       } else if (replace) {
         const copy = document.importNode(after, true);

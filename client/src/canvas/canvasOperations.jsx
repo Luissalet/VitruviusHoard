@@ -99,7 +99,8 @@ export function useCanvasOperations({
   show,
 }) {
   const [menu, setMenu] = useState(null),
-    [status, setStatus] = useState("");
+    [status, setStatus] = useState(""),
+    [overlap, setOverlap] = useState(null);
   const latest = useRef(null),
     queue = useRef(Promise.resolve()),
     recall = useRef(null),
@@ -111,8 +112,9 @@ export function useCanvasOperations({
     interaction.current++;
     setMenu(null);
     setStatus("");
+    setOverlap(null);
   }, [project?.id]);
-  const operate = (operations, targets) => {
+  const operate = (operations, targets, concurrentSize = null) => {
     const ctx = latest.current,
       id = ctx.project?.id,
       seq = interaction.current;
@@ -124,6 +126,7 @@ export function useCanvasOperations({
       try {
         const result = await api.canvasOperations(id, { operations, targets: refs, lang: ctx.lang });
         if (getId() !== id) return;
+        if (result.changed) setOverlap(concurrentSize ? {...concurrentSize, targets: result.targets} : null);
         setStatus(result.changed ? (ctx.lang === "es" ? "Cambio guardado" : "Change saved") : "");
         if (!result.changed) latest.current.send({ type: "inspect/style-preview", styles: {} });
         if (result.changed && seq === interaction.current) {
@@ -139,8 +142,13 @@ export function useCanvasOperations({
       } catch (error) {
         if (getId() === id) {
           latest.current.send({ type: "inspect/style-preview", styles: {} });
-          setStatus(error.message);
-          ctx.notify(error.message);
+          const schemaError = error.code === "invalid_arguments" || error.status === 422;
+          const message = schemaError && operations.some(operation => operation.op === "shape")
+            ? (ctx.lang === "es" ? "La vista previa no admite esta forma. Actualiza Vitruvius y vuelve a abrir el lienzo."
+              : "This preview does not support that shape. Update Vitruvius and reopen the canvas.")
+            : error.message;
+          setStatus(message);
+          ctx.notify(message);
         }
       }
     };
@@ -166,6 +174,7 @@ export function useCanvasOperations({
         }
         if (getId() === id) {
           recall.current = null;
+          setOverlap(null);
           ctx.onRevision();
         }
       } catch (error) {
@@ -198,7 +207,7 @@ export function useCanvasOperations({
         recall.current = null;
         setMenu(null);
       }
-      if (data.type === "dock/operate") void methods.current.operate(data.operations, data.targets);
+      if (data.type === "dock/operate") void methods.current.operate(data.operations, data.targets, data.overlap);
       if (data.type === "dock/piece-history") methods.current.history(data.redo === true);
       if (data.type === "dock/piece-menu") {
         const rect = frame.getBoundingClientRect();
@@ -249,7 +258,14 @@ export function useCanvasOperations({
     };
   }, [frameRef]);
   const entries = useMemo(() => project ? canvasHistoryEntries(project) : [], [project]);
-  return { operate, history, menu, close: () => setMenu(null), status,
+  return { operate, history, menu, close: () => setMenu(null), status, overlap,
+    keepSize: () => setOverlap(null),
+    restoreSize: () => {
+      if (!overlap) return;
+      const {property, other, targets} = overlap;
+      const value = other.value && other.value + (other.priority ? " !important" : "");
+      return operate([{op:"style", styles:{[property]:value}}], targets);
+    },
     canUndo: Boolean(project?.history?.at(-1)?.undo_revision || latestUndoableEdit(entries)),
     canRedo: Boolean(entries[0]?.redoRevision) };
 }

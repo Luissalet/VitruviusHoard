@@ -798,7 +798,7 @@
       if (canvasHost && phase === 'end') queueMicrotask(() => emitGesture(current, phase));
       else emitGesture(current, phase);
       const { element, property, originalStyle, appliedStyle, originalValue, originalPriority } = current;
-      if (appliedStyle !== undefined && element.getAttribute('style') === appliedStyle) {
+      if (!current.sourceUpdated && appliedStyle !== undefined && element.getAttribute('style') === appliedStyle) {
         if (originalStyle === null) element.removeAttribute('style');
         else element.setAttribute('style', originalStyle);
       } else if (appliedStyle !== undefined && element.style.getPropertyValue(property) === current.value + 'px') {
@@ -940,11 +940,9 @@
           const near = side === 'top' || side === 'left';
           const axis = horizontal ? rect.width : rect.height;
           const spacing = Math.abs(parseFloat(computed.getPropertyValue(property)) || 0);
-          // Centre the visible padding marker in its band. With little or no padding,
-          // place it beyond the element; a clipped handle can still pass double-clicks through.
-          const gap = kind === 'padding'
-            ? (spacing >= 12 && axis >= 24 ? -Math.min(axis / 2, spacing / 2, 26) : 28)
-            : Math.max(12, Math.min(26, spacing));
+          // Put each handle on its own side of the border, even when the spacing is zero.
+          const gap = kind === 'padding' ? -Math.min(7, axis / 4, Math.max(3, spacing / 2))
+            : Math.min(7, Math.max(3, spacing / 2));
           const fraction = kind === 'padding' ? .72 : .28;
           x = horizontal ? (near ? rect.left - gap : rect.right + gap) : rect.left + rect.width * fraction;
           y = horizontal ? rect.top + rect.height * fraction : (near ? rect.top - gap : rect.bottom + gap);
@@ -952,12 +950,13 @@
         handle.hidden = false;
         // Keep the entire pointer target clear of previously placed handles, including on small controls.
         const horizontalSide = side === 'left' || side === 'right';
-        const outward = side === 'left' || side === 'top' ? -1 : 1;
         const step = gapBetweenHandles;
-        const offsets = [[0, 0], [0, step], [0, -step], [outward * step, 0],
-          [outward * step, step], [outward * step, -step], [0, 2 * step], [0, -2 * step]];
+        const offsets = [[0, 0], [0, step], [0, -step], [0, 2 * step], [0, -2 * step]];
+        if (kind === 'width' || kind === 'height') offsets.length = 1;
         let centre;
         for (const [normal, tangent] of offsets) {
+          const along = horizontalSide ? y + tangent : x + tangent;
+          if (tangent && (along < (horizontalSide ? rect.top : rect.left) || along > (horizontalSide ? rect.bottom : rect.right))) continue;
           const point = [bounded(x + (horizontalSide ? normal : tangent), innerWidth, 11),
             bounded(y + (horizontalSide ? tangent : normal), innerHeight, 11)];
           centre ??= point;
@@ -1005,6 +1004,19 @@
       }
     }
 
+    document.addEventListener("vitruvius:source-style", event => {
+      const current = gesture;
+      if (!current || event.target !== current.element) return;
+      current.sourceUpdated = true;
+      const {before, after} = event.detail;
+      const prop = current.property;
+      const value = after.getPropertyValue(prop);
+      const priority = after.getPropertyPriority(prop);
+      if (before.getPropertyValue(prop) === value && before.getPropertyPriority(prop) === priority) return;
+      current.originalValue = value;
+      current.originalPriority = priority;
+      current.otherSize = {label: getComputedStyle(current.element).getPropertyValue(prop), value: value || null, priority};
+    });
     function begin(handle, element, pointer) {
       if (!element || !source(element) || saving || confirmation || editor || waitingFor) return null;
       restoreGesture();
@@ -1065,7 +1077,9 @@
         const sizing = current.property === 'width' || current.property === 'height';
         const operation = sizing ? {op:'resize', [current.property]:current.value}
           : {op:'style', styles:{[current.property]:current.value+'px'}};
-        post('dock/operate', {targets:[current.ref], operations:[operation]});
+        const overlap = sizing && current.otherSize && Math.abs(parseFloat(current.otherSize.label) - current.value) >= .01
+          ? {property: current.property, local: current.value, other: current.otherSize} : null;
+        post('dock/operate', {targets:[current.ref], operations:[operation], overlap});
         return;
       }
       if (current.revision !== meta.content || current.path !== location.pathname + location.search || !current.element.isConnected) {
@@ -1430,7 +1444,7 @@
       const text = label || (hasText && compact(element.textContent)) || caption || element.id;
       const name = caption || text;
       const displayName = formatOutlineLabel({ tag, role: attrOf(element, 'role'), label: name }, es);
-      rows.push({id, tag, displayName, text: compact(text || '').slice(0, 96), depth,
+      rows.push({id, tag, displayName, mainId: layerIds.get(element.closest("main")) ?? null, text: compact(text || '').slice(0, 96), depth,
         parentId: parent ? layerIds.get(parent) : null,
         selector: selectorFor(element, count), vsrc: attrOf(element, 'data-vsrc'), vgen: attrOf(element, 'data-vgen'),
         selected: exposesSelection() && selected.includes(element)});
