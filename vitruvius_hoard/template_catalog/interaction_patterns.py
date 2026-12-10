@@ -181,7 +181,7 @@ draft.addEventListener("keydown", event => {
         "Página con migas de pan que agrupan los niveles intermedios en un tramo desplegable.",
         BLUEPRINT_CORE + "components/breadcrumbs/breadcrumbs.tsx", "OverflowList",
         """<section class="interactive-sheet trail-workspace" data-breadcrumb-overflow>
-<nav class="bp6-breadcrumbs" aria-label="Ruta de la ficha" data-breadcrumb-trail>
+<nav aria-label="Ruta de la ficha" data-breadcrumb-trail>
 <ol><li><a href="#trail-root" data-trail-link>Archivo</a></li>
 <li><details id="trail-ancestors"><summary>Ver niveles</summary><ol>
 <li><a href="#trail-collections" data-trail-link>Colecciones</a></li>
@@ -300,7 +300,7 @@ html body.reference-blueprint {color:var(--vt-fg,#292640);background:var(--vt-bg
   background:var(--interactive-secondary);padding:.75rem;min-block-size:7.5rem;white-space:pre-wrap;
 }
 .reference-pattern .notes-split kbd {background:var(--interactive-secondary);border-radius:4px;padding:.12rem .25rem;}
-.reference-pattern .trail-workspace nav {display:block;}
+.reference-pattern .trail-workspace nav {display:block;block-size:auto;overflow:visible;}
 .reference-pattern .trail-workspace ol {list-style:none;margin:0;padding:0;}
 .reference-pattern .trail-workspace nav>ol {display:flex;gap:.4rem 1rem;align-items:start;flex-wrap:wrap;}
 .reference-pattern .trail-workspace nav a {color:var(--interactive-accent);text-underline-offset:.18em;min-block-size:44px;display:inline-flex;align-items:center;}
