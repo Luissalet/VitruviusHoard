@@ -6,7 +6,8 @@ import threading
 import time
 from pathlib import Path
 
-from .canvas_components import MATERIALS
+from .canvas_components import MATERIAL_NAMES as MATERIALS
+from .canvas_glass import PARAMS, VARIANTS
 
 MAX_SELECTION = 24
 MAX_TEXT = 200
@@ -69,6 +70,15 @@ def _item(raw):
         item["material"] = material
         if raw.get("material_transitioning") is True:
             item["material_transitioning"] = True
+        variant = raw.get("material_variant")
+        if material == "glass" and isinstance(variant, str) and variant in VARIANTS:
+            item["material_variant"] = variant
+            params = raw.get("material_params")
+            if isinstance(params, dict):
+                item["material_params"] = {k: float(v) for k, v in params.items()
+                                           if k in PARAMS and isinstance(v, (int, float)) and not isinstance(v, bool)}
+    if raw.get("light") is True:
+        item["light"] = True
     tokens = raw.get("color_tokens")
     if isinstance(tokens, dict) and tokens:
         item["color_tokens"] = {name: value for name, value in list(tokens.items())[:12]

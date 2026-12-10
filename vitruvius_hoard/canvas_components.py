@@ -6,24 +6,18 @@ from uuid import uuid4
 
 import tinycss2
 
+from . import canvas_glass as glass
+
 SURFACE = "var(--vt-panel, var(--surface, var(--panel, Canvas)))"
 INK = "var(--vt-fg, var(--ink, var(--text, CanvasText)))"
 ACCENT = "var(--vt-primary, var(--accent, Highlight))"
 LINE = "var(--vt-line, var(--line, var(--border, color-mix(in srgb, currentColor 24%, transparent))))"
 
 MATERIALS = {
-    "glass": {
-        "backdrop-filter": "blur(14px) saturate(135%)",
-        "border": "1px solid #86aebc",
-        "box-shadow": (
-            "inset 1px 2px 1px #ffffffe0, inset -1px -2px 2px #3260749c, "
-            "inset 0 1.8em 2.4em -.8em #ffffff52, inset -1.6em -1.4em 2.5em -.6em #33688945, "
-            "inset 0 0 0 100vmax #4991ad30, 0 5px 14px #1a354c38"
-        ),
-    },
     "matte": {
-        "border": "1px solid color-mix(in srgb, currentColor 32%, transparent)",
-        "box-shadow": "inset 0 0 0 100vmax #8991931a, inset 0 -2px 0 #1113",
+        "border": "1px solid color-mix(in srgb, currentColor 22%, transparent)",
+        "box-shadow": "inset 0 -1px 0 #0f172a14, 0 1px 2px #0f172a1f",
+        "background-image": glass.grain(.5),
     },
     "metal": {
         "border": "1px solid #8997a4",
@@ -31,6 +25,11 @@ MATERIALS = {
             "inset 0 2px 1px #ffffffe0, inset 0 1.5em .7em -1em #ffffffc2, "
             "inset 0 3.8em 1.5em -2em #535f726e, inset 0 -2em 1em -1em #1d314d70, "
             "inset 0 0 0 100vmax #8798a52e, 0 1px 2px #12203240"
+        ),
+        # Brushed grain: fine horizontal lines that read as metal on light and dark pieces alike.
+        "background-image": (
+            "repeating-linear-gradient(180deg, #ffffff1f 0 1px, transparent 1px 3px), "
+            "linear-gradient(100deg, transparent 30%, #ffffff40 45%, transparent 60%)"
         ),
     },
     "paper": {
@@ -52,6 +51,9 @@ MATERIALS = {
 }
 
 
+MATERIAL_NAMES = frozenset({*MATERIALS, "glass", "aurora"})
+
+
 def material_styles(name):
     if name not in MATERIALS:
         raise ValueError("Material desconocido / Unknown material")
@@ -60,8 +62,55 @@ def material_styles(name):
 
 def material_style(authored, name):
     """Keep authored declarations around the preset so normal CSS order decides overrides."""
-    styles = {} if name == "none" else material_styles(name)
-    return _preset_style(authored, "material", name, styles)
+    return material_plan(authored, name)["style"]
+
+
+def _preset_block(authored, kind):
+    """The declarations of our own block, if any (variant, parameters, remembered colour)."""
+    return {name: value for name, value in glass.declarations(authored).items()
+            if name.startswith(("--cm-", f"--canvas-{kind}"))}
+
+
+def material_plan(authored, name, variant=None, params=None, fill=None, size=None, radius=None):
+    """Style for a material, plus what a lens needs next to the piece (size, radius, parameters).
+
+    The piece's own colour is kept: glass and aurora start from the colour written on the piece (or the one it showed
+    before the first material), which is remembered in the block, so removing the material gives the piece back."""
+    if name == "none":
+        return {"style": _preset_style(authored, "material", "none", {}), "lens": None, "effects": False}
+    previous = _preset_block(authored, "material")
+    base = (glass.authored_fill(_preset_style(authored, "material", "none", {}))
+            or glass.safe_color(previous.get("--cm-base")) or glass.safe_color(fill))
+    if name in {"glass", "aurora"}:
+        remembered = base or ("#ffffff" if name == "glass" else "#0f172a")
+        styles = {"--cm-base": remembered}
+        if name == "aurora":
+            styles.update(glass.aurora_styles(remembered))
+            return {"style": _preset_style(authored, "material", name, styles), "lens": None, "effects": True}
+        old_variant = previous.get("--canvas-material-variant") if previous.get("--canvas-material") == "glass" else None
+        variant = variant or old_variant or "frosted"
+        if variant not in glass.VARIANTS:
+            raise ValueError("Variante de cristal desconocida / Unknown glass variant")
+        changes = {k: v for k, v in (params or {}).items() if k != "tint"}
+        old = {k[5:]: v for k, v in previous.items() if k.startswith("--cm-") and k[5:] in glass.PARAMS}
+        values = glass.resolve_params(variant, old, old_variant, changes)
+        asked = (params or {}).get("tint")
+        if asked and not glass.safe_color(str(asked)):
+            raise ValueError("Color de tinte no válido / Invalid tint colour")
+        tint = glass.safe_color(str(asked or "")) or (
+            glass.safe_color(previous.get("--cm-tint")) if old_variant == "tinted" else None)
+        styles["--canvas-material-variant"] = variant
+        styles.update({f"--cm-{k}": str(v) for k, v in values.items()})
+        if tint and variant == "tinted":
+            styles["--cm-tint"] = tint
+        styles.update(glass.glass_styles(variant, values, remembered, tint, variant == "lens"))
+        lens = None
+        if variant == "lens":
+            w, h = (size or (320, 200))
+            lens = {"width": w, "height": h, "radius": radius if radius is not None else 14, "params": values}
+        return {"style": _preset_style(authored, "material", name, styles), "lens": lens, "effects": False}
+    styles = material_styles(name)
+    return {"style": _preset_style(authored, "material", name, styles), "lens": None, "effects": False}
 
 
 def shape_style(authored, name, tag, diameter=None):
@@ -104,11 +153,12 @@ def _preset_style(authored, kind, name, styles):
     declarations = tinycss2.parse_declaration_list(base, skip_comments=True, skip_whitespace=True)
     important = {d.lower_name for d in declarations if d.type == "declaration" and d.important}
     separator = ";" if base.strip() and not base.rstrip().endswith(";") else ""
-    block = [f"/* canvas-{kind} */--canvas-{kind}:{name};"]
+    # The separator sits inside the block, so removing it gives back the attribute exactly as it was.
+    block = [f"/* canvas-{kind} */{separator}--canvas-{kind}:{name};"]
     for prop, value in styles.items():
         priority = " !important" if any(p == prop or p.startswith(prop + "-") for p in important) else ""
         block.append(f"{prop}:{value}{priority};")
-    return base + separator + "".join(block) + f"/* /canvas-{kind} */"
+    return base + "".join(block) + f"/* /canvas-{kind} */"
 
 
 def component_markup(kind, lang, label=None):

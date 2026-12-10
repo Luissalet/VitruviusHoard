@@ -15,7 +15,8 @@ from pydantic import BaseModel, Field
 from typing import Literal
 
 from .app_source_map import _HTML, _VOID, _attribute_edit, source_position, source_tag
-from .canvas_components import component_markup, material_style, shape_style
+from .canvas_components import component_markup, material_plan, shape_style
+from .canvas_glass import effects_head, lens_markup
 
 
 class ElementRef(BaseModel):
@@ -26,6 +27,8 @@ class ElementRef(BaseModel):
     box: dict[str, float] | None = None
     vgen: str | None = None
     expired: bool = False
+    fill: str | None = None
+    radius: str | None = None
 
 
 Reference = str | ElementRef
@@ -35,6 +38,7 @@ class Operation(BaseModel):
     op: Literal[
         "style",
         "material",
+        "light",
         "shape",
         "scroll",
         "position",
@@ -50,6 +54,8 @@ class Operation(BaseModel):
     ]
     styles: dict[str, str | None] = Field(default_factory=dict)
     value: str | None = None
+    variant: str | None = None
+    params: dict[str, float | str] = Field(default_factory=dict)
     x: float = 0
     y: float = 0
     width: float | Literal["flexible", "fill", "content"] | None = None
@@ -280,6 +286,31 @@ class SourcePage:
         self.attribute(node, "data-canvas-anchor", destination.selector if destination else None)
         self.attribute(node, "data-canvas-edge", edge if destination else None)
 
+    def set_lens(self, node, lens):
+        """Replace the lens filter kept next to the piece (inside it, or after it for void elements)."""
+        while current := self.matching("data-canvas-lens", node.value, [node.file]):
+            tag = current[0][1]
+            source = self.files[node.file]
+            self.files[node.file] = source[: tag.start] + source[_node_end(tag):]
+        if not lens:
+            return
+        markup = lens_markup(node.selector, node.value, lens["width"], lens["height"], lens["radius"], lens["params"])
+        tag = self.locate(node)
+        inside = not (tag.name in _VOID or tag.name in {"script", "style", "textarea", "title"} or tag.end is None)
+        self.insert(node, "inside" if inside else "after", markup)
+
+    def ensure_effects(self, node):
+        """One style/script pair in the page head drives the aurora keyframes and the pointer light."""
+        host = node.file if node.file.startswith("public/") else "layout.html"
+        if host not in self.files:
+            host = node.file
+        if any(t.name == "style" and "data-canvas-effects" in dict(t.attrs) for t in self.parse(host).tags):
+            return
+        source = self.files[host]
+        position = re.search(r"</head\s*>", source, re.I)
+        at = position.start() if position else 0
+        self.files[host] = source[:at] + effects_head() + source[at:]
+
     def move(self, node, dx, dy):
         if not dx and not dy:
             return
@@ -461,6 +492,7 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
             for ref, node in selected
             if isinstance(ref, ElementRef) and ref.box and all(k in ref.box for k in ("x", "y", "w", "h"))
         }
+        refs = {node: ref for ref, node in selected if isinstance(ref, ElementRef)}
         destinations = [page.bind(op.to) if op.to is not None else None for op in body.operations]
         first = nodes[0] if nodes else next((d for d in destinations if d), None)
         for op, destination in zip(body.operations, destinations):
@@ -521,17 +553,42 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                             if node in boxes and isinstance(value, (int, float)):
                                 boxes[node] = {**boxes[node], key: value}
                     page.styles(node, changes)
-            elif op.op in {"material", "shape"}:
+            elif op.op == "light":
+                if op.value not in {"pointer", "none"}:
+                    raise ValueError("Efecto de luz desconocido / Unknown light effect")
+                for node in nodes:
+                    page.attribute(node, "data-canvas-light", "pointer" if op.value == "pointer" else None)
+                    if op.value == "pointer":
+                        page.ensure_effects(node)
+            elif op.op == "material":
                 for node in nodes:
                     tag = page.locate(node)
                     before = dict(tag.attrs).get("style") or ""
-                    if op.op == "material":
-                        after = material_style(before, op.value)
-                    else:
-                        box = boxes.get(node, {})
-                        dimension = max(box.get("w", 0), box.get("h", 0))
-                        diameter = f"{round(dimension)}px" if dimension > 0 else None
-                        after = shape_style(before, op.value, tag.name, diameter)
+                    ref = refs.get(node)
+                    box = boxes.get(node)
+                    radius = None
+                    if ref is not None and ref.radius:
+                        found = re.match(r"\s*([\d.]+)px", ref.radius)
+                        radius = float(found.group(1)) if found else None
+                    plan = material_plan(
+                        before, op.value or "none", op.variant, op.params,
+                        fill=ref.fill if ref is not None else None,
+                        size=(box["w"], box["h"]) if box and box.get("w") and box.get("h") else None,
+                        radius=radius,
+                    )
+                    if before != plan["style"]:
+                        page.attribute(node, "style", plan["style"] or None)
+                    page.set_lens(node, plan["lens"])
+                    if plan["effects"]:
+                        page.ensure_effects(node)
+            elif op.op == "shape":
+                for node in nodes:
+                    tag = page.locate(node)
+                    before = dict(tag.attrs).get("style") or ""
+                    box = boxes.get(node, {})
+                    dimension = max(box.get("w", 0), box.get("h", 0))
+                    diameter = f"{round(dimension)}px" if dimension > 0 else None
+                    after = shape_style(before, op.value, tag.name, diameter)
                     if before != after:
                         page.attribute(node, "style", after or None)
             else:
@@ -626,7 +683,9 @@ def operate(services, project_id, body, *, actor=None, author=None):
 
             snapshot = pinned(project_id) or snapshot
         targets = [
-            ElementRef.model_validate({**item, "revision": item.get("revision") or snapshot.get("revision")})
+            ElementRef.model_validate({**item, "revision": item.get("revision") or snapshot.get("revision"),
+                                       "fill": (item.get("computed") or {}).get("backgroundColor"),
+                                       "radius": (item.get("computed") or {}).get("borderRadius")})
             for item in snapshot["selection"]
         ]
     arrange = any(op.op in {"align", "distribute"} for op in body.operations)

@@ -428,6 +428,15 @@
     if (canvasHost && mode) {
       item.color_tokens = colorTokens(element);
       item.material = element.style?.getPropertyValue('--canvas-material').trim() || null;
+      if (item.material === 'glass') {
+        item.material_variant = element.style.getPropertyValue('--canvas-material-variant').trim() || 'frosted';
+        item.material_params = {};
+        for (const name of ['blur', 'opacity', 'refraction', 'glare']) {
+          const value = parseFloat(element.style.getPropertyValue('--cm-' + name));
+          if (Number.isFinite(value)) item.material_params[name] = value;
+        }
+      }
+      if (element.hasAttribute?.('data-canvas-light')) item.light = true;
       if (item.material && element.getAnimations?.().some(animation =>
         animation.playState === 'running' && surfaceTransition(animation.transitionProperty))) item.material_transitioning = true;
       item.color_bindings = {};
