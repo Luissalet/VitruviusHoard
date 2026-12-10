@@ -45,6 +45,9 @@ ATTR_FEATURES = {
     "data-column-picker": "columnas configurables", "data-collapsible-spec": "apartados de valores plegables",
     "data-inline-signpost": "ayuda contextual de campo", "data-editable-tags": "entrada de etiquetas editables",
     "data-local-hotkeys": "atajos de teclado locales", "data-breadcrumb-overflow": "ruta de navegación plegable",
+    "data-sortable-queue": "cola reordenable", "data-review-countdown": "temporizador de cuenta atrás",
+    "data-sticky-toolbar": "barra de navegación fija", "data-local-image-preview": "vista previa de imagen local",
+    "data-keyboard-tabs": "pestañas con teclado", "data-focus-tooltip": "pista en foco o al pasar",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

@@ -168,6 +168,12 @@ FEATURE_INTENT = {
     "entrada de etiquetas editables": ("entrada de etiquetas editables", "anadir y quitar etiquetas", "anadir y borrar etiquetas"),
     "atajos de teclado locales": ("atajos de teclado locales", "atajos para guardar notas", "guardar notas con el teclado"),
     "ruta de navegacion plegable": ("ruta de navegacion plegable", "migas con niveles ocultos", "desplegar los niveles intermedios"),
+    "cola reordenable": ("cola reordenable", "subir y bajar tareas", "reordenar las tareas de una cola"),
+    "temporizador de cuenta atras": ("temporizador de cuenta atras", "temporizador con pausa y reinicio", "contar segundos hacia atras"),
+    "barra de navegacion fija": ("barra de navegacion fija", "dejar la barra de navegacion arriba", "mantener la barra visible al hacer scroll"),
+    "vista previa de imagen local": ("vista previa de imagen local", "previsualizar una imagen de un archivo", "soltar una imagen para verla"),
+    "pestanas con teclado": ("pestanas con teclado", "cambiar de pestana con las flechas", "recorrer las pestanas con el teclado"),
+    "pista en foco o al pasar": ("pista en foco o al pasar", "ayuda al enfocar un boton", "tooltip al enfocar"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {

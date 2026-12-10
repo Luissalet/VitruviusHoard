@@ -273,7 +273,7 @@ def recommend(services, description, kind=None):
         if suggested:
             reason += f" Estilo sugerido: {suggested['name']}."
         reason_en = english_reason(match, row["kind"], len(row.get("pages", [])), related_pages,
-                                    localized_features(features or row.get("features", [])[:3]), suggested, covered)
+                                    localized_features(features or row.get("features", [])[:3]), suggested, covered, domains)
         results.append({**tile(row), "reason": reason, "reason_en": reason_en, "match": match, "feature_coverage": covered,
                         "suggested_style": suggested["id"] if suggested else "original"})
     return {"recommendations": results, "search": "hybrid" if semantic_order else "text",

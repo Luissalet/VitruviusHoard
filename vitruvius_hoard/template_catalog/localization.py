@@ -50,6 +50,9 @@ FEATURES_EN = {
     "columnas configurables": "configurable columns", "apartados de valores plegables": "collapsible property groups",
     "ayuda contextual de campo": "contextual field help", "entrada de etiquetas editables": "editable tag input",
     "atajos de teclado locales": "local keyboard shortcuts", "ruta de navegacion plegable": "collapsible breadcrumb trail",
+    "cola reordenable": "reorderable queue", "temporizador de cuenta atras": "countdown timer",
+    "barra de navegacion fija": "sticky navigation bar", "vista previa de imagen local": "local image preview",
+    "pestanas con teclado": "keyboard navigable tabs", "pista en foco o al pasar": "focus and hover tooltip",
 }
 
 FEATURE_ALIASES_EN = {
@@ -111,6 +114,12 @@ FEATURE_ALIASES_EN = {
     "entrada de etiquetas editables": ("add and remove tags", "add and remove text tags"),
     "atajos de teclado locales": ("keyboard shortcuts for saving notes", "local shortcuts for an editor"),
     "ruta de navegacion plegable": ("breadcrumbs with hidden levels", "breadcrumb overflow", "expand hidden ancestors"),
+    "cola reordenable": ("move jobs up and down", "reorder a list of tasks", "reorder the queue"),
+    "temporizador de cuenta atras": ("pause and reset a timer", "count down seconds"),
+    "barra de navegacion fija": ("navigation that stays at the top", "keep the navigation visible when scrolling"),
+    "vista previa de imagen local": ("preview an image from a local file", "drop an image to preview"),
+    "pestanas con teclado": ("switch tabs with arrow keys", "choose tabs with the keyboard"),
+    "pista en foco o al pasar": ("tooltip on focus", "hint on hover or focus"),
 }
 
 PAGE_LABELS_EN = {
@@ -149,17 +158,27 @@ DOMAINS_EN = {
     "educacion": ("course catalogue", "course catalog", "lesson progress"),
 }
 
+DOMAIN_LABELS_EN = {
+    "banca": "banking and finance", "kanban": "task tracking", "reserva": "booking", "restaurant": "restaurant service",
+    "landing": "product launch", "documentacion": "documentation", "calendario": "scheduling", "reproductor": "media playback",
+    "mapa": "maps and routes", "onboarding": "onboarding", "ajustes": "settings", "tienda": "online shopping",
+    "administracion": "administration", "evento": "event planning", "servicios": "business services", "blog": "publishing",
+    "portfolio": "portfolios", "perfil": "professional profiles", "educacion": "education",
+}
+
 
 def localized_features(features):
     return [FEATURES_EN[key] for feature in features if (key := slug(feature).replace("-", " ")) in FEATURES_EN]
 
 
-def english_reason(match, kind, page_count, pages, features, suggested, covered):
+def english_reason(match, kind, page_count, pages, features, suggested, covered, domains):
     label = {"block": "block", "page": "page", "application": "application"}[kind]
     if match == "fallback":
         result = [f"An editable {label} offered as a general starting point."]
     else:
         result = [f"An editable {label} from the template library."]
+        if domains:
+            result.append("Matches the requested area: " + ", ".join(DOMAIN_LABELS_EN[name] for name in domains) + ".")
         if page_count > 1:
             result.append(f"Includes {page_count} linked pages.")
         if pages:

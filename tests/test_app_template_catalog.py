@@ -494,3 +494,12 @@ def test_bank_account_brief_prefers_original_filtered_transaction_table(client):
         assert first["id"] == "margen"
         assert first["feature_coverage"] == {"matched": 1, "requested": 1}
         assert "tabla con filtros" in first["features"] and "filterable table" in first["features_en"]
+        assert "banking and finance" in first["reason_en"]
+
+
+def test_near_duplicate_shape_keeps_implicit_option_values():
+    first = '<label>Medida<select name="length"><option>Mediana</option></select></label>'
+    implicit = first.replace("Mediana", "Grande")
+    assert bundle_shape({"pages/index.html": first})[1] != bundle_shape({"pages/index.html": implicit})[1]
+    explicit = first.replace("<option>", '<option value="medium">')
+    assert bundle_shape({"pages/index.html": explicit})[1] == bundle_shape({"pages/index.html": explicit.replace("Mediana", "Medio")})[1]

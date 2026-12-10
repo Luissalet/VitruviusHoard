@@ -80,12 +80,17 @@ class PageShape(HTMLParser):
         self.text = []
         self.skip = None
         self.preformatted = []
+        self.implicit_option = False
 
     def handle_starttag(self, tag, attrs):
         if tag in {"script", "style"}:
             self.skip = tag
         if self.skip:
             return
+        if tag == "option":
+            self.implicit_option = all(name != "value" for name, _ in attrs)
+        elif tag in {"select", "optgroup", "datalist"}:
+            self.implicit_option = False
         if tag in PREFORMATTED:
             self.preformatted.append(tag)
         behavior = [(name, self.attribute_value(name, value)) for name, value in attrs if name.startswith("on")
@@ -120,6 +125,8 @@ class PageShape(HTMLParser):
             return
         if self.preformatted and self.preformatted[-1] == tag:
             self.preformatted.pop()
+        if tag in {"option", "select", "optgroup", "datalist"}:
+            self.implicit_option = False
         self.canonical.append("/" + tag)
         self.tags.append("/" + tag)
 
@@ -131,7 +138,10 @@ class PageShape(HTMLParser):
             self.canonical.append(snapshot)
             self.tags.append(snapshot)
         else:
-            self.canonical.append(" ".join(data.split()))
+            normalized = " ".join(data.split())
+            self.canonical.append(normalized)
+            if self.implicit_option:
+                self.tags.append(repr(("option value", normalized)))
         self.text.extend(slug(data).split("-"))
 
 
