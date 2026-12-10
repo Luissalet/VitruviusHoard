@@ -53,6 +53,10 @@ La herramienta `render_preview` abre URL públicas o de bucle local y archivos H
 
 En el lienzo, pulsa **Seleccionar → Selección rectangular** y arrastra alrededor de las piezas con el ratón o con el dedo. Al rodear una tarjeta entera se selecciona la tarjeta con su contenido. Mayús añade piezas a la selección y Esc cancela el gesto. Abre **Diseño → Alinear y distribuir** para ordenar el grupo. El agente recibe la misma selección.
 
+Al empezar en blanco, **Añadir primera pieza** abre la paleta. La barra superior ocupa el ancho del lienzo y sigue visible al desplazarte. La zona con scroll trae filas de ejemplo. En móvil, abre **Proyecto** para acceder a las acciones del proyecto.
+
+Los materiales conservan el relleno, los degradados y el color del texto. Si el agente cambia la misma altura o anchura que estás arrastrando, al soltar verás ambas medidas. Puedes mantener la tuya o recuperar la del agente.
+
 En **Diseño → Aspecto y material**, una marca identifica el material de la pieza. Para editar varias en una pantalla táctil, abre **Elementos**, activa **Seleccionar varias capas** y toca cada capa que quieras añadir o quitar. En Diseño, un guion indica los materiales que solo tienen algunas piezas. **Quitar material** recupera los estilos de cada pieza y conserva los ajustes hechos después, como el radio o el color del texto.
 
 Al pedir una plantilla puedes indicar qué controles quieres excluir. Por ejemplo, «una página sin gráficos, tablas ni diálogos, con panel de lectura y filtro de mensajes pendientes y en oscuro» busca una bandeja de lectura, muestra los tres tipos excluidos y cuenta los dos controles solicitados.

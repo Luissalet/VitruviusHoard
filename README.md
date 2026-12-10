@@ -53,6 +53,8 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 
 Para elegir varias piezas a la vez, pulsa **Seleccionar → Selección rectangular** y rodéalas con el dedo o el ratón. Puedes alinearlas en Diseño o pedir al agente que edite esa selección.
 
+En un proyecto en blanco, pulsa **Añadir primera pieza** para insertar una barra superior de ancho completo o una zona con scroll y filas de ejemplo. Los materiales respetan el color de fondo y del texto. Si compartes una pieza con el agente y ambos cambiáis la misma medida durante el arrastre, el lienzo te permite recuperar la suya al soltar.
+
 En **Diseño → Aspecto y material**, la marca indica qué material tiene la pieza. Usa **Quitar material** para recuperar su aspecto anterior conservando los ajustes posteriores. Al elegir plantilla por descripción, puedes excluir controles con frases como «sin gráficas ni diálogos».
 
 El tirador de puntos permite anidar y reordenar piezas. El árbol de Elementos muestra el mismo destino. Los botones Deshacer y Rehacer están en la barra del lienzo.
