@@ -1,0 +1,495 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Icon } from "../components/ui.jsx";
+
+const MATERIALS = [
+  ["glass", "Cristal", "Glass"],
+  ["matte", "Mate", "Matte"],
+  ["metal", "Metal", "Metal"],
+  ["paper", "Papel", "Paper"],
+  ["neon", "Neón", "Neon"],
+  ["soft", "Relieve", "Soft relief"],
+  ["outline", "Contorno", "Outline"],
+];
+const PIECES = [
+  ["button", "Botón", "Button"],
+  ["button-group", "Grupo de botones", "Button group"],
+  ["topbar", "Barra superior", "Top bar"],
+  ["sidebar", "Barra lateral", "Sidebar"],
+  ["tabs", "Pestañas", "Tabs"],
+  ["card", "Tarjeta", "Card"],
+  ["list", "Lista", "List"],
+  ["table", "Tabla", "Table"],
+  ["form", "Formulario", "Form"],
+  ["field", "Campo", "Field"],
+  ["image", "Imagen", "Image"],
+  ["icon", "Icono", "Icon"],
+  ["text", "Texto", "Text"],
+  ["scroll", "Zona con scroll", "Scroll area"],
+  ["modal", "Diálogo", "Dialog"],
+  ["divider", "Separador", "Divider"],
+];
+const SHAPES = [
+  ["0", "Recta", "Square"],
+  ["12px", "Redonda", "Rounded"],
+  ["999px", "Píldora", "Pill"],
+  ["50%", "Círculo", "Circle"],
+];
+const EDGES = [
+  ["left", "Izquierda", "Left"],
+  ["right", "Derecha", "Right"],
+  ["top", "Arriba", "Top"],
+  ["bottom", "Abajo", "Bottom"],
+];
+const SIZES = [
+  ["fixed", "Fijo", "Fixed"],
+  ["flexible", "Flexible", "Flexible"],
+  ["fill", "Llenar", "Fill"],
+  ["content", "Contenido", "Content"],
+];
+
+function Range({ name, initial, min = 0, max, unit = "px", onPreview, onCommit }) {
+  const [value, setValue] = useState(initial);
+  const draft = useRef(null);
+  useEffect(() => {
+    if (draft.current === null) setValue(initial);
+  }, [initial]);
+  const finish = () => {
+    if (draft.current === null) return;
+    const final = draft.current;
+    draft.current = null;
+    onCommit(final);
+  };
+  return (
+    <label className="piece-range">
+      <span>{name}</span>
+      <output>
+        {value}
+        {unit}
+      </output>
+      <input
+        type="range"
+        min={min}
+        max={Math.max(max, initial)}
+        value={value}
+        onChange={(event) => {
+          const n = Number(event.target.value);
+          draft.current = n;
+          setValue(n);
+          onPreview?.(n);
+        }}
+        onPointerUp={finish}
+        onKeyUp={finish}
+        onBlur={finish}
+      />
+    </label>
+  );
+}
+
+function colorValue(value, fallback) {
+  if (/^#[0-9a-f]{6}$/i.test(value || "")) return value;
+  const rgb = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(value || "");
+  return rgb
+    ? "#" +
+        rgb
+          .slice(1)
+          .map((n) => Number(n).toString(16).padStart(2, "0"))
+          .join("")
+    : fallback;
+}
+
+export function ComponentPalette({ es, onInsert, onDrag, selection }) {
+  const ix = es ? 1 : 2;
+  return (
+    <div className="piece-palette">
+      <p className="canvas-empty">
+        {selection
+          ? es
+            ? "Pulsa para insertar en la selección o arrastra hasta el destino."
+            : "Click to insert at the selection or drag to a destination."
+          : es
+            ? "Elige un contenedor o arrastra una pieza al lienzo."
+            : "Choose a container or drag a component onto the canvas."}
+      </p>
+      <div className="piece-grid">
+        {PIECES.map((row) => (
+          <button
+            type="button"
+            className="piece-tile"
+            key={row[0]}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "copy";
+              e.dataTransfer.setData("text/plain", row[ix]);
+              onDrag(row[0]);
+            }}
+            onDragEnd={() => onDrag(null)}
+            onClick={() => onInsert(row[0])}
+          >
+            <span className={"piece-sample sample-" + row[0]} aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            {row[ix]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function CanvasDesigner({ es, selection, operate, send, section, onSection, layers }) {
+  const live = selection.filter((item) => !item.expired),
+    item = live[0],
+    css = item?.computed || {};
+  const [edge, setEdge] = useState("top"),
+    [anchorTarget, setAnchorTarget] = useState("");
+  const tr = (spanish, english) => (es ? spanish : english),
+    ix = es ? 1 : 2;
+  const style = (styles) => operate([{ op: "style", styles }]);
+  const preview = (styles) => send({ type: "inspect/style-preview", styles });
+  const dims = item?.box || {};
+  const pixels = (prop, fallback = 0) => Math.max(0, Math.round(parseFloat(css[prop]) || fallback));
+  const open = (name) => section === name;
+  const change = (name) => onSection(section === name ? "" : name);
+  const insert = (component) => {
+    if (!item) {
+      send({ type: "inspect/place-component", component });
+      return;
+    }
+    const inside = !["a", "button", "p", "input", "img", "hr", "label", "svg"].includes(item.tag);
+    operate([{ op: "insert", component, placement: inside ? "inside" : "after" }]);
+  };
+  const button = (label, fn) => (
+    <button key={label} type="button" className="piece-button" onClick={fn}>
+      {label}
+    </button>
+  );
+  const group = (id, title, content) => (
+    <section className="piece-section">
+      <button type="button" className="piece-disclosure" aria-expanded={open(id)} onClick={() => change(id)}>
+        {title}
+        <Icon size={15} d={open(id) ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
+      </button>
+      {open(id) && <div className="piece-fields">{content}</div>}
+    </section>
+  );
+  const range = (label, prop, cssKey, max, initial = pixels(cssKey)) => (
+    <Range
+      name={label}
+      initial={initial}
+      max={max}
+      onPreview={(n) => preview({ [prop]: n + "px" })}
+      onCommit={(n) => style({ [prop]: n + "px" })}
+    />
+  );
+  const color = (label, prop, key, fallback) => (
+    <label className="piece-field">
+      {label}
+      <input
+        type="color"
+        aria-label={label}
+        value={colorValue(css[key], fallback)}
+        onChange={(e) => style({ [prop]: e.target.value })}
+      />
+    </label>
+  );
+  return (
+    <div className="canvas-designer">
+      <div className="piece-heading">
+        <strong>
+          {item
+            ? live.length > 1
+              ? tr(live.length + " elementos", live.length + " elements")
+              : item.label || item.text || item.tag
+            : tr("Editar lienzo", "Edit canvas")}
+        </strong>
+        {item && (
+          <span>
+            {Math.round(dims.w)} × {Math.round(dims.h)}
+          </span>
+        )}
+      </div>
+      {!item && (
+        <p className="canvas-empty">
+          {tr(
+            "Selecciona una pieza en la vista previa para editarla.",
+            "Select a component in the preview to edit it.",
+          )}
+        </p>
+      )}
+      {item && (
+        <>
+          {item.vgen && (
+            <p className="canvas-empty">
+              {tr(
+                "Este contenido se genera con los datos del proyecto. Elige su contenedor para cambiar la disposición.",
+                "Project data generates this content. Select its container to change the layout.",
+              )}
+            </p>
+          )}
+          <div className="piece-navigation">
+            {button(tr("Padre", "Parent"), () => send({ type: "inspect/relative", direction: "parent" }))}
+            {button(tr("Hijo", "Child"), () => send({ type: "inspect/relative", direction: "child" }))}
+            {button(tr("Duplicar", "Duplicate"), () => operate([{ op: "duplicate" }]))}
+            {button(tr("Borrar", "Delete"), () => operate([{ op: "delete" }]))}
+          </div>
+          {group(
+            "surface",
+            tr("Aspecto y material", "Appearance and material"),
+            <>
+              <div className="material-grid">
+                {MATERIALS.map((row) => (
+                  <button
+                    key={row[0]}
+                    className="material-choice"
+                    type="button"
+                    onClick={() => operate([{ op: "material", value: row[0] }])}
+                  >
+                    <span className={"material-sample material-" + row[0]} aria-hidden="true" />
+                    {row[ix]}
+                  </button>
+                ))}
+              </div>
+              <div className="piece-options">
+                {SHAPES.map((row) =>
+                  button(row[ix], () => {
+                    const diameter = Math.max(1, Math.round(Math.max(dims.w, dims.h))) + "px";
+                    style({
+                      "border-radius": row[0],
+                      ...(row[0] === "50%"
+                        ? {
+                            "aspect-ratio": "1",
+                            width: diameter,
+                            height: diameter,
+                            "box-sizing": "border-box",
+                          }
+                        : { "aspect-ratio": null }),
+                    });
+                  }),
+                )}
+              </div>
+              {range(tr("Radio", "Radius"), "border-radius", "borderRadius", 80)}
+              {color(tr("Relleno", "Fill"), "background", "backgroundColor", "#4b77a2")}
+              <label className="piece-field">
+                {tr("Degradado", "Gradient")}
+                <input
+                  type="color"
+                  aria-label={tr("Final del degradado", "Gradient end")}
+                  defaultValue="#88acce"
+                  onChange={(e) =>
+                    style({
+                      background:
+                        "linear-gradient(135deg, " +
+                        colorValue(css.backgroundColor, "#456784") +
+                        ", " +
+                        e.target.value +
+                        ")",
+                    })
+                  }
+                />
+              </label>
+              {color(tr("Borde", "Border"), "border-color", "borderColor", "#64748b")}
+              <Range
+                name={tr("Grosor del borde", "Border width")}
+                initial={pixels("borderWidth")}
+                max={12}
+                onCommit={(n) => style({ "border-width": n + "px", "border-style": "solid" })}
+              />
+              <Range
+                name={tr("Sombra", "Shadow")}
+                initial={Number((css.boxShadow || "").match(/(-?[\d.]+)px/g)?.[2]?.replace("px", "")) || 0}
+                max={32}
+                onCommit={(n) =>
+                  style({ "box-shadow": n ? "0 " + Math.round(n / 3) + "px " + n + "px #10182442" : "none" })
+                }
+              />
+              <Range
+                name={tr("Opacidad", "Opacity")}
+                initial={Math.round(Number(css.opacity ?? 1) * 100)}
+                max={100}
+                unit="%"
+                onPreview={(n) => preview({ opacity: String(n / 100) })}
+                onCommit={(n) => style({ opacity: String(n / 100) })}
+              />
+            </>,
+          )}
+          {group(
+            "layout",
+            tr("Tamaño y posición", "Size and position"),
+            <>
+              {["width", "height"].map((axis, i) => (
+                <React.Fragment key={axis}>
+                  <Range
+                    name={i ? tr("Alto", "Height") : tr("Ancho", "Width")}
+                    initial={Math.round(dims[i ? "h" : "w"] || 0)}
+                    max={i ? 600 : 1000}
+                    onPreview={(n) => preview({ [axis]: n + "px" })}
+                    onCommit={(n) => operate([{ op: "resize", [axis]: n }])}
+                  />
+                  <div
+                    className="piece-options"
+                    role="group"
+                    aria-label={i ? tr("Modo de alto", "Height mode") : tr("Modo de ancho", "Width mode")}
+                  >
+                    {SIZES.map((row) =>
+                      button(row[ix], () =>
+                        operate([
+                          {
+                            op: "resize",
+                            [axis]: row[0] === "fixed" ? Math.round(dims[i ? "h" : "w"]) : row[0],
+                          },
+                        ]),
+                      ),
+                    )}
+                  </div>
+                </React.Fragment>
+              ))}
+              <label className="piece-field">
+                {tr("Posición", "Position")}
+                <select
+                  value={css.position || "static"}
+                  onChange={(e) =>
+                    style({
+                      position: e.target.value,
+                      ...(["fixed", "sticky"].includes(e.target.value) ? { top: "0" } : { top: null }),
+                    })
+                  }
+                >
+                  {[
+                    ["static", "En el flujo", "In flow"],
+                    ["relative", "Relativa", "Relative"],
+                    ["absolute", "Absoluta", "Absolute"],
+                    ["fixed", "Fija", "Fixed"],
+                    ["sticky", "Pegada", "Sticky"],
+                  ].map((row) => (
+                    <option key={row[0]} value={row[0]}>
+                      {row[ix]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="piece-field">
+                {tr("Desplazamiento", "Scrolling")}
+                <select
+                  value={css.overflowY || "visible"}
+                  onChange={(e) =>
+                    style({
+                      overflow: e.target.value,
+                      ...(e.target.value === "auto" ? { "max-height": "min(60vh, 24rem)" } : {}),
+                    })
+                  }
+                >
+                  {[
+                    ["visible", "Visible", "Visible"],
+                    ["auto", "Automático", "Auto"],
+                    ["scroll", "Siempre", "Always"],
+                    ["hidden", "Oculto", "Hidden"],
+                  ].map((row) => (
+                    <option key={row[0]} value={row[0]}>
+                      {row[ix]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="piece-field">
+                {tr("Anclar al borde", "Anchor edge")}
+                <select value={edge} onChange={(e) => setEdge(e.target.value)}>
+                  {EDGES.map((row) => (
+                    <option value={row[0]} key={row[0]}>
+                      {row[ix]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="piece-field">
+                {tr("Referencia", "Relative to")}
+                <select value={anchorTarget} onChange={(e) => setAnchorTarget(e.target.value)}>
+                  <option value="">{tr("Ventana", "Viewport")}</option>
+                  {(layers?.items || [])
+                    .filter((n) => n.vsrc && !n.vgen && !n.selected)
+                    .map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.text || n.tag}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {button(tr("Anclar", "Anchor"), () => {
+                const n = layers?.items?.find((n) => String(n.id) === anchorTarget);
+                operate([{ op: "anchor", edge, ...(n ? { to: { ...n, revision: layers.revision } } : {}) }]);
+              })}
+            </>,
+          )}
+          {group(
+            "type",
+            tr("Texto y espaciado", "Type and spacing"),
+            <>
+              {color(tr("Color del texto", "Text color"), "color", "color", "#1b2330")}
+              <label className="piece-field">
+                {tr("Familia", "Font")}
+                <select
+                  defaultValue="inherit"
+                  key={item.selector}
+                  onChange={(e) => style({ "font-family": e.target.value })}
+                >
+                  {[
+                    ["inherit", "Del proyecto", "Project"],
+                    ["system-ui, sans-serif", "Sans serif", "Sans serif"],
+                    ["Georgia, serif", "Serif", "Serif"],
+                    ["monospace", "Monoespaciada", "Monospace"],
+                  ].map((row) => (
+                    <option key={row[0]} value={row[0]}>
+                      {row[ix]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {range(tr("Tamaño de letra", "Font size"), "font-size", "fontSize", 80)}
+              <label className="piece-field">
+                {tr("Peso", "Weight")}
+                <select
+                  value={css.fontWeight || "400"}
+                  onChange={(e) => style({ "font-weight": e.target.value })}
+                >
+                  {[100, 200, 300, 400, 500, 600, 700, 800, 900].map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+              {range(tr("Relleno interior", "Padding"), "padding", "padding", 96)}
+              {range(tr("Margen", "Margin"), "margin", "margin", 96)}
+              {range(tr("Separación", "Gap"), "gap", "gap", 96)}
+            </>,
+          )}
+          {live.length > 1 &&
+            group(
+              "align",
+              tr("Alinear y distribuir", "Align and distribute"),
+              <div className="piece-options">
+                {[...EDGES, ["center-x", "Centro X", "Center X"], ["center-y", "Centro Y", "Center Y"]].map(
+                  (row) => button(row[ix], () => operate([{ op: "align", edge: row[0] }])),
+                )}
+                {live.length > 2 &&
+                  ["x", "y"].map((axis) =>
+                    button(tr("Distribuir ", "Distribute ") + axis.toUpperCase(), () =>
+                      operate([{ op: "distribute", axis }]),
+                    ),
+                  )}
+              </div>,
+            )}
+        </>
+      )}
+      {group(
+        "pieces",
+        tr("Insertar componente", "Insert component"),
+        <ComponentPalette
+          es={es}
+          selection={item}
+          onInsert={insert}
+          onDrag={(component) => send({ type: "inspect/palette", component })}
+        />,
+      )}
+    </div>
+  );
+}

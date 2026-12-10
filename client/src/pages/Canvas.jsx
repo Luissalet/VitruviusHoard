@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
+import { CanvasDesigner } from "../canvas/CanvasDesigner.jsx";
+import { PieceMenu, useCanvasOperations, useCanvasViewport } from "../canvas/canvasOperations.jsx";
+import "../canvas/builder.css";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { useCopilotObjects, useCopilotRefresh } from "../copilot-hooks.js";
@@ -48,6 +51,13 @@ export default function Canvas({ param }) {
   const [projectError, setProjectError] = useState(false);
   const [comments, setComments] = useState([]);
   const [rail, setRail] = useState("activity");
+  const [section,setSection] = useState("surface");
+  const [mobileTools,setMobileTools] = useState(false);
+  const firstMobileSelection = useRef(true);
+  const showTools=(tab,part)=>{
+    setPanelOpen(true); setMobileTools(true); setRail(tab);
+    if(part)setSection(part);
+  };
   const [panelOpen, setPanelOpen] = useState(true);
   const [focusMode, setFocusMode] = useState(false);
   const [liveSteps, setLiveSteps] = useState([]);
@@ -89,6 +99,7 @@ export default function Canvas({ param }) {
   const previewRevisionLabel = canvasRevisionLabel(project?.revisions || [], visibleRevision, es);
   const frameKey = frames[0]?.key;
   const hasFrame = running && frameKey !== undefined;
+  useCanvasViewport(frameRef, hasFrame, frameKey, mobileTools && panelOpen);
   const previewSession = running ? (preview.session || preview.url) : null;
 
   const loadProjects = async () => {
@@ -119,7 +130,8 @@ export default function Canvas({ param }) {
     if (!loadedProjectId || loadedProjectId !== param || projectsState !== "ready") return;
     setProjects((items) => {
       const listed = items.find((item) => item.id === loadedProjectId);
-      if (!listed || listed.name === loadedProjectName) return items;
+      if (!listed) return [...items,{id:loadedProjectId,name:loadedProjectName}];
+      if (listed.name === loadedProjectName) return items;
       return items.map((item) => item === listed ? { ...item, name: loadedProjectName } : item);
     });
   }, [loadedProjectId, loadedProjectName, param, projectsState]);
@@ -185,6 +197,8 @@ export default function Canvas({ param }) {
     if (target) frame.contentWindow.postMessage({ hoardDock: 1, ...message }, target);
   };
 
+  const builder=useCanvasOperations({project,frameRef,visibleRevision,selection,send,lang,notify,
+    onRevision:syncRevision,show:showTools});
   function clearModeChange() {
     clearTimeout(modeChange.current?.timer);
     modeChange.current = null;
@@ -287,6 +301,10 @@ export default function Canvas({ param }) {
         if (Array.isArray(data.selection) && data.selection.length) setSelection(data.selection); // empty: PreviewSelection restores it
         return;
       }
+      if (data.type === "dock/piece-chosen" && firstMobileSelection.current && window.matchMedia("(max-width:760px)").matches) {
+        firstMobileSelection.current = false;
+        setPanelOpen(true); setMobileTools(true);
+      }
       if (data.type === "dock/select") {
         const next = modeFromPage(data);
         const pending = modeChange.current;
@@ -339,6 +357,7 @@ export default function Canvas({ param }) {
       return;
     }
     queueMode(next);
+    if (next === "select") {setRail("design");setPanelOpen(true);}
     if (next === "comment") { setPanelOpen(true); setRail("activity"); }
   };
   useEffect(() => {
@@ -412,6 +431,7 @@ export default function Canvas({ param }) {
           {projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>
+      <a className="btn btn-sm" href="#/projects?new=1">{es ? "Nueva aplicación" : "New application"}</a>
       {project && <>
         {running
           ? <button className="btn" disabled={!!busy} onClick={() => run("stop")}>{es ? "Detener vista previa" : "Stop preview"}</button>
@@ -442,12 +462,15 @@ export default function Canvas({ param }) {
           </div>
           <p className="help canvas-mode-hint" id="canvas-mode-status" role="status">{modeHint}</p>
           </>}
+          {running&&<button type="button" className="btn btn-sm" onClick={()=>{if(held.current!=="select")queueMode("select");showTools("design");}}>{es?"Inspector":"Inspector"}</button>}
           <button className="btn btn-sm" type="button" aria-expanded={panelOpen} aria-controls="canvas-rail"
             onClick={() => setPanelOpen((held) => !held)}>
             {panelOpen ? (es ? "Recoger panel" : "Collapse panel") : (es ? "Mostrar panel" : "Expand panel")}
           </button>
         </div>
-        <div className="canvas-workspace" data-panel-closed={!panelOpen || undefined}>
+        {builder.menu && <PieceMenu at={builder.menu} es={es} multiple={selection.filter(n=>!n.expired).length>1}
+          onClose={builder.close} show={showTools} send={send} operate={builder.operate} history={builder.history}/>}
+        <div className="canvas-workspace" data-tools-open={mobileTools && panelOpen} data-panel-closed={!panelOpen || undefined}>
           {running
             ? <div className="relative min-w-0">
                 <PreviewFrames frames={frames} frameRef={attachFrame} allow={previewAllow(project)} title={es ? "Vista previa de aplicación" : "Application preview"} height="var(--canvas-height)" />
@@ -457,17 +480,23 @@ export default function Canvas({ param }) {
             : <Empty>{es ? "Abre la vista previa para trabajar sobre la aplicación." : "Open the preview to work on the application."}</Empty>}
           <div className="canvas-rail-slot" inert={!panelOpen}>
             <aside id="canvas-rail" className="canvas-inspector" aria-label={es ? "Panel del lienzo" : "Canvas inspector"}>
+              <button type="button" className="btn btn-sm canvas-mobile-dismiss" onClick={()=>{
+                firstMobileSelection.current = false;
+                setMobileTools(false);
+                frameRef.current?.focus({preventScroll:true});
+              }}>{es?"Volver al lienzo":"Back to canvas"}</button>
               <div className="canvas-rail-tabs" role="tablist" aria-label={es ? "Vistas del panel" : "Panel views"} onKeyDown={(event) => {
                 if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                 event.preventDefault();
-                const next = event.key === "Home" ? "activity" : event.key === "End" ? "elements"
-                  : rail === "activity" ? "elements" : "activity";
+                const tabs=["activity","design","elements"];
+                const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1)
+                  : tabs[(tabs.indexOf(rail)+(event.key==="ArrowLeft"?2:1))%3];
                 setRail(next); document.getElementById(`canvas-tab-${next}`)?.focus();
               }}>
-                {["activity", "elements"].map((tab) => <button key={tab} id={`canvas-tab-${tab}`} type="button" role="tab"
+                {["activity", "design", "elements"].map((tab) => <button key={tab} id={`canvas-tab-${tab}`} type="button" role="tab"
                   aria-selected={rail === tab} aria-controls={`canvas-pane-${tab}`} tabIndex={rail === tab ? 0 : -1}
-                  onClick={() => setRail(tab)}>
-                  {tab === "activity" ? (es ? "Conversación" : "Conversation") : (es ? "Elementos" : "Elements")}
+                  onClick={() => showTools(tab)}>
+                  {tab === "activity" ? (es ? "Conversación" : "Conversation") : tab==="design" ? (es ? "Diseño" : "Design") : (es ? "Elementos" : "Elements")}
                 </button>)}
               </div>
               <div id="canvas-pane-activity" role="tabpanel" aria-labelledby="canvas-tab-activity" hidden={rail !== "activity"}>
@@ -478,9 +507,14 @@ export default function Canvas({ param }) {
                   lang={lang} onRevision={syncRevision} />
                 <CanvasHistory key={project.id} project={project} visibleRevision={visibleRevision} onChange={updateHistory} es={es} />
               </div>
+              <div id="canvas-pane-design" role="tabpanel" aria-labelledby="canvas-tab-design" hidden={rail!=="design"}>
+                {running ? <CanvasDesigner es={es} selection={selection} operate={builder.operate} send={send}
+                  section={section} onSection={setSection} layers={elements}/> : <p className="canvas-empty">{es?"Abre la vista previa para editar.":"Open the preview to edit."}</p>}
+                <p className="piece-status" role="status">{builder.status}</p>
+              </div>
               <div id="canvas-pane-elements" role="tabpanel" aria-labelledby="canvas-tab-elements" hidden={rail !== "elements"}>
                 {running
-                  ? <CanvasElements elements={elements} onSelect={selectElement} onRetry={requestElements} es={es} />
+                  ? <CanvasElements elements={elements} onSelect={selectElement} operate={builder.operate} onRetry={requestElements} es={es} />
                   : <div className="canvas-inspector-section">
                       <p className="canvas-empty">{es ? "Abre la vista previa para ver los elementos." : "Open the preview to see its elements."}</p>
                     </div>}

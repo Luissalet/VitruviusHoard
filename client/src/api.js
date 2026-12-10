@@ -26,6 +26,11 @@ async function request(method, path, { params, body } = {}) {
 }
 
 export const api = {
+  canvasOperations: (id,body) => request("POST","/design/api/app-projects/"+encodeURIComponent(id)+"/canvas/operations",{body}),
+  templateSearch: params => request("GET","/design/api/app-template-catalog",{params}),
+  templateDetail: id => request("GET","/design/api/app-template-catalog/"+encodeURIComponent(id)),
+  templateRecommend: description => request("POST","/design/api/app-template-catalog/recommend",{body:{description}}),
+  templateCreate: (id,body) => request("POST","/design/api/app-template-catalog/"+encodeURIComponent(id)+"/projects",{body}),
   health: () => request("GET", "/design/api/health"),
   siteAudit: (body) => request("POST", "/design/api/site-audit", { body }),
   siteAuditReports: (params) => request("GET", "/design/api/site-audit/reports", { params }),

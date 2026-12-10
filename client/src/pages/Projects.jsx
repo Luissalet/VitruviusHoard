@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import CanvasTemplateGallery from "../canvas/CanvasTemplateGallery.jsx";
+import "../canvas/builder.css";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from "../copilot-hooks.js";
@@ -27,9 +29,13 @@ const blankBookingOption = (key) => ({ key, title: "", category: "", description
 
 export default function Projects({ param }) {
   const { lang, notify, t } = useApp();
-  const arrived = useHashQuery().get("from") === "hoard";
+  const query = useHashQuery();
+  const arrived = query.get("from") === "hoard";
   const heading = useRef(null);
   const es = lang === "es";
+  const [startMode,setStartMode]=useState(query.has("new") ? "gallery" : "classic");
+  const [catalogChoice,setCatalogChoice]=useState(null);
+  const catalogue=startMode==="gallery" || startMode==="recommend";
   const [templates, setTemplates] = useState([]);
   const [{ active: projects, archived }, setProjects] = useState({ active: [], archived: [] });
   const [showArchived, setShowArchived] = useState(false);
@@ -153,8 +159,8 @@ export default function Projects({ param }) {
   };
   const create = async (event) => {
     event.preventDefault();
-    if (busy || !selectedTemplate || !name.trim()) return;
-    const input = prepareProjectCreation({ name, description, template, lang: createLanguage }, itemLimits, bookingOptions, es);
+    if (busy || !(catalogue?catalogChoice?.provenance?.license_status==="verified":selectedTemplate) || !name.trim()) return;
+    const input = catalogue ? {body:{name:name.trim(),description,style:catalogChoice.style}} : prepareProjectCreation({ name, description, template, lang: createLanguage }, itemLimits, bookingOptions, es);
     if (input.error) {
       setCreateError(input.error);
       if (input.field) event.currentTarget.elements.namedItem(input.field)?.focus();
@@ -164,7 +170,11 @@ export default function Projects({ param }) {
     setCreateError("");
     const submittedRoute = window.location.hash;
     try {
-      const data = await api.appProjectCreate(input.body, lang);
+      if (startMode === "blank") {
+        const label = createLanguage === "es" ? "Lienzo" : "Canvas";
+        input.body.files = {"pages/index.html": '<section data-vid="canvas" aria-label="'+label+'" style="min-height:60vh"></section>'};
+      }
+      const data = catalogue ? await api.templateCreate(catalogChoice.id,input.body) : await api.appProjectCreate(input.body, lang);
       rememberProject(data.id);
       if (createDraft.current.name === name) setName("");
       if (createDraft.current.description === description) setDescription("");
@@ -175,7 +185,12 @@ export default function Projects({ param }) {
       await loadList();
       if (window.location.hash === submittedRoute) {
         setShowArchived(false);
-        window.location.hash = "#/projects/" + data.id;
+        if(startMode==="classic") window.location.hash = "#/projects/" + data.id;
+        else {
+          try { await api.appProjectPreview(data.id,{operation:"start"}); }
+          catch(error){notify(error.message);}
+          if(window.location.hash===submittedRoute)window.location.hash="#/canvas/"+data.id;
+        }
       }
     } catch (error) {
       if (createDraft.current.template === template && createDraft.current.lang === lang) {
@@ -282,11 +297,15 @@ export default function Projects({ param }) {
 
   return <div className="flex flex-col gap-6">
     <h1 className="text-[20px] font-semibold">{es ? "Aplicaciones" : "Applications"}</h1>
-    <details className="panel" open={!showArchived && !projects.length && !project}><summary className="cursor-pointer font-semibold">{es ? "Crear aplicación" : "Create application"}</summary>
+    <details className="panel" open={query.has("new") || (!showArchived && !projects.length && !project)}><summary className="cursor-pointer font-semibold">{es ? "Crear aplicación" : "Create application"}</summary>
     <form className="flex flex-col gap-3 mt-3" onSubmit={create} noValidate>
       <div className="grid md:grid-cols-2 gap-3">
         <label className="label">{es ? "Nombre" : "Name"}<input className="field mt-1" value={name} onChange={(event) => { setName(event.target.value); setCreateError(""); }} required /></label>
-        <label className="label">{es ? "Punto de partida" : "Starting point"}<select aria-label={es ? "Punto de partida" : "Starting point"} className="field mt-1" value={template} onChange={(event) => { setTemplate(event.target.value); setCreateError(""); }}>{templates.map((item) => <option key={item.id} value={item.id}>{es ? item.name_es : item.name}</option>)}</select></label>
+        <label className="label">{es?"Cómo empezar":"Start with"}<select className="field mt-1" value={startMode} onChange={e=>{
+          const mode=e.target.value;setStartMode(mode);setCatalogChoice(null);setCreateError("");
+          if(mode==="blank")setTemplate("static-page");if(mode==="classic")setTemplate("work-board");
+        }}>{[["classic","Iniciadores clásicos","Classic starters"],["gallery","Elegir una plantilla","Choose a template"],["recommend","Describir lo que quiero","Describe what I want"],["blank","En blanco","Blank"]].map(r=><option key={r[0]} value={r[0]}>{r[es?1:2]}</option>)}</select></label>
+        {startMode==="classic"&&(<label className="label">{es ? "Punto de partida" : "Starting point"}<select aria-label={es ? "Punto de partida" : "Starting point"} className="field mt-1" value={template} onChange={(event) => { setTemplate(event.target.value); setCreateError(""); }}>{templates.map((item) => <option key={item.id} value={item.id}>{es ? item.name_es : item.name}</option>)}</select></label>)}
         <label className="label">{es ? "Idioma de la aplicación" : "Application language"}
           <select aria-label={es ? "Idioma de la aplicación" : "Application language"} className="field mt-1" value={createLanguage} onChange={(event) => setCreateLanguageOverride(event.target.value)}>
             <option value="es" lang="es">Español</option>
@@ -295,7 +314,8 @@ export default function Projects({ param }) {
         </label>
       </div>
       <label className="label">{es ? "Descripción" : "Description"}<input className="field mt-1" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-      {itemLimits && <fieldset className="min-w-0 flex flex-col gap-3" aria-describedby="booking-creation-help">
+      {catalogue && <CanvasTemplateGallery key={startMode} mode={startMode} es={es} description={description} chosen={catalogChoice} onChoose={setCatalogChoice}/>}
+      {!catalogue && itemLimits && <fieldset className="min-w-0 flex flex-col gap-3" aria-describedby="booking-creation-help">
         <legend className="font-semibold mb-1">{es ? "Opciones de reserva" : "Booking options"}</legend>
         <p id="booking-creation-help" className="help">{es
           ? `Añade entre ${itemLimits.min} y ${itemLimits.max} opciones. El nombre y la categoría son obligatorios.`
@@ -332,7 +352,7 @@ export default function Projects({ param }) {
         {templatesUnavailable ? (es ? "No se pudieron cargar las plantillas. Vuelve a cargar la página."
           : "Could not load the templates. Reload the page.") : createError}
       </p>}
-      <button className="btn btn-primary self-start" disabled={!!busy || !selectedTemplate || !name.trim()}>{busy === "create" ? (es ? "Creando…" : "Creating…") : (es ? "Crear" : "Create")}</button>
+      <button className="btn btn-primary self-start" disabled={!!busy || !(catalogue?catalogChoice?.provenance?.license_status==="verified":selectedTemplate) || !name.trim()}>{busy === "create" ? (es ? "Creando…" : "Creating…") : startMode==="classic"?(es ? "Crear" : "Create"):(es?"Crear y abrir en el lienzo":"Create and open canvas")}</button>
     </form></details>
     <div className="grid lg:grid-cols-[240px_minmax(0,1fr)] gap-5">
       <aside className="panel">

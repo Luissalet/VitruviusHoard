@@ -1,0 +1,197 @@
+import React, { useEffect, useRef, useState } from "react";
+import { api } from "../api.js";
+
+export default function CanvasTemplateGallery({ mode, es, description, chosen, onChoose }) {
+  const [query, setQuery] = useState(""),
+    [kind, setKind] = useState(""),
+    [offset, setOffset] = useState(0);
+  const [rows, setRows] = useState([]),
+    [total, setTotal] = useState(0),
+    [state, setState] = useState("idle");
+  const [error, setError] = useState("");
+  const requestId = useRef(0),
+    detailId = useRef(0);
+  const tr = (spanish, english) => (es ? spanish : english);
+  const choose = async (row) => {
+    const seq = ++detailId.current;
+    onChoose({ ...row, style: "original" });
+    try {
+      const detail = await api.templateDetail(row.id);
+      if (seq === detailId.current) onChoose({ ...row, ...detail, style: "original" });
+    } catch (e) {
+      if (seq === detailId.current) setError(e.message);
+    }
+  };
+  useEffect(() => {
+    const seq = ++requestId.current;
+    setError("");
+    setRows([]);
+    setTotal(0);
+    if (mode !== "gallery") {
+      setState("idle");
+      return;
+    }
+    setState("loading");
+    const timer = setTimeout(async () => {
+      try {
+        const result = await api.templateSearch({ q: query, kind, offset, limit: 8 });
+        if (seq !== requestId.current) return;
+        setRows(result.templates);
+        setTotal(result.total);
+        setState("ready");
+      } catch (e) {
+        if (seq === requestId.current) {
+          setState("error");
+          setError(e.message);
+        }
+      }
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+      requestId.current++;
+    };
+  }, [mode, query, kind, offset]);
+  useEffect(
+    () => () => {
+      detailId.current++;
+      requestId.current++;
+    },
+    [],
+  );
+  const recommend = async () => {
+    const seq = ++requestId.current;
+    setState("loading");
+    setError("");
+    try {
+      const result = await api.templateRecommend(description.trim());
+      if (seq !== requestId.current) return;
+      setRows(result.recommendations);
+      setTotal(result.recommendations.length);
+      setState("ready");
+      if (result.recommendations.length) await choose(result.recommendations[0]);
+    } catch (e) {
+      if (seq === requestId.current) {
+        setError(e.message);
+        setState("error");
+      }
+    }
+  };
+  const filtered = (setter, value) => {
+    setter(value);
+    setOffset(0);
+  };
+  return (
+    <section className="template-gallery" aria-label={tr("Galería de plantillas", "Template gallery")}>
+      {mode === "recommend" ? (
+        <button
+          type="button"
+          className="btn"
+          disabled={!description.trim() || state === "loading"}
+          onClick={recommend}
+        >
+          {tr("Elegir según la descripción", "Choose from the description")}
+        </button>
+      ) : (
+        <div className="template-filters">
+          <label className="label">
+            {tr("Buscar plantillas", "Find templates")}
+            <input
+              type="search"
+              className="field"
+              value={query}
+              onChange={(e) => filtered(setQuery, e.target.value)}
+            />
+          </label>
+          <label className="label">
+            {tr("Tipo", "Type")}
+            <select className="field" value={kind} onChange={(e) => filtered(setKind, e.target.value)}>
+              {[
+                ["", "Todos", "All"],
+                ["application", "Aplicaciones", "Applications"],
+                ["page", "Páginas", "Pages"],
+                ["block", "Bloques", "Blocks"],
+              ].map((r) => (
+                <option key={r[0]} value={r[0]}>
+                  {r[es ? 1 : 2]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {state === "loading" && (
+        <p className="help" role="status">
+          {tr("Buscando plantillas…", "Finding templates…")}
+        </p>
+      )}
+      {state === "ready" && !rows.length && (
+        <p className="help">
+          {tr("No hay plantillas para esta búsqueda.", "No templates match this search.")}
+        </p>
+      )}
+      <div className="template-choices">
+        {rows.map((row) => {
+          const active = chosen?.id === row.id;
+          const style = active ? chosen.style : "original";
+          return (
+            <button
+              type="button"
+              className="template-choice"
+              key={row.id}
+              aria-pressed={active}
+              onClick={() => choose(row)}
+            >
+              <img loading="lazy" src={row.thumbnail + "?style=" + encodeURIComponent(style)} alt="" />
+              <strong>{row.name}</strong>
+              <span>{row.reason || row.description}</span>
+            </button>
+          );
+        })}
+      </div>
+      {total > 8 && mode === "gallery" && (
+        <div className="template-paging">
+          <button type="button" className="btn" disabled={!offset} onClick={() => setOffset(offset - 8)}>
+            {tr("Anterior", "Previous")}
+          </button>
+          <span>
+            {offset + 1}–{Math.min(offset + 8, total)} / {total}
+          </span>
+          <button
+            type="button"
+            className="btn"
+            disabled={offset + 8 >= total}
+            onClick={() => setOffset(offset + 8)}
+          >
+            {tr("Siguiente", "Next")}
+          </button>
+        </div>
+      )}
+      {chosen && (
+        <div className="template-style">
+          <strong>{chosen.name}</strong>
+          <label className="label">
+            {tr("Estilo de la plantilla", "Template style")}
+            <select
+              className="field"
+              value={chosen.style}
+              onChange={(e) => {
+                detailId.current++;
+                onChoose({ ...chosen, style: e.target.value });
+              }}
+            >
+              {chosen.styles.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {chosen.provenance?.license_status !== "verified" && (
+            <p className="help">{tr("Licencia pendiente de revisión.", "Licence under review.")}</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

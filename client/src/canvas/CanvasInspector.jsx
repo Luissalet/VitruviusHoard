@@ -5,8 +5,17 @@ import { chipText } from "../preview-selection.js";
 import PreviewTargetDetails from "../components/PreviewTargetDetails.jsx";
 import { CanvasMaterials } from "./CanvasActivity.jsx";
 
-export function CanvasElements({ elements, onSelect, onRetry, es }) {
+export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
+  const drag = useRef(null);
+  const [drop,setDrop] = useState(null);
   const items = elements?.items || [];
+  const locate=n=>({selector:n.selector,vsrc:n.vsrc,tag:n.tag,revision:elements.revision});
+  function placement(event,n) {
+    const rect=event.currentTarget.getBoundingClientRect();
+    const part=(event.clientY-rect.top)/Math.max(1,rect.height);
+    return /^(a|button|input|img|br|hr|label|svg|p|h[1-6])$/.test(n.tag) ? (part<.5?"before":"after")
+      : part<.24?"before":part>.76?"after":"inside";
+  }
   const [focused, setFocused] = useState(null);
   const tabStop = items.some((item) => item.id === focused) ? focused : items[0]?.id;
   const moveLayerFocus = (event) => {
@@ -34,12 +43,22 @@ export function CanvasElements({ elements, onSelect, onRetry, es }) {
             <ul className="canvas-layer-list" onKeyDown={moveLayerFocus}>
               {items.map((item) => <li key={item.id}>
                 <button type="button" aria-pressed={item.selected} tabIndex={item.id === tabStop ? 0 : -1}
+                  draggable={Boolean(item.vsrc&&!item.vgen)}
+                  data-drop={drop?.id===item.id?drop.place:undefined}
+                  onDragStart={event=>{drag.current=item;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",item.text||item.tag);}}
+                  onDragOver={event=>{if(!drag.current||item.id===drag.current.id||!item.vsrc||item.vgen)return;
+                    event.preventDefault();setDrop({id:item.id,place:placement(event,item)});}}
+                  onDragLeave={()=>setDrop(null)}
+                  onDrop={event=>{event.preventDefault();const source=drag.current;drag.current=null;setDrop(null);
+                    if(source&&source.id!==item.id&&item.vsrc)operate([{op:"relocate",to:locate(item),placement:placement(event,item)}],[locate(source)]);}}
+                  onDragEnd={()=>{drag.current=null;setDrop(null);}}
                   onFocus={() => setFocused(item.id)}
                   style={{ paddingInlineStart: 9 + Math.min(item.depth, 5) * 10 }}
                   title={item.text ? `${item.tag} · ${item.text}` : item.tag}
                   onClick={(event) => onSelect(item.id, event.shiftKey)}>
                   <code aria-hidden={Boolean(item.text)}>{item.tag}</code>
                   {item.text && <span>{item.text}</span>}
+                  {drop?.id===item.id && <span className="layer-drop-label">{{inside:es?"Dentro":"Inside",before:es?"Antes":"Before",after:es?"Después":"After"}[drop.place]}</span>}
                 </button>
               </li>)}
             </ul>
