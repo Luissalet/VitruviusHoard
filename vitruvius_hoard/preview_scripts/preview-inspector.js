@@ -400,7 +400,7 @@
   const sourcePath = () => document.querySelector('[data-vsrc^="pages/"]')?.getAttribute('data-vsrc')
     ?.match(/^(pages\/.+\.html):\d+:\d+$/)?.[1] || null;
   const snapshot = () => ({mode, comment_mode: commenting, page: pageId(), revision: revision(),
-    source_path: sourcePath(), selection: [...selected.map(describe), ...expired]});
+    source_path: sourcePath(), selection_visible: exposesSelection(), selection: [...selected.map(describe), ...expired]});
   // A clip of the element (an SVG foreignObject drawn to a canvas), made once, off the report path; the list is reported again when it is ready.
   let clipTimer = 0;
   function wantClip(element) {
@@ -895,6 +895,8 @@
       if (rect.width === 0 || rect.height === 0 || rect.bottom < 0 || rect.top > innerHeight
         || rect.right < 0 || rect.left > innerWidth) return false;
       const computed = getComputedStyle(element);
+      const centres = [];
+      const gapBetweenHandles = matchMedia('(pointer:coarse)').matches ? 28 : 23;
       for (const handle of handles) {
         const { property, kind } = handle.dataset;
         const side = property.split('-')[1];
@@ -917,7 +919,24 @@
           y = horizontal ? rect.top + rect.height * fraction : (near ? rect.top - gap : rect.bottom + gap);
         }
         handle.hidden = false;
-        position(handle, bounded(x, innerWidth, 11), bounded(y, innerHeight, 11));
+        // Keep the entire pointer target clear of previously placed handles, including on small controls.
+        const horizontalSide = side === 'left' || side === 'right';
+        const outward = side === 'left' || side === 'top' ? -1 : 1;
+        const step = gapBetweenHandles;
+        const offsets = [[0, 0], [0, step], [0, -step], [outward * step, 0],
+          [outward * step, step], [outward * step, -step], [0, 2 * step], [0, -2 * step]];
+        let centre;
+        for (const [normal, tangent] of offsets) {
+          const point = [bounded(x + (horizontalSide ? normal : tangent), innerWidth, 11),
+            bounded(y + (horizontalSide ? tangent : normal), innerHeight, 11)];
+          centre ??= point;
+          if (centres.every(([cx, cy]) => Math.abs(cx - point[0]) >= step || Math.abs(cy - point[1]) >= step)) {
+            centre = point;
+            break;
+          }
+        }
+        centres.push(centre);
+        position(handle, ...centre);
         const label = labels(property);
         handle.setAttribute('aria-label', label);
         handle.title = label;
@@ -1348,6 +1367,7 @@
   const all = selector => [...document.querySelectorAll(selector)];
   const layerSelector = 'header,main,footer,nav,aside,section,article,h1,h2,h3,h4,h5,h6,p,ul,ol,table,form,label,button,a,input,select,textarea,img,svg,video,canvas,[role],[data-vsrc],[data-vgen]';
   const layerIds = new WeakMap();
+  let layerLimit = 200;
   let nextLayerId = 0, listedElements = new Map(), listFrame = 0, listKey = '', listRequested = false;
 
   function publishElements() {
@@ -1355,14 +1375,13 @@
     const elements = [...document.body.querySelectorAll(layerSelector)].filter(element =>
       !isOwn(element) && element.getClientRects().length && getComputedStyle(element).visibility === 'visible'
       && !element.matches('input[type=hidden]'));
-    const limit = 200;
     const rows = [], depths = new Map(), counts = new Map();
     const count = selector => {
       if (!counts.has(selector)) counts.set(selector, env.count(selector));
       return counts.get(selector);
     };
     listedElements = new Map();
-    for (const element of elements.slice(0, limit)) {
+    for (const element of elements.slice(0, layerLimit)) {
       if (!layerIds.has(element)) layerIds.set(element, ++nextLayerId);
       const id = layerIds.get(element);
       let parent = element.parentElement;
@@ -1514,8 +1533,22 @@
     hostOrigin = accepted;
     const data = event.data;
     edits?.message(data);
+    if (data.type === 'inspect/report-selection') report();
     if (data.type === 'inspect/viewport' && Number.isFinite(data.top) && data.bottom > data.top) {
       hostViewport = {top: data.top, bottom: data.bottom};
+      if (data.reveal && mode && selected[0]) {
+        const bounds = [selected[0].getBoundingClientRect(), ...(edits?.handleBounds() || [])];
+        const first = Math.min(...bounds.map(rect => rect.top));
+        const last = Math.max(...bounds.map(rect => rect.bottom));
+        const top = data.top + 8, bottom = data.bottom - 8;
+        const delta = first < top || last - first > bottom - top ? first - top : Math.max(0, last - bottom);
+        if (Math.abs(delta) > 1) {
+          const before = scrollY;
+          window.scrollBy({top: delta, behavior: 'instant'});
+          const remainder = delta - (scrollY - before);
+          if (Math.abs(remainder) > 1) post('dock/reveal-selection', {delta: remainder});
+        }
+      }
       schedule();
     }
     if (data.type === 'inspect/focus-handle' && canvasHost && mode && selected.length === 1) edits?.focus();
@@ -1564,6 +1597,7 @@
       pickElement(elementAt({clientX: data.x, clientY: data.y}), data.additive === true);
     }
     else if (data.type === 'inspect/elements') {
+      if (Number.isSafeInteger(data.limit)) layerLimit = Math.max(layerLimit, data.limit);
       listRequested = true; listKey = ''; scheduleElements();
     } else if (data.type === 'inspect/element-select' && data.page === pageId() && data.revision === revision()) {
       const element = listedElements.get(data.id);

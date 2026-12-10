@@ -20,9 +20,11 @@ export function useCanvasViewport(frameRef, running, frameKey, sheetOpen) {
     const sheet = frame.closest(".canvas-workspace")?.querySelector(".canvas-rail-slot");
     const headerHeight = () => {
       const rect = nav?.getBoundingClientRect();
-      return rect && rect.width >= innerWidth * .8 && rect.top <= 1 ? rect.bottom : 0;
+      return rect && rect.width >= innerWidth * 0.8 && rect.top <= 1 ? rect.bottom : 0;
     };
-    if (sheetOpen && matchMedia("(max-width:760px)").matches) {
+    const narrowSheet = sheetOpen && matchMedia("(max-width:760px)").matches;
+    let reveal = narrowSheet;
+    if (narrowSheet) {
       const delta = frame.getBoundingClientRect().top - headerHeight() - 6;
       if (delta > 32) window.scrollBy(0, delta);
     }
@@ -30,25 +32,50 @@ export function useCanvasViewport(frameRef, running, frameKey, sheetOpen) {
     const publish = () => {
       raf = 0;
       const rect = frame.getBoundingClientRect();
-      const bottom = sheetOpen && sheet && getComputedStyle(sheet).position === "fixed"
-        ? sheet.getBoundingClientRect().top : innerHeight;
-      frame.contentWindow?.postMessage({ hoardDock: 1, type: "inspect/viewport",
-        top: Math.max(0, headerHeight() - rect.top), bottom: Math.min(rect.height, bottom - rect.top) },
-        new URL(frame.src).origin);
+      const bottom =
+        sheetOpen && sheet && getComputedStyle(sheet).position === "fixed"
+          ? sheet.getBoundingClientRect().top
+          : innerHeight;
+      frame.contentWindow?.postMessage(
+        {
+          hoardDock: 1,
+          type: "inspect/viewport",
+          reveal,
+          top: Math.max(0, headerHeight() - rect.top),
+          bottom: Math.min(rect.height, bottom - rect.top),
+        },
+        new URL(frame.src).origin,
+      );
+      reveal = false;
     };
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(publish); };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(publish);
+    };
     const observer = new ResizeObserver(schedule);
+    // Measure again after the panel and preview have completed their layout transitions.
+    const settled = narrowSheet && window.setTimeout(() => { reveal = true; schedule(); }, 280);
+    const receive = (event) => {
+      if (!narrowSheet || event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin ||
+          event.data?.hoardDock !== 1) return;
+      if (event.data.type === "dock/piece-chosen") { reveal = true; schedule(); }
+      if (event.data.type === "dock/reveal-selection" && Number.isFinite(event.data.delta)) {
+        window.scrollBy(0, event.data.delta);
+      }
+    };
     for (const element of [frame, nav, sheet]) if (element) observer.observe(element);
     window.addEventListener("scroll", schedule, true);
     window.addEventListener("resize", schedule);
+    window.addEventListener("message", receive);
     frame.addEventListener("load", schedule);
     schedule();
     return () => {
       observer.disconnect();
+      clearTimeout(settled);
       cancelAnimationFrame(raf);
       frame.removeEventListener("load", schedule);
       window.removeEventListener("scroll", schedule, true);
       window.removeEventListener("resize", schedule);
+      window.removeEventListener("message", receive);
     };
   }, [frameRef, running, frameKey, sheetOpen]);
 }

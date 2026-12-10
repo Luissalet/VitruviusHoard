@@ -66,6 +66,15 @@
       palette = null,
       awaiting = null;
     let previewSheet;
+    const touchSheet = new CSSStyleSheet();
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, touchSheet];
+    let touchTargets = [];
+    function allowTouchDrag(nodes) {
+      if (nodes.length === touchTargets.length && nodes.every((node, i) => node === touchTargets[i])) return;
+      touchTargets = nodes;
+      const selectors = nodes.map((node) => describe(node).selector).filter(Boolean);
+      touchSheet.replaceSync(selectors.length ? selectors.join(",") + "{touch-action:none!important}" : "");
+    }
     function preview(styles) {
       if (previewSheet)
         document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== previewSheet);
@@ -104,7 +113,9 @@
       if (next && next !== n) choose(next);
     }
     function paint() {
-      const n = selected()[0];
+      const selection = selected();
+      const n = selection[0];
+      allowTouchDrag(active() ? selection : []);
       if (!active()) {
         awaiting = null;
         hideFeedback();

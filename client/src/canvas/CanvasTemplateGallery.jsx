@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 
+function thumbnail(path, style) {
+  const url = new URL(path, window.location.origin);
+  url.searchParams.set("style", style);
+  return url.pathname + url.search;
+}
+
 export default function CanvasTemplateGallery({ mode, es, description, chosen, onChoose }) {
   const [query, setQuery] = useState(""),
     [kind, setKind] = useState(""),
@@ -14,10 +20,13 @@ export default function CanvasTemplateGallery({ mode, es, description, chosen, o
   const tr = (spanish, english) => (es ? spanish : english);
   const choose = async (row) => {
     const seq = ++detailId.current;
-    onChoose({ ...row, style: "original" });
+    const style = row.styles.some((option) => option.id === row.suggested_style)
+      ? row.suggested_style
+      : "original";
+    onChoose({ ...row, style });
     try {
       const detail = await api.templateDetail(row.id);
-      if (seq === detailId.current) onChoose({ ...row, ...detail, style: "original" });
+      if (seq === detailId.current) onChoose({ ...row, ...detail, style });
     } catch (e) {
       if (seq === detailId.current) setError(e.message);
     }
@@ -133,7 +142,7 @@ export default function CanvasTemplateGallery({ mode, es, description, chosen, o
       <div className="template-choices">
         {rows.map((row) => {
           const active = chosen?.id === row.id;
-          const style = active ? chosen.style : "original";
+          const style = active ? chosen.style : row.suggested_style || "original";
           return (
             <button
               type="button"
@@ -142,7 +151,12 @@ export default function CanvasTemplateGallery({ mode, es, description, chosen, o
               aria-pressed={active}
               onClick={() => choose(row)}
             >
-              <img loading="lazy" src={row.thumbnail + "?style=" + encodeURIComponent(style)} alt="" />
+              <picture>
+                {row.thumbnail_mobile && (
+                  <source media="(max-width:760px)" srcSet={thumbnail(row.thumbnail_mobile, style)} />
+                )}
+                <img loading="lazy" src={thumbnail(row.thumbnail, style)} alt="" />
+              </picture>
               <strong>{row.name}</strong>
               <span>{row.reason || row.description}</span>
             </button>

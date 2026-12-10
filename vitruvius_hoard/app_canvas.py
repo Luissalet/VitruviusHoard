@@ -40,6 +40,8 @@ class CanvasSession:
     loop: asyncio.AbstractEventLoop = field(default_factory=asyncio.get_running_loop)
     events: asyncio.Queue = field(default_factory=asyncio.Queue)
     pending: dict[str, Future] = field(default_factory=dict)
+    selection_sequence: int = -1
+    snapshot: dict | None = None
 
     async def next_event(self):
         while True:
@@ -158,7 +160,18 @@ class CanvasSessions:
         return self._request(project, event, timeout)
 
     def selection(self, project: str):
+        with self._lock:
+            sessions = [s for s in self._sessions.values() if s.project == project]
+            if len(sessions) == 1 and sessions[0].snapshot is not None:
+                return {"ok": True, "result": sessions[0].snapshot}
         return self._request(project, {"type": "inspect/read-selection"}, 3)
+
+    def report_selection(self, project: str, session_id: str, sequence: int, snapshot: dict):
+        with self._lock:
+            session = self._sessions.get(session_id)
+            if session and session.project == project and sequence > session.selection_sequence:
+                session.selection_sequence = sequence
+                session.snapshot = {**snapshot, "updated_ts": time.time()}
 
     def measure(self, project: str, selectors: list[str]):
         return self._request(project, {"type": "inspect/measure", "selectors": selectors}, 3)

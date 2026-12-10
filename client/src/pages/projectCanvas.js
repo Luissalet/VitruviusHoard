@@ -42,6 +42,20 @@ export function useProjectCanvas(frameRef, projectId, previewUrl, revision, loca
     const pending = new Map();
     let events;
     let session;
+    let selection;
+    let sequence = 0;
+    let lastSent;
+
+    function publishSelection() {
+      if (!session || !selection) return;
+      const body = JSON.stringify(selection);
+      if (body === lastSent) return;
+      lastSent = body;
+      void fetch(route + "/selection", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...selection, session, sequence: ++sequence }),
+      }).catch(() => { if (lastSent === body) lastSent = undefined; });
+    }
 
     function send(message) {
       frame.contentWindow?.postMessage({ hoardDock: 1, ...message }, origin);
@@ -51,6 +65,7 @@ export function useProjectCanvas(frameRef, projectId, previewUrl, revision, loca
       events?.close();
       events = undefined;
       session = undefined;
+      lastSent = undefined;
       pending.clear();
     }
 
@@ -67,6 +82,11 @@ export function useProjectCanvas(frameRef, projectId, previewUrl, revision, loca
     function onMessage(event) {
       const message = event.data;
       if (event.source !== frame.contentWindow || event.origin !== origin || message?.hoardDock !== 1) return;
+      if (["dock/select", "dock/inspector-ready"].includes(message.type) && typeof message.selection_visible === "boolean" &&
+          message.revision && Array.isArray(message.selection)) {
+        selection = { revision: message.revision, selection: message.selection_visible ? message.selection : [] };
+        publishSelection();
+      }
       if (message.type === "dock/conversation") {
         const entry = conversationEntry(message.entry, projectId);
         if (entry) report.current?.(entry);
@@ -82,6 +102,9 @@ export function useProjectCanvas(frameRef, projectId, previewUrl, revision, loca
         events.addEventListener("ready", (event) => {
           pending.clear();
           session = JSON.parse(event.data);
+          lastSent = undefined;
+          publishSelection();
+          send({type: "inspect/report-selection"});
         });
         events.addEventListener("call", (event) => {
           if (!session) return;

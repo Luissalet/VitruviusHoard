@@ -10,11 +10,26 @@ from vitruvius_hoard.app_canvas import CanvasSessions
 from vitruvius_hoard.app_preview import INSPECTOR_SCRIPT, PREVIEW_SCRIPTS, SCRIPT_ROOT, inject_scripts
 
 
+@pytest.mark.asyncio
+async def test_canvas_session_exposes_the_latest_report_without_another_browser_call():
+    canvas = CanvasSessions()
+    session = canvas.attach("project", "revision")
+    current = {"selection": [{"selector": "#piece"}], "revision": "revision"}
+    canvas.report_selection("project", session.id, 2, current)
+    canvas.report_selection("project", session.id, 1, {"selection": [], "revision": "revision"})
+    assert canvas.selection("project")["result"]["selection"] == current["selection"]
+    canvas.report_selection("project", session.id, 3, {"selection": [], "revision": "revision"})
+    assert canvas.selection("project")["result"]["selection"] == []
+    canvas.detach(session)
+    assert canvas.selection("project")["error"]["code"] == "no_preview"
+
+
 def test_injection_preserves_html_and_script_order():
     source = '<!doctype html>\n<HTML><body>Á<!-- </body> --><script>const example = "</body>";</script>\r\n</BODY></HTML>'
     scripts = ("app-bridge.js", *PREVIEW_SCRIPTS)
     inspector = f'<script src="{SCRIPT_ROOT}{INSPECTOR_SCRIPT}"></script>'
-    deferred = "".join(f'<script defer src="{SCRIPT_ROOT}{name}"></script>' for name in ("app-bridge.js", "preview-refresh.js"))
+    deferred = "".join(f'<script defer src="{SCRIPT_ROOT}{name}"></script>'
+                       for name in ("app-bridge.js", "canvas-builder.js", "preview-refresh.js"))
     assert inject_scripts(source, scripts) == source.replace(
         "<body>", inspector + "<body>",
     ).replace("</BODY>", deferred + "</BODY>")

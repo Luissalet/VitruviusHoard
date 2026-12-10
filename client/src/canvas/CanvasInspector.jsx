@@ -8,13 +8,30 @@ import { CanvasMaterials } from "./CanvasActivity.jsx";
 export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
   const drag = useRef(null);
   const [drop,setDrop] = useState(null);
+  const touchDrag = useRef(null);
   const items = elements?.items || [];
   const locate=n=>({selector:n.selector,vsrc:n.vsrc,tag:n.tag,revision:elements.revision});
-  function placement(event,n) {
-    const rect=event.currentTarget.getBoundingClientRect();
+  function placement(event,n,element=event.currentTarget) {
+    const rect=element.getBoundingClientRect();
     const part=(event.clientY-rect.top)/Math.max(1,rect.height);
     return /^(a|button|input|img|br|hr|label|svg|p|h[1-6])$/.test(n.tag) ? (part<.5?"before":"after")
       : part<.24?"before":part>.76?"after":"inside";
+  }
+  function touchDestination(event) {
+    const button = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-layer-id]");
+    const item = button && items.find((row) => row.id === Number(button.dataset.layerId));
+    if (!item || item.id === touchDrag.current?.id || !item.vsrc || item.vgen) return null;
+    return {item, place: placement(event, item, button)};
+  }
+  function finishTouch(event) {
+    const source = touchDrag.current;
+    if (!source) return;
+    const destination = event.type === "pointerup" && touchDestination(event);
+    touchDrag.current = null;
+    setDrop(null);
+    if (destination) {
+      operate([{op:"relocate", to:locate(destination.item), placement:destination.place}], [locate(source)]);
+    }
   }
   const [focused, setFocused] = useState(null);
   const tabStop = items.some((item) => item.id === focused) ? focused : items[0]?.id;
@@ -43,7 +60,7 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
             <ul className="canvas-layer-list" onKeyDown={moveLayerFocus}>
               {items.map((item) => <li key={item.id}>
                 <button type="button" aria-pressed={item.selected} tabIndex={item.id === tabStop ? 0 : -1}
-                  draggable={Boolean(item.vsrc&&!item.vgen)}
+                  data-layer-id={item.id} draggable={Boolean(item.vsrc&&!item.vgen)}
                   data-drop={drop?.id===item.id?drop.place:undefined}
                   onDragStart={event=>{drag.current=item;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",item.text||item.tag);}}
                   onDragOver={event=>{if(!drag.current||item.id===drag.current.id||!item.vsrc||item.vgen)return;
@@ -56,13 +73,30 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
                   style={{ paddingInlineStart: 9 + Math.min(item.depth, 5) * 10 }}
                   title={item.text ? `${item.tag} · ${item.text}` : item.tag}
                   onClick={(event) => onSelect(item.id, event.shiftKey)}>
+                  {item.vsrc && !item.vgen && <span className="layer-touch-grip" aria-hidden="true"
+                    onPointerDown={event=>{
+                      if (event.pointerType === "mouse") return;
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      event.preventDefault();
+                      touchDrag.current = item;
+                    }}
+                    onPointerMove={event=>{
+                      if (touchDrag.current?.id !== item.id) return;
+                      const destination = touchDestination(event);
+                      setDrop(destination && {id:destination.item.id,place:destination.place});
+                    }}
+                    onPointerUp={finishTouch} onPointerCancel={finishTouch}
+                    onClick={event=>event.stopPropagation()}>⠿</span>}
                   <code aria-hidden={Boolean(item.text)}>{item.tag}</code>
                   {item.text && <span>{item.text}</span>}
                   {drop?.id===item.id && <span className="layer-drop-label">{{inside:es?"Dentro":"Inside",before:es?"Antes":"Before",after:es?"Después":"After"}[drop.place]}</span>}
                 </button>
               </li>)}
             </ul>
-            {items.length < elements.total && <p className="canvas-empty">{es ? `Primeros ${items.length} elementos.` : `First ${items.length} elements.`}</p>}
+            {items.length < elements.total && <button type="button" className="btn btn-sm"
+              onClick={() => onRetry(items.length + 200)}>
+              {es ? `Mostrar más capas (${items.length}/${elements.total})` : `Show more layers (${items.length}/${elements.total})`}
+            </button>}
           </>}
   </section>;
 }

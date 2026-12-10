@@ -263,9 +263,9 @@ export default function Canvas({ param }) {
     finishModeChange();
   };
 
-  const requestElements = () => {
+  const requestElements = (limit) => {
     clearTimeout(elementsTimer.current);
-    send({ type: "inspect/elements" });
+    send({ type: "inspect/elements", ...(Number.isSafeInteger(limit) ? {limit} : {}) });
     elementsTimer.current = setTimeout(() => setElements((current) => ({ ...current, error: true })), 3500);
   };
 

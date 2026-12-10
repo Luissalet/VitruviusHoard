@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from .deps import services
 from .app_projects import execute
 from ..canvas_operations import OperationsBody, operate
+from ..preview_inspector import normalise
 
 router = APIRouter(prefix="/api/app-projects/{id}/canvas")
 
@@ -31,6 +32,21 @@ class CanvasResult(BaseModel):
     result: Any = None
     error: dict | None = None
     discard_if_closed: bool = False
+
+
+class CanvasSelection(BaseModel):
+    session: str
+    sequence: int
+    revision: str
+    selection: list[dict]
+
+
+@router.post("/selection", status_code=204)
+def report_selection(request: Request, id: str, body: CanvasSelection):
+    _require_same_origin_page(request)
+    services(request).app_projects.canvas.report_selection(id, body.session, body.sequence, {
+        "revision": body.revision, "selection": normalise(body.selection),
+    })
 
 
 @router.post("/operations")
