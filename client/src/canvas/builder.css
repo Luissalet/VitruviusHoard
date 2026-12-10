@@ -369,6 +369,17 @@
   align-items: center;
   justify-content: space-between;
 }
+.template-style .label {
+  min-width: 0;
+  max-width: 100%;
+}
+.template-page-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: min(58vh, 480px);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
 .piece-status {
   min-height: 1.1em;
   font-size: 0.75rem;

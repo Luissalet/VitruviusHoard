@@ -15,18 +15,24 @@ export default function CanvasTemplateGallery({ mode, es, description, chosen, o
     [total, setTotal] = useState(0),
     [state, setState] = useState("idle");
   const [error, setError] = useState("");
+  const [pagePath, setPagePath] = useState("/");
   const requestId = useRef(0),
     detailId = useRef(0);
   const tr = (spanish, english) => (es ? spanish : english);
+  const pages = chosen?.pages || [];
+  const page = pages.find((item) => item.path === pagePath) || pages[0];
   const choose = async (row) => {
     const seq = ++detailId.current;
+    setPagePath("/");
     const style = row.styles.some((option) => option.id === row.suggested_style)
       ? row.suggested_style
       : "original";
     onChoose({ ...row, style });
     try {
       const detail = await api.templateDetail(row.id);
-      if (seq === detailId.current) onChoose({ ...row, ...detail, style });
+      if (seq === detailId.current) {
+        onChoose((current) => current?.id === row.id ? { ...current, ...detail, style: current.style } : current);
+      }
     } catch (e) {
       if (seq === detailId.current) setError(e.message);
     }
@@ -158,6 +164,7 @@ export default function CanvasTemplateGallery({ mode, es, description, chosen, o
                 <img loading="lazy" src={thumbnail(row.thumbnail, style)} alt="" />
               </picture>
               <strong>{row.name}</strong>
+              {row.page_count > 1 && <span>{row.page_count} {tr("páginas", "pages")}</span>}
               <span>{row.reason || row.description}</span>
             </button>
           );
@@ -189,10 +196,7 @@ export default function CanvasTemplateGallery({ mode, es, description, chosen, o
             <select
               className="field"
               value={chosen.style}
-              onChange={(e) => {
-                detailId.current++;
-                onChoose({ ...chosen, style: e.target.value });
-              }}
+              onChange={(e) => onChoose({ ...chosen, style: e.target.value })}
             >
               {chosen.styles.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -201,10 +205,28 @@ export default function CanvasTemplateGallery({ mode, es, description, chosen, o
               ))}
             </select>
           </label>
+          {pages.length > 1 && (
+            <label className="label">
+              {tr("Página de vista previa", "Preview page")}
+              <select className="field" value={page.path} onChange={(e) => setPagePath(e.target.value)}>
+                {pages.map((item) => (
+                  <option key={item.path} value={item.path}>{item.title || item.path}</option>
+                ))}
+              </select>
+            </label>
+          )}
           {chosen.provenance?.license_status !== "verified" && (
             <p className="help">{tr("Licencia pendiente de revisión.", "Licence under review.")}</p>
           )}
         </div>
+      )}
+      {pages.length > 1 && page && (
+        <picture className="template-page-preview">
+          {page.thumbnail_mobile && (
+            <source media="(max-width:760px)" srcSet={thumbnail(page.thumbnail_mobile, chosen.style)} />
+          )}
+          <img src={thumbnail(page.thumbnail, chosen.style)} alt={`${chosen.name} · ${page.title || page.path}`} />
+        </picture>
       )}
     </section>
   );
