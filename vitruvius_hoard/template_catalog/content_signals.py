@@ -79,6 +79,10 @@ ATTR_FEATURES = {
     "data-synchronized-detail-zoom": "aumento sincronizado de dos vistas",
     "data-three-pane-dividers": "separadores ajustables en tres paneles",
     "data-stacked-height-divider": "paneles apilados con altura ajustable",
+    "data-waveform-cue-player": "reproductor de onda con puntos de escucha",
+    "data-waveform-audio-range": "selección de un fragmento de audio",
+    "data-word-revision-review": "comparador de revisiones por palabras",
+    "data-whitespace-line-review": "comparación de líneas sin espacios de borde",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

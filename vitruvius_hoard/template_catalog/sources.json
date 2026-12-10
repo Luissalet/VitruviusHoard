@@ -945,6 +945,44 @@
         "dist/split.min.js"
       ],
       "compiled_license": "LICENSE.txt"
+    },
+    {
+      "id": "wavesurfer",
+      "title": "wavesurfer.js",
+      "author": "katspaugh and wavesurfer.js contributors",
+      "license": "BSD-3-Clause",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/katspaugh/wavesurfer.js",
+      "version": "1a9a02793b5e682401f583e6a7cc0fe9e71dd0c3",
+      "reference_files": {
+        "LICENSE": "wavesurfer-LICENSE",
+        "src/wavesurfer.ts": "wavesurfer-source.ts"
+      },
+      "compiled_script": [
+        "wavesurfer-8.1.2.tgz",
+        "dist/wavesurfer.min.js"
+      ],
+      "compiled_license": "LICENSE"
+    },
+    {
+      "id": "jsdiff",
+      "title": "JsDiff",
+      "author": "Kevin Decker and JsDiff contributors",
+      "license": "BSD-3-Clause",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/kpdecker/jsdiff",
+      "version": "db0b12ace208da7fd741cf96d97f009347a9eaa8",
+      "reference_files": {
+        "LICENSE": "jsdiff-LICENSE",
+        "README.md": "jsdiff-readme.md"
+      },
+      "compiled_script": [
+        "diff-9.0.0.tgz",
+        "dist/diff.min.js"
+      ],
+      "compiled_license": "LICENSE"
     }
   ],
   "assets": {
@@ -1423,6 +1461,30 @@
     "split-js-readme.md": [
       "https://raw.githubusercontent.com/nathancahill/split/381866737351fe1028da4988c732747f0c8df731/packages/splitjs/README.md",
       "4ce87b17a86cb8945052196bbdc1c263712b874e8afa3714acae84eee151e952"
+    ],
+    "wavesurfer-8.1.2.tgz": [
+      "https://registry.npmjs.org/wavesurfer.js/-/wavesurfer.js-8.1.2.tgz",
+      "99b2ac7138866582dba70ad45134c6629fed3eb27413ac50851a0fbb53f06703"
+    ],
+    "wavesurfer-LICENSE": [
+      "https://raw.githubusercontent.com/katspaugh/wavesurfer.js/1a9a02793b5e682401f583e6a7cc0fe9e71dd0c3/LICENSE",
+      "0fc992dc27cc34dde78bfeb024b4cadff6320f0dcbee2f1228efaeb533ca1364"
+    ],
+    "wavesurfer-source.ts": [
+      "https://raw.githubusercontent.com/katspaugh/wavesurfer.js/1a9a02793b5e682401f583e6a7cc0fe9e71dd0c3/src/wavesurfer.ts",
+      "45b99346cb9b24fd5ea51d2965eff4bf8e389456f80da56c27ee174a24685162"
+    ],
+    "diff-9.0.0.tgz": [
+      "https://registry.npmjs.org/diff/-/diff-9.0.0.tgz",
+      "b898bf23c95594607576e25ddd4013f1d51ed0e862aaf0732815830c87b3b58f"
+    ],
+    "jsdiff-LICENSE": [
+      "https://raw.githubusercontent.com/kpdecker/jsdiff/db0b12ace208da7fd741cf96d97f009347a9eaa8/LICENSE",
+      "eda81a415869e67809f6a9f3fd6056062cb83a462118e07eec5e92b2e0c40ce9"
+    ],
+    "jsdiff-readme.md": [
+      "https://raw.githubusercontent.com/kpdecker/jsdiff/db0b12ace208da7fd741cf96d97f009347a9eaa8/README.md",
+      "79d02cee5a2ae6d2634f9a513f08360050ec5b8cefdb6f0079ac82c88a15f044"
     ],
     "normalize-3.0.3-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/3.0.3/LICENSE.md",

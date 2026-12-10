@@ -14,6 +14,7 @@ from .gallery_patterns import AUTHORED_STYLES as GALLERY_STYLES
 from .gallery_patterns import GALLERY_SCOPE, NORDIC, PROFILE, SPECTRE
 from .guided_choice_patterns import DRIVER, GUIDED_SCOPE, TOM
 from .interaction_patterns import BLUEPRINT, CLARITY, INTERACTION_SCOPE
+from .media_review_patterns import REVIEW_STYLES, TEXT_REVIEW, WAVESURFER
 from .input_workbench_patterns import INPUT_WORKBENCH_SCOPE, KEYBOARD, PICKR
 from .reading_patterns import MATERIAL, PURE, READING_SCOPE
 from .service_patterns import FOUNDATION, GOVUK, Pattern
@@ -271,6 +272,7 @@ PATTERNS = {
     "driver-js": DRIVER, "tom-select": TOM,
     "filepond": FILEPOND, "imask": IMASK,
     "panzoom": PANZOOM, "split-js": SPLIT,
+    "wavesurfer": WAVESURFER, "jsdiff": TEXT_REVIEW,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
@@ -290,9 +292,11 @@ STYLESHEET = {
     "driver-js": "driver.css", "tom-select": "tom-select.default.min.css",
     "filepond": "filepond.min.css", "imask": "masked-fields.css",
     "panzoom": "editable-viewport.css", "split-js": "editable-viewport.css",
+    "wavesurfer": "media-review.css", "jsdiff": "media-review.css",
 }
 AUTHORED_STYLES = {**GALLERY_STYLES, "imask": INPUT_STYLES,
-                   "panzoom": VIEWPORT_STYLES, "split-js": VIEWPORT_STYLES}
+                   "panzoom": VIEWPORT_STYLES, "split-js": VIEWPORT_STYLES,
+                   "wavesurfer": REVIEW_STYLES, "jsdiff": REVIEW_STYLES}
 SCOPE = """
 <style>
 body.reference-pattern{grid-template-columns:1fr;margin:0;}
