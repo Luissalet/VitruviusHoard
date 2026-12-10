@@ -431,3 +431,16 @@ def test_equivalent_html_flags_deduplicate_without_merging_distinct_control_stat
     active = {"pages/index.html": '<button aria-pressed="true">Filtrar muestras</button>'}
     inactive = {"pages/index.html": '<button aria-pressed="false">Filtrar muestras</button>'}
     assert bundle_shape(active)[1] != bundle_shape(inactive)[1]
+
+
+def test_short_inbox_description_reports_both_requested_controls(client, services):
+    row = dict(ingest.ORIGINALS["intervalo"][0], id="sample-inbox-page", kind="page", origin="imported",
+               name="Bandeja de ejemplo", features=["bandeja con lectura", "filtro de mensajes pendientes"])
+    ingest.save(catalog_dir(services.config.data_dir), row, {"pages/index.html": "<main></main>"}, {})
+    response = client.post(PATH + "/recommend", json={
+        "description": "A page with a reading pane and unread message filter, without charts or dialogs",
+    }).json()
+    assert response["excluded_labels_en"] == ["dialog", "chart"]
+    best = response["recommendations"][0]
+    assert best["id"] == "sample-inbox-page"
+    assert best["feature_coverage"] == {"matched": 2, "requested": 2}

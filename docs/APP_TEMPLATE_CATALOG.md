@@ -62,3 +62,5 @@ Shoelace aporta una mesa de revisión con espacio repartible entre dos paneles, 
 Las claves de `excluded_features` se acompañan de `excluded_labels` en castellano y `excluded_labels_en` en inglés. Las tres listas tienen el mismo orden y longitud. Por ejemplo, «sin gráficos ni diálogos y en oscuro» devuelve las etiquetas «diálogo» y «gráfica» y conserva la petición de una variante oscura.
 
 La deduplicación equipara las grafías explícita y abreviada de atributos booleanos como `required` u `open`. La comparación conserva estados iniciales distintos, incluida una sección abierta o cerrada y el valor de `aria-pressed`.
+
+En inglés, «A page with a reading pane and unread message filter, without charts or dialogs» reconoce los dos controles de la bandeja y devuelve sus dos exclusiones.
