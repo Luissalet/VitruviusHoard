@@ -14,6 +14,8 @@ Llama a `design_critique` con el `render_id` de tu proyecto. Para corregir entre
 
 La herramienta `app_project_canvas_operate` edita la fuente HTML del proyecto y devuelve la revisión guardada, los selectores resultantes e instrucciones para deshacer. Omite `targets` para usar la selección actual. Una llamada con varias operaciones genera un paso de historial. Usa un selector persistente como `#barra` o `[data-vid="acciones"]` para indicar otra pieza. El cursor identifica al autor durante la edición. Al aplicar un gesto, el servidor parte de la fuente más reciente y escribe las propiedades indicadas.
 
+Para cambiar un campo de contenedor mientras se está rellenando, envía `{"op":"relocate","to":"#archivo","placement":"inside"}`. En una misma página, la vista previa reutiliza los controles identificables y conserva su valor y sus manejadores. El árbol de Elementos ofrece al usuario la misma operación con las posiciones dentro, antes y después. Las recomendaciones del catálogo entregan `reason` y `features` en castellano y `reason_en` y `features_en` en inglés.
+
 En modo Seleccionar, `app_project_selection` devuelve en `color_tokens` los nombres y los valores de los colores disponibles en cada pieza. Para que el relleno siga al color principal, usa `{"op":"style","styles":{"background":"var(--vt-primary)"}}` si ese nombre figura en la selección. Los mismos colores se pueden aplicar al borde o al texto desde el inspector. Para varias piezas, elige un nombre que compartan.
 
 ```json
