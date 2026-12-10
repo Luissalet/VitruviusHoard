@@ -71,6 +71,10 @@ ATTR_FEATURES = {
     "data-field-spotlight": "campo resaltado con ayuda",
     "data-grouped-option-search": "selector de grupos con búsqueda",
     "data-limited-option-selection": "selección múltiple con límite",
+    "data-local-file-queue": "cola local de archivos",
+    "data-file-type-size-validation": "validación de archivos por tipo y tamaño",
+    "data-masked-inventory-code": "código de inventario con máscara",
+    "data-decimal-measurement-mask": "medidas con máscara decimal",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

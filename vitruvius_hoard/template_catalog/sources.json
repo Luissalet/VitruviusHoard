@@ -867,6 +867,46 @@
       ],
       "compiled_license": "LICENSE",
       "standalone_css": true
+    },
+    {
+      "id": "filepond",
+      "title": "FilePond",
+      "author": "PQINA and FilePond contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/pqina/filepond",
+      "version": "315f6f67f6efd72ce67ee8ab2bc937deea71a265",
+      "reference_files": {
+        "LICENSE": "filepond-LICENSE",
+        "src/js/app/options.js": "filepond-options.js"
+      },
+      "compiled_stylesheet": [
+        "filepond-4.32.12.tgz",
+        "dist/filepond.min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
+    },
+    {
+      "id": "imask",
+      "title": "IMask",
+      "author": "uNmAnNeR and IMask contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/uNmAnNeR/imaskjs",
+      "version": "a02a14b642f70b335e24789e8a187857473a21a5",
+      "reference_files": {
+        "LICENSE": "imask-LICENSE",
+        "packages/imask/src/masked/number.ts": "imask-number.ts",
+        "packages/imask/src/masked/pattern.ts": "imask-pattern.ts"
+      },
+      "compiled_script": [
+        "imask-7.6.1.tgz",
+        "dist/imask.min.js"
+      ],
+      "compiled_license": "LICENSE"
     }
   ],
   "assets": {
@@ -1293,6 +1333,34 @@
     "tom-select-source.ts": [
       "https://raw.githubusercontent.com/orchidjs/tom-select/73e81418b8a6a51196ea726230eec6a86ae02a68/src/tom-select.ts",
       "a75c0846adba19093892abebab6f9e9f8171cfffc3fdc6cf883a6b9927a24fde"
+    ],
+    "filepond-4.32.12.tgz": [
+      "https://registry.npmjs.org/filepond/-/filepond-4.32.12.tgz",
+      "b61887b6e807665d442c4508c34f4849bff4c6e697c900cba56f00c48eaccc52"
+    ],
+    "filepond-LICENSE": [
+      "https://raw.githubusercontent.com/pqina/filepond/315f6f67f6efd72ce67ee8ab2bc937deea71a265/LICENSE",
+      "238a28b049c4a20baedb14c5cb4c9f066772d4a65c8ad1e4558b3700aedfd365"
+    ],
+    "filepond-options.js": [
+      "https://raw.githubusercontent.com/pqina/filepond/315f6f67f6efd72ce67ee8ab2bc937deea71a265/src/js/app/options.js",
+      "0a8afd34ca904bcae1ac41d7b7a8d09a5dc13c335ebe3e01b69b7e6cb770aa39"
+    ],
+    "imask-7.6.1.tgz": [
+      "https://registry.npmjs.org/imask/-/imask-7.6.1.tgz",
+      "0f43fce2acc12826b672cdf2e19676362f633b3a3813c6b963d59fc8c751b2fe"
+    ],
+    "imask-LICENSE": [
+      "https://raw.githubusercontent.com/uNmAnNeR/imaskjs/a02a14b642f70b335e24789e8a187857473a21a5/LICENSE",
+      "8b4d4b2664470db8d22cd1c867956fa78635fb84924141731c08035af291f800"
+    ],
+    "imask-number.ts": [
+      "https://raw.githubusercontent.com/uNmAnNeR/imaskjs/a02a14b642f70b335e24789e8a187857473a21a5/packages/imask/src/masked/number.ts",
+      "d6390b8bf49971b9d4251b657b57c59c226172abf65988dba086f6f6b08a81fe"
+    ],
+    "imask-pattern.ts": [
+      "https://raw.githubusercontent.com/uNmAnNeR/imaskjs/a02a14b642f70b335e24789e8a187857473a21a5/packages/imask/src/masked/pattern.ts",
+      "028231c93816872a300d84d6fa58d4eb6dc4f17e815b8153f872e44dc9ff3ebf"
     ],
     "normalize-3.0.3-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/3.0.3/LICENSE.md",

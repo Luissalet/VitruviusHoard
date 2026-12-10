@@ -167,10 +167,6 @@ def collection(cache, source, extras):
                 css = reference_patterns.css_only(upstream_css, source.get("standalone_css", False))
                 if source["license"] == "Apache-2.0" and css != upstream_css:
                     css = "/* Modified for standalone previews: font rules and external resource references were removed. */\n" + css
-                if source.get("compiled_license"):
-                    notice = npm(compiled[0], source["compiled_license"])
-                    if notice.strip() != license_text.strip():
-                        license_text += "\n\n" + notice
             elif id in reference_patterns.AUTHORED_STYLES:
                 css = reference_patterns.AUTHORED_STYLES[id]
             else:
@@ -179,6 +175,14 @@ def collection(cache, source, extras):
                 if not all(parts):
                     raise ValueError(f"No se encontró la hoja de estilo {stylesheet}.")
                 css = "\n".join(parts)
+            runtime = source.get("compiled_script")
+            if runtime:
+                dependencies[PurePosixPath(runtime[1]).name] = npm(*runtime)
+            if filename := source.get("compiled_license"):
+                for archive in dict.fromkeys(entry[0] for entry in (compiled, runtime) if entry):
+                    notice = npm(archive, filename)
+                    if notice.strip() != license_text.strip():
+                        license_text += "\n\n" + notice
             for notice in source.get("dependency_notices", []):
                 license_text += "\n\n" + dependency(notice).read_text(encoding="utf-8")
             if not css:

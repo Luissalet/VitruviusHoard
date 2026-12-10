@@ -8,8 +8,10 @@ from .analysis_patterns import ANALYSIS_SCOPE, CHARTS, TABULATOR
 from .audit_patterns import AUDIT_SCOPE, CARBON, PRIMER
 from .control_patterns import CONTROL_SCOPE, PATTERNFLY, SHOELACE
 from .field_patterns import FIELD_SCOPE, FRAMEWORK7, LEAFLET
+from .file_mask_patterns import FILEPOND, IMASK, INPUT_STYLES
 from .gallery_control_patterns import GALLERY_CONTROL_SCOPE, NOUI, SPLIDE
-from .gallery_patterns import AUTHORED_STYLES, GALLERY_SCOPE, NORDIC, PROFILE, SPECTRE
+from .gallery_patterns import AUTHORED_STYLES as GALLERY_STYLES
+from .gallery_patterns import GALLERY_SCOPE, NORDIC, PROFILE, SPECTRE
 from .guided_choice_patterns import DRIVER, GUIDED_SCOPE, TOM
 from .interaction_patterns import BLUEPRINT, CLARITY, INTERACTION_SCOPE
 from .input_workbench_patterns import INPUT_WORKBENCH_SCOPE, KEYBOARD, PICKR
@@ -266,6 +268,7 @@ PATTERNS = {
     "nouislider": NOUI, "splide": SPLIDE,
     "pickr": PICKR, "simple-keyboard": KEYBOARD,
     "driver-js": DRIVER, "tom-select": TOM,
+    "filepond": FILEPOND, "imask": IMASK,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
@@ -283,7 +286,9 @@ STYLESHEET = {
     "nouislider": "nouislider.min.css", "splide": "splide.min.css",
     "pickr": "classic.min.css", "simple-keyboard": "index.css",
     "driver-js": "driver.css", "tom-select": "tom-select.default.min.css",
+    "filepond": "filepond.min.css", "imask": "masked-fields.css",
 }
+AUTHORED_STYLES = {**GALLERY_STYLES, "imask": INPUT_STYLES}
 SCOPE = """
 <style>
 body.reference-pattern{grid-template-columns:1fr;margin:0;}
@@ -400,6 +405,7 @@ FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation
                 "nouislider": GALLERY_CONTROL_SCOPE, "splide": GALLERY_CONTROL_SCOPE,
                 "pickr": INPUT_WORKBENCH_SCOPE, "simple-keyboard": INPUT_WORKBENCH_SCOPE,
                 "driver-js": GUIDED_SCOPE, "tom-select": GUIDED_SCOPE,
+                "filepond": f"<style>{INPUT_STYLES}</style>",
                 **WORKSPACE_SCOPE, **GALLERY_SCOPE, **READING_SCOPE}
 
 
@@ -416,11 +422,12 @@ def build(id, pattern, read):
     if not upstream or pattern.marker not in upstream:
         raise ValueError(f"No se encontró el patrón base de {pattern.name}.")
     extra = FAMILY_SCOPE.get(id, "")
+    runtime = f'<script src="{escape(pattern.script_file)}"></script>' if pattern.script_file else ""
     script = f"<script>{pattern.script}</script>" if pattern.script else ""
     return (f'<html lang="es"><head><title>{escape(pattern.name)}</title>'
             f'<link rel="stylesheet" href="{STYLESHEET[id]}">{SCOPE}{extra}</head>'
             f'<body class="reference-pattern reference-{id}"><main><h1>{escape(pattern.name)}</h1>'
-            f"{pattern.markup}</main>{script}</body></html>")
+            f"{pattern.markup}</main>{runtime}{script}</body></html>")
 
 
 def css_only(source, standalone=False):
