@@ -308,7 +308,10 @@ def infer_tokens(html, assets, layout=""):
             continue
         if ("font" in key or any(key.startswith("--color-" + family + "-") for family in families)
                 or key in {"--ink", "--muted", "--paper", "--card", "--accent", "--line", "--brand", "--brand-ink",
-                           "--bg", "--surface", "--surface-2", "--text", "--radius", "--radius-lg"}
+                           "--bg", "--surface", "--surface-2", "--text", "--radius", "--radius-lg", "--accent-bg",
+                           "--accent-text", "--text-light", "--standard-border-radius"}
+                or key in {"--s-primary", "--s-on-primary", "--s-bg", "--s-surface", "--s-card", "--s-text",
+                           "--s-muted", "--s-border", "--s-border-strong", "--s-radius"}
                 or re.match(r"--(?:bs|pico|bulma)-(?:primary(?:-[hsl]|-base|-contrast)?|secondary|body-bg|body-color|background|color)$", key)):
             variables[key] = value.strip()
     colors = Counter(to_hex(color) for color in colors_in(html + stylesheet) if color[3] >= 0.95)

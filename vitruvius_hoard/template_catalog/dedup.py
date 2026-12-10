@@ -2,21 +2,31 @@
 
 from collections import defaultdict
 from hashlib import sha256
+import re
 from PIL import Image
 
 from .catalog import read_json, record_path
 from .markup import page_shape
 
 
-def bundle_shape(files):
+def bundle_shape(files, assets=None):
     pages = [(path, page_shape(source)) for path, source in sorted(files.items())
              if path.startswith("pages/") and path.endswith(".html")]
     if len(pages) == 1:
-        return pages[0][1]
-    shapes = [(path, checksum, structure) for path, (checksum, structure, _) in pages]
-    return (sha256(repr(shapes).encode()).hexdigest(),
-            sha256(repr([(path, structure) for path, _, structure in shapes]).encode()).hexdigest(),
-            set().union(*(words for _, (_, _, words) in pages)))
+        checksum, structure, words = pages[0][1]
+    else:
+        shapes = [(path, checksum, structure) for path, (checksum, structure, _) in pages]
+        checksum = sha256(repr(shapes).encode()).hexdigest()
+        structure = sha256(repr([(path, structure) for path, _, structure in shapes]).encode()).hexdigest()
+        words = set().union(*(words for _, (_, _, words) in pages))
+    scripts = [(path, re.findall(r"<script\b[^>]*>.*?</script>", source, flags=re.I | re.S))
+               for path, source in sorted(files.items()) if path.endswith(".html") and "<script" in source.lower()]
+    modules = sorted((path, digest) for path, digest in (assets or {}).items() if path.endswith(".js"))
+    if scripts or modules:
+        behavior = sha256(repr((scripts, modules)).encode()).hexdigest()
+        checksum = sha256((checksum + behavior).encode()).hexdigest()
+        structure = sha256((structure + behavior).encode()).hexdigest()
+    return checksum, structure, words
 
 
 def picture_hash(thumbnail):
@@ -49,7 +59,7 @@ class Duplicates:
             if source.is_file() and path.is_file():
                 document = read_json(source)
                 mobile = root / "thumbnails" / (row.get("thumbnail_mobile_key", "") + ".webp")
-                self.add(row, bundle_shape(document), path, mobile)
+                self.add(row, bundle_shape(document, row.get("assets")), path, mobile)
 
     def exact_match(self, row, shape):
         return min(self.exact[shape[0]] - {row["id"]}, default=None)

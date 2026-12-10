@@ -233,6 +233,45 @@
       "archive": "landing-atlas.zip",
       "download": "https://codeload.github.com/vezeqs/landing-page-atlas/zip/d7d16e51c3280bc763437741a54d921e2061492d",
       "sha256": "89954c84dd8aea9f7b2651b67c4106b53f66b426bf75022c7206a267ce2e623c"
+    },
+    {
+      "id": "sumi-css",
+      "title": "Sumi.css",
+      "author": "Vladimir Carrer",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/vladocar/Sumi.css",
+      "version": "0a9d1b0dae01d18eee58b76e255e32a7c8bb8fdf",
+      "archive": "sumi-css.zip",
+      "download": "https://codeload.github.com/vladocar/Sumi.css/zip/0a9d1b0dae01d18eee58b76e255e32a7c8bb8fdf",
+      "sha256": "e2bc7ab694ee17593f96816f266330bfe0d31e0bf8f9ab2aa18b8051aeaa34b1"
+    },
+    {
+      "id": "simple-css",
+      "title": "Simple.css",
+      "author": "Kev Quirk",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/kevquirk/simple.css",
+      "version": "b6eab64c47692afd18c50bab0d5e656fd51d1695",
+      "archive": "simple-css.zip",
+      "download": "https://codeload.github.com/kevquirk/simple.css/zip/b6eab64c47692afd18c50bab0d5e656fd51d1695",
+      "sha256": "e0a229a29db4a6718cf5735544ebb44488c55ee83fe191c0b538ae1000149fb3"
+    },
+    {
+      "id": "uswds",
+      "title": "U.S. Web Design System",
+      "author": "U.S. General Services Administration and contributors",
+      "license": "CC0-1.0",
+      "license_path": "LICENSE.md",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/uswds/uswds",
+      "version": "b2c51533969062a5f025a8e750ac867edbaa6389",
+      "archive": "uswds.zip",
+      "download": "https://codeload.github.com/uswds/uswds/zip/b2c51533969062a5f025a8e750ac867edbaa6389",
+      "sha256": "587037932beadd8752e1727f6f4693e0b1af9e3b6cc5e0b3eff4bf3d1fbade44"
     }
   ],
   "assets": {
@@ -287,6 +326,10 @@
     "vanilla-calendar-3.4.0.tgz": [
       "https://registry.npmjs.org/vanilla-calendar-pro/-/vanilla-calendar-pro-3.4.0.tgz",
       "32463541db719619a6a0fb8e56185429b2ddfbfcb3a510f3fa49f6068bedfd7b"
+    ],
+    "uswds-3.13.0.tgz": [
+      "https://registry.npmjs.org/@uswds/uswds/-/uswds-3.13.0.tgz",
+      "869faed6bdd6a9950b3144186b8f343060bb0de57ba09e1a643b5f627d91cb0b"
     ]
   }
 }

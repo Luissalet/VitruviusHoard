@@ -10,7 +10,7 @@ from zipfile import BadZipFile, ZipFile
 
 from ..hoard_link.atomic import write_bytes_atomic, write_json_atomic, write_text_atomic
 from ..hoard_link.agentkit import AppError
-from . import bootstrap_kit, editorial_starters, open_curation, open_sites
+from . import bootstrap_kit, editorial_starters, open_curation, open_sites, reference_patterns
 from .catalog import HERE, VERIFIED_LICENSES, content, document, record_path, records
 from .curated import adapt
 from .curated_more import adapt_more
@@ -104,7 +104,7 @@ def collection(cache, source, extras):
         members = {entry[len(prefix):] for entry in bundle.namelist() if entry.startswith(prefix)}
 
         def read(name):
-            if name in members and name.endswith((".css", ".js", ".html", ".md", ".svg")):
+            if name in members and name.endswith((".css", ".js", ".html", ".md", ".svg", ".twig")):
                 return bundle.read(prefix + name).decode("utf-8-sig")
             return None
 
@@ -139,6 +139,16 @@ def collection(cache, source, extras):
                 paths = [f"{folder}/index.html" for folder in open_sites.FREEFRAME]
             else:
                 paths = [f"designs/{folder}/index.html" for folder in open_sites.ATLAS]
+        elif framework == "reference-patterns":
+            id = source["id"]
+            license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
+            stylesheet = reference_patterns.STYLESHEET[id]
+            css = (reference_patterns.css_only(npm("uswds-3.13.0.tgz", f"dist/css/{stylesheet}"))
+                   if id == "uswds" else read(stylesheet))
+            if not css:
+                raise ValueError(f"No se encontró la hoja de estilo {stylesheet}.")
+            dependencies[stylesheet] = css
+            paths = [reference_patterns.example_path(key) for key in reference_patterns.PATTERNS[id]]
         elif framework == "linked-sites":
             license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
             region = "plain" if source["id"] == "pagehaus" else "templates"
@@ -193,7 +203,9 @@ def collection(cache, source, extras):
             paths = [name for name in members if re.fullmatch(r"v[12]-[\w-]+/index.html", name)]
         for path in sorted(paths):
             linked_pages = []
-            if framework == "freeframe":
+            if framework == "reference-patterns":
+                linked_pages = [path]
+            elif framework == "freeframe":
                 linked_pages = open_sites.site_variants(path)
             elif framework == "landing-atlas":
                 linked_pages = [path]
@@ -348,23 +360,29 @@ def metadata(source, path):
     elif adapter == "landing-atlas":
         collection_label, category, description, keywords = open_sites.ATLAS[group]
         tags.extend(keywords.split(", "))
+    elif adapter == "reference-patterns":
+        pattern = reference_patterns.example(collection_id, path)
+        id = f"{collection_id}-{group}"
+        collection_label, category, description = pattern.name, pattern.category, pattern.description
+        provenance["path"] = pattern.upstream
+        tags.extend([category, collection_label])
     if "content_license" in source:
         provenance["content_license"] = source["content_license"]
     if re.fullmatch(r"[a-f0-9]{40}", source["version"]):
-        provenance["file_url"] = f'{source["url"]}/blob/{source["version"]}/{path}'
+        provenance["file_url"] = f'{source["url"]}/blob/{source["version"]}/{provenance["path"]}'
     custom_theme = (adapter == "freeframe" and group in open_curation.GROUPS or
                     adapter == "landing-atlas" and group in open_curation.ATLAS_PIECES)
     return dict(id=id, name=collection_label + (f" · {sample}" if sample.isdigit() else ""), framework="plain" if custom_theme else {
         "hyperui": "tailwind", "bootstrap": "bootstrap", "pico": "pico",
         "bulma": "bulma", "startbootstrap": "bootstrap", "startbootstrap-editorial": "bootstrap",
         "linked-sites": "plain", "html5up": "plain", "bootstrap-kit": "bootstrap-kit",
-        "freeframe": "tailwind", "landing-atlas": "plain"}[adapter],
+        "freeframe": "tailwind", "landing-atlas": "plain", "reference-patterns": collection_id}[adapter],
         kind=kind, category=category, tone=TONE.get(family, "sobrio"), density="compacta" if family == "application" else "media",
         mode="dark" if adapter == "landing-atlas" and group in open_sites.ATLAS_DARK else "light",
         tags=list(dict.fromkeys(filter(None, [label, *tags, collection_id, family]))),
         description=description, origin="imported", provenance=provenance,
         **({"style_modes": ["light", "dark"]} if (
-            custom_theme or adapter == "bulma" and curated or adapter in {"html5up", "bootstrap-kit"}
+            custom_theme or adapter == "bulma" and curated or adapter in {"html5up", "bootstrap-kit", "reference-patterns"}
             or collection_id == "novpix" and group in {"business", "restaurant", "personal-blog", "event-conference"}
         ) else {}))
 
@@ -422,7 +440,7 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
             if maximum is not None and index >= maximum:
                 break
             row = metadata(source, path)
-            if not (linked_pages and row.get("style_modes")) and re.search(r"""data-(?:bs-)?theme=["']dark["']""", html):
+            if not (linked_pages and row.get("style_modes")) and re.search(r"""data-(?:bs-)?theme=["']dark["']""", html or ""):
                 row["mode"] = "dark"
             id = row["id"]
             cached = installed.get(id, {})
@@ -452,6 +470,9 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                             if curated_site:
                                 return curated_site
                             return open_sites.refine(raw, row["name"] if file == path else None)
+                        if adapter == "reference-patterns":
+                            id = source["id"]
+                            return reference_patterns.build(id, reference_patterns.example(id, file), read)
                         return adapt_site(source["id"], file, raw)
 
                     files, assets, pages = normalize_site(
@@ -468,7 +489,9 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                                               default_css=default_css if "/component.css" not in html else None)
                     pages = [{"path": "/", "file": "pages/index.html"}]
                 page = {**files, **assets}
-                shape = bundle_shape(files)
+                scripts = {key: sha256(value.encode("utf-8")).hexdigest()
+                           for key, value in assets.items() if key.endswith(".js")}
+                shape = bundle_shape(files, scripts)
                 if row["kind"] == "page" and shape[2] <= {"start", "here", "hello", "world"}:
                     publish({"id": id, "status": "placeholder_only"})
                     continue
@@ -506,7 +529,7 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                     publish({"id": id, "status": "duplicate", "of": duplicate, "method": "structure-text-image"})
                     continue
                 notice = (f'{row["provenance"]["origin"]} · {row["provenance"]["author"]}\n'
-                          f'{row["provenance"]["url"]} · {row["provenance"]["version"]}\n{path}\n\n'
+                          f'{row["provenance"]["url"]} · {row["provenance"]["version"]}\n{row["provenance"]["path"]}\n\n'
                           'Adaptación: fuentes locales, contenido de muestra, identificadores de lienzo y variantes de estilo.\n')
                 files.update(LICENSE=license_text, **{"ATTRIBUTION.txt": notice})
                 row.update(fingerprint=shape[0], quality=quality, thumbnail_key=thumbnail.stem, thumbnail_mobile_key=mobile.stem,

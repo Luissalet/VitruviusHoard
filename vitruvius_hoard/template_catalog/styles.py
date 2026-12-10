@@ -107,6 +107,18 @@ def css_for(record, style):
         values.update({"--brand": "var(--vt-primary)", "--bs-primary-contrast": "var(--vt-on-primary)",
                        "--bs-body-bg": "var(--vt-bg)", "--bs-body-color": "var(--vt-fg)",
                        "--bs-border-radius": "var(--vt-radius)"})
+    if imported and record.get("framework") == "sumi-css":
+        values.update({f"--s-{key}": f"var(--vt-{role})" for key, role in {
+            "primary": "primary", "on-primary": "on-primary", "bg": "bg", "surface": "soft",
+            "card": "panel", "text": "fg", "muted": "muted", "border": "line",
+            "border-strong": "muted", "font-body": "body", "font-heading": "heading", "radius": "radius",
+        }.items()})
+    if imported and record.get("framework") == "simple-css":
+        values.update({f"--{key}": f"var(--vt-{role})" for key, role in {
+            "bg": "bg", "accent-bg": "soft", "accent-text": "on-primary", "text": "fg",
+            "text-light": "muted", "border": "line", "accent": "primary", "accent-hover": "primary",
+            "sans-font": "body", "serif-font": "heading", "standard-border-radius": "radius",
+        }.items()})
     rules = ":root, :root[data-theme], :root[data-bs-theme] {color-scheme:" + mode + ";"
     rules += ";".join(name + ":" + value for name, value in values.items()) + "}\n"
     if imported:
