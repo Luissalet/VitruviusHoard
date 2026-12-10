@@ -431,9 +431,16 @@
       hit: (e) => e.composedPath().includes(stage),
       suppress: () => suppressClick,
       menu,
-      setPalette: (value) => {
+      setPalette: (value, point, phase) => {
         palette = value;
-        if (!value) hideFeedback();
+        if (!phase) { if (!value) hideFeedback(); return; }
+        const drop = value && point && destination(point, []);
+        if (phase === "move" && drop) { hint(drop.el, drop.placement); return; }
+        if (phase === "drop" && drop) {
+          commit([{ op: "insert", component: value, to: ref(drop.el), placement: drop.placement }], []);
+        }
+        if (phase !== "move") palette = null;
+        hideFeedback();
       },
     };
   };

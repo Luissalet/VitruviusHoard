@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/ui.jsx";
+import { usePaletteDrag } from "./paletteDrag.js";
 
 const MATERIALS = [
   ["glass", "Cristal", "Glass"],
@@ -97,8 +98,9 @@ function colorValue(value, fallback) {
     : fallback;
 }
 
-export function ComponentPalette({ es, onInsert, onDrag, selection }) {
+export function ComponentPalette({ es, onInsert, frameRef, send, selection }) {
   const ix = es ? 1 : 2;
+  const drag = usePaletteDrag(frameRef, send);
   return (
     <div className="piece-palette">
       <p className="canvas-empty">
@@ -110,20 +112,19 @@ export function ComponentPalette({ es, onInsert, onDrag, selection }) {
             ? "Elige un contenedor o arrastra una pieza al lienzo."
             : "Choose a container or drag a component onto the canvas."}
       </p>
+      <p className="palette-touch-help">{es ? "En pantalla táctil, arrastra desde el tirador de puntos." : "On a touch screen, drag from the dotted grip."}</p>
       <div className="piece-grid">
         {PIECES.map((row) => (
           <button
             type="button"
             className="piece-tile"
             key={row[0]}
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = "copy";
-              e.dataTransfer.setData("text/plain", row[ix]);
-              onDrag(row[0]);
-            }}
-            onDragEnd={() => onDrag(null)}
-            onClick={() => onInsert(row[0])}
+            onPointerDown={(event) => drag.onPointerDown(event, row[0])}
+            onPointerMove={drag.onPointerMove}
+            onPointerUp={drag.onPointerUp}
+            onPointerCancel={drag.cancel}
+            onLostPointerCapture={drag.cancel}
+            onClick={(event) => { if (drag.allowClick(event)) onInsert(row[0]); }}
           >
             <span className={"piece-sample sample-" + row[0]} aria-hidden="true">
               <i />
@@ -131,6 +132,7 @@ export function ComponentPalette({ es, onInsert, onDrag, selection }) {
               <i />
             </span>
             {row[ix]}
+            <span className="palette-touch-grip" aria-hidden="true">⠿</span>
           </button>
         ))}
       </div>
@@ -138,7 +140,7 @@ export function ComponentPalette({ es, onInsert, onDrag, selection }) {
   );
 }
 
-export function CanvasDesigner({ es, selection, operate, send, section, onSection, layers }) {
+export function CanvasDesigner({ es, selection, operate, send, section, onSection, layers, frameRef }) {
   const live = selection.filter((item) => !item.expired),
     item = live[0],
     css = item?.computed || {};
@@ -349,12 +351,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
                 {tr("Posición", "Position")}
                 <select
                   value={css.position || "static"}
-                  onChange={(e) =>
-                    style({
-                      position: e.target.value,
-                      ...(["fixed", "sticky"].includes(e.target.value) ? { top: "0" } : { top: null }),
-                    })
-                  }
+                  onChange={(e) => operate([{ op: "position", value: e.target.value, edge: "top" }])}
                 >
                   {[
                     ["static", "En el flujo", "In flow"],
@@ -373,12 +370,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
                 {tr("Desplazamiento", "Scrolling")}
                 <select
                   value={css.overflowY || "visible"}
-                  onChange={(e) =>
-                    style({
-                      overflow: e.target.value,
-                      ...(e.target.value === "auto" ? { "max-height": "min(60vh, 24rem)" } : {}),
-                    })
-                  }
+                  onChange={(e) => operate([{ op: "scroll", value: e.target.value }])}
                 >
                   {[
                     ["visible", "Visible", "Visible"],
@@ -487,7 +479,8 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
           es={es}
           selection={item}
           onInsert={insert}
-          onDrag={(component) => send({ type: "inspect/palette", component })}
+          send={send}
+          frameRef={frameRef}
         />,
       )}
     </div>

@@ -1558,7 +1558,10 @@
       builder?.nextDrop(data);
     }
     if (data.type === 'inspect/style-preview' && mode) builder?.preview(data.styles);
-    if (data.type === 'inspect/palette') { if (data.component && !mode) setMode(true); builder?.setPalette(data.component); }
+    if (data.type === 'inspect/palette') {
+      if (data.component && !mode && data.phase !== 'cancel') setMode(true);
+      builder?.setPalette(data.component, data.point, data.phase);
+    }
     if (data.type === 'inspect/recall' && mode && data.revision === revision() && Array.isArray(data.selectors)) {
       const nodes = data.selectors.flatMap(selector => { try { return all(selector).slice(0, 1); } catch { return []; } });
       selected = nodes; expired = []; schedule(); report();
