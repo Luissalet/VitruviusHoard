@@ -8,7 +8,7 @@ from PIL import Image
 from vitruvius_hoard.template_catalog import bootstrap_kit, ingest
 from vitruvius_hoard.template_catalog.catalog import catalog_dir, detail, document
 from vitruvius_hoard.template_catalog.content_signals import describe_markup
-from vitruvius_hoard.template_catalog.dedup import Duplicates
+from vitruvius_hoard.template_catalog.dedup import Duplicates, bundle_shape
 from vitruvius_hoard.template_catalog.ingest import metadata, save
 from vitruvius_hoard.template_catalog.markup import annotate, page_shape
 from vitruvius_hoard.template_catalog.multisite import normalize_site
@@ -280,3 +280,24 @@ def test_catalogue_creation_respects_selected_document_language(client):
         else:
             assert files["layout.html"] == original["layout.html"]
     assert client.post(template + "/projects", json={"lang": "fr"}).status_code == 400
+
+
+def test_duplicate_comparison_keeps_different_button_behaviors(tmp_path):
+    screenshot = tmp_path / "thumb.png"
+    Image.new("RGB", (20, 20), "white").save(screenshot)
+    html = '<main><h1>Revisar el catálogo de muestras de papel</h1><button>Continuar</button></main>'
+    row = {"id": "sample-one", "kind": "block"}
+    candidate = {"id": "sample-two", "kind": "block"}
+    first = bundle_shape({"pages/index.html": html}, {"assets/app.js": "digest-one"})
+    second = bundle_shape({"pages/index.html": html}, {"assets/app.js": "digest-two"})
+    duplicates = Duplicates(tmp_path, {})
+    duplicates.add(row, first, screenshot)
+    assert duplicates.exact_match(candidate, first) == "sample-one"
+    assert duplicates.exact_match(candidate, second) is None
+    assert duplicates.visual_match(candidate, second, screenshot) is None
+
+
+def test_detects_the_validation_and_progress_controls_used_for_matching():
+    features, _ = describe_markup({"pages/index.html": '<input aria-invalid="true"><ol><li data-rule></li></ol>'
+                                   '<section data-step-panel="review"><button data-copy>Copiar</button></section>'})
+    assert {"validación del campo", "lista de validación", "indicador de pasos", "copia de código"} <= set(features)

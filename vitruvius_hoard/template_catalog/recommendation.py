@@ -75,6 +75,19 @@ FEATURE_INTENT = {
     "pestanas": ("pestanas", "navegacion por pestanas"),
     "aviso temporal": ("aviso temporal", "notificacion fugaz"),
     "progreso": ("medir el progreso", "seguir el avance", "marcar lecciones"),
+    "validacion del campo": ("campo con validacion", "validar mientras escribe", "validar mientras escribo",
+                            "aviso de formato", "validar el correo", "mensaje de formato incorrecto"),
+    "lista de validacion": ("lista de validacion", "comprobar cada requisito", "lista de comprobaciones",
+                           "cada regla del campo", "dos letras y cuatro cifras"),
+    "indicador de pasos": ("indicador de pasos", "ver que paso falta", "retroceder a un paso", "asistente por pasos"),
+    "procedimiento ordenado": ("guia de un tramite", "procedimiento ordenado", "instrucciones ordenadas"),
+    "recuadro de requisitos": ("recuadro de requisitos", "resumen de requisitos", "requisitos antes de solicitar"),
+    "lista filtrable": ("filtrar documentos", "filtrar una lista", "lista filtrable", "buscar en la coleccion"),
+    "importe con unidad": ("campo de importe", "prefijo de moneda", "importe con moneda", "simbolo de euro"),
+    "interruptor de ajustes": ("interruptor de avisos", "interruptores de avisos", "activar recordatorios", "switch de avisos"),
+    "copia de codigo": ("copiar el comando", "copiar codigo", "boton de copiar", "copiar el ejemplo"),
+    "medidor": ("medidor", "mostrar el nivel de consumo", "indicador con zona optima"),
+    "nota lateral": ("nota lateral", "nota al margen", "recuadro lateral de lectura"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {
