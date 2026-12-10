@@ -150,6 +150,28 @@
   margin: 0.2rem 0 0;
   accent-color: var(--accent);
 }
+.piece-spacing {
+  display: grid;
+  gap: .55rem;
+}
+.spacing-sides {
+  display: grid;
+  grid-template-columns: minmax(3.2rem, 1.4fr) repeat(4, minmax(0, 1fr));
+  gap: .25rem;
+}
+.spacing-sides button {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: .2rem;
+}
+.spacing-sides svg { width: 21px; height: 21px; }
+.spacing-sides [aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--ink);
+  background: var(--surface-2, var(--surface));
+}
 .piece-field {
   display: flex;
   align-items: center;

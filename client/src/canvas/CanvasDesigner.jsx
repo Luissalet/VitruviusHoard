@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/ui.jsx";
 import { usePaletteDrag } from "./paletteDrag.js";
 import { colorName } from "./projectColors.js";
+import { spacingValue } from "./spacing.js";
 import { canContainPiece } from "./canvasPanel.js";
 
 const MATERIALS = [
@@ -50,12 +51,13 @@ const SIZES = [
   ["content", "Contenido", "Content"],
 ];
 
-function Range({ name, initial, min = 0, max, unit = "px", onPreview, onCommit }) {
+function Range({ name, initial, min = 0, max, unit = "px", reading, onPreview, onCommit }) {
   const [value, setValue] = useState(initial);
   const draft = useRef(null);
   useEffect(() => {
     if (draft.current === null) setValue(initial);
   }, [initial]);
+  const display = draft.current === null && reading ? reading : value + unit;
   const finish = () => {
     if (draft.current === null) return;
     const final = draft.current;
@@ -65,13 +67,12 @@ function Range({ name, initial, min = 0, max, unit = "px", onPreview, onCommit }
   return (
     <label className="piece-range">
       <span>{name}</span>
-      <output>
-        {value}
-        {unit}
-      </output>
+      <output>{display}</output>
       <input
         type="range"
-        min={min}
+        aria-label={name}
+        aria-valuetext={display}
+        min={Math.min(min, initial)}
         max={Math.max(max, initial)}
         value={value}
         onChange={(event) => {
@@ -86,6 +87,39 @@ function Range({ name, initial, min = 0, max, unit = "px", onPreview, onCommit }
       />
     </label>
   );
+}
+
+const SPACING_CHOICES = [
+  ["all", "Todos", "All", ""],
+  ["top", "Superior", "Top", "M5 5h14"],
+  ["right", "Derecho", "Right", "M19 5v14"],
+  ["bottom", "Inferior", "Bottom", "M5 19h14"],
+  ["left", "Izquierdo", "Left", "M5 5v14"],
+];
+
+function SpacingEditor({ selection, es, apply, preview }) {
+  const [side, setSide] = useState("all");
+  const ix = es ? 1 : 2;
+  const sideName = SPACING_CHOICES.find(choice => choice[0] === side)[ix];
+  return <div className="piece-spacing">
+    <div role="group" aria-label={es ? "Lados del espaciado" : "Spacing sides"} className="spacing-sides">
+      {SPACING_CHOICES.map(choice => <button key={choice[0]} type="button" className="piece-button"
+        aria-pressed={side === choice[0]} aria-label={choice[ix]} title={choice[ix]} onClick={() => setSide(choice[0])}>
+        {choice[0] === "all" ? choice[ix] : <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+          <rect x="5" y="5" width="14" height="14" rx="1" stroke="currentColor" opacity=".45"/>
+          <path d={choice[3]} stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
+        </svg>}
+      </button>)}
+    </div>
+    {["padding", "margin"].map(kind => {
+      const label = kind === "padding" ? (es ? "Relleno interior" : "Padding") : (es ? "Margen" : "Margin");
+      const prop = side === "all" ? kind : kind + "-" + side;
+      const {initial, mixed, text} = spacingValue(selection, kind, side);
+      return <Range key={prop} name={side === "all" ? label : label + " · " + sideName} initial={initial}
+        reading={mixed ? (es ? "Varios" : "Mixed") : text} min={kind === "margin" ? -96 : 0} max={96}
+        onPreview={n => preview({[prop]: n + "px"})} onCommit={n => apply({[prop]: n + "px"})} />;
+    })}
+  </div>;
 }
 
 let colorContext;
@@ -572,8 +606,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
                   ))}
                 </select>
               </label>
-              {range(tr("Relleno interior", "Padding"), "padding", "padding", 96)}
-              {range(tr("Margen", "Margin"), "margin", "margin", 96)}
+              <SpacingEditor key={live.map(s => s.selector).join("|")} selection={live} es={es} apply={style} preview={preview} />
               {range(tr("Separación", "Gap"), "gap", "gap", 96)}
             </>,
           )}

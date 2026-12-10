@@ -629,6 +629,67 @@ def test_palette_inserts_before_and_after_a_selected_field(instance):
 
 
 @pytest.mark.parametrize("width,lang", [(1440, "en"), (390, "es")])
+def test_spacing_inspector_preserves_other_edges_during_a_shared_edit(instance, width, lang):
+    from playwright.sync_api import expect, sync_playwright
+
+    def label(spanish, english):
+        return spanish if lang == "es" else english
+
+    url = instance["url"]
+    route = url + "/design/api/app-projects"
+    source = ('<main><button id="sample" style="padding:8px 18px 12px 24px;'
+              'margin:6px 16px 2px -4px">Paper sample</button></main>')
+    project = call(route, method="POST", body={"name": "Paper samples", "template": "custom", "lang": lang, "files": {FILE: source}})
+    base = route + "/" + project["id"]
+    call(base + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 844 if width == 390 else 900}, locale=lang)
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Inspector", exact=True).click()
+            frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            piece = frame.locator("#sample")
+            piece.click()
+            page.get_by_role("button", name=label("Texto y espaciado", "Type and spacing")).click()
+            sides = page.get_by_role("group", name=label("Lados del espaciado", "Spacing sides"))
+            mixed = page.get_by_role("slider", name=label("Relleno interior", "Padding"), exact=True)
+            expect(mixed).to_have_attribute("aria-valuetext", label("Varios", "Mixed"))
+            sides.get_by_role("button", name=label("Izquierdo", "Left")).click()
+            margin = page.get_by_role("slider", name=label("Margen · Izquierdo", "Margin · Left"))
+            expect(margin).to_have_value("-4")
+            padding = page.get_by_role("slider", name=label("Relleno interior · Izquierdo", "Padding · Left"))
+            expect(padding).to_have_value("24")
+            padding.scroll_into_view_if_needed()
+            box = padding.bounding_box()
+            page.mouse.move(box["x"] + box["width"] * .52, box["y"] + box["height"] / 2)
+            page.mouse.down()
+            chosen = padding.input_value() + "px"
+            assert chosen != "24px"
+            expect(piece).to_have_css("padding-left", chosen)
+            call(base + "/canvas/operations", method="POST", body={"targets": ["#sample"], "operations": [
+                {"op": "style", "styles": {"padding-right": "41px"}}]})
+            expect(piece).to_have_css("padding-right", "41px")
+            page.mouse.up()
+            expect(piece).to_have_css("padding-left", chosen)
+            expect(piece).to_have_css("padding-top", "8px")
+            expect(piece).to_have_css("padding-bottom", "12px")
+            margin.press("ArrowLeft")
+            expect(piece).to_have_css("margin-left", "-5px")
+            if width == 390:
+                page.get_by_role("button", name=label("Volver al lienzo", "Back to canvas")).click()
+            undo = page.get_by_role("button", name=label("Deshacer", "Undo"), exact=True)
+            undo.click()
+            expect(piece).to_have_css("margin-left", "-4px")
+            expect(piece).to_have_css("padding-left", chosen)
+            undo.click()
+            expect(piece).to_have_css("padding-left", "24px")
+            expect(piece).to_have_css("padding-right", "41px")
+        finally:
+            browser.close()
+
+
+@pytest.mark.parametrize("width,lang", [(1440, "en"), (390, "es")])
 def test_gradient_inspector_edits_authored_stops_and_recovers_them_from_history(instance, width, lang):
     from playwright.sync_api import expect, sync_playwright
 
