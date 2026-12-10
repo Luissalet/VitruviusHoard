@@ -81,7 +81,10 @@ class PageShape(HTMLParser):
             self.skip = tag
         if self.skip:
             return
-        self.tags.append(tag)
+        behavior = [(name, value or "") for name, value in attrs if name.startswith("on")
+                    or tag in {"a", "button", "input", "select", "form"}
+                    and name in {"href", "type", "method", "action", "multiple", "required", "formaction"}]
+        self.tags.append(repr((tag, sorted(behavior))) if behavior else tag)
         stable = []
         for name, value in attrs:
             if name in {"data-vid", "data-vsrc"}:

@@ -2,11 +2,45 @@
 
 from collections import defaultdict
 from hashlib import sha256
-import re
+from html.parser import HTMLParser
+
 from PIL import Image
 
 from .catalog import read_json, record_path
 from .markup import page_shape
+
+
+class ScriptContent(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.scripts = []
+        self.attributes = None
+        self.body = ""
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script":
+            self.attributes = tuple(sorted((name, value or "") for name, value in attrs
+                                           if name not in {"data-vid", "data-vsrc"}))
+            self.body = ""
+
+    def handle_data(self, data):
+        if self.attributes is not None:
+            self.body += data
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self.attributes is not None:
+            self.scripts.append((self.attributes, self.body.replace("\r\n", "\n").strip()))
+            self.attributes = None
+
+
+def local_scripts(files):
+    for path, source in sorted(files.items()):
+        if path.endswith(".html") and "<script" in source.lower():
+            parsed = ScriptContent()
+            parsed.feed(source)
+            parsed.close()
+            if parsed.scripts:
+                yield path, parsed.scripts
 
 
 def bundle_shape(files, assets=None):
@@ -19,8 +53,7 @@ def bundle_shape(files, assets=None):
         checksum = sha256(repr(shapes).encode()).hexdigest()
         structure = sha256(repr([(path, structure) for path, _, structure in shapes]).encode()).hexdigest()
         words = set().union(*(words for _, (_, _, words) in pages))
-    scripts = [(path, re.findall(r"<script\b[^>]*>.*?</script>", source, flags=re.I | re.S))
-               for path, source in sorted(files.items()) if path.endswith(".html") and "<script" in source.lower()]
+    scripts = list(local_scripts(files))
     modules = sorted((path, digest) for path, digest in (assets or {}).items() if path.endswith(".js"))
     if scripts or modules:
         behavior = sha256(repr((scripts, modules)).encode()).hexdigest()
