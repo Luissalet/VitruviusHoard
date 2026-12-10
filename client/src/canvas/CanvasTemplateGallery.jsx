@@ -2,25 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { originalSwatches } from "./projectColors.js";
 
-const englishFeatures = {
-  "formulario": "form", "tabla": "table", "gráfica": "chart", "navegación": "navigation",
-  "contenido desplegable": "expandable content", "reproductor de audio": "audio player", "vídeo": "video",
-  "ejemplo de código": "code example", "datos de contacto": "contact details", "progreso": "progress",
-  "diálogo": "dialog", "medidor": "meter", "tabla ordenable": "sortable table", "tabla con filtros": "filterable table",
-  "código de un solo uso": "one-time code", "medidor de contraseña": "password strength meter",
-  "selector de intervalo": "range picker", "progreso de lecciones": "lesson progress", "aviso temporal": "notification",
-  "lista de validación": "validation checklist", "indicador de pasos": "step indicator", "lista filtrable": "filterable list",
-  "copia de código": "copy code", "pestañas": "tabs", "panel lateral": "side panel", "selector de fecha": "date picker",
-  "menú desplegable": "drop-down menu", "selector con búsqueda": "searchable selector",
-  "diálogo desplazable": "scrollable dialog", "procedimiento ordenado": "ordered steps",
-  "recuadro de requisitos": "requirements summary", "importe con unidad": "amount with unit",
-  "validación del campo": "field validation", "interruptor de ajustes": "settings switch", "nota lateral": "side note",
-  "respuestas editables": "editable answers", "paginación": "pagination", "filtro segmentado": "segmented filter",
-  "aviso descartable": "dismissible notice", "migas de pan": "breadcrumbs", "contador de caracteres": "character count",
-  "fecha por partes": "day, month and year fields", "resumen de errores": "error summary", "estado por tarea": "task status",
-  "control deslizante": "slider", "varios archivos": "multiple file upload", "carga de archivo": "file upload",
-};
-
 function thumbnail(path, style) {
   const url = new URL(path, window.location.origin);
   url.searchParams.set("style", style);
@@ -40,6 +21,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
     detailId = useRef(0);
   const tr = (spanish, english) => (es ? spanish : english);
   const pages = chosen?.pages || [];
+  const features = (es ? chosen?.features : chosen?.features_en) || [];
   const page = pages.find((item) => item.path === pagePath) || pages[0];
   const swatches = chosen?.style === "original" ? originalSwatches(chosen.tokens) : [];
   const choose = async (row) => {
@@ -207,7 +189,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
               </picture>
               <strong>{row.name}</strong>
               {row.page_count > 1 && <span>{row.page_count} {tr("páginas", "pages")}</span>}
-              <span>{row.reason || row.description}</span>
+              <span>{(es ? row.reason : row.reason_en) || row.description}</span>
             </button>
           );
         })}
@@ -233,10 +215,10 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
       {chosen && (
         <div className="template-style">
           <strong>{chosen.name}</strong>
-          {!!chosen.features?.length && <p className="template-features">
+          {!!features.length && <p className="template-features">
             <strong>{tr("Incluye", "Includes")}</strong>{" "}
             {new Intl.ListFormat(es ? "es" : "en", { type: "conjunction" })
-              .format(chosen.features.map(feature => es ? feature : englishFeatures[feature] || feature))}
+              .format(features)}
           </p>}
           {swatches.length > 0 && <ul className="template-swatches" aria-label={tr("Colores de la plantilla", "Template colours")}>
             {swatches.map((color) => <li key={color} title={color} style={{backgroundColor: color}}>
