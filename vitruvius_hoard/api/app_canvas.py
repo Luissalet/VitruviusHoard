@@ -10,6 +10,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .deps import services
+from .app_projects import execute
+from ..canvas_operations import OperationsBody, operate
 
 router = APIRouter(prefix="/api/app-projects/{id}/canvas")
 
@@ -28,6 +30,12 @@ class CanvasResult(BaseModel):
     ok: bool
     result: Any = None
     error: dict | None = None
+    discard_if_closed: bool = False
+
+
+@router.post("/operations")
+def canvas_operations(request: Request, id: str, body: OperationsBody):
+    return execute(lambda: operate(services(request), id, body, author={"kind": "person"}))
 
 
 @router.get("/events")
@@ -63,5 +71,5 @@ async def canvas_events(request: Request, id: str, revision: str | None = None):
 async def canvas_result(request: Request, id: str, body: CanvasResult):
     _require_same_origin_page(request)
     result = {"ok": body.ok, "result" if body.ok else "error": body.result if body.ok else body.error}
-    if not services(request).app_projects.canvas.resolve(id, body.session, body.id, result):
+    if not services(request).app_projects.canvas.resolve(id, body.session, body.id, result) and not body.discard_if_closed:
         raise HTTPException(404, "Canvas call is no longer pending")

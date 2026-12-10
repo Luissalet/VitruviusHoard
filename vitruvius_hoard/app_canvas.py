@@ -14,10 +14,10 @@ from hashlib import blake2b
 PRESENCE_WAIT = 1.5
 ACTOR_TOOLS = frozenset({
     "app_project_canvas_view", "app_project_canvas_act", "app_project_update", "app_project_patch",
-    "app_project_edit_source", "app_project_edit_template_data", "app_project_canvas_edit",
+    "app_project_edit_source", "app_project_edit_template_data", "app_project_canvas_edit", "app_project_canvas_operate",
 })
 PROJECT_HISTORY_TOOLS = frozenset({
-    "app_project_create", "app_project_variant", "app_project_update", "app_project_patch", "app_project_edit_source", "app_project_canvas_edit",
+    "app_project_create", "app_project_variant", "app_project_update", "app_project_patch", "app_project_edit_source", "app_project_canvas_edit", "app_project_canvas_operate",
     "app_project_edit_template_data",
     "app_project_refresh_voice_assistant", "app_project_add_voice_assistant", "app_project_undo",
     "app_project_change_undo",
@@ -159,6 +159,9 @@ class CanvasSessions:
 
     def selection(self, project: str):
         return self._request(project, {"type": "inspect/read-selection"}, 3)
+
+    def measure(self, project: str, selectors: list[str]):
+        return self._request(project, {"type": "inspect/measure", "selectors": selectors}, 3)
 
     def _request(self, project: str, payload: dict, timeout: float):
         id = uuid.uuid4().hex

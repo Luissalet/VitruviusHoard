@@ -53,7 +53,8 @@ def test_read_only_hints_correct():
     write_names.add("app_project_refresh_voice_assistant")
     write_names.update({"app_project_edit_source", "app_project_edit_template_data",
                         "app_project_canvas_edit", "app_project_change_undo"})
-    write_names.add("app_project_add_voice_assistant")
+    read_only_names.update({"app_template_catalog_search", "app_template_catalog_get", "app_template_catalog_recommend"})
+    write_names.update({"app_project_add_voice_assistant", "app_project_canvas_operate", "app_template_catalog_create"})
     read_only_names.update({"app_project_critique_loop", "app_project_compare", "family_memory_search"})
     write_names.update({"app_project_variant", "app_project_publish", "app_project_workspace"})
     write_names.update({"app_project_critique_round", "app_project_critique_round_undo"})
@@ -97,6 +98,8 @@ def test_every_arg_model_validates_empty_or_minimal(services):
                 args[field_name] = prop.get("minimum", 1)
             elif prop.get("type") == "array":
                 args[field_name] = []
+        if t.name == "app_project_canvas_operate":
+            args["operations"] = [{"op": "material", "value": "glass"}]
         if t.name == "app_project_canvas_edit":
             args["change"] = {"kind": "style", "property": "width", "pixels": 24}
         if t.name == "app_project_patch":

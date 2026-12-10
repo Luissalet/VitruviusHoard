@@ -15,6 +15,7 @@ from .assay import DEFAULT_TIMEOUT_S as PAGE_CHECK_TIMEOUT_S
 from .critique import DEFAULT_TIMEOUT_S as CRITIQUE_TIMEOUT_S, TIMEOUT_DESCRIPTION as CRITIQUE_TIMEOUT_DESCRIPTION
 from .transfer_assistant import assistant_assets
 from .app_canvas import project_tool_caller
+from .canvas_operations import OperationsBody, operate
 from .app_project_results import project_source, render_summary, source_summary
 from .app_projects import templates as app_templates
 from .project_revisions import compare as compare_project_revisions, create_variant
@@ -242,6 +243,11 @@ class CanvasActor(BaseModel):
     id: str = Field("agent", min_length=1, max_length=80)
     name: str | None = Field(None, max_length=80)
     color: str | None = Field(None, max_length=64)
+
+
+class CanvasOperationArgs(OperationsBody):
+    id: str = Field(description="Application project ID.")
+    actor: CanvasActor | None = Field(None, description="Agent identity shown at the edited element.")
 
 
 class CanvasBox(BaseModel):
@@ -1071,6 +1077,12 @@ def run_app_copilot_space_get(services: Services, _args: Empty) -> dict:
     return {"data_space_id": space}
 
 
+def run_app_project_canvas_operate(services: Services, args: CanvasOperationArgs) -> dict:
+    return operate(services, args.id, args,
+                   actor=(args.actor or CanvasActor()).model_dump(exclude_none=True),
+                   author=project_tool_author(args.actor))
+
+
 def run_app_project_canvas_edit(services: Services, args: AppCanvasEditToolArgs) -> dict:
     projects = services.app_projects
     if args.operation == "apply":
@@ -1240,6 +1252,12 @@ TOOLS: list[Tool] = [
         "Pass name and/or description to change {{name}} and {{description}} as literal project data.\n"
         "Usa name o description y la revisión vigente; conserva el marcado de la plantilla.",
         AppTemplateDataArgs, ann(False, False, True), run_app_project_edit_template_data, capped=False),
+    Tool("app_project_canvas_operate", "Edit selected elements or stable selectors. Cambia las piezas del lienzo con deshacer.\n"
+         "Omit targets for the current selection. Each operation uses the preceding result in one undoable change. "
+         "Example: operations=[{op:'material',value:'glass'},{op:'resize',width:'flexible'}]. "
+         "Insert or relocate with to and placement=inside, before or after. Anchor to an edge or another element. "
+         "Use style for position:sticky, overflow-y:auto, shape, colour or typography.",
+         CanvasOperationArgs, ann(False, False, False), run_app_project_canvas_operate),
     Tool("app_project_canvas_edit", "Edit preview size, spacing or text with undo. Editar tamaño, espaciado o texto.",
         AppCanvasEditToolArgs, ann(False, False, True), run_app_project_canvas_edit),
     Tool("app_project_source_count", "Count elements at a source position in a running preview page. Contar elementos que comparten origen.",
@@ -1866,7 +1884,7 @@ UNCAPPED_TOOLS = frozenset({"tokens_get", "tokens_preview", "motion_get", "diagr
 
 
 SOURCE_EDIT_TOOLS = {"app_project_patch", "app_project_edit_source", "app_project_update",
-                     "app_project_canvas_edit", "app_project_edit_template_data"}
+                     "app_project_canvas_edit", "app_project_canvas_operate", "app_project_edit_template_data"}
 
 
 def _record_source_rejection(projects, id, name, arguments, error, turn, lang):
@@ -2006,4 +2024,8 @@ TOOLS.extend(_remake_tools())
 from .benchmarks.tools import tools as _benchmark_tools  # noqa: E402
 
 TOOLS.extend(_benchmark_tools())
+
+from .template_catalog.tools import tools as _template_catalog_tools  # noqa: E402
+
+TOOLS.extend(_template_catalog_tools(Tool, ann, project_tool_author))
 TOOLS_BY_NAME.update({t.name: t for t in TOOLS})

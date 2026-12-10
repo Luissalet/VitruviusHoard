@@ -170,6 +170,10 @@ def create_app(runtime=None):
     @app.get('/icon.png')
     @app.get('/icon-192.png')
     async def icon(): return FileResponse(ROOT/'vitruvius_hoard/static/icon-192.png')
+    # The shared conversation panel uses root-relative family routes on a mounted module.
+    app.add_route('/api/family/uri-links.js', runtime.modules['design'], methods=['GET'])
+    app.add_route('/api/family/open', runtime.modules['design'], methods=['GET', 'POST'])
+    app.add_route('/api/family/open/describe', runtime.modules['design'], methods=['GET'])
     app.add_route('/api/app-projects/{id}/preview/open', runtime.modules['design'], methods=['GET'])
     for name,module in runtime.modules.items(): app.mount('/'+name,module)
     return app
