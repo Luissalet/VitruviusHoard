@@ -68,6 +68,16 @@ def clean_css(source):
     return URL.sub(replace, source)
 
 
+class LabelTargets(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = set()
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "label" and (target := dict(attrs).get("for")):
+            self.ids.add(target)
+
+
 class LocalHTML(HTMLParser):
     """Keep useful markup and scripts from the pinned tree, with a closed local asset set."""
 
@@ -86,6 +96,8 @@ class LocalHTML(HTMLParser):
         self.discard = False
         self.style = False
         self.scripts = []
+        self.label_targets = set()
+        self.wrapped_label = False
 
     def local_path(self, relative):
         if relative.startswith("/"):
@@ -192,7 +204,10 @@ class LocalHTML(HTMLParser):
             attrs["data-starter-demo"] = None
         for field in ("srcset", "ping", "action", "formaction", "integrity", "crossorigin", "autofocus"):
             attrs.pop(field, None)
-        if tag in {"input", "textarea"} and attrs.get("placeholder"):
+        if tag == "label":
+            self.wrapped_label = not attrs.get("for")
+        if (tag in {"input", "textarea"} and attrs.get("placeholder") and not self.wrapped_label
+                and attrs.get("id") not in self.label_targets and not attrs.get("aria-labelledby")):
             attrs.setdefault("aria-label", attrs["placeholder"])
         if tag == "svg" and not any(key in attrs for key in ("role", "aria-label", "aria-labelledby")):
             attrs.setdefault("aria-hidden", "true")
@@ -212,6 +227,8 @@ class LocalHTML(HTMLParser):
         self.handle_starttag(tag, attrs, close="/")
 
     def handle_endtag(self, tag):
+        if tag == "label":
+            self.wrapped_label = False
         if tag == "script":
             if not self.discard:
                 # Inline scripts are deferred to the end of the layout, like local scripts.
@@ -262,7 +279,12 @@ def normalize(source, record, path, read, dependencies, *, default_css=None, rou
     head_html = "".join(stage.parts)
     stage.parts.clear()
     body = BODY.search(source)
-    stage.feed(body["body"] if body else source)
+    body_source = body["body"] if body else source
+    labels = LabelTargets()
+    labels.feed(body_source)
+    labels.close()
+    stage.label_targets = labels.ids
+    stage.feed(body_source)
     stage.close()
     body_html = "".join(stage.parts).strip()
     if not body_html or not stage.assets or not any(name.endswith(".css") for name in stage.assets):
