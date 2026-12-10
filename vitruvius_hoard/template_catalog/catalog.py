@@ -111,6 +111,10 @@ def document(files, page="pages/index.html"):
         scripts.append("<script>" + files[key].replace("</script", r"<\/script") + "</script>")
         return ""
     html = re.sub(r'<script defer src="([^"]+)"></script>', inline_script, html)
+    if '<script type="module"' in html:
+        # Modules load from the renderer's mounted assets instead of being inlined.
+        assets = [source for key, source in sorted(files.items()) if key.startswith("assets/") and key.endswith(".js")]
+        html += "<!-- module-assets " + sha256("\n".join(assets).encode()).hexdigest() + " -->"
     return html.replace("</body>", "\n".join(scripts) + "</body>")
 
 

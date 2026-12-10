@@ -33,6 +33,9 @@ def styled_layout(layout, record, style):
     mode = mode_for(record, style)
     def theme(match):
         tag = re.sub(r'\sdata-theme="[^"]*"', "", match[0])
+        if record.get("framework") == "bootstrap-kit":
+            tag = re.sub(r'\sdata-bs-theme="[^"]*"', "", tag)
+            tag = tag[:-1] + f' data-bs-theme="{mode}">'
         return tag[:-1] + f' data-theme="{mode}">'
     return re.sub(r"<html\b[^>]*>", theme, layout, count=1)
 
@@ -100,6 +103,10 @@ def css_for(record, style):
             aliases["ink"] = "fg"
         values.update({f"--{name}": f"var(--vt-{role})" for name, role in aliases.items() if f"--{name}" in variables})
         values["--starter-on-accent"] = "var(--vt-on-primary)"
+    if imported and record.get("framework") == "bootstrap-kit":
+        values.update({"--brand": "var(--vt-primary)", "--bs-primary-contrast": "var(--vt-on-primary)",
+                       "--bs-body-bg": "var(--vt-bg)", "--bs-body-color": "var(--vt-fg)",
+                       "--bs-border-radius": "var(--vt-radius)"})
     rules = ":root, :root[data-theme], :root[data-bs-theme] {color-scheme:" + mode + ";"
     rules += ";".join(name + ":" + value for name, value in values.items()) + "}\n"
     if imported:

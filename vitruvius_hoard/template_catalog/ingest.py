@@ -10,6 +10,7 @@ from zipfile import BadZipFile, ZipFile
 
 from ..hoard_link.atomic import write_bytes_atomic, write_json_atomic, write_text_atomic
 from ..hoard_link.agentkit import AppError
+from . import bootstrap_kit, editorial_starters
 from .catalog import HERE, VERIFIED_LICENSES, content, document, record_path, records
 from .curated import adapt
 from .curated_more import adapt_more
@@ -146,7 +147,16 @@ def collection(cache, source, extras):
                 license_text += f"\n\nBulma {version} (MIT)\n\n" + npm(artifact, "LICENSE")
             paths = [name for name in members if re.fullmatch(r"templates/[\w\[\]-]+\.html", name)
                      and name != "templates/index.html"]
-        elif framework == "startbootstrap":
+        elif framework == "bootstrap-kit":
+            license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
+            for package in ("bootstrap-6.0.0-alpha.2", "floating-dom-1.8.0", "vanilla-calendar-3.4.0"):
+                license_text += f"\n\n{package}\n\n" + npm(package + ".tgz", "LICENSE")
+            bootstrap = "bootstrap-6.0.0-alpha.2.tgz"
+            dependencies["bootstrap-kit-module"] = npm(bootstrap, "dist/js/bootstrap.bundle.min.js")
+            dependencies["../assets/vendor/bootstrap6/css/bootstrap.min.css"] = npm(bootstrap, "dist/css/bootstrap.min.css")
+            paths = [name for name in members if re.fullmatch(r"bs6-[\w-]+/[0-9]{2}-[\w-]+/index.html", name)
+                     and bootstrap_kit.example(name)]
+        elif framework in {"startbootstrap", "startbootstrap-editorial"}:
             license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
             bootstrap = "bootstrap-5.2.3.tgz"
             dependencies["https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"] = npm(
@@ -161,7 +171,8 @@ def collection(cache, source, extras):
                     grid, "dist/umd/simple-datatables.js")
                 license_text += "\n\nChart.js 2.8.0 (MIT)\n\n" + npm(chart, "LICENSE.md")
                 license_text += "\n\nSimple DataTables 7.1.2 (MIT)\n\n" + npm(grid, "LICENSE")
-            paths = [name for name in members if re.fullmatch(r"dist/[\w-]+\.html", name)]
+            paths = (["dist/index.html"] if framework == "startbootstrap-editorial" else
+                     [name for name in members if re.fullmatch(r"dist/[\w-]+\.html", name)])
         else:
             license_text = read("LICENSE.md")
             for version, package in (("2", "2.1.1"), ("1", "1.5.13")):
@@ -176,7 +187,13 @@ def collection(cache, source, extras):
             paths = [name for name in members if re.fullmatch(r"v[12]-[\w-]+/index.html", name)]
         for path in sorted(paths):
             linked_pages = []
-            if framework == "html5up":
+            if framework == "bootstrap-kit":
+                linked_pages = [path]
+            elif framework == "startbootstrap-editorial":
+                linked_pages = [path]
+                if source["id"] == "start-clean-blog":
+                    linked_pages += [f"dist/{page}.html" for page in ("about", "contact", "post")]
+            elif framework == "html5up":
                 linked_pages = [path, *(["generic.html"] if source["id"] == "html5-editorial" else [])]
             elif framework == "linked-sites":
                 parent = str(PurePosixPath(path).parent)
@@ -197,6 +214,8 @@ def metadata(source, path):
     adapter = source.get("adapter", collection_id)
     if adapter == "bulma":
         group = slug(sample)
+    elif adapter == "startbootstrap-editorial":
+        group = "perfil" if collection_id == "start-resume" else "blog"
     elif adapter == "startbootstrap":
         group = {"start-shop": "storefront", "start-sidebar": "app-shells", "start-blog": "blog"}.get(
             collection_id, "dashboard" if sample == "index" else sample)
@@ -208,7 +227,7 @@ def metadata(source, path):
         kind = "application" if group in BOOTSTRAP_APPS else "block" if group in BOOTSTRAP_BLOCKS else "page"
     elif collection_id == "pico":
         kind = "application" if "sign-in" in group else "page"
-    elif adapter in {"linked-sites", "html5up"}:
+    elif adapter in {"linked-sites", "html5up", "startbootstrap-editorial"}:
         kind = "page"
     elif adapter == "bulma":
         kind = "application" if group in {"admin", "inbox", "forum", "kanban", "kanban-search", "login",
@@ -292,18 +311,38 @@ def metadata(source, path):
             "html5-editorial": ("Revista del archivo", "blog", "Portada editorial con artículo y navegación en dos páginas.", "revista", "blog", "artículo"),
         }[collection_id]
         tags.extend(keywords)
+    if adapter == "startbootstrap-editorial":
+        collection_label, description, *keywords = {
+            "start-resume": ("Cuaderno profesional", "Perfil profesional con navegación lateral, experiencia y formación.",
+                             "perfil", "currículum", "experiencia", "navegación lateral", "formación"),
+            "start-clean-blog": ("Cuaderno de tintas", "Revista de taller con portada, artículo, presentación y contacto.",
+                                 "blog", "editorial", "artículo", "contacto"),
+        }[collection_id]
+        tags.extend(keywords)
+    if adapter == "bootstrap-kit":
+        pack = posix.parent.parent.name
+        section = group.partition("-")[2]
+        id = slug(f"{collection_id}-{pack.removeprefix('bs6-')}-{section}")
+        candidate = bootstrap_kit.KIT_EXAMPLES.get(pack, {}).get(section)
+        if not candidate:
+            raise ValueError("Bloque desconocido del kit.")
+        collection_label = candidate
+        category, *tags = bootstrap_kit.EXAMPLE_GROUPS[pack]
+        tags.extend([candidate, section])
+        description = f"{candidate} en un bloque editable de {category}."
     if "content_license" in source:
         provenance["content_license"] = source["content_license"]
     if re.fullmatch(r"[a-f0-9]{40}", source["version"]):
         provenance["file_url"] = f'{source["url"]}/blob/{source["version"]}/{path}'
     return dict(id=id, name=collection_label + (f" · {sample}" if sample.isdigit() else ""), framework={
         "hyperui": "tailwind", "bootstrap": "bootstrap", "pico": "pico",
-        "bulma": "bulma", "startbootstrap": "bootstrap", "linked-sites": "plain", "html5up": "plain"}[adapter],
+        "bulma": "bulma", "startbootstrap": "bootstrap", "startbootstrap-editorial": "bootstrap",
+        "linked-sites": "plain", "html5up": "plain", "bootstrap-kit": "bootstrap-kit"}[adapter],
         kind=kind, category=category, tone=TONE.get(family, "sobrio"), density="compacta" if family == "application" else "media",
         mode="light", tags=list(dict.fromkeys(filter(None, [label, *tags, collection_id, family]))),
         description=description, origin="imported", provenance=provenance,
         **({"style_modes": ["light", "dark"]} if (
-            adapter == "bulma" and curated or adapter == "html5up"
+            adapter == "bulma" and curated or adapter in {"html5up", "bootstrap-kit"}
             or collection_id == "novpix" and group in {"business", "restaurant", "personal-blog", "event-conference"}
         ) else {}))
 
@@ -378,8 +417,21 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                 continue
             try:
                 if linked_pages:
+                    adapter = source.get("adapter")
+                    def adapt_linked(file, raw):
+                        if adapter == "bootstrap-kit":
+                            return bootstrap_kit.adapt_example(file, raw)
+                        if adapter == "startbootstrap-editorial":
+                            return (editorial_starters.profile(raw) if source["id"] == "start-resume" else
+                                    editorial_starters.journal(raw, file))
+                        return adapt_site(source["id"], file, raw)
+
                     files, assets, pages = normalize_site(
-                        linked_pages, row, read, dependencies, adapt=lambda file, raw: adapt_site(source["id"], file, raw))
+                        linked_pages, row, read, dependencies, adapt=adapt_linked)
+                    if adapter == "bootstrap-kit":
+                        assets.update(bootstrap_kit.module_assets(path, read, dependencies))
+                        files["layout.html"] = files["layout.html"].replace(
+                            "</body>", '<script type="module" src="/assets/kit-main.js"></script></body>')
                     row["pages"] = pages
                 else:
                     adapted = adapt_more(source["id"], path, adapt(source["id"], path, html))

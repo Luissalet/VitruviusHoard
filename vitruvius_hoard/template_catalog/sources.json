@@ -168,6 +168,45 @@
       "archive": "html5-read-only.zip",
       "download": "https://html5up.net/read-only/download",
       "sha256": "ab06232c6edcd79000f70f3c7e184bad8172a0d73511d47dac3af86aff1edad3"
+    },
+    {
+      "id": "colorlib-kit",
+      "title": "Colorlib Bootstrap Templates",
+      "author": "Colorlib",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "url": "https://github.com/ColorlibHQ/bootstrap-templates",
+      "version": "feebd4716ef5c9149613b3c5a78030c34cbf846d",
+      "adapter": "bootstrap-kit",
+      "archive": "colorlib-kit.zip",
+      "download": "https://codeload.github.com/ColorlibHQ/bootstrap-templates/zip/feebd4716ef5c9149613b3c5a78030c34cbf846d",
+      "sha256": "d961ca632794da4354122b789b173049373ed31481a8298d66386625d9983117"
+    },
+    {
+      "id": "start-resume",
+      "title": "Start Bootstrap Resume",
+      "author": "Start Bootstrap LLC",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "url": "https://github.com/StartBootstrap/startbootstrap-resume",
+      "version": "c6fbe5ef431642984d0f17960194632f20cf67bc",
+      "adapter": "startbootstrap-editorial",
+      "archive": "start-resume.zip",
+      "download": "https://codeload.github.com/StartBootstrap/startbootstrap-resume/zip/c6fbe5ef431642984d0f17960194632f20cf67bc",
+      "sha256": "1d4d4f279f4023191e81951b79d316a3b058384af4edf0c353667ea7beeef1fd"
+    },
+    {
+      "id": "start-clean-blog",
+      "title": "Start Bootstrap Clean Blog",
+      "author": "Start Bootstrap LLC",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "url": "https://github.com/StartBootstrap/startbootstrap-clean-blog",
+      "version": "1ebc4f8f3b6194335df237a2a7837955a5a4a9aa",
+      "adapter": "startbootstrap-editorial",
+      "archive": "start-clean-blog.zip",
+      "download": "https://codeload.github.com/StartBootstrap/startbootstrap-clean-blog/zip/1ebc4f8f3b6194335df237a2a7837955a5a4a9aa",
+      "sha256": "ccf27cf6095db641cbb17bd76c1410c813ab70b173378d2dfd04743c0b30e629"
     }
   ],
   "assets": {
@@ -210,6 +249,18 @@
     "datatables-7.1.2.tgz": [
       "https://registry.npmjs.org/simple-datatables/-/simple-datatables-7.1.2.tgz",
       "95558695a00aba572d29b90a344216a935669076a657811d9b0dc638aa27f3ce"
+    ],
+    "bootstrap-6.0.0-alpha.2.tgz": [
+      "https://registry.npmjs.org/bootstrap/-/bootstrap-6.0.0-alpha.2.tgz",
+      "b0b2d67375cd67e4166caf17c16892e9c87343318f34e881884954ab2dfb0133"
+    ],
+    "floating-dom-1.8.0.tgz": [
+      "https://registry.npmjs.org/@floating-ui/dom/-/dom-1.8.0.tgz",
+      "b9511cc8fd8898c7c67143ff8dd93a3d427108632c801a546ae72ab1df3cd6a5"
+    ],
+    "vanilla-calendar-3.4.0.tgz": [
+      "https://registry.npmjs.org/vanilla-calendar-pro/-/vanilla-calendar-pro-3.4.0.tgz",
+      "32463541db719619a6a0fb8e56185429b2ddfbfcb3a510f3fa49f6068bedfd7b"
     ]
   }
 }
