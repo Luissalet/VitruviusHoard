@@ -650,7 +650,9 @@ def test_spacing_inspector_preserves_other_edges_during_a_shared_edit(instance, 
             page.get_by_role("button", name="Inspector", exact=True).click()
             frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
             piece = frame.locator("#sample")
+            expect(piece).to_have_css("margin-left", "-4px")
             piece.click()
+            expect(page.locator(".piece-heading")).to_contain_text("Paper sample")
             page.get_by_role("button", name=label("Texto y espaciado", "Type and spacing")).click()
             sides = page.get_by_role("group", name=label("Lados del espaciado", "Spacing sides"))
             mixed = page.get_by_role("slider", name=label("Relleno interior", "Padding"), exact=True)
@@ -670,11 +672,21 @@ def test_spacing_inspector_preserves_other_edges_during_a_shared_edit(instance, 
             call(base + "/canvas/operations", method="POST", body={"targets": ["#sample"], "operations": [
                 {"op": "style", "styles": {"padding-right": "41px"}}]})
             expect(piece).to_have_css("padding-right", "41px")
+            expect(piece).to_have_css("padding-left", chosen)
             page.mouse.up()
             expect(piece).to_have_css("padding-left", chosen)
             expect(piece).to_have_css("padding-top", "8px")
             expect(piece).to_have_css("padding-bottom", "12px")
-            margin.press("ArrowLeft")
+            margin.focus()
+            page.keyboard.down("ArrowLeft")
+            expect(piece).to_have_css("margin-left", "-5px")
+            page.keyboard.press("Escape")
+            page.keyboard.up("ArrowLeft")
+            expect(piece).to_have_css("margin-left", "-4px")
+            expect(margin).to_have_value("-4")
+            with page.expect_response(lambda response: response.url == base + "/canvas/operations") as saved:
+                margin.press("ArrowLeft")
+            assert saved.value.json()["changed"]
             expect(piece).to_have_css("margin-left", "-5px")
             if width == 390:
                 page.get_by_role("button", name=label("Volver al lienzo", "Back to canvas")).click()
@@ -685,6 +697,8 @@ def test_spacing_inspector_preserves_other_edges_during_a_shared_edit(instance, 
             undo.click()
             expect(piece).to_have_css("padding-left", "24px")
             expect(piece).to_have_css("padding-right", "41px")
+            edits = [step for step in call(base)["history"] if step["action"] == "edit"]
+            assert len(edits) == 3
         finally:
             browser.close()
 

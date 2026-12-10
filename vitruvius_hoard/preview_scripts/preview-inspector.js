@@ -1667,7 +1667,10 @@
       if (!mode) setMode(true);
       builder?.nextDrop(data);
     }
-    if (data.type === 'inspect/style-preview' && mode) builder?.preview(data.styles);
+    if (data.type === 'inspect/style-preview' && mode) {
+      builder?.preview(data.styles, data.phase);
+      if (data.phase === 'cancel') { schedule(); report(); }
+    }
     if (data.type === 'inspect/palette') {
       if (data.component && !mode && data.phase !== 'cancel') setMode(true);
       builder?.setPalette(data.component, data.point, data.phase);

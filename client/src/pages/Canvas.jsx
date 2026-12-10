@@ -388,7 +388,7 @@ export default function Canvas({ param }) {
           event.stopImmediatePropagation();
           choose(next);
         }
-      } else if (!event.defaultPrevented && event.key === "Escape" && !event.target.closest?.("[data-choosing-layer]")
+      } else if (!event.defaultPrevented && event.key === "Escape" && !event.target.closest?.("[data-choosing-layer], [data-range-editing]")
           && (held.current !== "navigate" || modeChange.current)) {
         if (areaActive) { event.preventDefault(); setAreaActive(false); }
         else navigate();

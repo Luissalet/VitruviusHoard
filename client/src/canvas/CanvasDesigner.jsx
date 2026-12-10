@@ -51,18 +51,33 @@ const SIZES = [
   ["content", "Contenido", "Content"],
 ];
 
-function Range({ name, initial, min = 0, max, unit = "px", reading, onPreview, onCommit }) {
+function Range({ name, initial, min = 0, max, unit = "px", reading, onPreview, endPreview, onCommit }) {
   const [value, setValue] = useState(initial);
+  const [editing, setEditing] = useState(false);
   const draft = useRef(null);
+  const end = useRef(endPreview);
+  end.current = endPreview;
+  useEffect(() => () => {
+    if (draft.current !== null) end.current?.(true);
+  }, []);
   useEffect(() => {
     if (draft.current === null) setValue(initial);
   }, [initial]);
-  const display = draft.current === null && reading ? reading : value + unit;
+  const display = !editing && reading ? reading : value + unit;
   const finish = () => {
     if (draft.current === null) return;
     const final = draft.current;
     draft.current = null;
+    setEditing(false);
+    endPreview?.(false);
     onCommit(final);
+  };
+  const cancel = () => {
+    if (draft.current === null) return;
+    draft.current = null;
+    setEditing(false);
+    endPreview?.(true);
+    setValue(initial);
   };
   return (
     <label className="piece-range">
@@ -70,6 +85,7 @@ function Range({ name, initial, min = 0, max, unit = "px", reading, onPreview, o
       <output>{display}</output>
       <input
         type="range"
+        data-range-editing={editing || undefined}
         aria-label={name}
         aria-valuetext={display}
         min={Math.min(min, initial)}
@@ -78,10 +94,19 @@ function Range({ name, initial, min = 0, max, unit = "px", reading, onPreview, o
         onChange={(event) => {
           const n = Number(event.target.value);
           draft.current = n;
+          setEditing(true);
           setValue(n);
           onPreview?.(n);
         }}
         onPointerUp={finish}
+        onPointerCancel={cancel}
+        onKeyDown={event => {
+          if (event.key === "Escape" && draft.current !== null) {
+            event.preventDefault();
+            event.stopPropagation();
+            cancel();
+          }
+        }}
         onKeyUp={finish}
         onBlur={finish}
       />
@@ -97,7 +122,7 @@ const SPACING_CHOICES = [
   ["left", "Izquierdo", "Left", "M5 5v14"],
 ];
 
-function SpacingEditor({ selection, es, apply, preview }) {
+function SpacingEditor({ selection, es, apply, preview, endPreview }) {
   const [side, setSide] = useState("all");
   const ix = es ? 1 : 2;
   const sideName = SPACING_CHOICES.find(choice => choice[0] === side)[ix];
@@ -117,7 +142,7 @@ function SpacingEditor({ selection, es, apply, preview }) {
       const {initial, mixed, text} = spacingValue(selection, kind, side);
       return <Range key={prop} name={side === "all" ? label : label + " · " + sideName} initial={initial}
         reading={mixed ? (es ? "Varios" : "Mixed") : text} min={kind === "margin" ? -96 : 0} max={96}
-        onPreview={n => preview({[prop]: n + "px"})} onCommit={n => apply({[prop]: n + "px"})} />;
+        endPreview={endPreview} onPreview={n => preview({[prop]: n + "px"})} onCommit={n => apply({[prop]: n + "px"})} />;
     })}
   </div>;
 }
@@ -219,7 +244,7 @@ function editableGradient(image) {
   return stops.every(Boolean) ? { direction, degrees: (degrees % 360 + 360) % 360, stops } : null;
 }
 
-function GradientEditor({ es, selection, apply, preview }) {
+function GradientEditor({ es, selection, apply, preview, endPreview }) {
   const tr = (spanish, english) => es ? spanish : english;
   const css = selection[0].computed || {};
   const source = css.backgroundImage || "none";
@@ -265,7 +290,7 @@ function GradientEditor({ es, selection, apply, preview }) {
       </label>;
     })}</div>
     <Range name={tr("Ángulo del degradado", "Gradient angle")} initial={Math.round(gradient.degrees)} max={360} unit="°"
-      onPreview={n => preview(property(n + "deg", gradient.stops))}
+      endPreview={endPreview} onPreview={n => preview(property(n + "deg", gradient.stops))}
       onCommit={n => commit(property(n + "deg", gradient.stops))} />
     <button className="btn-link" type="button" onClick={() => commit({"background-image": "none"})}>
       {tr("Quitar degradado", "Remove gradient")}
@@ -320,7 +345,8 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
     ix = es ? 1 : 2;
   const style = (styles) => operate([{ op: "style", styles }]);
   const materials = new Set(live.map(piece => piece.material || null));
-  const preview = (styles) => send({ type: "inspect/style-preview", styles });
+  const preview = styles => send({ type: "inspect/style-preview", styles, phase: "hold" });
+  const endPreview = cancel => send({ type: "inspect/style-preview", phase: cancel ? "cancel" : "release" });
   const dims = item?.box || {};
   const pixels = (prop, fallback = 0) => Math.max(0, Math.round(parseFloat(css[prop]) || fallback));
   const open = (name) => section === name;
@@ -355,7 +381,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
       name={label}
       initial={initial}
       max={max}
-      onPreview={(n) => preview({ [prop]: n + "px" })}
+      endPreview={endPreview} onPreview={(n) => preview({ [prop]: n + "px" })}
       onCommit={(n) => style({ [prop]: n + "px" })}
     />
   );
@@ -443,7 +469,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
               </div>
               {range(tr("Radio", "Radius"), "border-radius", "borderRadius", 80)}
               {color(tr("Relleno", "Fill"), "background-color", "backgroundColor", "#4b77a2")}
-              <GradientEditor key={live.map(s => s.selector).join("|")} es={es} selection={live} apply={style} preview={preview} />
+              <GradientEditor key={live.map(s => s.selector).join("|")} es={es} selection={live} apply={style} preview={preview} endPreview={endPreview} />
               {color(tr("Borde", "Border"), "border-color", "borderColor", "#64748b")}
               <Range
                 name={tr("Grosor del borde", "Border width")}
@@ -464,7 +490,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
                 initial={Math.round(Number(css.opacity ?? 1) * 100)}
                 max={100}
                 unit="%"
-                onPreview={(n) => preview({ opacity: String(n / 100) })}
+                endPreview={endPreview} onPreview={(n) => preview({ opacity: String(n / 100) })}
                 onCommit={(n) => style({ opacity: String(n / 100) })}
               />
             </>,
@@ -479,7 +505,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
                     name={i ? tr("Alto", "Height") : tr("Ancho", "Width")}
                     initial={Math.round(dims[i ? "h" : "w"] || 0)}
                     max={i ? 600 : 1000}
-                    onPreview={(n) => preview({ [axis]: n + "px" })}
+                    endPreview={endPreview} onPreview={(n) => preview({ [axis]: n + "px" })}
                     onCommit={(n) => operate([{ op: "resize", [axis]: n }])}
                   />
                   <div
@@ -606,7 +632,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
                   ))}
                 </select>
               </label>
-              <SpacingEditor key={live.map(s => s.selector).join("|")} selection={live} es={es} apply={style} preview={preview} />
+              <SpacingEditor key={live.map(s => s.selector).join("|")} selection={live} es={es} apply={style} preview={preview} endPreview={endPreview} />
               {range(tr("Separación", "Gap"), "gap", "gap", 96)}
             </>,
           )}

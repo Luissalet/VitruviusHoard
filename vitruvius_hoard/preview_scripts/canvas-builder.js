@@ -78,6 +78,7 @@
       palette = null,
       awaiting = null;
     let previewSheet, layerTarget;
+    let previewTargets = [], previewHeld = false;
     const touchSheet = new CSSStyleSheet();
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, touchSheet];
     let touchTargets = [];
@@ -87,20 +88,34 @@
       const selectors = nodes.map((node) => describe(node).selector).filter(Boolean);
       touchSheet.replaceSync(selectors.length ? selectors.join(",") + "{touch-action:none!important}" : "");
     }
-    function preview(styles) {
+    function clearPreview() {
       if (previewSheet)
-        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== previewSheet);
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== previewSheet);
       previewSheet = null;
-      if (!styles || !Object.keys(styles).length) return;
+      previewTargets = [];
+      previewHeld = false;
+    }
+    function preview(styles, phase) {
+      if (phase === "release") {
+        previewHeld = false;
+        return;
+      }
+      if (!styles || !Object.keys(styles).length) {
+        if (!previewHeld || phase === "cancel") clearPreview();
+        return;
+      }
+      clearPreview();
       const declarations = document.createElement("span").style;
       for (const [k, v] of Object.entries(styles)) declarations.setProperty(k, v, "important");
-      const selectors = selected().map((el) => describe(el).selector);
-      if (!selectors.length) return;
+      previewTargets = selected();
+      if (!previewTargets.length) return;
+      previewHeld = phase === "hold";
+      const selectors = previewTargets.map(el => describe(el).selector);
       previewSheet = new CSSStyleSheet();
       previewSheet.replaceSync(selectors.join(",") + "{" + declarations.cssText + "}");
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, previewSheet];
     }
-    window.addEventListener("vitruvius:preview-updated", () => preview(null));
+    window.addEventListener("vitruvius:preview-updated", () => { if (!previewHeld) clearPreview(); });
     const name = (spanish, english) => (es() ? spanish : english);
     const position = (element, x, y) => {
       element.style.left = Math.round(x) + "px";
@@ -169,11 +184,12 @@
       const selection = selected();
       const n = selection[0];
       allowTouchDrag(active() ? selection : []);
+      if (previewSheet && (!active() || previewTargets.length !== selection.length ||
+          previewTargets.some(node => !selection.includes(node)))) clearPreview();
       if (!active()) {
         awaiting = null;
         layerTarget = null;
         hideFeedback();
-        if (previewSheet) preview(null);
       }
       if (layerTarget?.el.isConnected) hint(layerTarget.el, layerTarget.placement);
       tools.hidden = !active() || !n || Boolean(gesture?.started);
