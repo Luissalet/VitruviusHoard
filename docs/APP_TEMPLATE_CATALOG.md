@@ -120,3 +120,5 @@ Panzoom aporta un plano que se amplía con botones o con Mayús y rueda, y que s
 wavesurfer.js aporta un reproductor con forma de onda y puntos de escucha y un bloque para marcar y escuchar un fragmento. La muestra sonora se sintetiza en el navegador. JsDiff aporta una comparación de revisiones por palabras y un bloque que compara líneas ignorando opcionalmente los espacios al principio y al final. Los proyectos conservan los avisos BSD de tres cláusulas y el JavaScript local.
 
 «Prescinde del comparador de revisiones por palabras», «omit», «skip» y «leave out» permiten pedir que se excluya un control. Las propuestas conservan los requisitos positivos y el estilo. La comparación de fuentes distingue los controles de reproducción, la precarga y la configuración de las pistas de subtítulos.
+
+«Synchronized zoom for two views» y «three panes with adjustable dividers» identifican el aumento sincronizado y los separadores ajustables. Si la biblioteca carece de esas fichas, las propuestas indican que falta el control.

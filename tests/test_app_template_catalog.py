@@ -703,3 +703,18 @@ def test_near_duplicate_shape_keeps_media_controls_and_caption_behavior():
                     source.replace("metadata", "none"), source.replace('captions"', 'subtitles"'),
                     source.replace('"es"', '"en"'), source.replace(' default', '')):
         assert page_shape(source)[1] != page_shape(changed)[1]
+
+
+
+@pytest.mark.parametrize(("description", "kind", "feature"), [
+    ("A block with synchronized zoom for two views", "block", "aumento sincronizado de dos vistas"),
+    ("A block with synchronised zoom for two views", "block", "aumento sincronizado de dos vistas"),
+    ("A page with three panes with adjustable dividers", "page", "separadores ajustables en tres paneles"),
+    ("A page with three panels with adjustable dividers", "page", "separadores ajustables en tres paneles"),
+])
+def test_conversational_workspace_labels_report_the_control_even_when_missing(client, description, kind, feature):
+    brief = interpret(description, None)
+    assert (brief.kind, brief.features) == (kind, (feature,))
+    suggestions = client.post(PATH + "/recommend", json={"description": description}).json()["recommendations"]
+    assert suggestions
+    assert all(row["feature_coverage"] == {"matched": 0, "requested": 1} for row in suggestions)
