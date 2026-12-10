@@ -61,6 +61,21 @@ MATERIALS = [
 ]
 MATERIAL_ES = {"glass": "cristal", "matte": "mate", "metal": "metal", "paper": "papel", "neon": "neón",
                "soft": "relieve", "outline": "contorno", "none": "sin material"}
+GLASS = r"(?:(?:cristal|vidrio) )?"
+GLASS_VARIANTS = [
+    (GLASS + r"(?:esmerilad\w*|frosted|escarchad\w*)", "frosted"),
+    (GLASS + r"(?:(?:tipo|como|efecto|de) (?:una )?)?(?:lente|lupa|liquid[oa]|refract\w*)\b"
+     r"|deform\w*(?: en| de)? (?:los )?bordes", "lens"),
+    (GLASS + r"(?:con )?(?:reflejos?|destellos?)\b", "glare"),
+    (GLASS + r"transparente\b|(?:cristal|vidrio) (?:claro|limpio)\b", "clear"),
+    (GLASS + r"(?:tintad\w*|tenid\w*)", "tinted"),
+]
+GLASS_VARIANT_ES = {"frosted": "esmerilado", "lens": "tipo lente", "glare": "con reflejos", "clear": "transparente",
+                    "tinted": "tintado"}
+GLASS_TINTS = {"verde": "#22c55e", "azul": "#3b82f6", "rojo": "#ef4444", "rosa": "#ec4899", "morado": "#8b5cf6",
+               "violeta": "#8b5cf6", "lila": "#a78bfa", "naranja": "#f97316", "amarillo": "#eab308",
+               "dorado": "#d4a017", "gris": "#64748b", "negro": "#111827", "blanco": "#ffffff", "cian": "#06b6d4",
+               "turquesa": "#14b8a6", "celeste": "#38bdf8"}
 SHAPES = [
     (r"pildora|pastilla|capsula|\bpill\b", "pill"),
     (r"circul\w*|circular|redond[oa] del todo", "circle"),
@@ -256,6 +271,37 @@ def parse(raw: str) -> Plan:
     # Material and shape.
     for match in t.find(r"\b(?:quita\w*|sin|elimina\w*|retira\w*)\b[^.]{0,12}?\bmaterial\w*"):
         steps.append((match.start(), {"op": "material", "value": "none"}, ("material", "none"), "quité el material"))
+    # Pointer light and aurora come before glass, so "brillo" and "fondo" are not read as anything else.
+    for match in t.find(r"\b(?:quita\w*|sin|apaga\w*|elimina\w*)\b (?:el |la )?(?:brillo|luz|reflejo)\w*"
+                        r"(?: (?:que sigue|del|al) (?:raton|puntero|cursor))?"):
+        steps.append((match.start(), {"op": "light", "value": "none"}, ("light", "none"), "quité el brillo que sigue al puntero"))
+    for match in t.find(r"\b(?:brillo|luz|reflejo|destello)\w* (?:que )?(?:sig\w*|persig\w*) (?:al |el |a )?(?:raton|puntero|cursor)"
+                        r"|\b(?:brillo|luz) (?:con|del|segun el) (?:raton|puntero|cursor)"):
+        steps.append((match.start(), {"op": "light", "value": "pointer"}, ("light", "pointer"),
+                      "le puse un brillo que sigue al puntero"))
+    for match in t.find(r"(?:\bfondo |\bmaterial )?(?:de |tipo )?aurora\b|aurora boreal"):
+        steps.append((match.start(), {"op": "material", "value": "aurora"}, ("material", "aurora"),
+                      "le puse un fondo aurora animado"))
+    for match in t.find(r"\b(?:mas|menos) (?:desenfoque|desenfocad[oa]|borros[oa]|difuminad[oa]|blur)\b|\b(?:desenfoca\w*|difumina\w*) mas\b"):
+        less = match.group(0).startswith("menos")
+        steps.append((match.start(), {"op": "material", "value": "glass", "params": {"blur": "-8" if less else "+8"}},
+                      ("material", "glass"), "le quité desenfoque" if less else "le di más desenfoque"))
+    for match in t.find(r"\b(?:mas|menos) (?:transparente|translucid[oa]|opac[oa])\b"):
+        clearer = match.group(0) in {"mas transparente", "mas translucido", "mas translucida"} or match.group(0).startswith("menos opac")
+        steps.append((match.start(), {"op": "material", "value": "glass", "params": {"opacity": "-15" if clearer else "+15"}},
+                      ("material", "glass"), "lo hice más transparente" if clearer else "lo hice más opaco"))
+    colours = "|".join(GLASS_TINTS)
+    for match in t.find(rf"\b(?:tint\w*|tenid[oa]|tine\w*)(?: (?:de|en|con))?(?: color)? ({colours})\b|"
+                        rf"\b(?:cristal|vidrio) ({colours})\b"):
+        name = match.group(1) or match.group(2)
+        steps.append((match.start(), {"op": "material", "value": "glass", "variant": "tinted",
+                                      "params": {"tint": GLASS_TINTS[name]}}, ("material", "glass"),
+                      f"le puse cristal tintado de {name}"))
+    for pattern, variant in GLASS_VARIANTS:
+        for match in t.find(pattern):
+            steps.append((match.start(), {"op": "material", "value": "glass", "variant": variant}, ("material", "glass"),
+                          "le puse cristal " + GLASS_VARIANT_ES[variant]))
+            break
     for pattern, name in MATERIALS:
         for match in t.find(pattern):
             steps.append((match.start(), {"op": "material", "value": name}, ("material", name),

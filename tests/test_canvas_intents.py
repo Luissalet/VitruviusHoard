@@ -81,3 +81,28 @@ def test_vague_size_asks_instead_of_guessing():
 ])
 def test_other_requests_go_to_the_agent(text):
     assert not parse(text).handled
+
+
+GLASS = {"op": "material", "value": "glass"}
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("cristal esmerilado", [{**GLASS, "variant": "frosted"}]),
+    ("ponle cristal tipo lente", [{**GLASS, "variant": "lens"}]),
+    ("que deforme los bordes", [{**GLASS, "variant": "lens"}]),
+    ("hazlo de cristal con reflejos", [{**GLASS, "variant": "glare"}]),
+    ("cristal transparente", [{**GLASS, "variant": "clear"}]),
+    ("cristal tintado", [{**GLASS, "variant": "tinted"}]),
+    ("tíntalo de verde", [{**GLASS, "variant": "tinted", "params": {"tint": "#22c55e"}}]),
+    ("ponle cristal azul", [{**GLASS, "variant": "tinted", "params": {"tint": "#3b82f6"}}]),
+    ("más desenfoque", [{**GLASS, "params": {"blur": "+8"}}]),
+    ("menos desenfoque", [{**GLASS, "params": {"blur": "-8"}}]),
+    ("hazlo más transparente", [{**GLASS, "params": {"opacity": "-15"}}]),
+    ("más opaco", [{**GLASS, "params": {"opacity": "+15"}}]),
+    ("quita el material", [{"op": "material", "value": "none"}]),
+    ("que el brillo siga al ratón", [{"op": "light", "value": "pointer"}]),
+    ("quita el brillo", [{"op": "light", "value": "none"}]),
+    ("ponle fondo aurora", [{"op": "material", "value": "aurora"}]),
+])
+def test_glass_variants_and_effects(text, expected):
+    assert ops(text) == expected
