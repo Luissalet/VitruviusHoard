@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/ui.jsx";
 import { usePaletteDrag } from "./paletteDrag.js";
+import { colorName } from "./projectColors.js";
 
 const MATERIALS = [
   ["glass", "Cristal", "Glass"],
@@ -140,6 +141,40 @@ export function ComponentPalette({ es, onInsert, frameRef, send, selection }) {
   );
 }
 
+function ProjectColors({ es, selection, onApply }) {
+  const [property, setProperty] = useState("background");
+  const colors = Object.entries(selection[0]?.color_tokens || {})
+    .filter(([name]) => selection.every(item => item.color_tokens?.[name]));
+  if (!colors.length) return null;
+  const title = es ? "Colores del proyecto" : "Project colours";
+  return (
+    <fieldset className="piece-colors">
+      <legend>{title}</legend>
+      <div className="piece-color-targets" role="group" aria-label={es ? "Aplicar color a" : "Apply colour to"}>
+        {[
+          ["background", "Relleno", "Fill"],
+          ["border-color", "Borde", "Border"],
+          ["color", "Texto", "Text"],
+        ].map(([key, spanish, english]) => (
+          <button type="button" key={key} aria-pressed={property === key} onClick={() => setProperty(key)}>
+            {es ? spanish : english}
+          </button>
+        ))}
+      </div>
+      <div className="piece-color-chips">
+        {colors.map(([name, value]) => {
+          const label = colorName(name, es);
+          return (
+            <button type="button" key={name} title={label} aria-label={label}
+              aria-pressed={selection.every(item => item.color_bindings?.[property] === name)}
+              style={{ "--chip-color": value }} onClick={() => onApply({ [property]: "var(" + name + ")" })} />
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 export function CanvasDesigner({ es, selection, operate, send, section, onSection, layers, frameRef }) {
   const live = selection.filter((item) => !item.expired),
     item = live[0],
@@ -253,6 +288,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
                   </button>
                 ))}
               </div>
+              <ProjectColors es={es} selection={live} onApply={style} />
               <div className="piece-options">
                 {SHAPES.map((row) =>
                   button(row[ix], () => {

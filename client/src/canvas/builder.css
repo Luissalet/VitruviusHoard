@@ -445,6 +445,19 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   border-radius: 6px;
 }
 .template-swatches { display: flex; gap: .25rem; }
+.template-features { flex-basis: 100%; color: var(--muted); font-size: .85rem; }
+.template-features strong { color: var(--ink); }
+.piece-colors { min-width: 0; margin: .25rem 0; padding: 0; border: 0; }
+.piece-colors legend { margin-bottom: .35rem; padding: 0; font-weight: 600; }
+.piece-color-targets { display: flex; gap: .2rem; }
+.piece-color-targets button { padding: .3rem .55rem; border-radius: .3rem; color: var(--muted); }
+.piece-color-targets button[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
+.piece-color-chips { display: flex; flex-wrap: wrap; margin-top: .2rem; }
+.piece-color-chips button { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .3rem; }
+.piece-color-chips button::before { content: ""; width: 1.3rem; height: 1.3rem; background: var(--chip-color);
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent); border-radius: 50%; }
+.piece-color-chips button[aria-pressed="true"]::before { outline: 2px solid var(--accent); outline-offset: 2px; }
+.piece-colors button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .template-swatches li { width: .95rem; height: .95rem; border: 1px solid var(--line); border-radius: 50%; }
 .piece-status {
   min-height: 1.1em;

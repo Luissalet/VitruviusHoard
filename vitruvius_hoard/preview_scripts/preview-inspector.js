@@ -386,8 +386,37 @@
     }
     return [];
   }
+  const projectColorRoles = [
+    '--vt-primary', '--vt-on-primary', '--vt-bg', '--vt-panel', '--vt-fg', '--vt-muted', '--vt-line', '--vt-soft',
+    '--accent', '--primary', '--surface', '--panel', '--ink', '--text', '--muted', '--line', '--border',
+  ];
+  function colorTokens(element) {
+    const styles = getComputedStyle(element);
+    const names = new Set([...projectColorRoles, ...Array.from(styles).filter(name => name.startsWith('--')).sort()]);
+    const tokens = {};
+    let count = 0;
+    for (const name of names) {
+      if (!/^--[\w-]{1,62}$/.test(name)) continue;
+      const value = styles.getPropertyValue(name).trim();
+      if (!value || value.length > 240 || !CSS.supports('color', value) ||
+          /^(?:inherit|initial|unset|revert(?:-layer)?|currentcolor)$/i.test(value)) continue;
+      tokens[name] = value;
+      if (++count === 12) break;
+    }
+    return tokens;
+  }
   const describe = element => {
     const item = {...describeElement(element, env), revision: revision()};
+    if (canvasHost && mode) {
+      item.color_tokens = colorTokens(element);
+      item.color_bindings = {};
+      for (const property of ['background', 'border-color', 'color']) {
+        const value = element.style?.getPropertyValue(property) ||
+          (property === 'background' && element.style?.getPropertyValue('background-color'));
+        const match = /^var\(\s*(--[\w-]+)\s*\)$/.exec(value || '');
+        if (match) item.color_bindings[property] = match[1];
+      }
+    }
     if (!picked.has(element)) picked.set(element, item);
     const clip = clips.get(element);
     if (clip) item.clip = clip;

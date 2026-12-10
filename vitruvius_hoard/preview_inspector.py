@@ -55,6 +55,11 @@ def _item(raw):
         "parent": _text(raw.get("parent"), 120) or "",
     }
     clip = raw.get("clip")
+    tokens = raw.get("color_tokens")
+    if isinstance(tokens, dict) and tokens:
+        item["color_tokens"] = {name: value for name, value in list(tokens.items())[:12]
+                                if isinstance(name, str) and name.startswith("--") and len(name) <= 64
+                                and isinstance(value, str) and len(value) <= 240}
     if isinstance(clip, dict) and isinstance(clip.get("data_url"), str) and clip["data_url"].startswith("data:image/") and len(clip["data_url"]) <= MAX_CLIP:
         item["clip"] = {"mime": clip["data_url"][5:clip["data_url"].index(";")] if ";" in clip["data_url"] else "image/png", "w": _number(clip.get("w")),
                         "h": _number(clip.get("h")), "bytes": len(clip["data_url"]) * 3 // 4, "data_url": clip["data_url"],

@@ -391,6 +391,39 @@ def instance(tmp_path):
         spark.close()
 
 
+def test_mobile_colour_selection_and_return_to_application(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    route = url + "/design/api/app-projects"
+    project = call(route, method="POST", body={"name": "Sample controls", "template": "custom", "lang": "en",
+        "files": {FILE: '<main style="--brand: #26509a"><button id="sample" type="button" '
+                        'onclick="this.textContent=\'Saved\'">Save</button></main>'}})
+    call(f"{route}/{project['id']}/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Inspector", exact=True).click()
+            frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            sample = frame.locator("#sample")
+            sample.click()
+            chip = page.get_by_role("group", name="Project colours").get_by_role("button", name="brand")
+            chip.click()
+            expect(chip).to_have_attribute("aria-pressed", "true")
+            expect(sample).to_have_css("background-color", "rgb(38, 80, 154)")
+            page.get_by_role("button", name="Navigate", exact=True).click()
+            expect(page.locator(".canvas-workspace")).to_have_attribute("data-tools-open", "false")
+            sample.click()
+            expect(sample).to_have_text("Saved")
+            saved = call(f"{route}/{project['id']}")
+            assert "var(--brand)" in saved["files"][FILE]
+            assert len(saved["revisions"]) == 2
+        finally:
+            browser.close()
+
+
 def test_canvas_assistant_end_to_end(instance):
     from playwright.sync_api import expect, sync_playwright
 

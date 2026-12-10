@@ -1,5 +1,21 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { originalSwatches } from "./projectColors.js";
+
+const englishFeatures = {
+  "formulario": "form", "tabla": "table", "gráfica": "chart", "navegación": "navigation",
+  "contenido desplegable": "expandable content", "reproductor de audio": "audio player", "vídeo": "video",
+  "ejemplo de código": "code example", "datos de contacto": "contact details", "progreso": "progress",
+  "diálogo": "dialog", "medidor": "meter", "tabla ordenable": "sortable table", "tabla con filtros": "filterable table",
+  "código de un solo uso": "one-time code", "medidor de contraseña": "password strength meter",
+  "selector de intervalo": "range picker", "progreso de lecciones": "lesson progress", "aviso temporal": "notification",
+  "lista de validación": "validation checklist", "indicador de pasos": "step indicator", "lista filtrable": "filterable list",
+  "copia de código": "copy code", "pestañas": "tabs", "panel lateral": "side panel", "selector de fecha": "date picker",
+  "menú desplegable": "drop-down menu", "selector con búsqueda": "searchable selector",
+  "diálogo desplazable": "scrollable dialog", "procedimiento ordenado": "ordered steps",
+  "recuadro de requisitos": "requirements summary", "importe con unidad": "amount with unit",
+  "validación del campo": "field validation", "interruptor de ajustes": "settings switch", "nota lateral": "side note",
+};
 
 function thumbnail(path, style) {
   const url = new URL(path, window.location.origin);
@@ -21,8 +37,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
   const tr = (spanish, english) => (es ? spanish : english);
   const pages = chosen?.pages || [];
   const page = pages.find((item) => item.path === pagePath) || pages[0];
-  const swatches = chosen?.style === "original" && Array.isArray(chosen.tokens?.colors)
-    ? chosen.tokens.colors.filter((color) => /^#[0-9a-f]{6}$/i.test(color)).slice(0, 6) : [];
+  const swatches = chosen?.style === "original" ? originalSwatches(chosen.tokens) : [];
   const choose = async (row) => {
     const seq = ++detailId.current;
     setPagePath("/");
@@ -214,6 +229,11 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
       {chosen && (
         <div className="template-style">
           <strong>{chosen.name}</strong>
+          {!!chosen.features?.length && <p className="template-features">
+            <strong>{tr("Incluye", "Includes")}</strong>{" "}
+            {new Intl.ListFormat(es ? "es" : "en", { type: "conjunction" })
+              .format(chosen.features.map(feature => es ? feature : englishFeatures[feature] || feature))}
+          </p>}
           {swatches.length > 0 && <ul className="template-swatches" aria-label={tr("Colores de la plantilla", "Template colours")}>
             {swatches.map((color) => <li key={color} title={color} style={{backgroundColor: color}}>
               <span className="sr-only">{color}</span>

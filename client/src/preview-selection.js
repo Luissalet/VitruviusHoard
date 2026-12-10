@@ -65,6 +65,7 @@ export function copilotSelection(items, limit = 8) {
     ...(item.revision ? { revision: item.revision } : {}), ...(item.expired ? { expired: true } : {}),
     ...(item.box ? { box: item.box } : {}), ...(item.clip ? { clip: { mime: item.clip.mime, w: item.clip.w, h: item.clip.h, bytes: item.clip.bytes, omitted: item.clip.omitted || [] } } : {}),
     ...(item.html ? { html: item.html.slice(0, 300) } : {}),
+    ...(Object.keys(item.color_tokens || {}).length ? { color_tokens: Object.keys(item.color_tokens).slice(0, 12) } : {}),
     ...(item.computed ? { styles: Object.fromEntries(["color", "backgroundColor", "fontSize", "fontWeight", "margin", "padding", "display"].filter((key) => item.computed[key]).map((key) => [key, item.computed[key]])) } : {}),
   }));
 }
