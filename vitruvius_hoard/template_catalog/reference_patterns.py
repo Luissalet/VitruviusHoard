@@ -10,6 +10,7 @@ from .gallery_patterns import AUTHORED_STYLES, GALLERY_SCOPE, NORDIC, PROFILE, S
 from .interaction_patterns import BLUEPRINT, CLARITY, INTERACTION_SCOPE
 from .reading_patterns import MATERIAL, PURE, READING_SCOPE
 from .service_patterns import FOUNDATION, GOVUK, Pattern
+from .starter_controls import PICNIC, STARTER_SCOPE, UIKIT
 from .workspace_patterns import BEER, TABLER, WORKSPACE_SCOPE
 
 
@@ -252,6 +253,7 @@ PATTERNS = {
     "shoelace": SHOELACE, "patternfly": PATTERNFLY,
     "carbon": CARBON, "primer": PRIMER,
     "clarity": CLARITY, "blueprint": BLUEPRINT,
+    "uikit": UIKIT, "picnic": PICNIC,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
@@ -262,6 +264,7 @@ STYLESHEET = {
     "shoelace": "shoelace-light.css", "patternfly": "patternfly.min.css",
     "carbon": "carbon.min.css", "primer": "primer.css",
     "clarity": "clr-ui.min.css", "blueprint": "blueprint.css",
+    "uikit": "uikit.min.css", "picnic": "picnic.min.css",
 }
 SCOPE = """
 <style>
@@ -372,7 +375,8 @@ background:var(--vt-primary,#2b624f);color:var(--vt-on-primary,#f5fcf9);border-r
 
 FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation-sites": FOUNDATION_SCOPE,
                 "shoelace": CONTROL_SCOPE, "patternfly": CONTROL_SCOPE, "carbon": AUDIT_SCOPE, "primer": AUDIT_SCOPE,
-                "clarity": INTERACTION_SCOPE, "blueprint": INTERACTION_SCOPE, **WORKSPACE_SCOPE, **GALLERY_SCOPE, **READING_SCOPE}
+                "clarity": INTERACTION_SCOPE, "blueprint": INTERACTION_SCOPE, "uikit": STARTER_SCOPE, "picnic": STARTER_SCOPE,
+                **WORKSPACE_SCOPE, **GALLERY_SCOPE, **READING_SCOPE}
 
 
 def example_path(id):

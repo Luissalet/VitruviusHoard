@@ -570,6 +570,53 @@
       ],
       "compiled_license": "LICENSE",
       "standalone_css": true
+    },
+    {
+      "id": "uikit",
+      "title": "UIkit",
+      "author": "YOOtheme and UIkit contributors",
+      "license": "MIT",
+      "license_path": "LICENSE.md",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/uikit/uikit",
+      "version": "97eefaa716b49fed77dfd1a1cddf6062ef90d0b3",
+      "reference_files": {
+        "LICENSE.md": "uikit-LICENSE.txt",
+        "tests/sortable.html": "uikit-sortable.html",
+        "tests/countdown.html": "uikit-countdown.html",
+        "tests/sticky.html": "uikit-sticky.html"
+      },
+      "compiled_stylesheet": [
+        "uikit-3.25.33.tgz",
+        "dist/css/uikit.min.css"
+      ],
+      "compiled_license": "LICENSE.md",
+      "standalone_css": true
+    },
+    {
+      "id": "picnic",
+      "title": "Picnic CSS",
+      "author": "Francisco Presencia and Picnic CSS contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/franciscop/picnic",
+      "version": "c05e916427a12fa46f830820bee18393e2e6a4e1",
+      "reference_files": {
+        "LICENSE": "picnic-LICENSE.txt",
+        "src/plugins/dropimage/readme.md": "picnic-image.md",
+        "src/plugins/tabs/readme.md": "picnic-tabs.md",
+        "src/plugins/tooltip/readme.md": "picnic-tooltip.md"
+      },
+      "compiled_stylesheet": [
+        "picnic-7.1.1.tgz",
+        "picnic.min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "dependency_notices": [
+        "normalize-3.0.3-LICENSE"
+      ],
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -772,6 +819,50 @@
     "blueprint-hotkeys.ts": [
       "https://raw.githubusercontent.com/palantir/blueprint/3362326bec190d98b4dd52c149390f4ff89e4f8b/packages/core/src/hooks/hotkeys/useHotkeys.ts",
       "2f62a5a8269083cd34d08d40dce8168b5754341349782a220f00ff4e742d432e"
+    ],
+    "uikit-3.25.33.tgz": [
+      "https://registry.npmjs.org/uikit/-/uikit-3.25.33.tgz",
+      "c19ff0efb80c287838d67e09f5ad00b49de1f3025b6129e1c35a7a5428c4d462"
+    ],
+    "uikit-LICENSE.txt": [
+      "https://raw.githubusercontent.com/uikit/uikit/97eefaa716b49fed77dfd1a1cddf6062ef90d0b3/LICENSE.md",
+      "1aad791f51d28f466734553711181c9f676877a1899a760ac07171718213cee2"
+    ],
+    "uikit-sortable.html": [
+      "https://raw.githubusercontent.com/uikit/uikit/97eefaa716b49fed77dfd1a1cddf6062ef90d0b3/tests/sortable.html",
+      "ca421a97dfe0e0da9c8db95e54a2468ff14c971e7d4c902a8049162d2048bbf8"
+    ],
+    "uikit-countdown.html": [
+      "https://raw.githubusercontent.com/uikit/uikit/97eefaa716b49fed77dfd1a1cddf6062ef90d0b3/tests/countdown.html",
+      "41ba299680eb84d9c45d291702bc489351422721ca227311f557db7bddc22ceb"
+    ],
+    "uikit-sticky.html": [
+      "https://raw.githubusercontent.com/uikit/uikit/97eefaa716b49fed77dfd1a1cddf6062ef90d0b3/tests/sticky.html",
+      "e3dc703eea32b64283856113ca9da7c9ced3f06b6d8945fa3c87d9229fce381c"
+    ],
+    "picnic-7.1.1.tgz": [
+      "https://registry.npmjs.org/picnic/-/picnic-7.1.1.tgz",
+      "5e98d044b9165125de0264df24ae07c815f528f51e5e62bfc4975d8c98ddf6a3"
+    ],
+    "picnic-LICENSE.txt": [
+      "https://raw.githubusercontent.com/franciscop/picnic/c05e916427a12fa46f830820bee18393e2e6a4e1/LICENSE",
+      "238e07fa6b40540bd1aa45fec16e754e98b71f545a076bdfb8abd2d4796db910"
+    ],
+    "picnic-image.md": [
+      "https://raw.githubusercontent.com/franciscop/picnic/c05e916427a12fa46f830820bee18393e2e6a4e1/src/plugins/dropimage/readme.md",
+      "954aefb51cb2b02652f60fb158696104b8feb91cb631fc4d88e3dd77e100391e"
+    ],
+    "picnic-tabs.md": [
+      "https://raw.githubusercontent.com/franciscop/picnic/c05e916427a12fa46f830820bee18393e2e6a4e1/src/plugins/tabs/readme.md",
+      "01645d7a37947cf3e2011df5161b7ca091adbcbb8ebc58d736cd1077b0a39ba6"
+    ],
+    "picnic-tooltip.md": [
+      "https://raw.githubusercontent.com/franciscop/picnic/c05e916427a12fa46f830820bee18393e2e6a4e1/src/plugins/tooltip/readme.md",
+      "6a5f5220bfbc7ef09898e56555efc4b768f06a23ab2e729e0b1ed8812ddf082f"
+    ],
+    "normalize-3.0.3-LICENSE": [
+      "https://raw.githubusercontent.com/necolas/normalize.css/3.0.3/LICENSE.md",
+      "8781bc9996713938f6baea8a10c8426f9ae06778e562fafe5353669ae6c05f07"
     ],
     "normalize-8.0.1-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/8.0.1/LICENSE.md",
