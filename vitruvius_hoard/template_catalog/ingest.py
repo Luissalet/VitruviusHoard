@@ -8,15 +8,18 @@ import tarfile
 from urllib.request import urlopen
 from zipfile import ZipFile
 
-from ..hoard_link.atomic import write_json_atomic, write_text_atomic
+from ..hoard_link.atomic import write_bytes_atomic, write_json_atomic, write_text_atomic
 from ..hoard_link.agentkit import AppError
-from .catalog import HERE, VERIFIED_LICENSES, content, document, records
+from .catalog import HERE, VERIFIED_LICENSES, content, document, record_path, records
 from .curated import adapt
 from .curated_more import adapt_more
-from .dedup import Duplicates
-from .markup import page_shape, slug
+from .content_signals import describe_markup
+from .dedup import Duplicates, bundle_shape
+from .markup import slug
+from .multisite import normalize_site
 from .normalize import TONE, infer_tokens, normalize
 from .originals import ORIGINALS
+from .site_curation import adapt_site
 from .render import QUALITY_MINIMUM, render, thumbnail_path
 
 CATEGORIES = {
@@ -84,7 +87,7 @@ def downloaded(cache, filename, url, expected):
             data = response.read(64 * 1024 * 1024 + 1)
         if sha256(data).hexdigest() != expected.lower():
             raise ValueError(f"Archivo distinto del registrado: {filename}")
-        path.write_bytes(data)
+        write_bytes_atomic(path, data)
     if sha256(path.read_bytes()).hexdigest() != expected.lower():
         raise ValueError(f"Archivo distinto del registrado: {filename}")
     return path
@@ -93,7 +96,7 @@ def downloaded(cache, filename, url, expected):
 def collection(cache, source, extras):
     archive = downloaded(cache, source["archive"], source["download"], source["sha256"])
     with ZipFile(archive) as bundle:
-        prefix = bundle.namelist()[0].split("/")[0] + "/"
+        prefix = "" if source.get("archive_root") == "flat" else bundle.namelist()[0].split("/")[0] + "/"
         members = {entry[len(prefix):] for entry in bundle.namelist() if entry.startswith(prefix)}
 
         def read(name):
@@ -123,6 +126,15 @@ def collection(cache, source, extras):
             dependencies["https://cdn.jsdelivr.net/npm/chart.js@4.3.2/dist/chart.umd.js"] = npm(chart, "dist/chart.umd.js")
             license_text += "\n\nChart.js (MIT, 4.3.2)\n\n" + npm(chart, "LICENSE.md")
             paths = [name for name in members if re.fullmatch(r"[\w-]+/index.html", name) and not name.endswith("-rtl/index.html")]
+        elif framework == "html5up":
+            license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
+            paths = ["index.html"]
+        elif framework == "linked-sites":
+            license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
+            region = "plain" if source["id"] == "pagehaus" else "templates"
+            excluded = {"email-templates", "error-pages", "coming-soon", "real-estate"}
+            paths = [name for name in members if re.fullmatch(region + r"/[\w-]+/index\.html", name)
+                     and PurePosixPath(name).parent.name not in excluded]
         elif framework == "bulma":
             license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
             for version in ("1.0.2", "1.0.4"):
@@ -160,7 +172,18 @@ def collection(cache, source, extras):
                         dependencies[f"https://cdn.jsdelivr.net/npm/@picocss/pico@{pin}/{css}"] = body
             paths = [name for name in members if re.fullmatch(r"v[12]-[\w-]+/index.html", name)]
         for path in sorted(paths):
-            yield path, read(path), read, dependencies, license_text, default_css
+            linked_pages = []
+            if framework == "html5up":
+                linked_pages = [path, *(["generic.html"] if source["id"] == "html5-editorial" else [])]
+            elif framework == "linked-sites":
+                parent = str(PurePosixPath(path).parent)
+                pattern = re.compile(re.escape(parent) + r"/(?:[a-z0-9-]+/)*[a-z0-9-]+\.html")
+                linked_pages = [path, *sorted(
+                    candidate for candidate in members if candidate != path and pattern.fullmatch(candidate)
+                    and not candidate.endswith(("/404.html", "/thanks.html"))
+                    and re.search(r"<body\b", read(candidate) or "", re.I)
+                )]
+            yield path, read(path), read, dependencies, license_text, default_css, linked_pages
 
 
 def metadata(source, path):
@@ -182,6 +205,8 @@ def metadata(source, path):
         kind = "application" if group in BOOTSTRAP_APPS else "block" if group in BOOTSTRAP_BLOCKS else "page"
     elif collection_id == "pico":
         kind = "application" if "sign-in" in group else "page"
+    elif adapter in {"linked-sites", "html5up"}:
+        kind = "page"
     elif adapter == "bulma":
         kind = "application" if group in {"admin", "inbox", "forum", "kanban", "kanban-search", "login",
                                           "loginpage", "newloginpage", "register", "search", "app-page"} else "page"
@@ -241,17 +266,42 @@ def metadata(source, path):
         collection_label, description = curated
         if adapter == "bulma":
             provenance["adaptation"] = "curated"
+    if adapter == "linked-sites":
+        category, collection_label, description, *keywords = {
+            ("pagehaus", "business"): ("restaurante", "Comedor de barrio", "Sitio de un negocio gastronómico con carta y contacto.", "cocina", "menú", "platos", "restaurante"),
+            ("pagehaus", "event"): ("evento", "Encuentro local", "Sitio de un encuentro con información para asistentes.", "agenda", "programa", "evento", "inscripción"),
+            ("pagehaus", "portfolio"): ("portfolio", "Muestra de trabajos", "Portfolio con proyectos, perfil y página de contacto.", "portfolio", "proyectos", "contacto"),
+            ("pagehaus", "personal"): ("perfil", "Sitio personal", "Portada personal con un cuaderno de notas.", "perfil", "notas", "blog"),
+            ("pagehaus", "blog"): ("blog", "Diario de huerto", "Blog con artículos, archivo y etiquetas temáticas.", "blog", "artículos", "recetas", "archivo"),
+            ("novpix", "business"): ("sitio empresarial", "Planificación para talleres", "Sitio de empresa con servicios, presentación y contacto.", "empresa", "servicios", "negocio", "contacto"),
+            ("novpix", "agency"): ("estudio creativo", "Agencia de diseño", "Sitio de un estudio con proyectos y contacto.", "agencia", "proyectos", "servicios"),
+            ("novpix", "photography"): ("portfolio", "Estudio de fotografía", "Portfolio fotográfico con galerías y consulta de disponibilidad.", "fotografía", "galería", "reserva"),
+            ("novpix", "personal-blog"): ("blog", "Cuadernos de taller", "Sitio editorial con portada, artículo y página de presentación.", "revista", "blog", "artículo"),
+            ("novpix", "event-conference"): ("evento", "Congreso", "Página de conferencia con ponencias, horario y datos de inscripción.", "ponencias", "programa", "congreso", "evento"),
+            ("novpix", "restaurant"): ("restaurante", "Cocina del olivar", "Portada gastronómica con carta en su propia página.", "carta", "menú", "platos", "restaurante"),
+        }.get((collection_id, group), (category, collection_label, description))
+        tags.extend(keywords)
+    if adapter == "html5up":
+        collection_label, category, description, *keywords = {
+            "html5-miniport": ("Diseño de exposiciones", "portfolio", "Muestra de proyectos de diseño con formulario de contacto.", "portfolio", "proyectos", "contacto"),
+            "html5-read-only": ("Archivo de proyectos", "perfil", "Perfil profesional con navegación lateral y trabajos seleccionados.", "perfil", "lateral", "trayectoria"),
+            "html5-editorial": ("Revista del archivo", "blog", "Portada editorial con artículo y navegación en dos páginas.", "revista", "blog", "artículo"),
+        }[collection_id]
+        tags.extend(keywords)
     if "content_license" in source:
         provenance["content_license"] = source["content_license"]
     if re.fullmatch(r"[a-f0-9]{40}", source["version"]):
         provenance["file_url"] = f'{source["url"]}/blob/{source["version"]}/{path}'
     return dict(id=id, name=collection_label + (f" · {sample}" if sample.isdigit() else ""), framework={
         "hyperui": "tailwind", "bootstrap": "bootstrap", "pico": "pico",
-        "bulma": "bulma", "startbootstrap": "bootstrap"}[adapter],
+        "bulma": "bulma", "startbootstrap": "bootstrap", "linked-sites": "plain", "html5up": "plain"}[adapter],
         kind=kind, category=category, tone=TONE.get(family, "sobrio"), density="compacta" if family == "application" else "media",
         mode="light", tags=list(dict.fromkeys(filter(None, [label, *tags, collection_id, family]))),
         description=description, origin="imported", provenance=provenance,
-        **({"style_modes": ["light", "dark"]} if adapter == "bulma" and curated else {}))
+        **({"style_modes": ["light", "dark"]} if (
+            adapter == "bulma" and curated or adapter == "html5up"
+            or collection_id == "novpix" and group in {"business", "restaurant", "personal-blog", "event-conference"}
+        ) else {}))
 
 
 def save(root, record, source, assets):
@@ -272,6 +322,15 @@ def save(root, record, source, assets):
     write_json_atomic(directory / "record.json", record)
 
 
+def rendered_entry_exists(root, cached):
+    source_key = cached.get("source_key")
+    if not source_key or not (record_path(root, cached["id"]).parent / (source_key + ".json")).is_file():
+        return False
+    fields = ("thumbnail_key", "thumbnail_mobile_key") if cached.get("pages") else ("thumbnail_key",)
+    return all((root / "thumbnails" / (item.get(field, "") + ".webp")).is_file()
+               for item in (cached.get("pages") or [cached]) for field in fields)
+
+
 def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maximum=None, rebuild=False, progress=None):
     registry = json.loads((HERE / "sources.json").read_text(encoding="utf-8"))
     installed = {row["id"]: row for row in records(root)}
@@ -281,11 +340,11 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
         if source["id"] not in source_ids:
             continue
         candidates = collection(cache, source, registry["assets"])
-        for index, (path, html, read, dependencies, license_text, default_css) in enumerate(candidates):
+        for index, (path, html, read, dependencies, license_text, default_css, linked_pages) in enumerate(candidates):
             if maximum is not None and index >= maximum:
                 break
             row = metadata(source, path)
-            if re.search(r"""data-(?:bs-)?theme=["']dark["']""", html):
+            if not (linked_pages and row.get("style_modes")) and re.search(r"""data-(?:bs-)?theme=["']dark["']""", html):
                 row["mode"] = "dark"
             id = row["id"]
             cached = installed.get(id, {})
@@ -294,18 +353,24 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                 report.append({"id": id, "status": "license_pending"})
                 continue
             if (not rebuild and cached.get("provenance") == row["provenance"] and cached.get("score_min") == minimum
-                    and cached.get("import_format") in {1, 2}
-                    and (root / "thumbnails" / (cached["thumbnail_key"] + ".webp")).is_file()):
+                    and cached.get("import_format") in ({3} if linked_pages else {1, 2, 3})
+                    and rendered_entry_exists(root, cached)):
                 if any(cached.get(key) != value for key, value in row.items()):
                     save(root, {**cached, **row}, None, {})
                 report.append({"id": id, "status": "retained", "score": cached["quality"]["score"]})
                 continue
             try:
-                adapted = adapt_more(source["id"], path, adapt(source["id"], path, html))
-                files, assets = normalize(adapted, row, path, read, dependencies,
-                                          default_css=default_css if "/component.css" not in html else None)
+                if linked_pages:
+                    files, assets, pages = normalize_site(
+                        linked_pages, row, read, dependencies, adapt=lambda file, raw: adapt_site(source["id"], file, raw))
+                    row["pages"] = pages
+                else:
+                    adapted = adapt_more(source["id"], path, adapt(source["id"], path, html))
+                    files, assets = normalize(adapted, row, path, read, dependencies,
+                                              default_css=default_css if "/component.css" not in html else None)
+                    pages = [{"path": "/", "file": "pages/index.html"}]
                 page = {**files, **assets}
-                shape = page_shape(files["pages/index.html"])
+                shape = bundle_shape(files)
                 if row["kind"] == "page" and shape[2] <= {"start", "here", "hello", "world"}:
                     report.append({"id": id, "status": "placeholder_only"})
                     continue
@@ -313,14 +378,30 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                 if duplicate:
                     report.append({"id": id, "status": "duplicate", "of": duplicate, "method": "canonical"})
                     continue
-                extracted = infer_tokens(files["pages/index.html"], assets)
-                thumbnail, quality = render(browser, root, page, inspect=True, kind=row["kind"])
+                extracted = infer_tokens(files["pages/index.html"], assets, files["layout.html"])
+                scores = {}
                 unusable = {"quality/script-error", "quality/broken-image", "layout.horizontal-overflow",
                             "layout.sideways-scroll"}
-                if quality["score"] < minimum or any(f["check_id"] in unusable for f in quality["findings"]):
-                    report.append({"id": id, "status": "lint_rejected", "score": quality["score"],
-                                   "findings": quality["findings"]})
+                minimum_report = None
+                for item in pages:
+                    thumb, quality = render(browser, root, page, inspect=True, kind=row["kind"], page_file=item["file"])
+                    if item["path"] == "/":
+                        thumbnail = thumb
+                    if quality["score"] < minimum or any(f["check_id"] in unusable for f in quality["findings"]):
+                        report.append({"id": id, "status": "lint_rejected", "score": quality["score"],
+                                       "page": item["path"], "findings": quality["findings"]})
+                        break
+                    scores[item["path"]] = quality["score"]
+                    if minimum_report is None or quality["score"] < minimum_report["score"]:
+                        minimum_report = quality
+                    if linked_pages:
+                        item["thumbnail_key"] = thumb.stem
+                        item["thumbnail_mobile_key"] = thumbnail_path(
+                            root, document(page, item["file"]), row["kind"], 390).stem
+                if len(scores) != len(pages):
                     continue
+                quality = {**minimum_report, **({"page_scores": scores} if linked_pages else {})}
+                row["features"], row["headings"] = describe_markup(files)
                 duplicate = seen.visual_match(row, shape, thumbnail)
                 if duplicate:
                     report.append({"id": id, "status": "duplicate", "of": duplicate, "method": "structure-text-image"})
@@ -332,7 +413,7 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                 mobile = thumbnail_path(root, document(page), row["kind"], 390)
                 row.update(fingerprint=shape[0], quality=quality, thumbnail_key=thumbnail.stem, thumbnail_mobile_key=mobile.stem,
                            tokens=extracted, accent_families=extracted["accent_families"],
-                           score_min=minimum, import_format=2)
+                           score_min=minimum, import_format=3)
                 save(root, row, files, assets)
                 seen.add(row, shape, thumbnail)
                 report.append({"id": id, "status": "imported", "score": quality["score"]})
@@ -352,6 +433,7 @@ def render_originals(root, browser):
         path, quality = render(browser, root, page, inspect=True, kind=row["kind"])
         mobile = thumbnail_path(root, document(page), row["kind"], 390)
         row.update(quality=quality, thumbnail_key=path.stem, thumbnail_mobile_key=mobile.stem)
+        row["features"], row["headings"] = describe_markup(page)
         save(root, row, None, {})
         report.append({"id": id, "status": "original", "score": quality["score"]})
     return report

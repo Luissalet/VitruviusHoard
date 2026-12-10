@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 from pathlib import PurePosixPath
 import posixpath
 import re
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from .catalog import CUSTOM_STYLE
 from .markup import annotate, slug
@@ -44,17 +44,45 @@ def clean_css(source):
 class LocalHTML(HTMLParser):
     """Keep useful markup and scripts from the pinned tree, with a closed local asset set."""
 
-    def __init__(self, path, read, dependencies):
+    def __init__(self, path, read, dependencies, *, routes=None, base=None):
         super().__init__(convert_charrefs=False)
         self.path = path
         self.read = read
         self.dependencies = dependencies
+        self.routes = routes or {}
+        self.base = base
+        self.asset_scope = '/' if self.routes else ''
         self.assets = {}
         self.parts = []
         self.script = False
         self.discard = False
         self.style = False
         self.scripts = []
+
+    def local_path(self, relative):
+        if relative.startswith("/"):
+            return posixpath.normpath(posixpath.join(self.base or "", relative.lstrip("/")))
+        return posixpath.normpath(posixpath.join(posixpath.dirname(self.path), relative))
+
+    def local_link(self, ref):
+        if ref.startswith("#"):
+            return ref
+        try:
+            url = urlsplit(ref)
+        except ValueError:
+            return "#"
+        if url.scheme or url.netloc:
+            return "#"
+        path = self.local_path(unquote(url.path)) if url.path else self.path
+        for candidate in (path, path + ".html", posixpath.join(path, "index.html")):
+            if candidate in self.routes:
+                link = self.routes[candidate]
+                if url.query:
+                    link += "?" + url.query
+                if url.fragment:
+                    link += "#" + url.fragment
+                return link
+        return "#"
 
     def asset(self, ref, suffix):
         try:
@@ -63,10 +91,7 @@ class LocalHTML(HTMLParser):
             return None
         text = self.dependencies.get(ref)
         if text is None and not url.netloc and not url.scheme:
-            relative = posixpath.normpath(posixpath.join(posixpath.dirname(self.path), url.path))
-            if url.path.startswith("/"):
-                relative = url.path.lstrip("/")
-            text = self.read(relative)
+            text = self.read(self.local_path(url.path))
         if not text:
             return None
         name = "assets/" + slug(PurePosixPath(url.path).stem) + suffix
@@ -82,7 +107,7 @@ class LocalHTML(HTMLParser):
                               ("Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado")):
                 text = text.replace(en, es)
         self.assets[name] = text
-        return name
+        return self.asset_scope + name
 
     def add_stylesheet(self, ref):
         local = self.asset(ref, ".css")
@@ -120,6 +145,8 @@ class LocalHTML(HTMLParser):
                 attrs.setdefault("alt", "")
                 attrs.setdefault("width", "640")
                 attrs.setdefault("height", "420")
+        if self.routes and tag == "form" and (attrs.get("action") or "").startswith("/_form/"):
+            attrs["data-starter-demo"] = None
         for field in ("srcset", "ping", "action", "formaction", "integrity", "crossorigin", "autofocus"):
             attrs.pop(field, None)
         if tag in {"input", "textarea"} and attrs.get("placeholder"):
@@ -128,8 +155,8 @@ class LocalHTML(HTMLParser):
             attrs.setdefault("aria-hidden", "true")
         if "style" in attrs:
             attrs["style"] = clean_css(attrs["style"] or "")
-        if tag == "a" and attrs.get("href") and not attrs["href"].startswith("#"):
-            attrs["href"] = "#"
+        if tag == "a" and attrs.get("href"):
+            attrs["href"] = self.local_link(attrs["href"])
         if tag == "use":
             for field in ("href", "xlink:href"):
                 if field in attrs and not (attrs[field] or "").startswith("#"):
@@ -177,8 +204,8 @@ class LocalHTML(HTMLParser):
         self.parts.append(f"&#{name};")
 
 
-def normalize(source, record, path, read, dependencies, *, default_css=None):
-    stage = LocalHTML(path, read, dependencies)
+def normalize(source, record, path, read, dependencies, *, default_css=None, routes=None, base=None, namespace=""):
+    stage = LocalHTML(path, read, dependencies, routes=routes, base=base)
     head = HEAD.search(source)
     styles = [HREF.search(link) for link in STYLESHEET.findall(head[1] if head else "")]
     if default_css and not any(styles):
@@ -204,10 +231,11 @@ def normalize(source, record, path, read, dependencies, *, default_css=None):
     if record["framework"] == "tailwind" and record["mode"] == "light":
         props = props.replace('class="dark ', 'class="')
     title = escape(record["name"])
+    description = escape(record["description"])
     body_attrs = body["attrs"] if body else ""
     layout = (f'<!doctype html>\n<html {props.strip()}><head><meta charset="utf-8">'
               '<meta name="viewport" content="width=device-width, initial-scale=1">'
-              f'<meta name="description" content="{escape(record['description'])}"><title>{title}</title>{head_html}<link rel="stylesheet" href="{CUSTOM_STYLE}">'
+              f'<meta name="description" content="{description}"><title>{title}</title>{head_html}<link rel="stylesheet" href="{stage.asset_scope}{CUSTOM_STYLE}">'
               f'<style>:root{{color-scheme:{record["mode"]}}}img{{max-width:100%;height:auto}}'
               '.starter-block{padding:clamp(10px,4vw,36px)}'
               'body{font-family:"Segoe UI","Helvetica Neue",sans-serif}a:focus-visible,button:focus-visible,'
@@ -218,13 +246,15 @@ def normalize(source, record, path, read, dependencies, *, default_css=None):
               f'<body{body_attrs}>{{{{content}}}}\n{"".join(stage.scripts)}</body></html>\n')
     if not body:
         body_html = f'<main class="starter-block" aria-label="{title}">{body_html}</main>'
-    html = annotate(body_html)
+    html = annotate(body_html, namespace=namespace)
     source_files = {"layout.html": layout, "pages/index.html": html + "\n", CUSTOM_STYLE: ""}
     return source_files, stage.assets
 
 
-def infer_tokens(html, assets):
-    stylesheet = "\n".join(value for path, value in assets.items() if path.endswith(".css"))
+def infer_tokens(html, assets, layout=""):
+    sheets = [value for path, value in assets.items() if path.endswith(".css")]
+    sheets.extend(re.findall(r"<style\b[^>]*>(.*?)</style>", layout, flags=re.I | re.S))
+    stylesheet = "\n".join(sheets)
     component_colors = re.findall(r"(?:bg|text|border|ring)-([a-z]+)-[1-9]\d\d", html)
     neutrals = {"gray", "slate", "zinc", "neutral", "stone"}
     families = [name for name, _ in Counter(component_colors).most_common() if name not in neutrals][:3]
@@ -233,6 +263,8 @@ def infer_tokens(html, assets):
         if key in variables:
             continue
         if ("font" in key or any(key.startswith("--color-" + family + "-") for family in families)
+                or key in {"--ink", "--muted", "--paper", "--card", "--accent", "--line", "--brand", "--brand-ink",
+                           "--bg", "--surface", "--surface-2", "--text", "--radius", "--radius-lg"}
                 or re.match(r"--(?:bs|pico|bulma)-(?:primary(?:-[hsl])?|secondary|body-bg|body-color|background|color)$", key)):
             variables[key] = value.strip()
     colors = Counter(re.findall(r"(?<!\w)#[a-fA-F0-9]{6}\b", html + stylesheet))

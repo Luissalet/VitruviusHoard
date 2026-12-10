@@ -39,7 +39,7 @@ class Elements(HTMLParser):
     handle_startendtag = handle_starttag
 
 
-def annotate(source):
+def annotate(source, *, namespace=""):
     parsed = Elements(source)
     parts = []
     position = 0
@@ -49,17 +49,18 @@ def annotate(source):
     counts = Counter()
     for start, original, tag, attrs in parsed.tags:
         identifier = attrs.get("data-vid")
-        if identifier in reserved and identifier not in used:
-            opening = original
-        else:
+        preserved = identifier in reserved and identifier not in used
+        if not preserved:
             label = identifier or attrs.get("id") or attrs.get("name") or attrs.get("aria-label") or tag
             key = slug(label)[:48] or tag
             identifier = key
             while identifier in reserved or identifier in used:
                 counts[key] += 1
                 identifier = f"{key}-{counts[key] + 1}"
+        opening = original
+        if namespace or not preserved:
             clean = ATTRIBUTE.sub(lambda match: "" if match["name"].lower() == "data-vid" else match[0], original)
-            opening = re.sub(r"\s*(/?>)$", lambda end: f' data-vid="{escape(identifier)}"{end[1]}', clean)
+            opening = re.sub(r"\s*(/?>)$", lambda end: f' data-vid="{escape(namespace + identifier)}"{end[1]}', clean)
         used.add(identifier)
         parts.extend((source[position:start], opening))
         position = start + len(original)

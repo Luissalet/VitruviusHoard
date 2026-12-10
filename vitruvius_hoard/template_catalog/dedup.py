@@ -1,10 +1,22 @@
 """Distinguish repeated components from similarly named starters."""
 
 from collections import defaultdict
+from hashlib import sha256
 from PIL import Image
 
 from .catalog import read_json, record_path
 from .markup import page_shape, slug
+
+
+def bundle_shape(files):
+    pages = [(path, page_shape(source)) for path, source in sorted(files.items())
+             if path.startswith("pages/") and path.endswith(".html")]
+    if len(pages) == 1:
+        return pages[0][1]
+    shapes = [(path, checksum, structure) for path, (checksum, structure, _) in pages]
+    return (sha256(repr(shapes).encode()).hexdigest(),
+            sha256(repr([(path, structure) for path, _, structure in shapes]).encode()).hexdigest(),
+            set().union(*(words for _, (_, _, words) in pages)))
 
 
 def picture_hash(thumbnail):
@@ -25,7 +37,7 @@ class Duplicates:
             path = root / "thumbnails" / (row["thumbnail_key"] + ".webp")
             if source.is_file() and path.is_file():
                 document = read_json(source)
-                self.add(row, page_shape(document["pages/index.html"]), path)
+                self.add(row, bundle_shape(document), path)
 
     def bucket(self, row, shape):
         return slug(row["category"]), shape[1]

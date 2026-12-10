@@ -29,9 +29,10 @@ def crop_block(image):
     return image
 
 
-def render(browser, root, files, *, inspect=False, kind="page", width=DEFAULT_THUMBNAIL_WIDTH):
+def render(browser, root, files, *, inspect=False, kind="page", width=DEFAULT_THUMBNAIL_WIDTH,
+           page_file="pages/index.html"):
     validate_revision_markup(files, {}, preserve_h1=False, lang="es")
-    html = document(files)
+    html = document(files, page_file)
     destination = thumbnail_path(root, html, kind, width)
     if destination.exists() and not inspect:
         return destination, None
@@ -39,7 +40,7 @@ def render(browser, root, files, *, inspect=False, kind="page", width=DEFAULT_TH
     with TemporaryDirectory(prefix="capture-", dir=destination.parent) as scratch:
         workspace = Path(scratch)
         page = workspace / "index.html"
-        page.write_text(files["layout.html"].replace("{{content}}", files["pages/index.html"]), encoding="utf-8")
+        page.write_text(files["layout.html"].replace("{{content}}", files[page_file]), encoding="utf-8")
         for name, value in files.items():
             if name.startswith("assets/"):
                 asset = workspace / name
@@ -66,7 +67,7 @@ def render(browser, root, files, *, inspect=False, kind="page", width=DEFAULT_TH
              if key not in {"html_text", "css_text"}}
     # Assess the template's authored markup and the rendered cascade. Static rules
     # should not flag declarations in a shared framework that the authored page never uses.
-    markup = files["layout.html"].replace("{{content}}", files["pages/index.html"])
+    markup = files["layout.html"].replace("{{content}}", files[page_file])
     report = run_lint(probe, markup)
     return destination, {
         "score": report["score"],
@@ -75,17 +76,22 @@ def render(browser, root, files, *, inspect=False, kind="page", width=DEFAULT_TH
     }
 
 
-def thumbnail(services, root, id, style, width=DEFAULT_THUMBNAIL_WIDTH):
+def thumbnail(services, root, id, style, width=DEFAULT_THUMBNAIL_WIDTH, page="/"):
     if width not in THUMBNAIL_WIDTHS:
         raise ValueError("La miniatura admite anchuras de 390 y 1180 píxeles.")
     record = load_record(root, id)
     if style not in {variant["id"] for variant in options(record)}:
         raise ValueError("Estilo de plantilla desconocido.")
-    key = record.get("thumbnail_key") if width == DEFAULT_THUMBNAIL_WIDTH else record.get("thumbnail_mobile_key")
+    entry = next((item for item in record.get("pages", []) if item["path"] == page), None)
+    if entry is None and page != "/":
+        raise LookupError("Página desconocida de la plantilla.")
+    page_file = entry["file"] if entry else "pages/index.html"
+    key = (entry or record).get("thumbnail_key" if width == DEFAULT_THUMBNAIL_WIDTH else "thumbnail_mobile_key")
     if style == "original" and key:
         path = root / "thumbnails" / (key + ".webp")
         if path.is_file():
             return path
     if record["provenance"]["license_status"] != "verified":
         raise LookupError("La plantilla pendiente de licencia no tiene miniatura.")
-    return render(services.browser, root, content(root, record, style), kind=record["kind"], width=width)[0]
+    return render(services.browser, root, content(root, record, style), kind=record["kind"], width=width,
+                  page_file=page_file)[0]

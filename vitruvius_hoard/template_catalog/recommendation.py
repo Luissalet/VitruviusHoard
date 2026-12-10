@@ -7,7 +7,8 @@ from .markup import slug
 
 DOMAINS = {
     "banca": ("finanzas", "saldo", "extracto bancario", "movimientos de cuenta", "mis gastos", "ahorrar dinero", "gestionar mi dinero"),
-    "kanban": ("tablero de tareas", "mover tareas", "pendiente a en curso", "por hacer a hecho", "flujo de tareas"),
+    "kanban": ("tablero de tareas", "mover tareas", "pendiente a en curso", "pendiente en curso",
+               "columnas pendiente", "por hacer a hecho", "flujo de tareas"),
     "reserva": ("elegir fechas", "fechas de llegada", "habitaciones libres", "disponibilidad de alojamiento", "book a room"),
     "restaurant": ("carta de restaurante", "menu de platos", "comedor", "carta y precios"),
     "landing": ("pagina de aterrizaje", "presentar un producto", "landing page", "pagina de lanzamiento"),
@@ -19,11 +20,34 @@ DOMAINS = {
     "ajustes": ("configuracion personal", "preferencias de usuario", "ajustes de pantalla"),
     "tienda": ("vender productos", "cesta de la compra", "escaparate online"),
     "administracion": ("gestionar registros", "tabla de inventario", "gestionar usuarios"),
+    "evento": ("agenda de ponencias", "programa de ponencias", "horario de un congreso", "organizar un congreso",
+               "programar sesiones", "agenda del evento"),
+    "servicios": ("pagina de servicios", "empresa de servicios", "presentar los servicios", "consultoria de negocio"),
+    "blog": ("indice de articulos", "publicar articulos", "portada editorial", "cuaderno de notas"),
+    "portfolio": ("portafolio", "muestra de proyectos", "galeria de trabajos"),
 }
 MODE = re.compile(r"\b(?:modo |tema |estilo )?(oscur[oa]s?|dark|clar[oa]s?|light)\b")
 BLOCK = re.compile(r"\b(?:un |una )?(?:bloque|componente|seccion|fragmento)\s+(?:de|para|con|reutilizable)\b")
 PAGE = re.compile(r"\b(?:pagina completa|landing page|pagina de aterrizaje|sitio web)\b")
 APP = re.compile(r"\b(?:aplicacion completa|aplicacion de escritorio|panel completo|entorno de trabajo)\b")
+MULTIPAGE = re.compile(r"\b(?:multipagina|varias paginas|paginas enlazadas|un sitio con|otra pagina)\b")
+PAGE_INTENT = {
+    "contact": ("pagina de contacto", "pagina para contactar", "otra de contacto", "servicios y contacto", "carta y contacto"),
+    "services": ("pagina de servicios", "paginas de servicios", "servicios y contacto"),
+    "menu": ("pagina de la carta", "pagina para la carta", "carta de cocina", "carta y contacto"),
+    "post": ("pagina de articulo", "articulo separado", "articulo en su propia pagina", "pagina enlazada para leer el articulo"),
+}
+LINK_NAMES = {"contact": {"contact", "contacto"}, "services": {"services", "servicios"},
+              "menu": {"menu", "carta"}, "post": {"post", "article", "articulo", "generic"}}
+PAGE_LABELS = {"contact": "contacto", "services": "servicios", "menu": "carta", "post": "artículo"}
+FEATURE_INTENT = {
+    "formulario": ("formulario", "dejar sus datos", "registro de asistentes", "seccion de contacto"),
+    "tabla": ("tabla", "ordenar filas", "listado tabular"),
+    "grafica": ("grafica", "curva", "serie de datos", "serie temporal"),
+    "contenido desplegable": ("desplegable", "preguntas frecuentes"),
+    "ejemplo de codigo": ("ejemplo de codigo", "fragmentos de codigo"),
+    "reproductor de audio": ("reproductor", "escuchar pistas", "cambiar de pista"),
+}
 STYLE_PHRASES = {
     "field-notes": ("estilo cuaderno", "cuaderno editorial", "aire editorial"),
     "ledger-ink": ("estilo tinta", "aspecto de libro contable"),
@@ -52,10 +76,14 @@ class Brief:
     kind: str | None
     mode: str | None
     style: str | None
+    multipage: bool
+    features: tuple[str, ...]
+    pages: tuple[str, ...]
 
 
 def interpret(description, requested_kind):
     text = words(description)
+    domains = tuple(name for name, phrases in DOMAINS.items() if any(contains(text, phrase) for phrase in phrases))
     found_mode = MODE.search(text)
     mode = None if found_mode is None else (
         "dark" if found_mode[1].startswith("oscur") or found_mode[1] == "dark" else "light")
@@ -63,15 +91,24 @@ def interpret(description, requested_kind):
     if not kind:
         if APP.search(text):
             kind = "application"
-        elif BLOCK.search(text) and not PAGE.search(text):
+        elif BLOCK.search(text) and not (PAGE.search(text) or "portfolio" in domains):
             kind = "block"
         elif PAGE.search(text):
             kind = "page"
-    domains = tuple(name for name, phrases in DOMAINS.items() if any(contains(text, phrase) for phrase in phrases))
     style = next((name for name, phrases in STYLE_PHRASES.items() if any(contains(text, phrase) for phrase in phrases)), None)
     if mode == "dark" and style is None:
         style = "nocturne"
-    return Brief(text, description + " " + " ".join(domains), domains, kind, mode, style)
+    features = tuple(feature for feature, phrases in FEATURE_INTENT.items()
+                     if any(contains(text, phrase) for phrase in phrases))
+    pages = tuple(page for page, phrases in PAGE_INTENT.items()
+                  if any(contains(text, phrase) for phrase in phrases))
+    return Brief(text, description + " " + " ".join(domains), domains, kind, mode, style,
+                 bool(pages or MULTIPAGE.search(text)), features, pages)
+
+
+def matching_pages(row, brief):
+    routes = {route for page in row.get("pages", []) for route in page["path"].split("/") if route}
+    return [page for page in brief.pages if routes & LINK_NAMES[page]]
 
 
 def prioritize(rows, brief, text_order, exact, semantic_order, style_options):
@@ -95,6 +132,12 @@ def prioritize(rows, brief, text_order, exact, semantic_order, style_options):
         score += (1.0 / (15 + meaning_index) if meaning_index is not None else 0)
         score += .05 * len(domains) + (.10 if id in exact else 0)
         if evidence:
+            if brief.multipage:
+                pages = row.get("pages", [])
+                score += .075 if len(pages) > 1 else -.03
+                score += .065 * len(matching_pages(row, brief))
+            signals = {words(feature) for feature in row.get("features", [])}
+            score += .018 * len(signals.intersection(brief.features))
             if brief.kind:
                 score += .055 if brief.kind == row["kind"] else -.055
             elif row["kind"] == "block":

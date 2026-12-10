@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+from urllib.parse import urlencode
 
 from .. import library
 from ..app_project_results import project_source
@@ -14,7 +15,7 @@ from ..app_projects import _standalone_runtime
 from ..hoard_link.agentkit import AppError
 from .markup import annotate, slug
 from .originals import ORIGINALS
-from .recommendation import interpret, prioritize, words
+from .recommendation import PAGE_LABELS, interpret, matching_pages, prioritize, words
 from .styles import css_for, options, preset_roles, styled_layout
 
 HERE = Path(__file__).parent
@@ -64,7 +65,9 @@ def tile(record):
     quality = record.get("quality")
     thumbnail = f"{PREFIX}/{record['id']}/thumbnail"
     return {**{key: record[key] for key in keys}, "quality": {"score": quality["score"]} if quality else None,
-            "thumbnail": thumbnail, "thumbnail_mobile": thumbnail + "?width=390", "styles": options(record)}
+            "thumbnail": thumbnail, "thumbnail_mobile": thumbnail + "?width=390",
+            "page_count": len(record.get("pages") or ["/"]), "features": record.get("features", []),
+            "styles": options(record)}
 
 
 def content(root, record, style):
@@ -94,17 +97,18 @@ def content(root, record, style):
     return {**files, "layout.html": styled_layout(files["layout.html"], record, style), CUSTOM_STYLE: style_css}
 
 
-def document(files):
+def document(files, page="pages/index.html"):
     """Inline registered local assets for the same offline document in the headless renderer."""
-    html = files["layout.html"].replace("{{content}}", files["pages/index.html"])
+    html = files["layout.html"].replace("{{content}}", files[page])
     html = re.sub(r'<link rel="stylesheet" href="([^"]+)">', lambda m:
-                  "<style>" + files[m[1]] + "</style>" if m[1] in files else m[0], html)
+                  "<style>" + files[m[1].lstrip("/")] + "</style>" if m[1].lstrip("/") in files else m[0], html)
     scripts = []
 
     def inline_script(match):
-        if match[1] not in files:
+        key = match[1].lstrip("/")
+        if key not in files:
             return match[0]
-        scripts.append("<script>" + files[match[1]].replace("</script", r"<\/script") + "</script>")
+        scripts.append("<script>" + files[key].replace("</script", r"<\/script") + "</script>")
         return ""
     html = re.sub(r'<script defer src="([^"]+)"></script>', inline_script, html)
     return html.replace("</body>", "\n".join(scripts) + "</body>")
@@ -115,6 +119,12 @@ def detail(root, id, include_files=False):
     record = load_record(root, id)
     result = tile(record)
     result["quality"] = record.get("quality")
+    result["pages"] = [
+        {"path": item["path"], "title": item["title"],
+         "thumbnail": result["thumbnail"] + "?" + urlencode({"page": item["path"]}),
+         "thumbnail_mobile": result["thumbnail"] + "?" + urlencode({"page": item["path"], "width": 390})}
+        for item in record.get("pages", [{"path": "/", "title": record["name"]}])
+    ]
     result["tokens"] = (preset_roles(record["preset"], record["mode"], serif=record["tone"] == "editorial")
                         if record["origin"] == "original" else record.get("tokens", {}))
     if include_files and record["provenance"]["license_status"] == "verified":
@@ -151,11 +161,12 @@ def lexical(rows, query):
     if not strict and not loose:
         return [], set()
     with sqlite3.connect(":memory:") as db:
-        db.execute("CREATE VIRTUAL TABLE starters USING fts5(id UNINDEXED, name, category, tags, description)")
-        db.executemany("INSERT INTO starters VALUES(?,?,?,?,?)", (
-            (row["id"], row["name"], row["category"], " ".join(row["tags"]), row["description"]) for row in rows
+        db.execute("CREATE VIRTUAL TABLE starters USING fts5(id UNINDEXED, name, category, tags, description, headings, features)")
+        db.executemany("INSERT INTO starters VALUES(?,?,?,?,?,?,?)", (
+            (row["id"], row["name"], row["category"], " ".join(row["tags"]), row["description"],
+             " ".join(row.get("headings", [])), " ".join(row.get("features", []))) for row in rows
         ))
-        sql = "SELECT id FROM starters WHERE starters MATCH ? ORDER BY bm25(starters,0,9,10,5,1), id"
+        sql = "SELECT id FROM starters WHERE starters MATCH ? ORDER BY bm25(starters,0,9,10,5,1,.65,1.5), id"
         exact = [id for (id,) in db.execute(sql, (strict,))] if strict else []
         broad = [id for (id,) in db.execute(sql, (loose,))] if loose else []
     return list(dict.fromkeys(exact + broad)), set(exact)
@@ -215,6 +226,15 @@ def recommend(services, description, kind=None):
             reason = "Alternativa general. " + reason
         elif labels or domains:
             reason += " Coincide con " + ", ".join(dict.fromkeys(labels or domains)) + "."
+        if match != "fallback":
+            if brief.multipage and len(row.get("pages", [])) > 1:
+                reason += f" Incluye {len(row['pages'])} páginas enlazadas."
+                related_pages = matching_pages(row, brief)
+                if related_pages:
+                    reason += " Páginas solicitadas: " + ", ".join(PAGE_LABELS[page] for page in related_pages) + "."
+            features = [feature for feature in row.get("features", []) if words(feature) in brief.features]
+            if features:
+                reason += " Contiene " + ", ".join(features) + "."
         if suggested:
             reason += f" Estilo sugerido: {suggested['name']}."
         results.append({**tile(row), "reason": reason, "match": match,

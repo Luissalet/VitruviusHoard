@@ -89,6 +89,17 @@ def css_for(record, style):
             "--bulma-body-background-color": "var(--vt-bg)",
             "--bulma-scheme-main": "var(--vt-panel)",
         })
+    if imported and record.get("framework") == "plain":
+        variables = record.get("tokens", {}).get("variables", {})
+        aliases = {
+            "paper": "bg", "bg": "bg", "card": "panel", "surface": "panel", "surface-2": "soft",
+            "text": "fg", "muted": "muted", "line": "line", "accent": "primary", "brand": "primary",
+            "radius": "radius", "font-body": "body", "font-display": "heading", "font-mono": "mono",
+        }
+        if "--paper" in variables:
+            aliases["ink"] = "fg"
+        values.update({f"--{name}": f"var(--vt-{role})" for name, role in aliases.items() if f"--{name}" in variables})
+        values["--starter-on-accent"] = "var(--vt-on-primary)"
     rules = ":root, :root[data-theme], :root[data-bs-theme] {color-scheme:" + mode + ";"
     rules += ";".join(name + ":" + value for name, value in values.items()) + "}\n"
     if imported:
