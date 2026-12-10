@@ -268,8 +268,10 @@ def recommend(services, description, kind=None):
                     reason += " Páginas solicitadas: " + ", ".join(PAGE_LABELS[page] for page in related_pages) + "."
             if features:
                 reason += " Contiene " + ", ".join(features) + "."
-            if covered["requested"] > 1 and covered["matched"]:
-                reason += f" Abarca {covered['matched']} de los {covered['requested']} controles solicitados."
+        if covered["requested"] == 1 and not covered["matched"]:
+            reason += " Falta el control solicitado."
+        elif covered["requested"] > 1:
+            reason += f" Abarca {covered['matched']} de los {covered['requested']} controles solicitados."
         if suggested:
             reason += f" Estilo sugerido: {suggested['name']}."
         reason_en = english_reason(match, row["kind"], len(row.get("pages", [])), related_pages,

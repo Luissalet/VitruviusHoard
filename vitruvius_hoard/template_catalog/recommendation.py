@@ -205,7 +205,12 @@ FEATURE_INTENT = {
     "degradado editable con angulo": ("degradado editable con angulo", "degradado con dos paradas y angulo",
                                      "editar los colores y el angulo de un degradado"),
     "teclado de caracteres especiales": ("teclado de caracteres especiales", "insertar simbolos en el cursor"),
-    "teclado numerico con borrado": ("teclado numerico con borrado", "insertar y borrar digitos con un teclado numerico"),
+    "teclado numerico con borrado": ("teclado numerico con borrado", "teclado numerico con retroceso",
+                                   "teclado numerico con tecla de retroceso", "insertar y borrar digitos con un teclado numerico"),
+    "visita guiada por controles": ("visita guiada por controles", "recorrido guiado por controles", "visita que resalte los controles"),
+    "campo resaltado con ayuda": ("campo resaltado con ayuda", "resaltar un campo con ayuda", "destacar un campo con instrucciones"),
+    "selector de grupos con busqueda": ("selector de grupos con busqueda", "buscar entre opciones agrupadas", "selector con opciones agrupadas y buscador"),
+    "seleccion multiple con limite": ("seleccion multiple con limite", "seleccionar hasta tres opciones", "seleccionar un maximo de tres actividades", "seleccion multiple con cupo"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {

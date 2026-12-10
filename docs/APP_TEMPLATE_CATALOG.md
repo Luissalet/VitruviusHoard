@@ -104,3 +104,7 @@ Pickr aporta un selector de opacidad con dos fondos y un degradado con dos parad
 «Sin tabla con filtros» excluye las tablas filtrables y permite las tablas sencillas. «No slider with tick marks» excluye los deslizadores con marcas y permite los deslizadores de ángulo. Al comparar fuentes parecidas se conservan el modo de entrada, la acción indicada al teclado y la descripción hablada de los valores.
 
 La recomendación da prioridad a las fichas que contienen alguno de los controles concretos solicitados. El formato inferido por la descripción ayuda a ordenar las opciones. El parámetro explícito `kind` limita la búsqueda al formato indicado.
+
+Driver.js aporta una visita guiada de tres pasos que resalta distintas piezas y un campo que recibe el foco al mostrar su ayuda. Los proyectos conservan la hoja de estilos local y el aviso MIT. Tom Select aporta una búsqueda entre opciones agrupadas que reconoce palabras con o sin tilde y una selección múltiple que limita el cupo. Los proyectos conservan la hoja de estilos local y los avisos Apache-2.0.
+
+«Teclado numérico con borrado», «con retroceso» y «con tecla de retroceso» identifican el mismo control. Si una ficha carece del control solicitado, la recomendación lo dice en castellano e inglés. Al comparar fuentes parecidas se conservan las asociaciones entre un campo y sus instrucciones, y los nombres de los grupos de opciones.

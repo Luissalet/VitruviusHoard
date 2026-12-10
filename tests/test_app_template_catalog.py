@@ -606,3 +606,31 @@ def test_recommendation_prioritizes_the_requested_control_over_an_empty_format_m
               "features": ["teclado numérico con borrado"]}
     picked = prioritize([counter, keypad], brief, ["counter", "keypad"], {"counter"}, [], lambda _: [])
     assert picked[0][0] == "keypad"
+
+
+
+@pytest.mark.parametrize("wording", ["borrado", "retroceso", "tecla de retroceso"])
+def test_spanish_keypad_brief_keeps_control_exclusion_and_dark_mode(wording):
+    brief = interpret(f"Un bloque con teclado numérico con {wording}, sin deslizador con marcas y en modo oscuro", None)
+    assert (brief.kind, brief.mode) == ("block", "dark")
+    assert brief.features == ("teclado numerico con borrado",)
+    assert brief.excluded == ("deslizador con marcas",)
+
+
+def test_recommendation_explains_unmatched_controls_in_both_languages(client):
+    result = client.post(PATH + "/recommend", json={
+        "description": "Un teclado numérico con retroceso", "kind": "page",
+    }).json()["recommendations"]
+    assert result
+    for row in result:
+        assert row["feature_coverage"] == {"matched": 0, "requested": 1}
+        assert "Falta el control solicitado." in row["reason"]
+        assert "The requested control is missing." in row["reason_en"]
+
+
+def test_near_duplicate_shape_keeps_help_and_option_group_associations():
+    source = ('<select aria-describedby="hint" aria-labelledby="name">'
+              '<optgroup label="Morning"><option value="1">One</option></optgroup></select>')
+    for changed in (source.replace('"hint"', '"warning"'), source.replace('"name"', '"title"'),
+                    source.replace('"Morning"', '"Evening"')):
+        assert page_shape(source)[1] != page_shape(changed)[1]

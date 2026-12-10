@@ -72,6 +72,10 @@ FEATURES_EN = {
     "degradado editable con angulo": "editable gradient with angle",
     "teclado de caracteres especiales": "special character keyboard",
     "teclado numerico con borrado": "numeric keypad with backspace",
+    "visita guiada por controles": "guided control tour",
+    "campo resaltado con ayuda": "field spotlight with help",
+    "selector de grupos con busqueda": "searchable grouped selector",
+    "seleccion multiple con limite": "multi-select with a selection limit",
 }
 
 FEATURE_ALIASES_EN = {
@@ -160,6 +164,10 @@ FEATURE_ALIASES_EN = {
     "degradado editable con angulo": ("edit gradient stops and angle", "adjust the colors and angle of a gradient"),
     "teclado de caracteres especiales": ("keyboard for accents and symbols", "insert symbols at the caret"),
     "teclado numerico con borrado": ("onscreen keypad with delete", "enter and delete digits on a keypad"),
+    "visita guiada por controles": ("tour that highlights each control", "guided tour over workspace controls"),
+    "campo resaltado con ayuda": ("highlight one field and show help", "highlight and focus a field with instructions"),
+    "selector de grupos con busqueda": ("search through grouped options", "searchable options organized in groups"),
+    "seleccion multiple con limite": ("pick up to three options", "select up to three activities", "multiple selection with a limit"),
 }
 
 PAGE_LABELS_EN = {
@@ -225,8 +233,10 @@ def english_reason(match, kind, page_count, pages, features, suggested, covered,
             result.append("Requested pages: " + ", ".join(PAGE_LABELS_EN[page] for page in pages) + ".")
         if features:
             result.append("Includes " + ", ".join(features) + ".")
-        if covered["requested"] > 1 and covered["matched"]:
-            result.append(f"Matches {covered['matched']} of the {covered['requested']} requested controls.")
+    if covered["requested"] == 1 and not covered["matched"]:
+        result.append("The requested control is missing.")
+    elif covered["requested"] > 1:
+        result.append(f"Matches {covered['matched']} of the {covered['requested']} requested controls.")
     if suggested:
         result.append(f"Suggested style: {suggested['name']}.")
     return " ".join(result)
