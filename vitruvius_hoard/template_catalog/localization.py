@@ -68,6 +68,10 @@ FEATURES_EN = {
     "deslizador con marcas": "slider with tick marks",
     "carrusel con miniaturas sincronizadas": "carousel with synchronized thumbnails",
     "carrusel automatico con pausa": "carousel with autoplay and pause",
+    "selector de color con opacidad": "color picker with opacity",
+    "degradado editable con angulo": "editable gradient with angle",
+    "teclado de caracteres especiales": "special character keyboard",
+    "teclado numerico con borrado": "numeric keypad with backspace",
 }
 
 FEATURE_ALIASES_EN = {
@@ -152,6 +156,10 @@ FEATURE_ALIASES_EN = {
     "deslizador con marcas": ("slider with labelled steps", "slider with labeled steps"),
     "carrusel con miniaturas sincronizadas": ("sync carousel thumbnails", "sync a carousel with thumbnails"),
     "carrusel automatico con pausa": ("pause an autoplay carousel", "start and pause a carousel"),
+    "selector de color con opacidad": ("adjust color opacity", "adjust colour opacity", "color picker with alpha"),
+    "degradado editable con angulo": ("edit gradient stops and angle", "adjust the colors and angle of a gradient"),
+    "teclado de caracteres especiales": ("keyboard for accents and symbols", "insert symbols at the caret"),
+    "teclado numerico con borrado": ("onscreen keypad with delete", "enter and delete digits on a keypad"),
 }
 
 PAGE_LABELS_EN = {

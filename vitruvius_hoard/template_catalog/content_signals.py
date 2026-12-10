@@ -63,6 +63,10 @@ ATTR_FEATURES = {
     "data-slider-tick-marks": "deslizador con marcas",
     "data-synced-carousel-thumbs": "carrusel con miniaturas sincronizadas",
     "data-pausable-carousel": "carrusel automático con pausa",
+    "data-color-opacity": "selector de color con opacidad",
+    "data-editable-gradient": "degradado editable con ángulo",
+    "data-symbol-keyboard": "teclado de caracteres especiales",
+    "data-numeric-keypad": "teclado numérico con borrado",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

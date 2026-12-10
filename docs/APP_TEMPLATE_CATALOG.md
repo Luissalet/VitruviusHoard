@@ -98,3 +98,7 @@ La búsqueda interpreta expresiones como «no quiero tablas» y «don’t use ch
 noUiSlider aporta un intervalo de dos tiradores que filtra muestras por gramaje y un deslizador con marcas que ajusta el espaciado. Splide aporta un carrusel con miniaturas sincronizadas y un recorrido que empieza en pausa y se puede reproducir o avanzar a mano. Los proyectos conservan las hojas de estilos locales y los avisos MIT.
 
 «A page with a range slider with two handles and no charts» propone el intervalo y excluye las gráficas. La comparación de fuentes distingue el orden de tabulación, la orientación y los límites accesibles del deslizador.
+
+Pickr aporta un selector de opacidad con dos fondos y un degradado con dos paradas y ángulo editable. Simple Keyboard aporta un teclado de caracteres especiales que respeta el cursor y la selección, y un teclado numérico con borrado. Los proyectos conservan las hojas de estilos locales y los avisos MIT.
+
+«Sin tabla con filtros» excluye las tablas filtrables y permite las tablas sencillas. «No slider with tick marks» excluye los deslizadores con marcas y permite los deslizadores de ángulo. Al comparar fuentes parecidas se conservan el modo de entrada, la acción indicada al teclado y la descripción hablada de los valores.

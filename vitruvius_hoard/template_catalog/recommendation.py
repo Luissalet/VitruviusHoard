@@ -51,6 +51,7 @@ EXCLUDES = re.compile(
     re.I,
 )
 EXCLUSION_TAIL = re.compile(rf",\s*([^,.;!?]+?)(?={EXCLUSION_END})", re.I)
+EXCLUSION_QUALIFIER = re.compile(rf"\s+(?:con|with)\s+[^,.;!?]+?(?={EXCLUSION_END})", re.I)
 EXCLUSION_LIST_SEPARATORS = re.compile(r"\b(?:y|ni|and|or|nor)\s+")
 ARTICLES = re.compile(r"^(?:un|una|el|la|los|las|a|an|the) ")
 BLOCK = re.compile(r"\b(?:(?:bloque|componente|seccion|fragmento)\s+(?:de|para|con|reutilizable)"
@@ -200,6 +201,11 @@ FEATURE_INTENT = {
     "deslizador con marcas": ("deslizador con marcas", "deslizador con pasos marcados"),
     "carrusel con miniaturas sincronizadas": ("carrusel con miniaturas sincronizadas", "sincronizar miniaturas de un carrusel"),
     "carrusel automatico con pausa": ("carrusel automatico con pausa", "reproducir y pausar un carrusel"),
+    "selector de color con opacidad": ("selector de color con opacidad", "ajustar la opacidad de un color"),
+    "degradado editable con angulo": ("degradado editable con angulo", "degradado con dos paradas y angulo",
+                                     "editar los colores y el angulo de un degradado"),
+    "teclado de caracteres especiales": ("teclado de caracteres especiales", "insertar simbolos en el cursor"),
+    "teclado numerico con borrado": ("teclado numerico con borrado", "insertar y borrar digitos con un teclado numerico"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {
@@ -271,12 +277,20 @@ def separate_exclusions(description):
     positive = []
     cursor = 0
     for clause in EXCLUDES.finditer(description):
+        if clause.start() < cursor:
+            continue
         controls, _ = feature_signals(words(clause[1]))
-        if clause.start() < cursor or not controls:
+        end = clause.end()
+        if qualifier := EXCLUSION_QUALIFIER.match(description, end):
+            qualified_name = ARTICLES.sub("", words(description[clause.start(1):qualifier.end()]))
+            if qualified_name in CONTROL_NAMES:
+                controls = CONTROL_NAMES[qualified_name]
+                end = qualifier.end()
+        if not controls:
             continue
         positive.append(description[cursor:clause.start()])
         excluded.update(controls)
-        cursor = clause.end()
+        cursor = end
         while tail := EXCLUSION_TAIL.match(description, cursor):
             more = trailing_controls(tail[1])
             if not more:

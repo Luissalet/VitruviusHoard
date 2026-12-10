@@ -578,3 +578,20 @@ def test_near_duplicate_shape_keeps_slider_and_focus_semantics():
     for changed in (source.replace("vertical", "horizontal"), source.replace("100", "80"),
                     source.replace("50", "75"), source.replace('tabindex="0"', 'tabindex="-1"')):
         assert page_shape(source)[1] != page_shape(changed)[1]
+
+
+def test_recommendation_excludes_the_qualified_control_only():
+    spanish = interpret("Una página sin tabla con filtros y con degradado editable con ángulo", None)
+    assert spanish.excluded == ("tabla con filtros",)
+    assert spanish.features == ("degradado editable con angulo",)
+    english = interpret("A block with a numeric keypad with backspace but no slider with tick marks and in dark mode", None)
+    assert english.excluded == ("deslizador con marcas",)
+    assert english.features == ("teclado numerico con borrado",) and english.mode == "dark"
+
+
+def test_near_duplicate_shape_keeps_keyboard_hints_and_spoken_values():
+    source = '<input type="text" inputmode="numeric" enterkeyhint="done" aria-valuetext="Expanded">'
+    for changed in (source.replace('inputmode="numeric"', 'inputmode="text"'),
+                    source.replace('enterkeyhint="done"', 'enterkeyhint="search"'),
+                    source.replace("Expanded", "Compact")):
+        assert page_shape(source)[1] != page_shape(changed)[1]
