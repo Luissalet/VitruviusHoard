@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/ui.jsx";
 import { usePaletteDrag } from "./paletteDrag.js";
 import { colorName } from "./projectColors.js";
+import { canContainPiece } from "./canvasPanel.js";
 
 const MATERIALS = [
   ["glass", "Cristal", "Glass"],
@@ -99,20 +100,24 @@ function colorValue(value, fallback) {
     : fallback;
 }
 
-export function ComponentPalette({ es, onInsert, frameRef, send, selection }) {
+export function ComponentPalette({ es, onInsert, frameRef, send, selection, multiple }) {
   const ix = es ? 1 : 2;
   const drag = usePaletteDrag(frameRef, send);
+  const [preferred, setPreferred] = useState("inside");
+  const container = canContainPiece(selection?.tag);
+  const placement = preferred === "inside" && !container ? "after" : preferred;
   return (
     <div className="piece-palette">
-      <p className="canvas-empty">
-        {selection
-          ? es
-            ? "Pulsa para insertar en la selección o arrastra hasta el destino."
-            : "Click to insert at the selection or drag to a destination."
-          : es
-            ? "Elige un contenedor o arrastra una pieza al lienzo."
-            : "Choose a container or drag a component onto the canvas."}
-      </p>
+      {selection ? <fieldset className="palette-placement">
+        <legend>{multiple
+          ? (es ? "Insertar respecto a la primera pieza" : "Insert relative to the first piece")
+          : (es ? "Insertar respecto a la selección" : "Insert relative to selection")}</legend>
+        <div>{[["before", "Antes", "Before"], ["inside", "Dentro", "Inside"], ["after", "Después", "After"]].map(row =>
+          <button type="button" key={row[0]} aria-pressed={placement === row[0]} disabled={row[0] === "inside" && !container}
+            onClick={() => setPreferred(row[0])}>{row[ix]}</button>)}</div>
+      </fieldset> : <p className="canvas-empty">{es
+        ? "Elige una pieza y pulsa su destino en el lienzo, o arrástrala hasta allí."
+        : "Choose a component and click its destination on the canvas, or drag it there."}</p>}
       <p className="palette-touch-help">{es ? "En pantalla táctil, arrastra desde el tirador de puntos." : "On a touch screen, drag from the dotted grip."}</p>
       <div className="piece-grid">
         {PIECES.map((row) => (
@@ -125,7 +130,7 @@ export function ComponentPalette({ es, onInsert, frameRef, send, selection }) {
             onPointerUp={drag.onPointerUp}
             onPointerCancel={drag.cancel}
             onLostPointerCapture={drag.cancel}
-            onClick={(event) => { if (drag.allowClick(event)) onInsert(row[0]); }}
+            onClick={(event) => { if (drag.allowClick(event)) onInsert(row[0], placement); }}
           >
             <span className={"piece-sample sample-" + row[0]} aria-hidden="true">
               <i />
@@ -189,13 +194,12 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
   const pixels = (prop, fallback = 0) => Math.max(0, Math.round(parseFloat(css[prop]) || fallback));
   const open = (name) => section === name;
   const change = (name) => onSection(section === name ? "" : name);
-  const insert = (component) => {
+  const insert = (component, placement) => {
     if (!item) {
       send({ type: "inspect/place-component", component });
       return;
     }
-    const inside = !["a", "button", "p", "input", "img", "hr", "label", "svg"].includes(item.tag);
-    operate([{ op: "insert", component, placement: inside ? "inside" : "after" }]);
+    operate([{ op: "insert", component, placement }]);
   };
   const button = (label, fn) => (
     <button key={label} type="button" className="piece-button" onClick={fn}>
@@ -514,6 +518,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
         <ComponentPalette
           es={es}
           selection={item}
+          multiple={live.length > 1}
           onInsert={insert}
           send={send}
           frameRef={frameRef}

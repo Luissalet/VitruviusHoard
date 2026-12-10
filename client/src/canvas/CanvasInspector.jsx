@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { canvasHistoryEntries, canvasRevisionLabel, latestUndoableEdit, partitionLegacyHistory, recentHistoryEntries } from "./canvasPanel.js";
+import { canContainPiece, canvasHistoryEntries, canvasRevisionLabel, latestUndoableEdit, partitionLegacyHistory, recentHistoryEntries } from "./canvasPanel.js";
 import { api } from "../api.js";
 import { chipText } from "../preview-selection.js";
 import PreviewTargetDetails from "../components/PreviewTargetDetails.jsx";
 import { CanvasMaterials } from "./CanvasActivity.jsx";
-
-const leafTags = new Set("area base br col embed hr img input link meta param source track wbr button a label select option textarea svg path h1 h2 h3 h4 h5 h6 p".split(" "));
 
 export function CanvasElements({ elements, onSelect, onRetry, operate, send, es }) {
   const drag = useRef(null);
@@ -22,7 +20,7 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
     if (item.selected || excluded.has(item.parentId)) excluded.add(item.id);
   }
   const validTarget = (item) => item.vsrc && !item.vgen && !excluded.has(item.id)
-    && (placementChoice !== "inside" || !leafTags.has(item.tag));
+    && (placementChoice !== "inside" || canContainPiece(item.tag));
   const destinations = choosing ? items.filter(validTarget) : items;
   const sendRef = useRef(send);
   sendRef.current = send;
@@ -48,7 +46,7 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
   function placement(event,n,element=event.currentTarget) {
     const rect=element.getBoundingClientRect();
     const part=(event.clientY-rect.top)/Math.max(1,rect.height);
-    return leafTags.has(n.tag) ? (part<.5?"before":"after")
+    return !canContainPiece(n.tag) ? (part<.5?"before":"after")
       : part<.24?"before":part>.76?"after":"inside";
   }
   function touchDestination(event) {

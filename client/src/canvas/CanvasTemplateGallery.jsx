@@ -188,6 +188,11 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
                 <img loading="lazy" src={thumbnail(row.thumbnail, style)} alt="" />
               </picture>
               <strong>{row.name}</strong>
+              {row.feature_coverage?.requested > 1 && <meter className="template-coverage"
+                min={0} max={row.feature_coverage.requested} value={row.feature_coverage.matched}
+                aria-label={tr("Controles solicitados que incluye", "Requested controls included")}
+                aria-valuetext={es ? `${row.feature_coverage.matched} de ${row.feature_coverage.requested}` :
+                  `${row.feature_coverage.matched} of ${row.feature_coverage.requested}`} />}
               {row.page_count > 1 && <span>{row.page_count} {tr("páginas", "pages")}</span>}
               <span>{(es ? row.reason : row.reason_en) || row.description}</span>
             </button>

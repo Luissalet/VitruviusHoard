@@ -169,6 +169,14 @@
 .piece-palette .canvas-empty {
   margin: 0 0 0.55rem;
 }
+.palette-placement { border: 0; padding: 0; margin: 0 0 .65rem; min-width: 0; }
+.palette-placement legend { padding: 0; margin-bottom: .35rem; font-size: .82rem; }
+.palette-placement > div { display: flex; border: 1px solid var(--line); border-radius: .45rem; overflow: hidden; }
+.palette-placement button { flex: 1; min-height: 34px; background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.palette-placement button + button { border-inline-start: 1px solid var(--line); }
+.palette-placement button[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 -2px var(--accent); }
+.palette-placement button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.palette-placement button:disabled { opacity: .48; cursor: default; }
 .piece-tile {
   cursor: grab;
   padding: 0.42rem 0.28rem;
@@ -457,6 +465,7 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
 }
 .template-swatches { display: flex; gap: .25rem; }
 .template-features { flex-basis: 100%; color: var(--muted); font-size: .85rem; }
+.template-coverage { display: block; width: 100%; height: .55rem; accent-color: var(--accent); }
 .template-features strong { color: var(--ink); }
 .piece-colors { min-width: 0; margin: .25rem 0; padding: 0; border: 0; }
 .piece-colors legend { margin-bottom: .35rem; padding: 0; font-weight: 600; }

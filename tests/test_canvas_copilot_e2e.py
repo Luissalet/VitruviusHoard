@@ -424,6 +424,40 @@ def test_mobile_colour_selection_and_return_to_application(instance):
             browser.close()
 
 
+def test_palette_inserts_before_and_after_a_selected_field(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    route = url + "/design/api/app-projects"
+    project = call(route, method="POST", body={"name": "Sample controls", "template": "custom",
+        "files": {FILE: '<main><section><label for="draft">Draft</label><input id="draft"></section></main>'}})
+    call(f"{route}/{project['id']}/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            draft = frame.locator("#draft")
+            draft.fill("Keep this draft")
+            page.get_by_role("button", name="Inspector", exact=True).click()
+            draft.click()
+            page.get_by_role("button", name="Insert component", exact=True).click()
+            group = page.get_by_role("group", name="Insert relative to selection")
+            expect(group.get_by_role("button", name="Inside")).to_be_disabled()
+            for position, selector in [("Before", "button + #draft"), ("After", "#draft + button")]:
+                group.get_by_role("button", name=position).tap()
+                page.locator(".piece-tile").filter(has_text="Button").first.tap()
+                expect(frame.locator(selector)).to_have_count(1)
+                expect(draft).to_have_value("Keep this draft")
+                if position == "Before":
+                    draft.click()
+            saved = call(f"{route}/{project['id']}")
+            assert [step["action"] for step in saved["history"]].count("edit") == 2
+        finally:
+            browser.close()
+
+
 def test_choose_a_layer_destination_with_the_keyboard(instance):
     from playwright.sync_api import expect, sync_playwright
 

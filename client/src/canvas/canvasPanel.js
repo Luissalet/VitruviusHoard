@@ -3,6 +3,9 @@
 /** The modes of the canvas toolbar, in order. `handles` only shows when the preview says it supports it. */
 export const MODES = ["navigate", "select", "comment", "handles"];
 
+const leafTags = new Set("area base br col embed hr img input link meta param source track wbr button a label select option textarea svg path h1 h2 h3 h4 h5 h6 p".split(" "));
+export const canContainPiece = (tag) => Boolean(tag) && !leafTags.has(tag);
+
 /** Messages the inspector inside the preview sends to its host (see `preview-inspector.js`). */
 const FROM_PAGE = new Set(["dock/inspector-ready", "dock/select", "dock/comment-target", "dock/comment-anchors", "dock/comment-focus", "dock/elements", "dock/piece-chosen"]);
 
