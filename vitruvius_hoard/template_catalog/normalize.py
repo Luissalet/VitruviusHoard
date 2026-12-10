@@ -74,6 +74,10 @@ class LocalHTML(HTMLParser):
             text = clean_css(text)
         if suffix == ".js":
             text = re.sub(r"(?m)^\s*//# sourceMappingURL=.*$", "", text)
+        if suffix == ".js" and self.path == "dashboard/index.html" and ref == "dashboard.js":
+            for en, es in zip(("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"),
+                              ("Domingo", "Lunes", "Martes", "Mi?rcoles", "Jueves", "Viernes", "S?bado")):
+                text = text.replace(en, es)
         self.assets[name] = text
         return name
 

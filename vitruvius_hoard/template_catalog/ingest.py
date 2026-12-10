@@ -11,6 +11,7 @@ from zipfile import ZipFile
 from ..hoard_link.atomic import write_json_atomic, write_text_atomic
 from ..hoard_link.agentkit import AppError
 from .catalog import HERE, VERIFIED_LICENSES, content, records
+from .curated import adapt
 from .markup import fingerprint, slug
 from .normalize import TONE, infer_tokens, normalize
 from .originals import ORIGINALS
@@ -155,6 +156,10 @@ def metadata(source, path):
         "version": source["version"], "path": path,
         "license_status": "verified" if source["license"] in VERIFIED_LICENSES else "pending",
     }
+    if collection_id == "bootstrap" and group == "dashboard":
+        collection_label = "Operaciones semanales"
+        description = "Panel de almac?n con una serie semanal y una tabla de ?rdenes ficticias."
+        tags.extend(["almac?n", "operaciones", "gr?fica", "inventario"])
     if "content_license" in source:
         provenance["content_license"] = source["content_license"]
     if collection_id in {"hyperui", "pico"}:
@@ -213,7 +218,8 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                 report.append({"id": id, "status": "retained", "score": cached["quality"]["score"]})
                 continue
             try:
-                files, assets = normalize(html, row, path, read, dependencies,
+                adapted = adapt(source["id"], path, html)
+                files, assets = normalize(adapted, row, path, read, dependencies,
                                           default_css=default_css if "/component.css" not in html else None)
                 signature = fingerprint(files["pages/index.html"])
                 if signature in seen and seen[signature] != id:
