@@ -124,6 +124,47 @@
         action === "parent" ? authored(n?.parentElement) : n?.querySelector("[data-vsrc]:not([data-vgen])");
       if (next && next !== n) choose(next);
     }
+    let toolbarLayout;
+    function placeTools(node, rect) {
+      const w = tools.offsetWidth, h = tools.offsetHeight;
+      const key = [rect.x, rect.y, rect.width, rect.height, w, h, innerWidth, innerHeight,
+        document.querySelector('meta[name="vitruvius-preview-revision"]')?.content].join("/");
+      if (toolbarLayout?.key === key && toolbarLayout.node === node) return;
+      toolbarLayout = {key, node};
+      const gap = 12;
+      const candidates = [
+        [rect.right + gap, rect.top], [rect.left - w - gap, rect.top],
+        [rect.left, rect.top - h - gap], [rect.left, rect.bottom + gap],
+        [rect.right - w, rect.top - h - gap], [rect.right - w, rect.bottom + gap],
+        [innerWidth - w - 4, 4], [4, 4], [innerWidth - w - 4, innerHeight - h - 4], [4, innerHeight - h - 4],
+      ];
+      let best, lowest = Infinity;
+      const range = document.createRange();
+      for (const [left, top] of candidates) {
+        const x = clamp(left, 4, innerWidth - w - 4), y = clamp(top, 4, innerHeight - h - 4);
+        const area = r => Math.max(0, Math.min(x+w, r.right)-Math.max(x,r.left)) *
+          Math.max(0, Math.min(y+h,r.bottom)-Math.max(y,r.top));
+        let cost = 4 * area(rect);
+        const under = new Set();
+        for (const dx of [.1,.35,.65,.9]) {
+          for (const el of document.elementsFromPoint(x+w*dx, y+h/2)) {
+            if (el === document.body || el === document.documentElement) break;
+            under.add(el);
+          }
+        }
+        for (const el of under) {
+          if (el.matches("input,textarea,select,button,img,svg,video")) cost += area(el.getBoundingClientRect());
+          for (const child of el.childNodes) {
+            if (child.nodeType !== Node.TEXT_NODE || !child.textContent.trim()) continue;
+            range.selectNodeContents(child);
+            for (const line of range.getClientRects()) cost += area(line);
+          }
+        }
+        if (cost < lowest) {best = [x,y]; lowest = cost;}
+        if (!cost) break;
+      }
+      position(tools, ...best);
+    }
     function paint() {
       const selection = selected();
       const n = selection[0];
@@ -147,12 +188,7 @@
         b.title = names[b.dataset.action][es() ? 0 : 1];
         b.setAttribute("aria-label", b.title);
       }
-      const top = rect.top > 78 ? rect.top - 72 : rect.bottom + 34;
-      position(
-        tools,
-        clamp(rect.left, 4, innerWidth - tools.offsetWidth - 4),
-        clamp(top, 4, innerHeight - tools.offsetHeight - 4),
-      );
+      placeTools(n, rect);
     }
     function hideFeedback() {
       marker.hidden = true;
@@ -198,6 +234,10 @@
         clamp((after ? r.bottom : r.top) - 24, 4, innerHeight - 26),
       );
     }
+    function withinMain(target, placement, sources) {
+      const parent = placement === "inside" ? target : target?.parentElement;
+      return parent && sources.every(node => !node.closest("main") || node.closest("main").contains(parent));
+    }
     function destination(point, sources) {
       let el = authored(hitAt({ clientX: point.x, clientY: point.y }));
       if (el?.matches("span,strong,em,b,i,small,path")) {
@@ -214,7 +254,7 @@
       const fraction = flex?.display.includes("flex") && flex.flexDirection.endsWith("reverse") ? 1 - part : part;
       if (fraction >= 0.22 && fraction <= 0.78 && el.matches("p,h1,h2,h3,h4,h5,h6")) {
         const container = authored(el.parentElement);
-        if (container && !LEAVES.has(container.localName) && !sources.some(source => source.contains(container)))
+        if (container && !LEAVES.has(container.localName) && !sources.some(source => source.contains(container)) && withinMain(container, "inside", sources))
           return { el: container, placement: "inside" };
       }
       const placement = LEAVES.has(el.localName)
@@ -226,7 +266,7 @@
           : fraction > 0.78
             ? "after"
             : "inside";
-      return { el, placement };
+      return withinMain(el, placement, sources) ? { el, placement } : null;
     }
     function begin(event, free, element) {
       if (!active() || event.button !== 0 || !element || event.shiftKey) return;
@@ -328,7 +368,8 @@
         if (action || awaiting) return false;
         if (event.composedPath().includes(root)) return false;
         const hit = authored(hitAt(event));
-        if (hit) begin(event, event.altKey, selected().find(node => node.contains(hit)) || hit);
+        const piece = hit && selected().find(node => node.contains(hit));
+        if (piece) begin(event, event.altKey, piece);
       }
       if (event.type === "pointerup" || event.type === "pointercancel") {
         const wasDrag = gesture?.started;
@@ -436,6 +477,7 @@
       if (!node) return true;
       const { component, targets } = awaiting;
       const placement = drop?.placement ?? awaiting.placement;
+      if (!component && !withinMain(node, placement, selected())) return true;
       awaiting = null;
       hideFeedback();
       commit(

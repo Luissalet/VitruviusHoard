@@ -20,7 +20,10 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
   for (const item of items) {
     if (item.selected || excluded.has(item.parentId)) excluded.add(item.id);
   }
-  const validTarget = (item) => item.vsrc && !item.vgen && !excluded.has(item.id)
+  function inScope(source, item, place) {
+    return source.mainId == null || (item.mainId === source.mainId && (item.id !== source.mainId || place === "inside"));
+  }
+  const validTarget = (item) => selected.every(source => inScope(source, item, placementChoice)) && item.vsrc && !item.vgen && !excluded.has(item.id)
     && (placementChoice !== "inside" || canContainPiece(item.tag));
   const destinations = choosing ? items.filter(validTarget) : items;
   const sendRef = useRef(send);
@@ -51,8 +54,8 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
       : part<.24?"before":part>.76?"after":"inside";
   }
   const layerById = new Map(items.map(item => [item.id, item]));
-  function canDrop(source, item) {
-    if (!source || !item?.vsrc || item.vgen) return false;
+  function canDrop(source, item, place) {
+    if (!source || !item?.vsrc || item.vgen || !inScope(source, item, place)) return false;
     for (let ancestor = item; ancestor; ancestor = layerById.get(ancestor.parentId)) {
       if (ancestor.id === source.id) return false;
     }
@@ -69,8 +72,8 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
   function touchDestination(event) {
     const button = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-layer-id]");
     const item = button && items.find((row) => row.id === Number(button.dataset.layerId));
-    if (!canDrop(touchDrag.current, item)) return null;
-    return {item, place: placement(event, item, button)};
+    const place = item && placement(event, item, button);
+    return canDrop(touchDrag.current, item, place) ? {item, place} : null;
   }
   const scrollFrame = useRef(0);
   const touchPoint = useRef(null);
@@ -155,11 +158,11 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
                   data-layer-id={item.id} disabled={choosing && !validTarget(item)} draggable={Boolean(!choosing && item.vsrc && !item.vgen)}
                   data-drop={drop?.id===item.id?drop.place:undefined}
                   onDragStart={event=>{drag.current=item;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",item.text||item.tag);}}
-                  onDragOver={event=>{if(!canDrop(drag.current,item)){showDrop(null);return;}
+                  onDragOver={event=>{if(!canDrop(drag.current,item,placement(event,item))){showDrop(null);return;}
                     event.preventDefault();showDrop(item,placement(event,item));}}
                   onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget))showDrop(null);}}
                   onDrop={event=>{event.preventDefault();const source=drag.current;drag.current=null;showDrop(null);
-                    if(canDrop(source,item))operate([{op:"relocate",to:locate(item),placement:placement(event,item)}],[locate(source)]);}}
+                    if(canDrop(source,item,placement(event,item)))operate([{op:"relocate",to:locate(item),placement:placement(event,item)}],[locate(source)]);}}
                   onDragEnd={()=>{drag.current=null;showDrop(null);}}
                   onFocus={() => { setFocused(item.id); previewTarget(item, true); }}
                   onBlur={() => previewTarget(null)}
