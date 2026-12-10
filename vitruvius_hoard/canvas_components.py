@@ -1,7 +1,10 @@
 """Library of editable HTML fragments and one-click surface treatments."""
 
 from html import escape
+import re
 from uuid import uuid4
+
+import tinycss2
 
 SURFACE = "var(--vt-panel, var(--surface, var(--panel, Canvas)))"
 INK = "var(--vt-fg, var(--ink, var(--text, CanvasText)))"
@@ -47,6 +50,37 @@ def material_styles(name):
     if name not in MATERIALS:
         raise ValueError("Material desconocido / Unknown material")
     return {"backdrop-filter": "none", "color": "inherit", **MATERIALS[name]}
+
+
+def material_style(authored, name):
+    """Keep authored declarations around the preset so normal CSS order decides overrides."""
+    base = authored
+    if "/* canvas-material */" in authored:
+        # A quoted custom property can contain the same characters. Only top-level CSS
+        # comments delimit our block; keep the surrounding source spelling intact.
+        lines = [0, *(match.end() for match in re.finditer(r"\r\n|[\r\n\f]", authored))]
+        start = None
+        for token in tinycss2.parse_component_value_list(authored):
+            if token.type != "comment":
+                continue
+            offset = lines[token.source_line - 1] + token.source_column - 1
+            if token.value == " canvas-material ":
+                start = offset
+            elif token.value == " /canvas-material " and start is not None:
+                end = authored.find("*/", offset)
+                base = authored[:start] + (authored[end + 2:] if end >= 0 else "")
+                break
+    if name == "none":
+        return base
+    styles = material_styles(name)
+    declarations = tinycss2.parse_declaration_list(base, skip_comments=True, skip_whitespace=True)
+    important = {d.lower_name for d in declarations if d.type == "declaration" and d.important}
+    separator = ";" if base.strip() and not base.rstrip().endswith(";") else ""
+    block = [f"/* canvas-material */--canvas-material:{name};"]
+    for prop, value in styles.items():
+        priority = " !important" if any(p == prop or p.startswith(prop + "-") for p in important) else ""
+        block.append(f"{prop}:{value}{priority};")
+    return base + separator + "".join(block) + "/* /canvas-material */"
 
 
 def component_markup(kind, lang, label=None):

@@ -198,6 +198,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
   const tr = (spanish, english) => (es ? spanish : english),
     ix = es ? 1 : 2;
   const style = (styles) => operate([{ op: "style", styles }]);
+  const materials = new Set(live.map(piece => piece.material || null));
   const preview = (styles) => send({ type: "inspect/style-preview", styles });
   const dims = item?.box || {};
   const pixels = (prop, fallback = 0) => Math.max(0, Math.round(parseFloat(css[prop]) || fallback));
@@ -288,15 +289,23 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
             "surface",
             tr("Aspecto y material", "Appearance and material"),
             <>
-              <div className="material-grid">
+              <div className="material-heading">
+                <strong>{materials.size > 1 ? tr("Materiales distintos", "Mixed materials") : tr("Material", "Material")}</strong>
+                {live.some(piece => piece.material) && <button type="button" className="btn-link"
+                  onClick={() => operate([{ op: "material", value: "none" }])}>{tr("Quitar material", "Remove material")}</button>}
+              </div>
+              <div className="material-grid" role="group" aria-label={tr("Material de la selección", "Selection material")}>
                 {MATERIALS.map((row) => (
                   <button
                     key={row[0]}
                     className="material-choice"
                     type="button"
+                    aria-pressed={materials.has(row[0]) ? (materials.size === 1 ? true : "mixed") : false}
                     onClick={() => operate([{ op: "material", value: row[0] }])}
                   >
-                    <span className={"material-sample material-" + row[0]} aria-hidden="true" />
+                    <span className={"material-sample material-" + row[0]} aria-hidden="true">
+                      {materials.has(row[0]) && <span className="material-mark">{materials.size === 1 ? "✓" : "−"}</span>}
+                    </span>
                     {row[ix]}
                   </button>
                 ))}

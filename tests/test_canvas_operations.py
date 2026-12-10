@@ -69,6 +69,37 @@ def test_component_move_duplicate_and_history(canvas):
     assert redone["revision"] == duplicate["revision"]
 
 
+def test_materials_can_be_removed_after_independent_edits(canvas):
+    store, project, apply = canvas
+    def field_style():
+        nodes = _HTML(store.get(project["id"])["files"]["pages/index.html"]).tags
+        return next(dict(node.attrs)["style"] for node in nodes if dict(node.attrs).get("id") == "field")
+
+    original = {"background": "var(--base) !important", "color": "#243", "padding": "6px",
+                "--caption": '"/* canvas-material */"'}
+    apply([{"op": "style", "styles": original}], ["#field"])
+    baseline = field_style()
+    glass = {"op": "material", "value": "glass"}
+    clear = {"op": "material", "value": "none"}
+    apply([glass], ["#field"])
+    assert "--canvas-material:glass" in field_style()
+    assert not apply([glass], ["#field"])["changed"]
+    apply([clear], ["#field"])
+    assert field_style() == baseline
+    apply([glass, {"op": "material", "value": "paper"}], ["#field"])
+    assert "--canvas-material:paper" in field_style() and "saturate" not in field_style()
+    apply([{"op": "style", "styles": {"color": "teal", "border-radius": "16px"}}], ["#field"])
+    with_material = field_style()
+    removed = apply([clear], ["#field", "#tools"])
+    restored = field_style()
+    assert "background:var(--base) !important;" in restored and "padding:6px;" in restored
+    assert "color:teal;" in restored and "border-radius:16px;" in restored
+    assert "--caption:" in restored and "--canvas-material:" not in restored and "#faf5e8" not in restored
+    assert not apply([clear], ["#field"])["changed"]
+    store.undo(**removed["undo"]["arguments"])
+    assert field_style() == with_material
+
+
 def test_cycle_rolls_back_whole_batch(canvas):
     store, project, apply = canvas
     with pytest.raises(ValueError):

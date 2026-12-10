@@ -1254,6 +1254,7 @@ TOOLS: list[Tool] = [
         AppTemplateDataArgs, ann(False, False, True), run_app_project_edit_template_data, capped=False),
     Tool("app_project_canvas_operate", "Edit selected elements or stable selectors. Cambia las piezas del lienzo con deshacer.\n"
          "Omit targets for the current selection. Each operation uses the preceding result in one undoable change. "
+         "Materials: glass, matte, metal, paper, neon, soft, outline. Use value:'none' to remove the preset. "
          "Example: operations=[{op:'material',value:'glass'},{op:'resize',width:'flexible'}]. "
          "Insert or relocate with to and placement=inside, before or after. Anchor to an edge or another element. "
          "Use {op:'scroll'} for internal scrolling, {op:'position',value:'sticky',edge:'top'} to pin while scrolling, "

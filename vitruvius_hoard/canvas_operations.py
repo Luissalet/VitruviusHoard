@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from typing import Literal
 
 from .app_source_map import _HTML, _VOID, _attribute_edit, source_position, source_tag
-from .canvas_components import component_markup, material_styles
+from .canvas_components import component_markup, material_style
 
 
 class ElementRef(BaseModel):
@@ -520,12 +520,16 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                             if node in boxes and isinstance(value, (int, float)):
                                 boxes[node] = {**boxes[node], key: value}
                     page.styles(node, changes)
+            elif op.op == "material":
+                for node in nodes:
+                    before = dict(page.locate(node).attrs).get("style") or ""
+                    after = material_style(before, op.value)
+                    if before != after:
+                        page.attribute(node, "style", after or None)
             else:
                 changes = {}
                 if op.op == "style":
                     changes = op.styles
-                elif op.op == "material":
-                    changes = material_styles(op.value)
                 elif op.op == "position":
                     if op.value not in {"static", "relative", "absolute", "fixed", "sticky"}:
                         raise ValueError("Posición desconocida / Unknown positioning mode")

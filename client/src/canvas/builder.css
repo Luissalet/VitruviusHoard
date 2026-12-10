@@ -93,10 +93,21 @@
   line-height: 1.15;
 }
 .material-sample {
+  position: relative;
   display: block;
   width: 100%;
   height: 24px;
   border-radius: 6px;
+}
+.material-heading { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.material-heading strong { font-size: .82rem; }
+.material-heading .btn-link { font-size: .78rem; }
+.material-choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.material-choice[aria-pressed="mixed"] { border-color: var(--muted); }
+.material-mark {
+  position: absolute; inset: .15rem .15rem auto auto; display: grid; place-items: center;
+  width: 1.15rem; height: 1.15rem; border-radius: 50%; color: var(--ink); background: var(--surface);
+  font-size: .85rem; font-weight: 700; box-shadow: 0 0 0 1px var(--line);
 }
 .material-glass {
   background: linear-gradient(145deg, #748e9d, #d6e5ec88 52%, #829aa6);

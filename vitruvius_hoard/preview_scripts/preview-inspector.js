@@ -409,6 +409,7 @@
     const item = {...describeElement(element, env), revision: revision()};
     if (canvasHost && mode) {
       item.color_tokens = colorTokens(element);
+      item.material = element.style?.getPropertyValue('--canvas-material').trim() || null;
       item.color_bindings = {};
       for (const property of ['background', 'border-color', 'color']) {
         const value = element.style?.getPropertyValue(property) ||

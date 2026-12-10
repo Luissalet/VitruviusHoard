@@ -6,6 +6,8 @@ import threading
 import time
 from pathlib import Path
 
+from .canvas_components import MATERIALS
+
 MAX_SELECTION = 24
 MAX_TEXT = 200
 MAX_HTML = 1200
@@ -55,6 +57,9 @@ def _item(raw):
         "parent": _text(raw.get("parent"), 120) or "",
     }
     clip = raw.get("clip")
+    material = raw.get("material")
+    if isinstance(material, str) and material in MATERIALS:
+        item["material"] = material
     tokens = raw.get("color_tokens")
     if isinstance(tokens, dict) and tokens:
         item["color_tokens"] = {name: value for name, value in list(tokens.items())[:12]
