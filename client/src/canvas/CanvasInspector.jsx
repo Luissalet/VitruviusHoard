@@ -12,6 +12,7 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
   const items = elements?.items || [];
   const locate=n=>({selector:n.selector,vsrc:n.vsrc,tag:n.tag,revision:elements.revision});
   const [placementChoice, setPlacementChoice] = useState(null);
+  const [multiple, setMultiple] = useState(false);
   const moveButton = useRef(null);
   const selected = items.filter(item => item.selected && item.vsrc && !item.vgen);
   const choosing = Boolean(placementChoice && selected.length);
@@ -31,14 +32,14 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
     if (choosing) send({ type: "inspect/layer-destination", id: item && validTarget(item) ? item.id : null,
       placement: placementChoice, page: elements.page, revision: elements.revision, reveal });
   }
-  useEffect(() => { setPlacementChoice(null); }, [elements?.page]);
+  useEffect(() => { setPlacementChoice(null); setMultiple(false); }, [elements?.page]);
   useEffect(() => { if (!selected.length) setPlacementChoice(null); }, [selected.length]);
   function finishChoice() {
     setPlacementChoice(null);
     requestAnimationFrame(() => moveButton.current?.focus());
   }
   function activateLayer(item, event) {
-    if (!choosing) return onSelect(item.id, event.shiftKey);
+    if (!choosing) return onSelect(item.id, multiple || event.shiftKey);
     if (!validTarget(item)) return;
     operate([{ op: "relocate", to: locate(item), placement: placementChoice }]);
     finishChoice();
@@ -92,7 +93,11 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
         : !items.length
           ? <p className="canvas-empty">{es ? "Esta página no tiene elementos seleccionables." : "This page has no selectable elements."}</p>
           : <>
-            {!!selected.length && <div className="layer-placement">
+            <div className="layer-placement">
+              {!choosing && <label>
+                <input type="checkbox" checked={multiple} onChange={event => setMultiple(event.target.checked)} />
+                {es ? "Seleccionar varias capas" : "Select multiple layers"}
+              </label>}
               {choosing ? <>
                 <label>{es ? "Colocar la selección" : "Place selection"}
                   <select autoFocus value={placementChoice} onChange={event => setPlacementChoice(event.target.value)}>
@@ -104,10 +109,10 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
                 <button className="btn-link" type="button" onClick={finishChoice}>{es ? "Cancelar" : "Cancel"}</button>
                 <p role="status">{destinations.length ? (es ? "Elige la capa de destino." : "Choose the destination layer.")
                   : (es ? "No hay capas disponibles en esta posición." : "No layers available in this position.")}</p>
-              </> : <button ref={moveButton} className="btn btn-sm" type="button" onClick={() => setPlacementChoice("inside")}>
+              </> : !!selected.length && <button ref={moveButton} className="btn btn-sm" type="button" onClick={() => setPlacementChoice("inside")}>
                 {es ? "Mover a otra capa…" : "Move to another layer…"}
               </button>}
-            </div>}
+            </div>
             <ul className="canvas-layer-list" onKeyDown={moveLayerFocus} onPointerLeave={() => previewTarget(null)}>
               {items.map((item) => <li key={item.id}>
                 <button type="button" aria-pressed={item.selected} tabIndex={item.id === tabStop ? 0 : -1}

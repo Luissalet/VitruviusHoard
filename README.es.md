@@ -51,7 +51,7 @@ La herramienta `render_preview` abre URL públicas o de bucle local y archivos H
 
 ### Proyectos de aplicación e instrumentos
 
-En **Diseño → Aspecto y material**, una marca identifica el material de la pieza. Al seleccionar varias, un guion indica los materiales que solo tienen algunas. **Quitar material** recupera los estilos de cada pieza y conserva los ajustes hechos después, como el radio o el color del texto.
+En **Diseño → Aspecto y material**, una marca identifica el material de la pieza. Para editar varias en una pantalla táctil, abre **Elementos**, activa **Seleccionar varias capas** y toca cada capa que quieras añadir o quitar. En Diseño, un guion indica los materiales que solo tienen algunas piezas. **Quitar material** recupera los estilos de cada pieza y conserva los ajustes hechos después, como el radio o el color del texto.
 
 Al pedir una plantilla puedes indicar qué controles quieres excluir. Por ejemplo, «una página con panel de lectura y filtro de mensajes pendientes, sin gráficas ni diálogos» busca una bandeja de lectura y cuenta los dos controles solicitados.
 

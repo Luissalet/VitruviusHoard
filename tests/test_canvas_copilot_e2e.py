@@ -424,7 +424,8 @@ def test_mobile_colour_selection_and_return_to_application(instance):
             browser.close()
 
 
-def test_material_inspector_shows_mixed_selection_and_restores_each_surface(instance):
+@pytest.mark.parametrize("touch", [False, True], ids=["mouse", "touch"])
+def test_material_inspector_shows_mixed_selection_and_restores_each_surface(instance, touch):
     from playwright.sync_api import expect, sync_playwright
 
     url = instance["url"]
@@ -436,17 +437,31 @@ def test_material_inspector_shows_mixed_selection_and_restores_each_surface(inst
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome", headless=True)
         try:
-            page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-GB")
+            page = browser.new_page(viewport={"width": 390 if touch else 1440, "height": 844}, has_touch=touch,
+                                    locale="en-GB")
             page.goto(url + "/design/#/canvas/" + project["id"])
             frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
             first, second = frame.locator("#first"), frame.locator("#second")
             page.get_by_role("button", name="Inspector", exact=True).click()
-            first.click()
+            if touch:
+                page.get_by_role("tab", name="Elements").tap()
+                layers = page.locator(".canvas-layer-list")
+                layers.get_by_role("button", name="One", exact=True).tap()
+                page.get_by_role("tab", name="Design").tap()
+            else:
+                first.click()
             presets = page.get_by_role("group", name="Selection material")
             glass, paper = presets.get_by_role("button", name="Glass"), presets.get_by_role("button", name="Paper")
             glass.click()
             expect(glass).to_have_attribute("aria-pressed", "true")
-            second.click(modifiers=["Shift"])
+            if touch:
+                page.get_by_role("tab", name="Elements").tap()
+                page.get_by_role("checkbox", name="Select multiple layers").tap()
+                layers.get_by_role("button", name="Two", exact=True).tap()
+                expect(layers.get_by_role("button", pressed=True)).to_have_count(2)
+                page.get_by_role("tab", name="Design").tap()
+            else:
+                second.click(modifiers=["Shift"])
             expect(glass).to_have_attribute("aria-pressed", "mixed")
             paper.click()
             expect(paper).to_have_attribute("aria-pressed", "true")
