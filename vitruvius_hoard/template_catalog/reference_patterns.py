@@ -13,6 +13,7 @@ from .interaction_patterns import BLUEPRINT, CLARITY, INTERACTION_SCOPE
 from .reading_patterns import MATERIAL, PURE, READING_SCOPE
 from .service_patterns import FOUNDATION, GOVUK, Pattern
 from .starter_controls import PICNIC, STARTER_SCOPE, UIKIT
+from .timetable_patterns import FLATPICKR, TIMETABLE_SCOPE, TUFTE
 from .workspace_patterns import BEER, TABLER, WORKSPACE_SCOPE
 
 
@@ -258,6 +259,7 @@ PATTERNS = {
     "uikit": UIKIT, "picnic": PICNIC,
     "framework7": FRAMEWORK7, "leaflet": LEAFLET,
     "charts-css": CHARTS, "tabulator": TABULATOR,
+    "flatpickr": FLATPICKR, "tufte-css": TUFTE,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
@@ -271,6 +273,7 @@ STYLESHEET = {
     "uikit": "uikit.min.css", "picnic": "picnic.min.css",
     "framework7": "framework7.min.css", "leaflet": "leaflet.css",
     "charts-css": "charts.min.css", "tabulator": "tabulator.min.css",
+    "flatpickr": "flatpickr.min.css", "tufte-css": "tufte.min.css",
 }
 SCOPE = """
 <style>
@@ -384,6 +387,7 @@ FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation
                 "clarity": INTERACTION_SCOPE, "blueprint": INTERACTION_SCOPE, "uikit": STARTER_SCOPE, "picnic": STARTER_SCOPE,
                 "framework7": FIELD_SCOPE, "leaflet": FIELD_SCOPE,
                 "charts-css": ANALYSIS_SCOPE, "tabulator": ANALYSIS_SCOPE,
+                "flatpickr": TIMETABLE_SCOPE, "tufte-css": TIMETABLE_SCOPE,
                 **WORKSPACE_SCOPE, **GALLERY_SCOPE, **READING_SCOPE}
 
 

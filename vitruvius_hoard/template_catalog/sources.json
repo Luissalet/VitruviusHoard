@@ -702,6 +702,47 @@
       ],
       "compiled_license": "LICENSE",
       "standalone_css": true
+    },
+    {
+      "id": "flatpickr",
+      "title": "Flatpickr",
+      "author": "Gregory Petrosyan and Flatpickr contributors",
+      "license": "MIT",
+      "license_path": "LICENSE.md",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/flatpickr/flatpickr",
+      "version": "1df87f2a8cd77d3bd7d15ff4c65e8e8feab164ee",
+      "reference_files": {
+        "LICENSE.md": "flatpickr-LICENSE",
+        "src/types/options.ts": "flatpickr-options.ts",
+        "src/plugins/weekSelect/weekSelect.ts": "flatpickr-weeks.ts"
+      },
+      "compiled_stylesheet": [
+        "flatpickr-4.6.13.tgz",
+        "dist/flatpickr.min.css"
+      ],
+      "compiled_license": "LICENSE.md",
+      "standalone_css": true
+    },
+    {
+      "id": "tufte-css",
+      "title": "Tufte CSS",
+      "author": "Dave Liepmann and Tufte CSS contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/edwardtufte/tufte-css",
+      "version": "b5d7b7bbe5ce9c4c50fcfad4f19ee3646cfd7ae1",
+      "reference_files": {
+        "LICENSE": "tufte-css-LICENSE",
+        "index.html": "tufte-css-index.html"
+      },
+      "compiled_stylesheet": [
+        "tufte-css-1.9.0.tgz",
+        "tufte.min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -1012,6 +1053,34 @@
     "tabulator-groups.js": [
       "https://raw.githubusercontent.com/tabulator-tables/tabulator/b3adf5c07e640c9b303c4739020a1bbeb83aff77/src/js/modules/GroupRows/GroupRows.js",
       "57a6bbbd3fed055ebeeb1a839ffd2d5a37516d4db65495b304107547a5080012"
+    ],
+    "flatpickr-4.6.13.tgz": [
+      "https://registry.npmjs.org/flatpickr/-/flatpickr-4.6.13.tgz",
+      "912da5a92aea3447d39ab83d83706c004c999ee9b013a6267fab3d8710e8a7a8"
+    ],
+    "flatpickr-LICENSE": [
+      "https://raw.githubusercontent.com/flatpickr/flatpickr/1df87f2a8cd77d3bd7d15ff4c65e8e8feab164ee/LICENSE.md",
+      "5fd57afc3905651175947ae44818e91ffcf5b605e4c88fac42d9700243bd9095"
+    ],
+    "flatpickr-options.ts": [
+      "https://raw.githubusercontent.com/flatpickr/flatpickr/1df87f2a8cd77d3bd7d15ff4c65e8e8feab164ee/src/types/options.ts",
+      "ab129ca8f7a0623ae83c0c9cfee054adf8321a84ad11d850a5d6df1f7ca2c7e3"
+    ],
+    "flatpickr-weeks.ts": [
+      "https://raw.githubusercontent.com/flatpickr/flatpickr/1df87f2a8cd77d3bd7d15ff4c65e8e8feab164ee/src/plugins/weekSelect/weekSelect.ts",
+      "813ac9d97202739ab79821e886d6753a4ef62075caf8dbee6956fb6c15b14cf5"
+    ],
+    "tufte-css-1.9.0.tgz": [
+      "https://registry.npmjs.org/tufte-css/-/tufte-css-1.9.0.tgz",
+      "a0b19363ad231a4b2701b8d985d478ab8d5b3781e47e075cf5747d71527cc6b3"
+    ],
+    "tufte-css-LICENSE": [
+      "https://raw.githubusercontent.com/edwardtufte/tufte-css/b5d7b7bbe5ce9c4c50fcfad4f19ee3646cfd7ae1/LICENSE",
+      "d294f2ac36f471639ce17b077558bf24ded8790a27834ac4c8ec376e93c5e27b"
+    ],
+    "tufte-css-index.html": [
+      "https://raw.githubusercontent.com/edwardtufte/tufte-css/b5d7b7bbe5ce9c4c50fcfad4f19ee3646cfd7ae1/index.html",
+      "5096d0c54d572f157c25643a7bc8ab4bbe7ce1479184d11348b221f3fa3f1764"
     ],
     "normalize-3.0.3-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/3.0.3/LICENSE.md",
