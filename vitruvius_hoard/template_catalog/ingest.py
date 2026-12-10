@@ -44,24 +44,24 @@ CATEGORIES = {
 }
 SPANISH_GROUPS = {
     "accordions": "acordeones", "alerts": "avisos", "announcements": "anuncios",
-    "app-shells": "estructura de aplicaci?n", "avatars": "avatares", "badges": "etiquetas",
-    "banners": "banners", "blog-cards": "tarjetas de art?culos", "breadcrumbs": "ruta de navegaci?n",
+    "app-shells": "estructura de aplicación", "avatars": "avatares", "badges": "etiquetas",
+    "banners": "banners", "blog-cards": "tarjetas de artículos", "breadcrumbs": "ruta de navegación",
     "button-groups": "grupos de botones", "buttons": "botones", "carts": "cesta",
-    "carousels": "carruseles", "charts": "gr?ficas", "checkboxes": "casillas",
-    "code-blocks": "bloques de c?digo", "contact-forms": "formularios de contacto",
-    "ctas": "llamadas a la acci?n", "details-list": "listas de detalles", "dividers": "separadores",
-    "dropdown": "men?s desplegables", "dropdowns": "men?s desplegables",
-    "empty-states": "estados vac?os", "faqs": "preguntas frecuentes", "feature-grids": "funciones destacadas",
+    "carousels": "carruseles", "charts": "gráficas", "checkboxes": "casillas",
+    "code-blocks": "bloques de código", "contact-forms": "formularios de contacto",
+    "ctas": "llamadas a la acción", "details-list": "listas de detalles", "dividers": "separadores",
+    "dropdown": "menús desplegables", "dropdowns": "menús desplegables",
+    "empty-states": "estados vacíos", "faqs": "preguntas frecuentes", "feature-grids": "funciones destacadas",
     "file-uploaders": "carga de archivos", "filters": "filtros", "form-layouts": "formularios",
-    "grids": "cuadr?culas", "inputs": "campos", "loaders": "indicadores de carga",
-    "logo-clouds": "galer?a de marcas", "media": "multimedia", "modals": "ventanas modales",
-    "newsletter-signup": "suscripci?n a bolet?n", "page-headers": "cabeceras de p?gina",
-    "pagination": "paginaci?n", "product-cards": "tarjetas de producto",
+    "grids": "cuadrículas", "inputs": "campos", "loaders": "indicadores de carga",
+    "logo-clouds": "galería de marcas", "media": "multimedia", "modals": "ventanas modales",
+    "newsletter-signup": "suscripción a boletín", "page-headers": "cabeceras de página",
+    "pagination": "paginación", "product-cards": "tarjetas de producto",
     "product-collections": "colecciones de productos", "progress-bars": "barras de progreso",
-    "radio-groups": "selecci?n exclusiva", "sections": "secciones de portada",
+    "radio-groups": "selección exclusiva", "sections": "secciones de portada",
     "selects": "selectores", "side-menu": "men? lateral", "skip-links": "enlaces de salto",
-    "steps": "secuencias de pasos", "tabs": "pesta?as", "team-sections": "equipo",
-    "timelines": "cronolog?as", "toasts": "notificaciones", "toggles": "interruptores",
+    "steps": "secuencias de pasos", "tabs": "pestañas", "team-sections": "equipo",
+    "timelines": "cronologías", "toasts": "notificaciones", "toggles": "interruptores",
     "vertical-menu": "men? vertical",
 }
 BOOTSTRAP_BLOCKS = {"badges", "breadcrumbs", "buttons", "dropdowns", "features", "footers", "grid", "headers", "heroes",
@@ -158,8 +158,8 @@ def metadata(source, path):
     }
     if collection_id == "bootstrap" and group == "dashboard":
         collection_label = "Operaciones semanales"
-        description = "Panel de almac?n con una serie semanal y una tabla de ?rdenes ficticias."
-        tags.extend(["almac?n", "operaciones", "gr?fica", "inventario"])
+        description = "Panel de almacén con una serie semanal y una tabla de órdenes ficticias."
+        tags.extend(["almacén", "operaciones", "gráfica", "inventario"])
     if "content_license" in source:
         provenance["content_license"] = source["content_license"]
     if collection_id in {"hyperui", "pico"}:
