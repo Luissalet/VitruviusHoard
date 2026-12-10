@@ -1,6 +1,5 @@
 """Read the starter library and create regular editable application projects."""
 
-from copy import deepcopy
 from functools import lru_cache
 from hashlib import sha256
 from html import escape
@@ -9,13 +8,14 @@ from pathlib import Path
 import re
 import sqlite3
 
-from .. import library, tokens
+from .. import library
 from ..app_project_results import project_source
 from ..app_projects import _standalone_runtime
 from ..hoard_link.agentkit import AppError
 from .markup import annotate, slug
 from .originals import ORIGINALS
-from .styles import css_for, options, preset_roles
+from .recommendation import interpret, prioritize, words
+from .styles import css_for, options, preset_roles, styled_layout
 
 HERE = Path(__file__).parent
 PREFIX = "/design/api/app-template-catalog"
@@ -62,8 +62,9 @@ def records(root):
 def tile(record):
     keys = ("id", "name", "category", "kind", "tone", "density", "mode", "description", "tags", "origin", "provenance")
     quality = record.get("quality")
+    thumbnail = f"{PREFIX}/{record['id']}/thumbnail"
     return {**{key: record[key] for key in keys}, "quality": {"score": quality["score"]} if quality else None,
-            "thumbnail": f"{PREFIX}/{record['id']}/thumbnail", "styles": options(record)}
+            "thumbnail": thumbnail, "thumbnail_mobile": thumbnail + "?width=390", "styles": options(record)}
 
 
 def content(root, record, style):
@@ -89,7 +90,8 @@ def content(root, record, style):
         files = read_json(directory / (record["source_key"] + ".json"))
         for path, digest in record.get("assets", {}).items():
             files[path] = (root / "blobs" / digest).read_text(encoding="utf-8")
-    return {**files, CUSTOM_STYLE: css_for(record, style)}
+    style_css = css_for(record, style)
+    return {**files, "layout.html": styled_layout(files["layout.html"], record, style), CUSTOM_STYLE: style_css}
 
 
 def document(files):
@@ -200,27 +202,23 @@ def recommend(services, description, kind=None):
     rows = [row for row in records(catalog_dir(services.config.data_dir))
             if (not kind or kind == row["kind"]) and row["provenance"]["license_status"] == "verified"]
     by_id = {row["id"]: row for row in rows}
-    text_order, exact = lexical(rows, description)
+    brief = interpret(description, kind)
+    text_order, exact = lexical(rows, brief.lexical_query)
     semantic_order = semantic(rows, description, getattr(services, "embedder", None))
-    scores = {}
-    for order, weight in ((text_order, 1.8), (semantic_order, 1.0)):
-        for index, id in enumerate(order):
-            scores[id] = scores.get(id, 0) + weight / (15 + index) + (0.1 if id in exact else 0)
-    order = sorted(scores, key=lambda id: (-scores[id], by_id[id]["origin"] != "original", id))
-    defaults = [row["id"] for row in rows if row["origin"] == "original"]
     results = []
-    terms = {slug(word) for word in library._tokens(description)}
-    for id in list(dict.fromkeys(order + defaults + list(by_id)))[:3]:
+    terms = set(words(brief.lexical_query).split())
+    for id, domains, match, suggested in prioritize(rows, brief, text_order, exact, semantic_order, options):
         row = by_id[id]
-        both = id in text_order and id in semantic_order
-        match = "both" if both else "text" if id in text_order else "semantic" if id in semantic_order else "fallback"
-        labels = [tag for tag in [row["category"], *row["tags"]] if terms & set(slug(tag).split("-"))][:3]
+        labels = [tag for tag in [row["category"], *row["tags"]] if terms & set(words(tag).split())][:3]
         reason = row["description"]
-        if labels:
-            reason += " Coincide con " + ", ".join(labels) + "."
-        elif match == "fallback":
+        if match == "fallback":
             reason = "Alternativa general. " + reason
-        results.append({**tile(row), "reason": reason, "match": match})
+        elif labels or domains:
+            reason += " Coincide con " + ", ".join(dict.fromkeys(labels or domains)) + "."
+        if suggested:
+            reason += f" Estilo sugerido: {suggested['name']}."
+        results.append({**tile(row), "reason": reason, "match": match,
+                        "suggested_style": suggested["id"] if suggested else "original"})
     return {"recommendations": results, "search": "hybrid" if semantic_order else "text"}
 
 

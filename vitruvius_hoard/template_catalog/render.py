@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 from ..app_markup import validate_revision_markup
 from ..lint import run_lint
@@ -12,12 +12,27 @@ from .catalog import content, document, load_record, thumbnail_key
 from .styles import options
 
 QUALITY_MINIMUM = 5.5
+THUMBNAIL_WIDTHS = (390, 1180)
+DEFAULT_THUMBNAIL_WIDTH = 1180
 
 
-def render(browser, root, files, *, inspect=False):
+def thumbnail_path(root, html, kind, width):
+    key = thumbnail_key(f"{html}\nthumbnail:2:{width}:{kind}")
+    return root / "thumbnails" / (key + ".webp")
+
+
+def crop_block(image):
+    background = Image.new("RGB", image.size, image.getpixel((image.width - 1, image.height - 1)))
+    bounds = ImageChops.difference(image, background).convert("L").point(lambda value: value > 12 and 255).getbbox()
+    if bounds and bounds[3] < image.height - 40:
+        return image.crop((0, max(0, bounds[1] - 24), image.width, min(image.height, max(bounds[3] + 24, 200))))
+    return image
+
+
+def render(browser, root, files, *, inspect=False, kind="page", width=DEFAULT_THUMBNAIL_WIDTH):
     validate_revision_markup(files, {}, preserve_h1=False, lang="es")
     html = document(files)
-    destination = root / "thumbnails" / (thumbnail_key(html) + ".webp")
+    destination = thumbnail_path(root, html, kind, width)
     if destination.exists() and not inspect:
         return destination, None
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -30,16 +45,21 @@ def render(browser, root, files, *, inspect=False):
                 asset = workspace / name
                 asset.parent.mkdir(parents=True, exist_ok=True)
                 asset.write_text(value, encoding="utf-8")
-        capture = browser.capture(html=html, page_path=page, widths=[390, 1180] if inspect else [1180],
+        widths = list(THUMBNAIL_WIDTHS) if inspect else [width]
+        capture = browser.capture(html=html, page_path=page, widths=widths,
                                   full_page=False, wait_ms=0, out_dir=workspace)
-        desktop = next((file for file in capture.get("files", []) if file["width"] == 1180), None)
-        if desktop is None:
-            raise OSError("Vitruvius no devolvió una captura de la plantilla.")
-        with Image.open(desktop["path"]) as image:
-            image.thumbnail((600, 450), Image.Resampling.LANCZOS)
-            candidate = Path(scratch) / "thumbnail.webp"
-            image.convert("RGB").save(candidate, "WEBP", quality=83)
-        os.replace(candidate, destination)
+        rendered = {item["width"]: item for item in capture.get("files", [])}
+        for size in widths:
+            if size not in rendered:
+                raise OSError("Vitruvius no devolvió una captura de la plantilla.")
+            with Image.open(rendered[size]["path"]) as screenshot:
+                image = screenshot.convert("RGB")
+                if kind == "block":
+                    image = crop_block(image)
+                image.thumbnail((600, 450), Image.Resampling.LANCZOS)
+                candidate = Path(scratch) / f"thumbnail-{size}.webp"
+                image.save(candidate, "WEBP", quality=83)
+            os.replace(candidate, thumbnail_path(root, html, kind, size))
     if not inspect:
         return destination, None
     probe = {key: value for key, value in (capture.get("probe") or {}).items()
@@ -55,14 +75,17 @@ def render(browser, root, files, *, inspect=False):
     }
 
 
-def thumbnail(services, root, id, style):
+def thumbnail(services, root, id, style, width=DEFAULT_THUMBNAIL_WIDTH):
+    if width not in THUMBNAIL_WIDTHS:
+        raise ValueError("La miniatura admite anchuras de 390 y 1180 píxeles.")
     record = load_record(root, id)
     if style not in {variant["id"] for variant in options(record)}:
         raise ValueError("Estilo de plantilla desconocido.")
-    if style == "original" and record.get("thumbnail_key"):
-        path = root / "thumbnails" / (record["thumbnail_key"] + ".webp")
+    key = record.get("thumbnail_key") if width == DEFAULT_THUMBNAIL_WIDTH else record.get("thumbnail_mobile_key")
+    if style == "original" and key:
+        path = root / "thumbnails" / (key + ".webp")
         if path.is_file():
             return path
     if record["provenance"]["license_status"] != "verified":
         raise LookupError("La plantilla pendiente de licencia no tiene miniatura.")
-    return render(services.browser, root, content(root, record, style))[0]
+    return render(services.browser, root, content(root, record, style), kind=record["kind"], width=width)[0]

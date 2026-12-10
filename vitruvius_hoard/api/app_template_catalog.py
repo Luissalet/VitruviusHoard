@@ -28,11 +28,11 @@ def view(request: Request, id: str, include_files: bool = False):
 
 
 @router.get("/{id}/thumbnail")
-def thumbnail(request: Request, id: str, style: str = "original"):
+def thumbnail(request: Request, id: str, style: str = "original", width: int = render.DEFAULT_THUMBNAIL_WIDTH):
     service = services(request)
 
     def serve():
-        path = render.thumbnail(service, catalog.catalog_dir(service.config.data_dir), id, style)
+        path = render.thumbnail(service, catalog.catalog_dir(service.config.data_dir), id, style, width)
         return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "private, max-age=3600"})
 
     return execute(serve)

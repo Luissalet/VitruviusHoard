@@ -1,5 +1,8 @@
 """Adapt the existing design presets to starter source files."""
 
+from colorsys import rgb_to_hls
+import re
+
 from .. import presets
 
 VARIANTS = {
@@ -8,6 +11,9 @@ VARIANTS = {
     "clinic-calm": ("Calma", "light"),
     "nocturne": ("Nocturno", "dark"),
     "workshop": ("Taller", "light"),
+    "orchard": ("Huerto", "light"),
+    "harbor": ("Puerto", "light"),
+    "civic": ("Cívico", "light"),
 }
 ROLES = {
     "bg": "background", "fg": "foreground", "panel": "card", "soft": "accent",
@@ -15,11 +21,27 @@ ROLES = {
     "on-primary": "primary-foreground",
 }
 
+def mode_for(record, style):
+    if style == "original" or (record["origin"] == "imported" and not record.get("style_modes")):
+        return record["mode"]
+    return VARIANTS[style][1]
+
+
+def styled_layout(layout, record, style):
+    if not record.get("style_modes") or style == "original":
+        return layout
+    mode = mode_for(record, style)
+    def theme(match):
+        tag = re.sub(r'\sdata-theme="[^"]*"', "", match[0])
+        return tag[:-1] + f' data-theme="{mode}">'
+    return re.sub(r"<html\b[^>]*>", theme, layout, count=1)
+
+
 def options(record):
     return [{"id": "original", "name": "Original", "mode": record["mode"]}, *(
-        {"id": key, "name": label, "mode": record["mode"] if record["origin"] == "imported" else mode,
+        {"id": key, "name": label, "mode": mode_for(record, key),
          "preset": key}
-        for key, (label, mode) in VARIANTS.items()
+        for key, (label, _) in VARIANTS.items()
     )]
 
 
@@ -41,7 +63,7 @@ def css_for(record, style):
         return ""
     imported = record["origin"] == "imported"
     key = record.get("preset") if style == "original" else style
-    mode = record["mode"] if style == "original" or imported else VARIANTS[key][1]
+    mode = mode_for(record, style)
     values = preset_roles(key, mode, serif=record["tone"] == "editorial")
     if imported:
         values.update({
@@ -53,6 +75,20 @@ def css_for(record, style):
             "--pico-primary": "var(--vt-primary)", "--pico-primary-background": "var(--vt-primary)",
             "--pico-primary-inverse": "var(--vt-on-primary)", "--bs-border-radius": "var(--vt-radius)",
         })
+    if imported and record.get("framework") == "bulma":
+        primary = values["--vt-primary"].lstrip("#")
+        hue, lightness, saturation = rgb_to_hls(*(int(primary[i:i+2],16) / 255 for i in (0, 2, 4)))
+        values.update({
+            "--bulma-primary-h": f"{hue * 360:.1f}deg",
+            "--bulma-primary-s": f"{saturation * 100:.1f}%",
+            "--bulma-primary-l": f"{lightness * 100:.1f}%",
+            "--bulma-family-primary": "var(--vt-body)",
+            "--bulma-radius": "var(--vt-radius)",
+            "--bulma-text": "var(--vt-fg)",
+            "--bulma-text-strong": "var(--vt-fg)",
+            "--bulma-body-background-color": "var(--vt-bg)",
+            "--bulma-scheme-main": "var(--vt-panel)",
+        })
     rules = ":root, :root[data-theme], :root[data-bs-theme] {color-scheme:" + mode + ";"
     rules += ";".join(name + ":" + value for name, value in values.items()) + "}\n"
     if imported:
@@ -60,8 +96,11 @@ def css_for(record, style):
 html body {font-family:var(--vt-body);background-color:var(--vt-bg);color:var(--vt-fg)}
 h1,h2,h3 {font-family:var(--vt-heading)}
 .btn-primary {--bs-btn-bg:var(--vt-primary);--bs-btn-border-color:var(--vt-primary);
-  --bs-btn-color:var(--vt-on-primary)}
+  --bs-btn-color:var(--vt-on-primary);--bs-btn-hover-bg:var(--vt-primary);--bs-btn-hover-color:var(--vt-on-primary)}
+.button.is-primary {background-color:var(--vt-primary);color:var(--vt-on-primary)}
 """
+        if record.get("style_modes") and mode == "dark":
+            rules += ":root[data-theme=dark] :is(label,legend,output,.label) {color:var(--vt-fg)}\n"
         if record.get("framework") == "tailwind":
             # Keep each utility's lightness relationship (including text on fills).
             hue = presets.get(key)["hue"]["accent"]
