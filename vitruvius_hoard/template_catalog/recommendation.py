@@ -8,7 +8,8 @@ from .localization import DOMAINS_EN, FEATURES_EN, FEATURE_ALIASES_EN, PAGE_ALIA
 from .markup import slug
 
 DOMAINS = {
-    "banca": ("finanzas", "saldo", "extracto bancario", "movimientos de cuenta", "mis gastos", "ahorrar dinero", "gestionar mi dinero"),
+    "banca": ("finanzas", "saldo", "extracto bancario", "movimientos de cuenta", "movimientos bancarios", "cuentas de un banco",
+              "cuentas bancarias", "mis gastos", "ahorrar dinero", "gestionar mi dinero"),
     "kanban": ("tablero de tareas", "mover tareas", "pendiente a en curso", "pendiente en curso",
                "columnas pendiente", "por hacer a hecho", "flujo de tareas"),
     "reserva": ("elegir fechas", "fechas de llegada", "habitaciones libres", "disponibilidad de alojamiento",
@@ -48,7 +49,8 @@ ARTICLES = re.compile(r"^(?:un|una|el|la|los|las|a|an|the) ")
 BLOCK = re.compile(r"\b(?:(?:bloque|componente|seccion|fragmento)\s+(?:de|para|con|reutilizable)"
                    r"|(?:block|component|section)\s+(?:for|with|without|that|to)|reusable block)\b")
 PAGE = re.compile(r"\b(?:pagina completa|landing page|pagina de aterrizaje|sitio web|full page|a page (?:for|with|without|to)|una pagina (?:con|para|sin))\b")
-APP = re.compile(r"\b(?:aplicacion completa|aplicacion de escritorio|panel completo|entorno de trabajo|desktop application|complete app)\b")
+APP = re.compile(r"\b(?:aplicacion completa|aplicacion de escritorio|panel completo|panel de cuentas|entorno de trabajo|"
+                 r"desktop application|complete app|bank account dashboard)\b")
 MULTIPAGE = re.compile(r"\b(?:multipagina|varias paginas|paginas enlazadas|un sitio con|otra pagina|multiple pages|linked pages|multi page)\b")
 PAGE_INTENT = {
     "contact": ("pagina de contacto", "pagina para contactar", "otra de contacto", "servicios y contacto", "carta y contacto"),
@@ -81,7 +83,7 @@ FEATURE_INTENT = {
     "ejemplo de codigo": ("ejemplo de codigo", "fragmentos de codigo"),
     "reproductor de audio": ("reproductor", "escuchar pistas", "cambiar de pista"),
     "tabla ordenable": ("tabla ordenable", "ordenar por columna", "ordenar pulsando una cabecera", "ordenar por importe"),
-    "tabla con filtros": ("tabla con filtros", "filtrar filas", "filtrar registros"),
+    "tabla con filtros": ("tabla con filtros", "filtrar filas", "filtrar registros", "tabla de movimientos y filtros", "filtrar movimientos"),
     "dialogo": ("dialogo", "dialogos", "ventana modal", "ventanas modales", "interaccion modal"),
     "dialogo desplazable": ("dialogo con scroll", "modal con scroll", "dialogo con contenido desplazable"),
     "panel lateral": ("panel lateral", "abrir un cajon", "menu lateral"),

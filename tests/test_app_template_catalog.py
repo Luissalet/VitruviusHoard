@@ -482,3 +482,15 @@ def test_duplicate_shape_preserves_preformatted_layout_and_field_contents():
     for changed in (page.replace("14  listo", "14 listo"), page.replace("\n  corta", " corta")):
         other_exact, other_structure, _ = bundle_shape({"pages/index.html": changed})
         assert other_exact != exact and other_structure != structure
+
+
+def test_bank_account_brief_prefers_original_filtered_transaction_table(client):
+    for description in (
+        "Panel de cuentas de un banco con tabla de movimientos y filtros",
+        "A bank account dashboard with a table of transactions and filters",
+    ):
+        result = client.post(PATH + "/recommend", json={"description": description}).json()
+        first = result["recommendations"][0]
+        assert first["id"] == "margen"
+        assert first["feature_coverage"] == {"matched": 1, "requested": 1}
+        assert "tabla con filtros" in first["features"] and "filterable table" in first["features_en"]

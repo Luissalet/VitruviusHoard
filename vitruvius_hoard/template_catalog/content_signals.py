@@ -71,6 +71,8 @@ class ContentSignals(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.headings = []
         self.features = set()
+        self.table_ids = set()
+        self.table_filters = set()
         self.head = None
 
     def handle_starttag(self, tag, attrs):
@@ -78,6 +80,10 @@ class ContentSignals(HTMLParser):
         classes = (attrs.get("class") or "").split()
         if tag in FEATURES:
             self.features.add(FEATURES[tag])
+        if tag == "table" and attrs.get("id"):
+            self.table_ids.add(attrs["id"])
+        if tag == "input" and attrs.get("data-filter"):
+            self.table_filters.add(attrs["data-filter"])
         self.features.update(ATTR_FEATURES[name] for name in attrs if name in ATTR_FEATURES)
         toggle = attrs.get("data-bs-toggle")
         if toggle in TOGGLE_FEATURES:
@@ -114,9 +120,14 @@ class ContentSignals(HTMLParser):
 
 
 def describe_markup(files):
-    parsed = ContentSignals()
+    features, headings = set(), []
     for path, source in files.items():
         if path.startswith("pages/") and path.endswith(".html"):
+            parsed = ContentSignals()
             parsed.feed(source)
-    parsed.close()
-    return sorted(parsed.features), list(dict.fromkeys(parsed.headings))[:28]
+            parsed.close()
+            features.update(parsed.features)
+            if parsed.table_ids & parsed.table_filters:
+                features.add(ATTR_FEATURES["data-filterable"])
+            headings.extend(parsed.headings)
+    return sorted(features), list(dict.fromkeys(headings))[:28]

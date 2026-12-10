@@ -49,7 +49,11 @@ def load_record(root, id):
     path = record_path(root, id)
     try:
         version = path.stat()
-        return cached_record(path, version.st_mtime_ns, version.st_size)
+        record = cached_record(path, version.st_mtime_ns, version.st_size)
+        if id in ORIGINALS:
+            authored = ORIGINALS[id][0]
+            return {**record, "features": authored["features"], "headings": authored["headings"]}
+        return record
     except FileNotFoundError:
         if id in ORIGINALS:
             return ORIGINALS[id][0]

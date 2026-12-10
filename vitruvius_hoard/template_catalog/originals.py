@@ -1,16 +1,20 @@
 """Original Spanish-language layouts for the editable canvas."""
 
+from .content_signals import describe_markup
 from .markup import annotate
 
 ORIGINALS = {}
 
 
 def add(id, name, category, kind, tone, density, mode, preset, description, tags, html, css=""):
+    body = annotate(html.strip())
+    features, headings = describe_markup({"pages/index.html": body})
     record = dict(id=id, name=name, category=category, kind=kind, tone=tone, density=density, mode=mode,
                   preset=preset, description=description, tags=tags.split(", "), origin="original",
+                  features=features, headings=headings,
                   provenance={"origin": "Catálogo original", "author": "Vitruvius", "license": "MIT",
                               "license_status": "verified", "url": None, "version": "1"})
-    ORIGINALS[id] = record, annotate(html.strip()), css.strip()
+    ORIGINALS[id] = record, body, css.strip()
 
 
 add("cuenca", "Cuenca", "panel de datos", "application", "técnico", "compacta", "light", "harbor",

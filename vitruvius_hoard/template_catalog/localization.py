@@ -62,7 +62,7 @@ FEATURE_ALIASES_EN = {
     "resumen de errores": ("list of form errors", "errors that link back to each field"),
     "varios archivos": ("multiple files", "attach several documents"),
     "tabla ordenable": ("sort by column", "click a table header"),
-    "tabla con filtros": ("filter table rows",),
+    "tabla con filtros": ("filter table rows", "table of transactions and filters", "filter account transactions"),
     "periodo de facturacion": ("monthly and annual pricing", "monthly or yearly pricing", "billing cycle"),
     "factura desglosada": ("invoice with line items", "invoice with tax", "itemized invoice"),
     "cronologia de incidencias": ("timeline of incidents", "time line of an incident"),
@@ -135,7 +135,7 @@ PAGE_ALIASES_EN = {
 }
 
 DOMAINS_EN = {
-    "banca": ("bank balance", "personal finance", "bank transactions", "banking dashboard"),
+    "banca": ("bank balance", "personal finance", "bank transactions", "banking dashboard", "bank account dashboard"),
     "kanban": ("kanban board", "board for moving tasks", "to do in progress and done"),
     "reserva": ("book a room", "arrival and departure dates", "campsite booking"),
     "restaurant": ("restaurant menu", "food menu"), "landing": ("landing page", "product launch page"),
