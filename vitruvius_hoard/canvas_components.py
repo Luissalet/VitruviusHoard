@@ -14,8 +14,12 @@ LINE = "var(--vt-line, var(--line, var(--border, color-mix(in srgb, currentColor
 MATERIALS = {
     "glass": {
         "backdrop-filter": "blur(14px) saturate(135%)",
-        "border": "1px solid #a9c5d6",
-        "box-shadow": "inset 0 2px 1px #fffd, inset 0 1.1em 1.2em -.7em #ffffffa6, inset 0 -3px 8px #437da55c, 0 5px 13px #1a354c36",
+        "border": "1px solid #86aebc",
+        "box-shadow": (
+            "inset 1px 2px 1px #ffffffe0, inset -1px -2px 2px #3260749c, "
+            "inset 0 1.8em 2.4em -.8em #ffffff52, inset -1.6em -1.4em 2.5em -.6em #33688945, "
+            "inset 0 0 0 100vmax #4991ad30, 0 5px 14px #1a354c38"
+        ),
     },
     "matte": {
         "border": "1px solid color-mix(in srgb, currentColor 32%, transparent)",

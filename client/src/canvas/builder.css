@@ -110,8 +110,9 @@
   font-size: .85rem; font-weight: 700; box-shadow: 0 0 0 1px var(--line);
 }
 .material-glass {
-  background: linear-gradient(145deg, #748e9d, #d6e5ec88 52%, #829aa6);
-  border: 1px solid #dceff6;
+  background: linear-gradient(145deg, #e1eef1, #a4c4ce 50%, #759ba9);
+  border: 1px solid #86aebc;
+  box-shadow: inset 1px 2px 1px #ffffffe0, inset -1px -2px 2px #3260749c;
 }
 .material-matte {
   background: #687780;
