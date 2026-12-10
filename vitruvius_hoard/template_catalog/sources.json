@@ -1,0 +1,32 @@
+{
+  "sources": [
+    {
+      "id": "hyperui", "title": "HyperUI", "author": "Mark Mead",
+      "license": "MIT", "url": "https://github.com/markmead/hyperui",
+      "version": "01d8d6d95a86c2a854d1cec2818bdfd5890b2380", "license_path": "LICENSE",
+      "archive": "hyperui.zip", "download": "https://codeload.github.com/markmead/hyperui/zip/01d8d6d95a86c2a854d1cec2818bdfd5890b2380",
+      "sha256": "df065e1ee9927cd556c13c83b7fab1313cb0f8dfdd546d6c3448404fc84ebcc0"
+    },
+    {
+      "id": "bootstrap", "title": "Bootstrap Examples", "author": "Mark Otto, Jacob Thornton and Bootstrap contributors",
+      "license": "MIT", "content_license": "CC-BY-3.0", "url": "https://github.com/twbs/bootstrap/releases/tag/v5.3.8",
+      "version": "5.3.8", "archive": "bootstrap-5.3.8-examples.zip",
+      "download": "https://github.com/twbs/bootstrap/releases/download/v5.3.8/bootstrap-5.3.8-examples.zip",
+      "sha256": "b851efe3b1589a4487c44a6b55671bbba54abb7740673be9c47a1e271ead1782"
+    },
+    {
+      "id": "pico", "title": "Pico CSS Examples", "author": "Pico CSS contributors",
+      "license": "MIT", "url": "https://github.com/picocss/examples",
+      "version": "b16820790d80d95d0dea55415cf72b75da9cfde1", "license_path": "LICENSE.md",
+      "archive": "pico-examples.zip", "download": "https://codeload.github.com/picocss/examples/zip/b16820790d80d95d0dea55415cf72b75da9cfde1",
+      "sha256": "31828e57a59702e4168a50c3cb3fe2967a901d72a6de3abc6000e6d2ef72b6e2"
+    }
+  ],
+  "assets": {
+    "bootstrap-LICENSE": ["https://raw.githubusercontent.com/twbs/bootstrap/v5.3.8/LICENSE", "4620c84ad5ce8602ff65640ed6b7c8b78ebb9e036584f0eBC1ccc88206a4bb51"],
+    "bootstrap-DOCS-LICENSE": ["https://creativecommons.org/licenses/by/3.0/legalcode.txt", "e6bc9e9c474700b708f568bac9e5a8a9bcB2b1dad53442f5ba449fcb848b8e76"],
+    "chart-4.3.2.tgz": ["https://registry.npmjs.org/chart.js/-/chart.js-4.3.2.tgz", "9d68b053ca7636229be309cbce54bb2f666a8c3c32515f477cc073cd29326ac7"],
+    "pico-1.5.13.tgz": ["https://registry.npmjs.org/@picocss/pico/-/pico-1.5.13.tgz", "00d3863ce80adc8067567b06d57d05d609a3645687c8450dc218d000ec42c672"],
+    "pico-2.1.1.tgz": ["https://registry.npmjs.org/@picocss/pico/-/pico-2.1.1.tgz", "4affbb56f49df6d5325610b06762156f1dcdbc6ef57cea5c136d7e8a00a8cd24"]
+  }
+}

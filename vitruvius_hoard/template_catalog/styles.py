@@ -47,6 +47,7 @@ def css_for(record, style):
         values.update({
             "--font-sans": "var(--vt-body)", "--font-serif": "var(--vt-heading)",
             "--bs-body-font-family": "var(--vt-body)", "--pico-font-family": "var(--vt-body)",
+            "--font-family": "var(--vt-body)", "--radius-md": "var(--vt-radius)",
             "--bs-body-bg": "var(--vt-bg)", "--bs-body-color": "var(--vt-fg)",
             "--pico-background-color": "var(--vt-bg)", "--pico-color": "var(--vt-fg)",
             "--pico-primary": "var(--vt-primary)", "--pico-primary-background": "var(--vt-primary)",
@@ -56,7 +57,7 @@ def css_for(record, style):
     rules += ";".join(name + ":" + value for name, value in values.items()) + "}\n"
     if imported:
         rules += """
-body {font-family:var(--vt-body)}
+html body {font-family:var(--vt-body);background-color:var(--vt-bg);color:var(--vt-fg)}
 h1,h2,h3 {font-family:var(--vt-heading)}
 .btn-primary {--bs-btn-bg:var(--vt-primary);--bs-btn-border-color:var(--vt-primary);
   --bs-btn-color:var(--vt-on-primary)}
