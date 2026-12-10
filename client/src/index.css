@@ -166,6 +166,19 @@ html[data-hoard-copilot-position="left"] .hoard-copilot { left: 14px; right: aut
 }
 .canvas-workspace[data-panel-closed] { gap: 0; }
 .canvas-mode-shield { position: absolute; inset: 0; z-index: 2; cursor: crosshair; touch-action: none; }
+.canvas-area-toggle { touch-action: manipulation; }
+.canvas-area-touch { display: none; }
+@media (pointer: coarse) {
+  .canvas-area-touch { display: inline; }
+  .canvas-area-keys { display: none; }
+}
+.canvas-area-toggle[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.canvas-selection-area { overflow: hidden; user-select: none; }
+.canvas-selection-rectangle {
+  position: absolute; pointer-events: none; box-sizing: border-box;
+  border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px #fff9, 0 0 0 1px #17233873;
+}
 .canvas-rail-slot {
   display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; overflow: clip;
   transition: grid-template-rows var(--canvas-rail-duration) var(--canvas-rail-ease),

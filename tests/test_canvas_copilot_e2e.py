@@ -476,6 +476,73 @@ def test_material_inspector_shows_mixed_selection_and_restores_each_surface(inst
             browser.close()
 
 
+@pytest.mark.parametrize("touch", [False, True], ids=["mouse", "touch"])
+def test_rectangle_selects_whole_siblings_and_shares_one_edit(instance, touch):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    source = ('<main style="min-height:360px;padding:45px;display:flex;align-items:flex-start;gap:20px">'
+              '<section id="card" style="padding:8px"><button id="child">Child</button></section>'
+              '<button id="second">Second</button><button id="third">Third</button></main>')
+    project = call(api, method="POST", body={"name": "Sample pieces", "template": "custom", "lang": "en",
+                                            "files": {FILE: source}})
+    project_api = api + "/" + project["id"]
+    call(project_api + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 390 if touch else 1440, "height": 844}, has_touch=touch,
+                                    locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Select", exact=True).click()
+            area = page.get_by_role("button", name="Rectangle select")
+            activate = area.tap if touch else area.click
+            activate()
+            frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            card, second = frame.locator("#card").bounding_box(), frame.locator("#second").bounding_box()
+            start = {"x": second["x"] + second["width"] + 2, "y": card["y"] + card["height"] + 2}
+            end = {"x": card["x"] - 2, "y": min(card["y"], second["y"]) - 2}
+            if touch:
+                session = page.context.new_cdp_session(page)
+                session.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [start]})
+                session.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [end]})
+            else:
+                page.mouse.move(**start)
+                page.mouse.down()
+                page.mouse.move(**end, steps=4)
+            expect(page.locator(".canvas-selection-rectangle")).to_be_visible()
+            if touch:
+                session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+            else:
+                page.mouse.up()
+            expect(area).to_have_attribute("aria-pressed", "false")
+            activate()
+            expect(area).to_have_attribute("aria-pressed", "true")
+            page.keyboard.press("Escape")
+            expect(area).to_have_attribute("aria-pressed", "false")
+            page.get_by_role("button", name="Inspector", exact=True).click()
+            expect(page.get_by_text("2 elements", exact=True)).to_be_visible()
+            assert call(project_api)["revision"] == project["revision"]
+            page.get_by_role("group", name="Selection material").get_by_role("button", name="Paper").click()
+            for selector in ("#card", "#second"):
+                expect(frame.locator(selector)).to_have_attribute("style", re.compile("--canvas-material:paper"))
+            for selector in ("#child", "#third"):
+                assert not frame.locator(selector).evaluate("el => el.style.getPropertyValue('--canvas-material')")
+            assert [step["action"] for step in call(project_api)["history"]].count("edit") == 1
+            if touch:
+                page.get_by_role("button", name="Back to canvas").tap()
+            activate()
+            card = frame.locator("#card").bounding_box()
+            page.mouse.move(card["x"] + 3, card["y"] + 3)
+            page.mouse.down()
+            page.mouse.move(card["x"] + 9, card["y"] + 9)
+            page.mouse.up()
+            expect(page.get_by_text("The area contains no complete pieces.")).to_be_visible()
+        finally:
+            browser.close()
+
+
 def test_duplicating_a_page_sibling_retains_a_live_form(instance):
     from playwright.sync_api import expect, sync_playwright
 

@@ -7,7 +7,7 @@ const leafTags = new Set("area base br col embed hr img input link meta param so
 export const canContainPiece = (tag) => Boolean(tag) && !leafTags.has(tag);
 
 /** Messages the inspector inside the preview sends to its host (see `preview-inspector.js`). */
-const FROM_PAGE = new Set(["dock/inspector-ready", "dock/select", "dock/comment-target", "dock/comment-anchors", "dock/comment-focus", "dock/elements", "dock/piece-chosen"]);
+const FROM_PAGE = new Set(["dock/inspector-ready", "dock/select", "dock/comment-target", "dock/comment-anchors", "dock/comment-focus", "dock/elements", "dock/piece-chosen", "dock/area-selected"]);
 
 /** True for an inspector message from the visible preview frame: right window, right origin, right envelope. */
 export function isCanvasMessage(event, frameWindow, origin) {
@@ -43,14 +43,19 @@ export function modeMessages(mode, current) {
   return [mode === "select" ? { type: "inspect/mode", on: true } : { type: "inspect/mode", on: true, kind: mode }];
 }
 
-/** Translate a click on the host's temporary shield into the preview viewport. */
-export function previewPick(frame, { clientX, clientY, shiftKey }) {
+/** Map a host pointer to the preview viewport, accounting for the frame border and scale. */
+export function previewPoint(frame, { clientX, clientY }, clampToFrame = false) {
   const rect = frame.getBoundingClientRect();
   if (!rect.width || !rect.height) return null;
   const x = (clientX - rect.left) * frame.offsetWidth / rect.width - frame.clientLeft;
   const y = (clientY - rect.top) * frame.offsetHeight / rect.height - frame.clientTop;
-  if (x < 0 || y < 0 || x >= frame.clientWidth || y >= frame.clientHeight) return null;
-  return { type: "inspect/pick", x, y, additive: shiftKey };
+  if (clampToFrame) return { x: Math.max(0, Math.min(frame.clientWidth, x)), y: Math.max(0, Math.min(frame.clientHeight, y)) };
+  return x < 0 || y < 0 || x >= frame.clientWidth || y >= frame.clientHeight ? null : { x, y };
+}
+
+export function previewPick(frame, event) {
+  const point = previewPoint(frame, event);
+  return point && { type: "inspect/pick", ...point, additive: event.shiftKey };
 }
 
 /** `tag.class` of an element. */

@@ -14,6 +14,7 @@ import { conversationEntry, recordCanvasActivity } from "../canvas/canvasConvers
 import ProjectCritiqueLoop from "../components/ProjectCritiqueLoop.jsx";
 import { PreviewFrames, previewAllow, useProjectPreviewCanvas } from "../canvas/projectPreview.jsx";
 import { recentProjectId, rememberProject } from "../canvas/recentProject.js";
+import CanvasSelectionArea, { AreaSelectionButton } from "../canvas/CanvasSelectionArea.jsx";
 import { canvasContext, canvasRevisionLabel, isCanvasMessage, modeFromPage, modeMessages, previewPick, supportedModes } from "../canvas/canvasPanel.js";
 
 const MODE_TEXT = {
@@ -46,6 +47,7 @@ export default function Canvas({ param }) {
   const [modes, setModes] = useState(null);
   const capabilities = useRef(null);
   const [mode, setMode] = useState("navigate");
+  const [areaActive, setAreaActive] = useState(false);
   const [requestedMode, setRequestedMode] = useState(null);
   const [selection, setSelection] = useState([]);
   const [elements, setElements] = useState(null);
@@ -56,6 +58,7 @@ export default function Canvas({ param }) {
   const [mobileTools,setMobileTools] = useState(false);
   const firstMobileSelection = useRef(true);
   const showTools=(tab,part)=>{
+    setAreaActive(false);
     setPanelOpen(true); setMobileTools(true); setRail(tab);
     if(part)setSection(part);
   };
@@ -67,7 +70,7 @@ export default function Canvas({ param }) {
   const currentId = useRef(param);
   currentId.current = param;
   const held = useRef(mode);
-  const setConfirmedMode = (next) => { held.current = next; setMode(next); };
+  const setConfirmedMode = (next) => { held.current = next; setMode(next); if (next !== "select") setAreaActive(false); };
   const modeChange = useRef(null);
   const modeRequest = useRef(0);
   const lastPreview = useRef(null);
@@ -289,6 +292,11 @@ export default function Canvas({ param }) {
       const frame = frameRef.current;
       if (!isCanvasMessage(event, frame?.contentWindow, frame && originOf(frame))) return;
       const data = event.data;
+      if (data.type === "dock/area-selected") {
+        if (data.limited) notify(es ? `Seleccionadas las primeras ${data.count} piezas. Reduce el área para elegir otras.` :
+          `Selected the first ${data.count} pieces. Use a smaller area to choose others.`);
+        else if (!data.count) notify(es ? "El área no contiene piezas completas." : "The area contains no complete pieces.");
+      }
       if (data.type === "dock/inspector-ready") {
         const offered = supportedModes(data);
         capabilities.current = offered;
@@ -380,7 +388,8 @@ export default function Canvas({ param }) {
         }
       } else if (!event.defaultPrevented && event.key === "Escape" && !event.target.closest?.("[data-choosing-layer]")
           && (held.current !== "navigate" || modeChange.current)) {
-        navigate();
+        if (areaActive) { event.preventDefault(); setAreaActive(false); }
+        else navigate();
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -469,8 +478,16 @@ export default function Canvas({ param }) {
               aria-keyshortcuts={item === "select" ? "Alt+Shift+S" : item === "comment" ? "Alt+Shift+C" : undefined}
               onClick={() => choose(item)}>{MODE_TEXT[item][locale]}</button>)}
           </div>
-          <p className="help canvas-mode-hint" id="canvas-mode-status" role="status">{modeHint}</p>
+          <p className="help canvas-mode-hint" id="canvas-mode-status" role="status">{areaActive ? <>
+            {es ? "Arrastra para rodear las piezas. " : "Drag around the pieces. "}
+            <span className="canvas-area-keys">{es ? "Mayús añade a la selección. Esc cancela." : "Shift adds to the selection. Esc cancels."}</span>
+            <span className="canvas-area-touch">{es ? "Vuelve a tocar Selección rectangular para cancelar." : "Tap Rectangle select again to cancel."}</span>
+          </> : modeHint}</p>
           </>}
+          {hasFrame && mode === "select" && !requestedMode && <AreaSelectionButton active={areaActive}
+            onToggle={() => { builder.close(); setMobileTools(false); setAreaActive(active => !active); }}>
+            {es ? "Selección rectangular" : "Rectangle select"}
+          </AreaSelectionButton>}
           {running&&<button type="button" className="btn btn-sm" onClick={()=>{if(held.current!=="select")queueMode("select");showTools("design");}}>{es?"Inspector":"Inspector"}</button>}
           <button className="btn btn-sm" type="button" aria-expanded={panelOpen} aria-controls="canvas-rail"
             onClick={() => setPanelOpen((held) => !held)}>
@@ -485,6 +502,8 @@ export default function Canvas({ param }) {
                 <PreviewFrames frames={frames} frameRef={attachFrame} allow={previewAllow(project)} title={es ? "Vista previa de aplicación" : "Application preview"} height="var(--canvas-navigate-height, var(--canvas-height))" />
                 {requestedMode && <div className="canvas-mode-shield" aria-hidden="true" onPointerDown={shieldDown}
                   onPointerUp={shieldEnd} onPointerCancel={shieldEnd} onLostPointerCapture={shieldEnd} />}
+                {areaActive && mode === "select" && !requestedMode &&
+                  <CanvasSelectionArea frameRef={frameRef} send={send} close={() => setAreaActive(false)} />}
               </div>
             : <Empty>{es ? "Abre la vista previa para trabajar sobre la aplicación." : "Open the preview to work on the application."}</Empty>}
           <div className="canvas-rail-slot" inert={!panelOpen}>

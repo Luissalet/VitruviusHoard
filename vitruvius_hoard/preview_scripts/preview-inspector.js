@@ -1454,6 +1454,29 @@
     schedule(); report();
   }
 
+  function chooseArea(area) {
+    const { left, top, right, bottom } = area;
+    if (![left, top, right, bottom].every(Number.isFinite) || right <= left || bottom <= top) return;
+    const next = new Set(area.additive ? selected.filter(node => node.isConnected) : []);
+    const enclosed = [];
+    let limited = false;
+    // Visit parents first. A card wholly inside the rectangle moves as one piece with its children.
+    for (const element of document.body.querySelectorAll('[data-vsrc]')) {
+      if (isOwn(element) || element.closest('[data-vgen]') || enclosed.some(parent => parent.contains(element))) continue;
+      const rect = element.getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.left < left || rect.top < top || rect.right > right || rect.bottom > bottom) continue;
+      const hit = elementAt({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
+      if (!hit || !element.contains(hit)) continue;
+      if (!next.has(element) && next.size >= MAX_SELECTION) { limited = true; break; }
+      enclosed.push(element);
+      next.add(element);
+    }
+    selected = [...next];
+    if (!area.additive) expired = [];
+    schedule(); report();
+    post('dock/area-selected', { count: selected.length, limited });
+  }
+
   const swallow = event => { event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.(); };
   function keepInInspector(event) {
     // The original would pass through the page's window before reaching the shadow controls.
@@ -1635,6 +1658,7 @@
         updated_ts: exposesSelection() ? updatedTs : null } });
     }
     else if (data.type === 'inspect/mode') setMode(data.on, data.kind === 'comment' ? 'comment' : 'select', data.mode_request);
+    else if (data.type === 'inspect/select-area' && canvasHost && mode) chooseArea(data);
     else if (data.type === 'inspect/pick' && active() && Number.isFinite(data.x) && Number.isFinite(data.y) &&
       data.x >= 0 && data.y >= 0 && data.x < innerWidth && data.y < innerHeight) {
       pickElement(elementAt({clientX: data.x, clientY: data.y}), data.additive === true);

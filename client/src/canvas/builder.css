@@ -397,7 +397,7 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
 @media (max-width: 760px) {
   .canvas-start-options { grid-template-columns: 1fr; gap: .4rem; }
   .canvas-start-option { min-height: 3rem; padding: .5rem .85rem; }
-  html:has(.canvas-workspace[data-tools-open="true"]) .hoard-copilot-toggle { display: none; }
+  html:has(.canvas-workspace[data-tools-open="true"], .canvas-selection-area) .hoard-copilot-toggle { display: none; }
 }
 .template-choices {
   display: grid;
