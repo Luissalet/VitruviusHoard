@@ -166,7 +166,7 @@
           if (!canCopyOrRemove(el, identified)) return false;
           removals.push(liveNode(el));
         }
-        const order = [];
+        const order = [], added = [];
         let nextChild = 0;
         for (const child of after.childNodes) {
           if (child.nodeType !== Node.ELEMENT_NODE) {
@@ -176,14 +176,16 @@
           const el = children[nextChild++];
           if (!el) {
             if (!canCopyOrRemove(child, pairs)) return false;
-            order.push(child.cloneNode(true));
+            const copy = child.cloneNode(true);
+            order.push(copy);
+            added.push(copy);
             continue;
           }
           const live = liveNode(el);
           if (!live || live.contains(node) || el.matches(unsafe) || el.querySelector(unsafe)) return false;
           order.push(live);
         }
-        layouts.set(before, { node, children, order, removals });
+        layouts.set(before, { node, children, order, removals, added });
       }
       return children.every((child, i) => !child || visit(child, incoming[i]));
     }
@@ -206,11 +208,67 @@
     }
   }
 
+  function planRootSplices(previous, next, liveNode, plan) {
+    if (!previous.length || !next.length) return null;
+    const matches = matchLocalChildren(previous, next);
+    if (!matches || matches.size !== Math.min(previous.length, next.length)) return null;
+    const retained = new Set(matches.values());
+    const original = previous.filter(el => retained.has(el));
+    const incoming = next.filter(el => matches.has(el));
+    if (original.some((el, i) => matches.get(incoming[i]) !== el)) return null;
+
+    // Root pieces share their live parent with the application shell. Compare the shell
+    // with retained pieces marked and new/deleted pieces omitted before touching a sibling.
+    const scaffold = (roots, keep) => {
+      const parent = roots[0].parentNode;
+      if (roots.some(el => el.parentNode !== parent)) return null;
+      const copy = parent.cloneNode(false);
+      const all = new Set(roots);
+      for (const child of parent.childNodes) {
+        if (keep.has(child)) copy.append(document.createComment("canvas-piece"));
+        else if (!all.has(child)) copy.append(child.cloneNode(true));
+      }
+      copy.normalize();
+      return copy;
+    };
+    const oldShell = scaffold(previous, retained), newShell = scaffold(next, matches);
+    if (!oldShell || !newShell || !oldShell.isEqualNode(newShell) || !sameTemplateContents(oldShell, newShell)) return null;
+    const actions = [];
+    const hosts = new Map(), retainedChanges = [];
+    for (const after of incoming) {
+      const before = matches.get(after), node = liveNode(before);
+      const changes = plan(before, after);
+      if (!node || !changes || (hosts.size && node.parentNode !== hosts.values().next().value.parentNode)) return null;
+      hosts.set(after, node);
+      retainedChanges.push(...changes);
+    }
+    for (const before of previous) {
+      if (retained.has(before)) continue;
+      const node = liveNode(before);
+      if (!node || before.matches(unsafe) || before.querySelector(unsafe)) return null;
+      actions.push({ node, removeRoot: true });
+    }
+    for (let i = 0; i < next.length; i++) {
+      const first = next[i];
+      if (matches.has(first)) continue;
+      let last = first;
+      const additions = [first];
+      while (i + 1 < next.length && !matches.has(next[i + 1]) && last.nextSibling === next[i + 1]) {
+        last = next[++i];
+        additions.push(last);
+      }
+      const before = hosts.get(last.nextSibling);
+      const node = before || hosts.get(first.previousSibling);
+      if (!node || additions.some(el => el.matches(unsafe) || el.querySelector(unsafe))) return null;
+      actions.push({ node, additions, prependToAnchor: Boolean(before) });
+    }
+    return [...actions, ...retainedChanges];
+  }
+
   function planHtml(next, files) {
     if (!rendered?.querySelector("[data-vsrc]") || !next.querySelector("[data-vsrc]")) return null;
     const beforeRoots = authoredRoots(rendered, files);
     const afterRoots = authoredRoots(next, files);
-    if (beforeRoots.length !== afterRoots.length) return null;
 
     const active = bySource(document);
     const originals = bySource(rendered);
@@ -265,6 +323,7 @@
       return reanchor;
     };
 
+    if (beforeRoots.length !== afterRoots.length) return planRootSplices(beforeRoots, afterRoots, liveNode, plan);
     const planRoots = (layouts) => {
       const actions = [];
       for (let i = 0; i < beforeRoots.length; i++) {
@@ -342,9 +401,16 @@
       ? [focused.selectionStart, focused.selectionEnd, focused.selectionDirection] : null;
     for (const action of actions) {
       const { node, before, after, style, identityAssigned, replace } = action;
-      if (action.order) {
+      if (action.additions) {
+        const added = action.additions.map(el => document.importNode(el, true));
+        if (action.prependToAnchor) node.before(...added);
+        else node.after(...added);
+        touched.push(...added);
+      } else if (action.removeRoot) {
+        node.remove();
+      } else if (action.order) {
         applyLayout(action);
-        touched.push(node);
+        touched.push(...(action.added.length ? action.added : [node]));
       } else if (style) {
         if (identityAssigned) {
           if (after.hasAttribute("data-vid")) node.setAttribute("data-vid", after.getAttribute("data-vid"));

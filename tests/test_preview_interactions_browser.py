@@ -115,6 +115,20 @@ def test_section_appended_beside_template_preserves_the_document(page):
     assert draft.get_attribute("data-seen") == "Updated"
 
 
+def test_inserting_and_removing_a_top_level_piece_preserves_the_adjacent_form(page):
+    frame, refresh = preview_frame(page)
+    draft = frame.locator("#draft")
+    draft.fill("Top-level draft")
+    draft.evaluate("el => window.original = el")
+    button = '<button data-vid="action" data-vsrc="pages/index.html:12:1">Action</button>'
+    assert refresh("before", "inserted", tail=button)["applied"]
+    assert frame.locator("main + button").inner_text() == "Action"
+    assert refresh("inserted", "deleted", tail="")["applied"]
+    assert frame.locator("main + button").count() == 0
+    assert draft.evaluate("el => el === window.original && el === document.activeElement")
+    assert draft.input_value() == "Top-level draft"
+
+
 def test_styling_a_live_control_preserves_its_listener_value_and_runtime_style(page):
     frame, refresh = preview_frame(page, tail="<script>document.getElementById('draft').setAttribute('aria-invalid', 'false')</script>")
     field = frame.locator("#draft")
