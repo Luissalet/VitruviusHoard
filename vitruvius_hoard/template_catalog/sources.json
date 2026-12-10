@@ -480,6 +480,50 @@
         "patternfly.min.css"
       ],
       "standalone_css": true
+    },
+    {
+      "id": "carbon",
+      "title": "Carbon Design System",
+      "author": "IBM and Carbon contributors",
+      "license": "Apache-2.0",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/carbon-design-system/carbon",
+      "version": "54b3aae0eaea227b0597b5faa7ebebf4224d7d5a",
+      "reference_files": {
+        "LICENSE": "carbon-LICENSE.txt",
+        "packages/react/src/components/DataTable/stories/expansion/DataTable-expansion.stories.js": "carbon-expanded.js",
+        "packages/react/src/components/TreeView/Treeview.stories.js": "carbon-tree.js",
+        "packages/react/src/components/Tile/Tile.stories.js": "carbon-tile.js"
+      },
+      "compiled_stylesheet": [
+        "carbon-styles-1.121.0.tgz",
+        "css/styles.min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
+    },
+    {
+      "id": "primer",
+      "title": "Primer CSS",
+      "author": "GitHub and Primer contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/primer/css",
+      "version": "42997a4f3950307ccdd5d82c3f4f752c8b154441",
+      "reference_files": {
+        "LICENSE": "primer-v21-LICENSE.txt",
+        "src/box/box.scss": "primer-v21-box.scss",
+        "src/navigation/filter-list.scss": "primer-v21-filter.scss",
+        "src/pagination/pagination.scss": "primer-v21-pagination.scss"
+      },
+      "compiled_stylesheet": [
+        "primer-css-21.0.7.tgz",
+        "dist/primer.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -598,6 +642,46 @@
     "patternfly-NumberInput.md": [
       "https://raw.githubusercontent.com/patternfly/patternfly/8b47b37029ce6636663771d8086f95f0828aec42/src/patternfly/components/NumberInput/examples/NumberInput.md",
       "4e47969dbdfd2fac2056b1a62976033372915377f58d3451c5140ba9877e16ea"
+    ],
+    "carbon-styles-1.121.0.tgz": [
+      "https://registry.npmjs.org/@carbon/styles/-/styles-1.121.0.tgz",
+      "f9588f9539890620bd81e58fb681eb72508e5b6c3705cfc909bcad976df68e5d"
+    ],
+    "carbon-LICENSE.txt": [
+      "https://raw.githubusercontent.com/carbon-design-system/carbon/54b3aae0eaea227b0597b5faa7ebebf4224d7d5a/LICENSE",
+      "037b3e9eaff51477b270e9082f54b99175e4dd893548654f00995045b68294b8"
+    ],
+    "carbon-expanded.js": [
+      "https://raw.githubusercontent.com/carbon-design-system/carbon/54b3aae0eaea227b0597b5faa7ebebf4224d7d5a/packages/react/src/components/DataTable/stories/expansion/DataTable-expansion.stories.js",
+      "7eac6be75efdf168f4c7ae47c442da268aff941b783d6d3372a6d67bc6ba0d33"
+    ],
+    "carbon-tree.js": [
+      "https://raw.githubusercontent.com/carbon-design-system/carbon/54b3aae0eaea227b0597b5faa7ebebf4224d7d5a/packages/react/src/components/TreeView/Treeview.stories.js",
+      "233b1bfc6fc968d87535fc1284a6e93fff1a5da85ce42376dd21034df51855d3"
+    ],
+    "carbon-tile.js": [
+      "https://raw.githubusercontent.com/carbon-design-system/carbon/54b3aae0eaea227b0597b5faa7ebebf4224d7d5a/packages/react/src/components/Tile/Tile.stories.js",
+      "b611a42a46d3ca60b7478b638af8f6dfabb613c4688767affbc6269c33947269"
+    ],
+    "primer-css-21.0.7.tgz": [
+      "https://registry.npmjs.org/@primer/css/-/css-21.0.7.tgz",
+      "708824ed5a1b64fd90d01b80bb5ac6573e12ee6ce121b03a52a91f335dd2fece"
+    ],
+    "primer-v21-LICENSE.txt": [
+      "https://raw.githubusercontent.com/primer/css/42997a4f3950307ccdd5d82c3f4f752c8b154441/LICENSE",
+      "e2719fc6fd67f6d25fea6cc263509bc517460a554248a8b87426e06e51ea4984"
+    ],
+    "primer-v21-box.scss": [
+      "https://raw.githubusercontent.com/primer/css/42997a4f3950307ccdd5d82c3f4f752c8b154441/src/box/box.scss",
+      "02190ad810efe3bd0cb121f492361066af6377623dbfc09e9654229af45e2cc6"
+    ],
+    "primer-v21-filter.scss": [
+      "https://raw.githubusercontent.com/primer/css/42997a4f3950307ccdd5d82c3f4f752c8b154441/src/navigation/filter-list.scss",
+      "7dd0f502dab882e62f64d69ca300e66ffa118b3f589193fef32a234bc045f347"
+    ],
+    "primer-v21-pagination.scss": [
+      "https://raw.githubusercontent.com/primer/css/42997a4f3950307ccdd5d82c3f4f752c8b154441/src/pagination/pagination.scss",
+      "15aec9c8e074cb055b641004f89f4af56ae504210b3fa05659b1aa81bf4c6255"
     ],
     "normalize-8.0.1-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/8.0.1/LICENSE.md",
