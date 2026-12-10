@@ -90,6 +90,7 @@ class Duplicates:
         self.exact = defaultdict(set)
         self.near = defaultdict(dict)
         self.originals = set()
+        self.entries = {}
         for id, row in installed.items():
             if row["origin"] == "original":
                 document = content(root, row, "original")
@@ -128,9 +129,17 @@ class Duplicates:
         return min(matches)[-1] if matches else None
 
     def add(self, row, shape, thumbnail, mobile=None):
-        self.exact[shape[0]].add(row["id"])
+        id = row["id"]
+        previous = self.entries.get(id)
+        if previous is not None:
+            fingerprint, group = previous
+            self.exact[fingerprint].discard(id)
+            if group is not None:
+                self.near[group].pop(id, None)
+        self.exact[shape[0]].add(id)
         if row.get("origin") == "original":
-            self.originals.add(row["id"])
+            self.originals.add(id)
         group = visual_group(row, shape)
+        self.entries[id] = shape[0], group
         if group is not None and thumbnail.is_file():
-            self.near[group][row["id"]] = shape[2], picture_pair(thumbnail, mobile)
+            self.near[group][id] = shape[2], picture_pair(thumbnail, mobile)

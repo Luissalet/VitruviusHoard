@@ -377,3 +377,19 @@ def test_download_reads_partial_chunks_and_publishes_only_verified_bytes(tmp_pat
     with pytest.raises(ValueError, match="Archivo distinto"):
         ingest.downloaded(tmp_path, "broken.zip", "https://example.test/collection", "0" * 64)
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_rebuilt_template_supersedes_its_previous_duplicate_signature(tmp_path):
+    thumb = tmp_path / "thumb.png"
+    Image.new("RGB", (20, 20), "white").save(thumb)
+    first = bundle_shape({"pages/index.html": "<p>Escoge una muestra de nuestro catálogo de papel.</p>"})
+    second = bundle_shape({"pages/index.html": "<p>Consulta la próxima fecha disponible para el préstamo.</p>"})
+    duplicate = Duplicates(tmp_path, {})
+    row = {"id": "rebuilt", "kind": "block"}
+    candidate = {"id": "candidate", "kind": "block"}
+    duplicate.add(row, first, thumb)
+    assert duplicate.exact_match(candidate, first) == "rebuilt"
+    duplicate.add(row, second, thumb)
+    assert duplicate.exact_match(candidate, first) is None
+    assert duplicate.visual_match(candidate, first, thumb) is None
+    assert duplicate.exact_match(candidate, second) == "rebuilt"
