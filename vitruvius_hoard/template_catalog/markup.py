@@ -13,7 +13,7 @@ VALID_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 STATE_FLAGS = {"checked", "disabled", "formnovalidate", "hidden", "multiple", "novalidate", "open",
                "readonly", "required", "selected", "webkitdirectory"}
 INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-controls", "aria-describedby", "aria-errormessage",
-                                   "aria-expanded", "aria-invalid", "aria-labelledby",
+                                   "aria-expanded", "aria-invalid", "aria-keyshortcuts", "aria-labelledby", "aria-live",
                                    "aria-orientation", "aria-pressed",
                                    "aria-selected", "aria-valuemax", "aria-valuemin", "aria-valuenow", "aria-valuetext",
                                    "tabindex"}

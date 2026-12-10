@@ -654,3 +654,27 @@ def test_near_duplicate_shape_keeps_file_and_validation_behavior():
                     source.replace(" webkitdirectory", ""), source.replace('"true"', '"false"'),
                     source.replace('"error"', '"next"'), source.replace('for="files"', 'for="source"')):
         assert page_shape(source)[1] != page_shape(changed)[1]
+
+
+
+@pytest.mark.parametrize("separator", [",", ";"])
+def test_comma_delimited_control_exclusion_keeps_format_and_style(separator):
+    brief = interpret(f"A page with a pan and zoom floor plan{separator} no stacked panels with adjustable height, charts or tables, in dark mode", None)
+    assert (brief.kind, brief.mode, brief.style) == ("page", "dark", "nocturne")
+    assert brief.features == ("plano con zoom y desplazamiento",)
+    assert brief.excluded == ("grafica", "paneles apilados con altura ajustable", "tabla")
+
+
+def test_punctuation_exclusion_in_spanish_with_qualified_control():
+    brief = interpret("Un bloque con paneles apilados con altura ajustable, no un plano con zoom y desplazamiento, en oscuro", None)
+    assert brief.features == ("paneles apilados con altura ajustable",)
+    assert brief.excluded == ("plano con zoom y desplazamiento",)
+    assert (brief.kind, brief.mode) == ("block", "dark")
+    assert not interpret("Una página con un plano, no solo una tabla", None).excluded
+    assert not interpret("A page with a plan, not only a chart", None).excluded
+
+
+def test_near_duplicate_shape_keeps_keyboard_shortcuts_and_live_region_priority():
+    source = '<div role="separator" aria-keyshortcuts="ArrowLeft ArrowRight"><output aria-live="polite"></output></div>'
+    assert page_shape(source)[1] != page_shape(source.replace("ArrowLeft ArrowRight", "ArrowUp ArrowDown"))[1]
+    assert page_shape(source)[1] != page_shape(source.replace("polite", "assertive"))[1]

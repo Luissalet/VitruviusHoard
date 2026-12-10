@@ -80,6 +80,10 @@ FEATURES_EN = {
     "validacion de archivos por tipo y tamano": "file type and size validation",
     "codigo de inventario con mascara": "masked inventory code",
     "medidas con mascara decimal": "decimal measurement mask",
+    "plano con zoom y desplazamiento": "pan and zoom floor plan",
+    "aumento sincronizado de dos vistas": "synchronized zoom across two views",
+    "separadores ajustables en tres paneles": "adjustable dividers in a three-pane layout",
+    "paneles apilados con altura ajustable": "stacked panels with adjustable height",
 }
 
 FEATURE_ALIASES_EN = {
@@ -176,6 +180,10 @@ FEATURE_ALIASES_EN = {
     "validacion de archivos por tipo y tamano": ("validate file type and size", "check a file's type and size"),
     "codigo de inventario con mascara": ("inventory code input mask", "format an inventory code with a hyphen"),
     "medidas con mascara decimal": ("accept a dot or comma in measurements", "calculate an area using decimal measurements"),
+    "plano con zoom y desplazamiento": ("pan and zoom a floor plan", "zoom and drag on a floor plan"),
+    "aumento sincronizado de dos vistas": ("synchronised zoom across two views", "zoom two views together"),
+    "separadores ajustables en tres paneles": ("resize three panes with dividers", "redistribute the width of three panes"),
+    "paneles apilados con altura ajustable": ("resize stacked panels", "change the height of stacked panels"),
 }
 
 PAGE_LABELS_EN = {

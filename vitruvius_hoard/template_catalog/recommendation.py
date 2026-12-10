@@ -45,9 +45,10 @@ EXCLUSION_END = (
     r"(?:and\s+)?(?:with|in\s+(?:an?\s+)?(?:dark|light))|pero|but)\b|[,.;!?]|$"
 )
 EXCLUDES = re.compile(
-    rf"\b(?:sin|without|evitar?|avoid|exclude|pero\s+no|no\s+(?:quiero|uses|utilices|necesito)|"
+    rf"(?:[,;]\s*no(?!\s+(?:only|just|solo|sólo|solamente)\b)"
+    rf"|\b(?:sin|without|evitar?|avoid|exclude|pero\s+no|no\s+(?:quiero|uses|utilices|necesito)|"
     rf"que\s+no\s+(?:tenga|incluya|lleve)|(?:with|and|but)\s+no|"
-    rf"(?:do\s+not|don['’]t)\s+(?:include|use|want|need))\s+([^,.;!?]+?)(?={EXCLUSION_END})",
+    rf"(?:do\s+not|don['’]t)\s+(?:include|use|want|need)))\s+([^,.;!?]+?)(?={EXCLUSION_END})",
     re.I,
 )
 EXCLUSION_TAIL = re.compile(rf",\s*([^,.;!?]+?)(?={EXCLUSION_END})", re.I)
@@ -215,6 +216,10 @@ FEATURE_INTENT = {
     "validacion de archivos por tipo y tamano": ("validacion de archivos por tipo y tamano", "comprobar tipo y tamano de un archivo", "validar la extension y el tamano de un archivo"),
     "codigo de inventario con mascara": ("codigo de inventario con mascara", "mascara de codigo de inventario", "formatear un codigo de inventario con guion"),
     "medidas con mascara decimal": ("medidas con mascara decimal", "medidas en coma o punto", "calcular el area con medidas decimales"),
+    "plano con zoom y desplazamiento": ("plano con zoom y desplazamiento", "ampliar y desplazar un plano", "arrastrar un plano ampliado"),
+    "aumento sincronizado de dos vistas": ("aumento sincronizado de dos vistas", "ampliar dos vistas a la vez", "ampliar dos muestras a la vez"),
+    "separadores ajustables en tres paneles": ("separadores ajustables en tres paneles", "tres paneles con separadores ajustables", "repartir el ancho de tres paneles"),
+    "paneles apilados con altura ajustable": ("paneles apilados con altura ajustable", "cambiar la altura de dos paneles apilados", "ajustar la altura de paneles apilados"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {
