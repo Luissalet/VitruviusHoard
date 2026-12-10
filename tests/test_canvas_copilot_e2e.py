@@ -482,7 +482,7 @@ def test_rectangle_selects_whole_siblings_and_shares_one_edit(instance, touch):
 
     url = instance["url"]
     api = url + "/design/api/app-projects"
-    source = ('<main style="min-height:360px;padding:45px;display:flex;align-items:flex-start;gap:20px">'
+    source = ('<main style="min-width:calc(100vw + 12px);min-height:360px;padding:45px;display:flex;align-items:flex-start;gap:20px">'
               '<section id="card" style="padding:8px"><button id="child">Child</button></section>'
               '<button id="second">Second</button><button id="third">Third</button></main>')
     project = call(api, method="POST", body={"name": "Sample pieces", "template": "custom", "lang": "en",
@@ -513,6 +513,9 @@ def test_rectangle_selects_whole_siblings_and_shares_one_edit(instance, touch):
                 page.mouse.move(**end, steps=4)
             expect(page.locator(".canvas-selection-rectangle")).to_be_visible()
             if touch:
+                # A remote edit can reveal a partially visible neighbour while the finger stays down.
+                scrolled = frame.locator("body").evaluate("() => { scrollBy({left:5,behavior:'instant'}); return scrollX }")
+                assert scrolled >= 5
                 session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
             else:
                 page.mouse.up()
