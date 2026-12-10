@@ -25,6 +25,7 @@ DOMAINS = {
     "servicios": ("pagina de servicios", "empresa de servicios", "presentar los servicios", "consultoria de negocio"),
     "blog": ("indice de articulos", "publicar articulos", "portada editorial", "cuaderno de notas"),
     "portfolio": ("portafolio", "muestra de proyectos", "galeria de trabajos"),
+    "perfil": ("curriculum", "experiencia profesional", "trayectoria profesional"),
 }
 MODE = re.compile(r"\b(?:modo |tema |estilo )?(oscur[oa]s?|dark|clar[oa]s?|light)\b")
 BLOCK = re.compile(r"\b(?:un |una )?(?:bloque|componente|seccion|fragmento)\s+(?:de|para|con|reutilizable)\b")
@@ -47,7 +48,18 @@ FEATURE_INTENT = {
     "contenido desplegable": ("desplegable", "preguntas frecuentes"),
     "ejemplo de codigo": ("ejemplo de codigo", "fragmentos de codigo"),
     "reproductor de audio": ("reproductor", "escuchar pistas", "cambiar de pista"),
+    "tabla ordenable": ("tabla ordenable", "ordenar por columna", "ordenar pulsando una cabecera", "ordenar por importe"),
+    "tabla con filtros": ("tabla con filtros", "filtrar filas", "filtrar registros"),
+    "dialogo": ("dialogo", "ventana modal", "interaccion modal"),
+    "dialogo desplazable": ("dialogo con scroll", "modal con scroll", "dialogo con contenido desplazable"),
+    "panel lateral": ("panel lateral", "abrir un cajon", "menu lateral"),
+    "selector de fecha": ("selector de fecha", "campo de fecha"),
+    "selector con busqueda": ("selector con busqueda", "buscar dentro del selector"),
+    "codigo de un solo uso": ("codigo de un solo uso", "codigo de seis digitos", "codigo otp"),
+    "pestanas": ("pestanas", "navegacion por pestanas"),
+    "aviso temporal": ("aviso temporal", "notificacion fugaz"),
 }
+GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {
     "field-notes": ("estilo cuaderno", "cuaderno editorial", "aire editorial"),
     "ledger-ink": ("estilo tinta", "aspecto de libro contable"),
@@ -122,7 +134,11 @@ def prioritize(rows, brief, text_order, exact, semantic_order, style_options):
         domains = [domain for domain in brief.domains if contains(topics, domain)]
         text_index = text_positions.get(id)
         meaning_index = semantic_positions.get(id)
-        evidence = bool(domains) or text_index is not None or meaning_index is not None
+        signals = {words(feature) for feature in row.get("features", [])}
+        found = signals.intersection(brief.features)
+        structural = found - GENERAL_FEATURES
+        lexical = text_index is not None or bool(domains or structural)
+        evidence = lexical or meaning_index is not None
         styles = style_options(row)
         requested = next((style for style in styles if style["id"] == brief.style and
                           (brief.mode is None or style["mode"] == brief.mode)), None)
@@ -136,8 +152,7 @@ def prioritize(rows, brief, text_order, exact, semantic_order, style_options):
                 pages = row.get("pages", [])
                 score += .075 if len(pages) > 1 else -.03
                 score += .065 * len(matching_pages(row, brief))
-            signals = {words(feature) for feature in row.get("features", [])}
-            score += .018 * len(signals.intersection(brief.features))
+            score += .018 * len(found & GENERAL_FEATURES) + .065 * len(structural)
             if brief.kind:
                 score += .055 if brief.kind == row["kind"] else -.055
             elif row["kind"] == "block":
@@ -145,7 +160,7 @@ def prioritize(rows, brief, text_order, exact, semantic_order, style_options):
             if brief.mode:
                 score += .025 if row["mode"] == brief.mode else .012 if requested else -.025
             score += .001 * (row.get("quality") or {}).get("score", 0)
-        match = ("both" if meaning_index is not None else "text") if text_index is not None or domains else (
+        match = ("both" if meaning_index is not None else "text") if lexical else (
             "semantic" if meaning_index is not None else "fallback")
         scored.append((evidence, score, id, domains, match, requested))
     scored.sort(key=lambda hit: (not hit[0], -hit[1], by_id[hit[2]]["origin"] != "original", hit[2]))

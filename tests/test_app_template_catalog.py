@@ -5,7 +5,7 @@ import re
 
 from PIL import Image
 
-from vitruvius_hoard.template_catalog import ingest
+from vitruvius_hoard.template_catalog import bootstrap_kit, ingest
 from vitruvius_hoard.template_catalog.catalog import catalog_dir, detail, document
 from vitruvius_hoard.template_catalog.content_signals import describe_markup
 from vitruvius_hoard.template_catalog.dedup import Duplicates
@@ -115,6 +115,7 @@ def test_dedup_needs_matching_structure_text_and_image_for_near_match(tmp_path):
     assert colors.exact_match(candidate, shape) == "first"
     assert colors.exact_match(candidate, similar) is None
     assert colors.visual_match(candidate, similar, pixels) == "first"
+    assert colors.visual_match({**candidate, "category": "otra familia"}, similar, pixels) == "first"
     assert colors.visual_match(candidate, page_shape("<p>Fichas de papel para equipos de archivo</p>"), pixels) is None
 
 
@@ -188,3 +189,31 @@ def test_import_keeps_completed_entries_after_source_failure(monkeypatch, tmp_pa
     assert [row["status"] for row in report] == ["imported", "source_failed", "imported"]
     assert report[1]["source"] == "bootstrap"
     assert detail(root, report[0]["id"])["id"] == report[0]["id"]
+
+
+def test_module_kit_requires_local_scripts_and_prefers_real_controls(services, client):
+    collection = dict(id="colorlib-kit", adapter="bootstrap-kit", title="Example kit", license="MIT",
+                      author="Example", url="https://example.test/kit", version="example")
+    path = "bs6-dialogs/02-scrollable/index.html"
+    source = ('<head><link href="theme.css" rel="stylesheet"><script type="module" src="remote.js"></script></head>'
+              '<main><div class="variant-inner"><h1>Example</h1>'
+              '<dialog class="dialog-scrollable"><h2>Texto de ejemplo</h2></dialog></div></main>')
+    adapted = bootstrap_kit.adapt_example(path, source)
+    assert "remote.js" not in adapted
+    files, assets, pages = normalize_site([path], ingest.metadata(collection, path),
+                                          lambda name: adapted if name == path else "body{color:teal}", {})
+    assert pages[0]["path"] == "/"
+    record = ingest.metadata(collection, path)
+    record["features"], record["headings"] = describe_markup(files)
+    assert "diálogo desplazable" in record["features"]
+    scripts = {"bs6-dialogs/assets/js/base.js": "import { Dialog } from 'bootstrap'",
+               "bs6-dialogs/assets/js/main.js": "import './base.js'"}
+    modules = bootstrap_kit.module_assets(path, scripts.get, {"bootstrap-kit-module": "export const Dialog = 1"})
+    assert "from './kit-components.js'" in modules["assets/base.js"]
+    files["layout.html"] = files["layout.html"].replace("</body>", '<script type="module" src="/assets/kit-main.js"></script></body>')
+    html = document({**files, **modules})
+    assert html != document({**files, **modules, "assets/kit-components.js": "export const Dialog = 2"})
+    ingest.save(catalog_dir(services.config.data_dir), record, files, {**assets, **modules})
+    row = client.post(PATH + "/recommend", json={"description": "Un componente con un diálogo con scroll"}).json()
+    assert row["recommendations"][0]["id"] == record["id"]
+    assert "diálogo desplazable" in row["recommendations"][0]["reason"]

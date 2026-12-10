@@ -5,7 +5,7 @@ from hashlib import sha256
 from PIL import Image
 
 from .catalog import read_json, record_path
-from .markup import page_shape, slug
+from .markup import page_shape
 
 
 def bundle_shape(files):
@@ -39,25 +39,24 @@ class Duplicates:
                 document = read_json(source)
                 self.add(row, bundle_shape(document), path)
 
-    def bucket(self, row, shape):
-        return slug(row["category"]), shape[1]
-
     def exact_match(self, row, shape):
         return min(self.exact[shape[0]] - {row["id"]}, default=None)
 
     def visual_match(self, row, shape, thumbnail):
         words = shape[2]
-        candidates = self.near.get(self.bucket(row, shape), {})
+        candidates = self.near.get(shape[1], {})
         if row["kind"] != "block" or len(words) < 6 or not candidates:
             return None
         image = picture_hash(thumbnail)
+        matches = []
         for id, (other, other_image) in candidates.items():
-            if id != row["id"] and len(words & other) / len(words | other) >= .9:
-                if (image ^ other_image).bit_count() <= 4:
-                    return id
-        return None
+            overlap = len(words & other) / len(words | other)
+            distance = (image ^ other_image).bit_count()
+            if id != row["id"] and overlap >= .9 and distance <= 4:
+                matches.append((-overlap, distance, id))
+        return min(matches)[2] if matches else None
 
     def add(self, row, shape, thumbnail):
         self.exact[shape[0]].add(row["id"])
         if row["kind"] == "block":
-            self.near[self.bucket(row, shape)][row["id"]] = shape[2], picture_hash(thumbnail)
+            self.near[shape[1]][row["id"]] = shape[2], picture_hash(thumbnail)
