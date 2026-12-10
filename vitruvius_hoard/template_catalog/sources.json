@@ -439,6 +439,47 @@
         "normalize-8.0.1-LICENSE"
       ],
       "standalone_css": true
+    },
+    {
+      "id": "shoelace",
+      "title": "Shoelace",
+      "author": "Shoelace contributors",
+      "license": "MIT",
+      "license_path": "LICENSE.md",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/shoelace-style/shoelace",
+      "version": "fb59fda70ed737c92611051b49bc7e3a5fed5dc5",
+      "archive": "shoelace-source.zip",
+      "download": "https://codeload.github.com/shoelace-style/shoelace/zip/fb59fda70ed737c92611051b49bc7e3a5fed5dc5",
+      "sha256": "ae81549442aead9dbebbe3891fbc0bcb065f83f62b77b00dcb8c0bb4380c17d7",
+      "compiled_stylesheet": [
+        "shoelace-2.20.1.tgz",
+        "cdn/themes/light.css"
+      ],
+      "compiled_license": "LICENSE.md",
+      "standalone_css": true
+    },
+    {
+      "id": "patternfly",
+      "title": "PatternFly",
+      "author": "Red Hat and PatternFly contributors",
+      "license": "MIT",
+      "license_path": "LICENSE.txt",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/patternfly/patternfly",
+      "version": "8b47b37029ce6636663771d8086f95f0828aec42",
+      "reference_files": {
+        "LICENSE.txt": "patternfly-MIT.txt",
+        "src/patternfly/components/DualListSelector/examples/DualListSelector.md": "patternfly-DualListSelector.md",
+        "src/patternfly/components/InlineEdit/examples/InlineEdit.md": "patternfly-InlineEdit.md",
+        "src/patternfly/components/NotificationDrawer/examples/NotificationDrawer.md": "patternfly-NotificationDrawer.md",
+        "src/patternfly/components/NumberInput/examples/NumberInput.md": "patternfly-NumberInput.md"
+      },
+      "compiled_stylesheet": [
+        "patternfly-6.7.0.tgz",
+        "patternfly.min.css"
+      ],
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -529,6 +570,34 @@
     "materialize-2.2.2.tgz": [
       "https://registry.npmjs.org/@materializecss/materialize/-/materialize-2.2.2.tgz",
       "c47cebbc6837b8beeeef5b3f6ea928e3c5618779b4b06000133033e4ba2f762f"
+    ],
+    "shoelace-2.20.1.tgz": [
+      "https://registry.npmjs.org/@shoelace-style/shoelace/-/shoelace-2.20.1.tgz",
+      "8d213fdff247fe42c90a9d613b1f75fc81f91018a5cee532e92e19e3da5478d5"
+    ],
+    "patternfly-6.7.0.tgz": [
+      "https://registry.npmjs.org/@patternfly/patternfly/-/patternfly-6.7.0.tgz",
+      "d5060da11518202395a4f162cab91f04baf88826d6e04766f22923fdec070f86"
+    ],
+    "patternfly-MIT.txt": [
+      "https://raw.githubusercontent.com/patternfly/patternfly/8b47b37029ce6636663771d8086f95f0828aec42/LICENSE.txt",
+      "afc12cbdb54b4ee09bc1b9b19feadb4f424e46a47f64860e9941606e18e12703"
+    ],
+    "patternfly-DualListSelector.md": [
+      "https://raw.githubusercontent.com/patternfly/patternfly/8b47b37029ce6636663771d8086f95f0828aec42/src/patternfly/components/DualListSelector/examples/DualListSelector.md",
+      "1bfcb94e79ee6985f1421ed0040e23b4390bd4731fba0b1a613475cb06b6bb1b"
+    ],
+    "patternfly-InlineEdit.md": [
+      "https://raw.githubusercontent.com/patternfly/patternfly/8b47b37029ce6636663771d8086f95f0828aec42/src/patternfly/components/InlineEdit/examples/InlineEdit.md",
+      "cfc314ee68dbb48af9f43a8651de7d9edf299f4184651b1da4ecf4f8e3f65f00"
+    ],
+    "patternfly-NotificationDrawer.md": [
+      "https://raw.githubusercontent.com/patternfly/patternfly/8b47b37029ce6636663771d8086f95f0828aec42/src/patternfly/components/NotificationDrawer/examples/NotificationDrawer.md",
+      "7001717a1fa78d0e62164020a633a23860adfc9a1d1c0a14d2587b51236ac972"
+    ],
+    "patternfly-NumberInput.md": [
+      "https://raw.githubusercontent.com/patternfly/patternfly/8b47b37029ce6636663771d8086f95f0828aec42/src/patternfly/components/NumberInput/examples/NumberInput.md",
+      "4e47969dbdfd2fac2056b1a62976033372915377f58d3451c5140ba9877e16ea"
     ],
     "normalize-8.0.1-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/8.0.1/LICENSE.md",

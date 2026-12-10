@@ -1,5 +1,6 @@
 """Repeatable import from pinned open HTML collections."""
 
+from contextlib import nullcontext
 from hashlib import file_digest, sha256
 from pathlib import Path, PurePosixPath
 import json
@@ -111,18 +112,21 @@ def downloaded(cache, filename, url, expected):
 
 
 def collection(cache, source, extras):
-    archive = downloaded(cache, source["archive"], source["download"], source["sha256"])
-    with ZipFile(archive) as bundle:
-        prefix = "" if source.get("archive_root") == "flat" else bundle.namelist()[0].split("/")[0] + "/"
-        members = {entry[len(prefix):] for entry in bundle.namelist() if entry.startswith(prefix)}
-
-        def read(name):
-            if name in members and name.endswith((".css", ".js", ".html", ".md", ".svg", ".twig", ".njk", ".ts", ".scss", ".handlebars")):
-                return bundle.read(prefix + name).decode("utf-8-sig")
-            return None
+    references = source.get("reference_files", {})
+    archive = None if references else downloaded(cache, source["archive"], source["download"], source["sha256"])
+    with (ZipFile(archive) if archive else nullcontext()) as bundle:
+        prefix = bundle.namelist()[0].split("/")[0] + "/" if bundle and source.get("archive_root") != "flat" else ""
+        members = {entry[len(prefix):] for entry in bundle.namelist() if entry.startswith(prefix)} if bundle else set()
 
         def dependency(name):
             return downloaded(cache, name, *extras[name])
+
+        def read(name):
+            if name in references:
+                return dependency(references[name]).read_text(encoding="utf-8-sig")
+            if name in members and name.endswith((".css", ".js", ".html", ".md", ".svg", ".twig", ".njk", ".ts", ".scss", ".handlebars")):
+                return bundle.read(prefix + name).decode("utf-8-sig")
+            return None
 
         def npm(name, member):
             with tarfile.open(dependency(name), "r:gz") as package:
@@ -154,7 +158,8 @@ def collection(cache, source, extras):
                 paths = [f"designs/{folder}/index.html" for folder in open_sites.ATLAS]
         elif framework == "reference-patterns":
             id = source["id"]
-            license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
+            license_path = source["license_path"]
+            license_text = read(license_path) if references else bundle.read(prefix + license_path).decode("utf-8")
             stylesheet = reference_patterns.STYLESHEET[id]
             compiled = source.get("compiled_stylesheet")
             if compiled:
