@@ -19,6 +19,7 @@ from .reading_patterns import MATERIAL, PURE, READING_SCOPE
 from .service_patterns import FOUNDATION, GOVUK, Pattern
 from .starter_controls import PICNIC, STARTER_SCOPE, UIKIT
 from .timetable_patterns import FLATPICKR, TIMETABLE_SCOPE, TUFTE
+from .viewport_patterns import PANZOOM, SPLIT, VIEWPORT_STYLES
 from .workspace_patterns import BEER, TABLER, WORKSPACE_SCOPE
 
 
@@ -269,6 +270,7 @@ PATTERNS = {
     "pickr": PICKR, "simple-keyboard": KEYBOARD,
     "driver-js": DRIVER, "tom-select": TOM,
     "filepond": FILEPOND, "imask": IMASK,
+    "panzoom": PANZOOM, "split-js": SPLIT,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
@@ -287,8 +289,10 @@ STYLESHEET = {
     "pickr": "classic.min.css", "simple-keyboard": "index.css",
     "driver-js": "driver.css", "tom-select": "tom-select.default.min.css",
     "filepond": "filepond.min.css", "imask": "masked-fields.css",
+    "panzoom": "editable-viewport.css", "split-js": "editable-viewport.css",
 }
-AUTHORED_STYLES = {**GALLERY_STYLES, "imask": INPUT_STYLES}
+AUTHORED_STYLES = {**GALLERY_STYLES, "imask": INPUT_STYLES,
+                   "panzoom": VIEWPORT_STYLES, "split-js": VIEWPORT_STYLES}
 SCOPE = """
 <style>
 body.reference-pattern{grid-template-columns:1fr;margin:0;}

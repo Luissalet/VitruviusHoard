@@ -75,6 +75,10 @@ ATTR_FEATURES = {
     "data-file-type-size-validation": "validación de archivos por tipo y tamaño",
     "data-masked-inventory-code": "código de inventario con máscara",
     "data-decimal-measurement-mask": "medidas con máscara decimal",
+    "data-pannable-floor-plan": "plano con zoom y desplazamiento",
+    "data-synchronized-detail-zoom": "aumento sincronizado de dos vistas",
+    "data-three-pane-dividers": "separadores ajustables en tres paneles",
+    "data-stacked-height-divider": "paneles apilados con altura ajustable",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

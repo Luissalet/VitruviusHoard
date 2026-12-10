@@ -907,6 +907,44 @@
         "dist/imask.min.js"
       ],
       "compiled_license": "LICENSE"
+    },
+    {
+      "id": "panzoom",
+      "title": "Panzoom",
+      "author": "Timmy Willison and Panzoom contributors",
+      "license": "MIT",
+      "license_path": "MIT-License.txt",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/timmywil/panzoom",
+      "version": "cb243f464ba87de754febdde1987ae851087ec30",
+      "reference_files": {
+        "MIT-License.txt": "panzoom-LICENSE",
+        "src/panzoom.ts": "panzoom-source.ts"
+      },
+      "compiled_script": [
+        "panzoom-4.6.2.tgz",
+        "dist/panzoom.min.js"
+      ],
+      "compiled_license": "MIT-License.txt"
+    },
+    {
+      "id": "split-js",
+      "title": "Split.js",
+      "author": "Nathan Cahill and Split.js contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/nathancahill/split",
+      "version": "381866737351fe1028da4988c732747f0c8df731",
+      "reference_files": {
+        "LICENSE": "split-js-LICENSE",
+        "packages/splitjs/README.md": "split-js-readme.md"
+      },
+      "compiled_script": [
+        "split-js-1.6.5.tgz",
+        "dist/split.min.js"
+      ],
+      "compiled_license": "LICENSE.txt"
     }
   ],
   "assets": {
@@ -1361,6 +1399,30 @@
     "imask-pattern.ts": [
       "https://raw.githubusercontent.com/uNmAnNeR/imaskjs/a02a14b642f70b335e24789e8a187857473a21a5/packages/imask/src/masked/pattern.ts",
       "028231c93816872a300d84d6fa58d4eb6dc4f17e815b8153f872e44dc9ff3ebf"
+    ],
+    "panzoom-4.6.2.tgz": [
+      "https://registry.npmjs.org/@panzoom/panzoom/-/panzoom-4.6.2.tgz",
+      "5a42f4228d6c92cfc65b098293008c03501a7566e6a9c8bcf6100b19d2720c61"
+    ],
+    "panzoom-LICENSE": [
+      "https://raw.githubusercontent.com/timmywil/panzoom/cb243f464ba87de754febdde1987ae851087ec30/MIT-License.txt",
+      "db74524b3ab3853bcfc7300dade1f5e0176e59ed3c0cff43848a2c300091a22c"
+    ],
+    "panzoom-source.ts": [
+      "https://raw.githubusercontent.com/timmywil/panzoom/cb243f464ba87de754febdde1987ae851087ec30/src/panzoom.ts",
+      "2cc26ec6925e85acc47a564d2793c6b2cee1d9b315e0d12c080515392a60867a"
+    ],
+    "split-js-1.6.5.tgz": [
+      "https://registry.npmjs.org/split.js/-/split.js-1.6.5.tgz",
+      "6c193ff0c1670b95c91c39b9ea18f7ec175b009e52b581a17e4d196e65469cfd"
+    ],
+    "split-js-LICENSE": [
+      "https://raw.githubusercontent.com/nathancahill/split/381866737351fe1028da4988c732747f0c8df731/LICENSE",
+      "f06c081f79cf6b30670928f76295b7ef9721b746db0bf2d43f034392dde28d87"
+    ],
+    "split-js-readme.md": [
+      "https://raw.githubusercontent.com/nathancahill/split/381866737351fe1028da4988c732747f0c8df731/packages/splitjs/README.md",
+      "4ce87b17a86cb8945052196bbdc1c263712b874e8afa3714acae84eee151e952"
     ],
     "normalize-3.0.3-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/3.0.3/LICENSE.md",
