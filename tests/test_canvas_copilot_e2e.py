@@ -699,6 +699,14 @@ def test_spacing_inspector_preserves_other_edges_during_a_shared_edit(instance, 
             expect(piece).to_have_css("padding-right", "41px")
             edits = [step for step in call(base)["history"] if step["action"] == "edit"]
             assert len(edits) == 3
+            redo = page.get_by_role("button", name=label("Rehacer", "Redo"), exact=True).first
+            redo.click()
+            expect(piece).to_have_css("padding-left", chosen)
+            expect(redo).to_be_enabled()
+            redo.press("Control+Shift+z")
+            expect(piece).to_have_css("margin-left", "-5px")
+            expect(piece).to_have_css("padding-right", "41px")
+            expect(redo).to_be_disabled()
         finally:
             browser.close()
 

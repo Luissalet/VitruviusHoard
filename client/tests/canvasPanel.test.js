@@ -134,6 +134,32 @@ test("restoring the prior snapshot marks the reverted edit and offers one redo",
   assert.equal(repeated[0].redoRevision, "edited");
 });
 
+test("consecutive redos restore the recorded visits even when source revisions repeat", () => {
+  const revisions = ["a", "b", "c", "d"];
+  const history = [{id: "start", revision: "a", action: "create"}];
+  const add = (id, action, revision, undo_revision, extra) => {
+    history.push({id, action, revision, previous_revision: history.at(-1).revision, undo_revision, ...extra});
+    return canvasHistoryEntries({revisions, history});
+  };
+  add("first-b", "edit", "b", "a");
+  add("c", "edit", "c", "b");
+  add("second-b", "edit", "b", "c");
+  add("d", "edit", "d", "b");
+  assert.equal(add("undo-d", "undo", "b", "c")[0].redoRevision, "d");
+  assert.equal(add("undo-b", "undo", "c", "b")[0].redoRevision, "b");
+  const third = add("undo-c", "undo", "b", "a");
+  assert.equal(third[0].action, "undo");
+  assert.equal(third.find(row => row.id === "second-b").undone, true);
+  assert.equal(third[0].redoRevision, "c");
+  assert.equal(add("redo-c", "undo", "c", "b", {redo: true})[0].redoRevision, "b");
+  assert.equal(add("redo-b", "undo", "b", "c", {redo: true})[0].redoRevision, "d");
+  const last = add("redo-d", "undo", "d", "b", {redo: true});
+  assert.equal(last[0].redoRevision, undefined);
+  assert.equal(last.find(row => row.id === "second-b").undone, undefined);
+  add("undo-once", "undo", "b", "c");
+  assert.equal(add("new-edit", "edit", "e", "b")[0].redoRevision, undefined);
+});
+
 test("undoing one step leaves later edits active and a new edit closes the immediate redo", () => {
   const revisions = ["first", "after-text", "after-style", "style-only", "new-text"];
   const history = [

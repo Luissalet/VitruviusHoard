@@ -70,7 +70,7 @@ function activeHistoryEdits(source) {
   const reverted = new Set();
   for (let node = source; node; node = node.previous) {
     if (node.entry.action === "undo-change") reverted.add(node.entry.reverted_change);
-    else if (!reverted.has(node.entry.id)) active.add(node.entry.id);
+    else if (node.entry.action === "edit" && node.entry.id && !reverted.has(node.entry.id)) active.add(node.entry.id);
   }
   return active;
 }
@@ -85,29 +85,47 @@ export function canvasHistoryEntries({ revisions, history }) {
   ];
   const sources = new Map();
   const redoSteps = new Set();
+  const forward = [];
   let source = null;
   entries.forEach((entry, index) => {
     const prior = entries[index - 1];
-    if ((entry.action === "edit" && entry.id) || (entry.action === "undo-change" && entry.reverted_change)) {
-      source = { entry, previous: source };
-    } else if (["undo", "critique-restore", "critique-undo"].includes(entry.action)) {
-      // Revision IDs identify source content. Reusing one restores its recorded edit ancestry.
-      if (sources.has(entry.revision)) source = sources.get(entry.revision);
-      if (entry.action === "undo" && prior?.previous_revision === entry.revision &&
-          (prior.action === "undo-change" || (prior.action === "undo" && !redoSteps.has(index - 1)))) {
-        redoSteps.add(index);
+    const next = forward.at(-1);
+    const restore = ["undo", "critique-restore", "critique-undo"].includes(entry.action);
+    // Older journals record a redo as an unmarked restore of the revision just left.
+    const legacyRedo = entry.redo === undefined &&
+      (prior?.action === "undo-change" || (prior?.action === "undo" && prior.undo_revision !== entry.revision));
+    if (entry.action === "undo" && next?.entry.revision === entry.revision && (entry.redo || legacyRedo)) {
+      source = forward.pop();
+      redoSteps.add(index);
+    } else {
+      const previous = source;
+      let restoredAncestor = false;
+      if (restore && sources.has(entry.revision)) {
+        // Equal content can occur on different visits. Follow the active ancestry first.
+        while (source && source.entry.revision !== entry.revision) source = source.previous;
+        restoredAncestor = Boolean(source);
+        source ??= sources.get(entry.revision);
+      } else {
+        source = { entry, previous };
       }
+      if (entry.redo) redoSteps.add(index);
+      let backward = false;
+      if (entry.action === "undo" && !entry.redo) {
+        if (restoredAncestor) backward = true;
+        else {
+          const restoredEdits = activeHistoryEdits(source);
+          backward = [...activeHistoryEdits(previous)].some(id => !restoredEdits.has(id));
+        }
+      }
+      if (previous && entry.previous_revision === previous.entry.revision &&
+          (backward || entry.action === "undo-change")) forward.push(previous);
+      else forward.length = 0;
     }
     sources.set(entry.revision, source);
   });
   const active = activeHistoryEdits(source);
-  const latest = entries.at(-1);
   const latestIndex = entries.length - 1;
-  let redoRevision;
-  if (latest?.previous_revision && ["undo", "undo-change"].includes(latest.action) && !redoSteps.has(latestIndex)) {
-    const before = activeHistoryEdits(sources.get(latest.previous_revision));
-    if ([...before].some((id) => !active.has(id))) redoRevision = latest.previous_revision;
-  }
+  const redoRevision = forward.at(-1)?.entry.revision;
   return entries.map((entry, index) => ({
     ...entry,
     step: index + 1,
