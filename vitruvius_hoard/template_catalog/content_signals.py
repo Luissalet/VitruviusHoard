@@ -51,6 +51,10 @@ ATTR_FEATURES = {
     "data-automatic-unit-total": "total automático de unidades", "data-swipe-archive": "archivar al deslizar",
     "data-filtered-timeline": "cronología con filtros", "data-switchable-map-layers": "capas de mapa seleccionables",
     "data-map-linked-list": "mapa con lista enlazada",
+    "data-switchable-series": "series de gráfica seleccionables",
+    "data-chart-value-share": "gráfica de unidades y porcentajes",
+    "data-table-live-total": "tabla editable con totales",
+    "data-table-collapsible-groups": "grupos de filas plegables",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",
@@ -84,7 +88,9 @@ class ContentSignals(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         classes = (attrs.get("class") or "").split()
-        if tag in FEATURES:
+        if tag == "table" and "charts-css" in classes:
+            self.features.add("gráfica")
+        elif tag in FEATURES:
             self.features.add(FEATURES[tag])
         if tag == "table" and attrs.get("id"):
             self.table_ids.add(attrs["id"])

@@ -523,3 +523,23 @@ def test_near_duplicate_shape_keeps_field_constraints(attribute, before, after):
     source = f'<label>Cajas <input {attribute}="{before}"></label>'
     changed = source.replace(f'="{before}"', f'="{after}"')
     assert bundle_shape({"pages/index.html": source})[1] != bundle_shape({"pages/index.html": changed})[1]
+
+
+def test_recommendation_resolves_negative_and_positive_theme_requests():
+    assert interpret("Una tabla con totales sin modo oscuro", None).mode == "light"
+    assert interpret("A page with a chart without a dark theme", None).mode == "light"
+    assert interpret("A page without a light theme", None).mode == "dark"
+    assert interpret("Una página sin modo oscuro y en modo claro", None).mode == "light"
+
+
+def test_css_chart_does_not_count_as_a_table_in_the_description():
+    source = '<table class="charts-css column" data-switchable-series><tr><td>12</td></tr></table>'
+    assert describe_markup({"pages/index.html": source})[0] == ["gráfica", "series de gráfica seleccionables"]
+    assert describe_markup({"pages/index.html": source + '<table><tr><td>Salidas</td></tr></table>'})[0][-1] == "tabla"
+
+
+def test_near_duplicate_shape_keeps_table_header_bindings():
+    source = '<table><tr><th id="matte" scope="col">Mate</th><td headers="matte">6</td></tr></table>'
+    for changed in (source.replace('scope="col"', 'scope="row"'), source.replace('headers="matte"', 'headers="gloss"'),
+                    source.replace("<td ", '<td colspan="2" ')):
+        assert page_shape(source)[1] != page_shape(changed)[1]

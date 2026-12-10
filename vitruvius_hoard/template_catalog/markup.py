@@ -15,6 +15,7 @@ INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-controls", "aria-expand
 SUBMITTED_FIELDS = {"button", "input", "option", "select", "textarea"}
 FIELD_BEHAVIOR = {"accept", "autocomplete", "form", "list", "max", "maxlength", "min", "minlength",
                   "name", "pattern", "step", "value"}
+TABLE_BEHAVIOR = {"aria-sort", "colspan", "headers", "rowspan", "scope"}
 PREFORMATTED = {"pre", "textarea"}
 
 
@@ -98,6 +99,7 @@ class PageShape(HTMLParser):
         behavior = [(name, self.attribute_value(name, value)) for name, value in attrs if name.startswith("on")
                     or name in INTERACTION_STATE
                     or (tag in SUBMITTED_FIELDS and name in FIELD_BEHAVIOR)
+                    or (tag in {"th", "td"} and name in TABLE_BEHAVIOR)
                     or (tag == "label" and name == "for")
                     or tag in {"a", "button", "input", "select", "form"}
                     and name in {"href", "type", "method", "action", "formaction"}]

@@ -56,6 +56,10 @@ FEATURES_EN = {
     "total automatico de unidades": "automatic unit total", "archivar al deslizar": "swipe to archive",
     "cronologia con filtros": "filterable timeline", "capas de mapa seleccionables": "toggleable map layers",
     "mapa con lista enlazada": "map and linked list",
+    "series de grafica seleccionables": "toggleable chart series",
+    "grafica de unidades y porcentajes": "chart with counts and percentages",
+    "tabla editable con totales": "editable table with live totals",
+    "grupos de filas plegables": "collapsible table row groups",
 }
 
 FEATURE_ALIASES_EN = {
@@ -128,6 +132,10 @@ FEATURE_ALIASES_EN = {
     "cronologia con filtros": ("filter events on a timeline", "timeline with filters"),
     "capas de mapa seleccionables": ("show and hide map layers", "toggle map layers"),
     "mapa con lista enlazada": ("map with a linked list of stops", "sync map markers with a list"),
+    "series de grafica seleccionables": ("show and hide chart series", "toggle chart series from a legend"),
+    "grafica de unidades y porcentajes": ("switch a chart between counts and percentages", "compare counts and percentages in a chart"),
+    "tabla editable con totales": ("edit table cells and recalculate totals", "sum a column of editable cells"),
+    "grupos de filas plegables": ("collapse groups of table rows", "expand and collapse table row groups"),
 }
 
 PAGE_LABELS_EN = {

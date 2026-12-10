@@ -33,8 +33,9 @@ DOMAINS = {
     "educacion": ("catalogo de cursos", "seguir lecciones", "aula de cursos", "avance de las lecciones"),
 }
 THEME_MODE = re.compile(
-    r"\b(?:modo|tema|estilo|en|interfaz|pantalla|lienzo|paleta)\s+(oscur[oa]s?|clar[oa]s?)\b"
-    r"|\b(dark|light)\s+(?:mode|theme|interface|palette|dashboard|page|block)\b"
+    r"\b(?:(?P<excluded>sin|without|no|evita|avoid)\s+(?:(?:un|una|an?)\s+)?)?"
+    r"(?:(?:modo|tema|estilo|en|interfaz|pantalla|lienzo|paleta)\s+(?P<es>oscur[oa]s?|clar[oa]s?)"
+    r"|(?P<en>dark|light)\s+(?:mode|theme|interface|palette|dashboard|page|block))\b"
 )
 DARK_TONE = re.compile(r"\b(?:oscur[oa]s?|dark)\b")
 EXCLUSION_END = (
@@ -183,6 +184,10 @@ FEATURE_INTENT = {
     "cronologia con filtros": ("cronologia con filtros", "filtrar hitos por fase", "filtrar eventos de una cronologia"),
     "capas de mapa seleccionables": ("capas de mapa seleccionables", "mostrar y ocultar capas de un mapa"),
     "mapa con lista enlazada": ("mapa con lista enlazada", "mapa y lista de paradas enlazados", "sincronizar marcadores con una lista"),
+    "series de grafica seleccionables": ("series de grafica seleccionables", "mostrar y ocultar series de una grafica"),
+    "grafica de unidades y porcentajes": ("grafica de unidades y porcentajes", "alternar entre unidades y porcentajes"),
+    "tabla editable con totales": ("tabla editable con totales", "editar celdas y recalcular totales"),
+    "grupos de filas plegables": ("grupos de filas plegables", "plegar grupos de filas de una tabla"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {
@@ -276,9 +281,11 @@ def interpret(description, requested_kind):
     shape = words(description)
     domains = tuple(name for name, phrases in DOMAINS.items()
                     if any(contains(text, phrase) for phrase in phrases + DOMAINS_EN[name]))
-    theme = THEME_MODE.search(text)
+    themes = list(THEME_MODE.finditer(text))
+    theme = next((candidate for candidate in themes if not candidate["excluded"]), themes[0] if themes else None)
     if theme:
-        mode = "dark" if DARK_TONE.fullmatch(theme[1] or theme[2]) else "light"
+        dark = bool(DARK_TONE.fullmatch(theme["es"] or theme["en"]))
+        mode = "dark" if dark != bool(theme["excluded"]) else "light"
     elif DARK_TONE.search(text):
         mode = "dark"
     else:

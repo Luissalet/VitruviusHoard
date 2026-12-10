@@ -86,3 +86,7 @@ UIkit aporta una cola con botones para mover tareas, un temporizador con pausa y
 Framework7 aporta un selector de cantidades con total, una bandeja que permite archivar al deslizar y deshacer esa acción, y una cronología con filtros. Leaflet aporta un mapa esquemático con capas y una página que sincroniza marcadores con una lista de paradas. Los mapas usan datos inventados y funcionan sin un servicio de teselas. Cada proyecto conserva su hoja de estilos local y la atribución MIT o BSD-2-Clause.
 
 La descripción admite nombres de estilo en inglés como «industrial look» y distingue «lista clara» de «en modo claro». Al comparar fuentes parecidas, se conservan las diferencias en límites, pasos, patrones, tipos de archivo aceptados y listas de sugerencias de los campos.
+
+Charts.css aporta una gráfica con series seleccionables y otra con barras que alternan entre cantidades y porcentajes. Tabulator aporta una tabla que recalcula el total al editar las celdas y otra con grupos de filas plegables. Se incluyen las hojas de estilos locales y los avisos MIT.
+
+«Una página con series de gráfica seleccionables sin tablas y en oscuro» propone la gráfica de series con Nocturno. La búsqueda reconoce las gráficas de Charts.css por su presentación aunque el HTML conserve los encabezados de los datos. «Sin modo oscuro» solicita una variante clara. La deduplicación conserva las asociaciones de las celdas con sus encabezados y el alcance de las filas y columnas.
