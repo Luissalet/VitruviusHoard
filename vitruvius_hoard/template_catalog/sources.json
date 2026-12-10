@@ -825,6 +825,48 @@
       ],
       "compiled_license": "LICENSE",
       "standalone_css": true
+    },
+    {
+      "id": "driver-js",
+      "title": "Driver.js",
+      "author": "Kamran Ahmed and Driver.js contributors",
+      "license": "MIT",
+      "license_path": "license",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/nilbuild/driver.js",
+      "version": "47e3c8761720c119aa08c3feb29b36e5b944938a",
+      "reference_files": {
+        "license": "driver-js-LICENSE",
+        "apps/playground/src/examples/tour.ts": "driver-js-tour.ts",
+        "apps/playground/src/examples/highlight.ts": "driver-js-highlight.ts"
+      },
+      "compiled_stylesheet": [
+        "driver-js-1.14.0.tgz",
+        "dist/driver.css"
+      ],
+      "compiled_license": "license",
+      "standalone_css": true
+    },
+    {
+      "id": "tom-select",
+      "title": "Tom Select",
+      "author": "Josh Schmidt, Brian Reavis and Tom Select contributors",
+      "license": "Apache-2.0",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/orchidjs/tom-select",
+      "version": "73e81418b8a6a51196ea726230eec6a86ae02a68",
+      "reference_files": {
+        "LICENSE": "tom-select-LICENSE",
+        "src/defaults.ts": "tom-select-defaults.ts",
+        "src/tom-select.ts": "tom-select-source.ts"
+      },
+      "compiled_stylesheet": [
+        "tom-select-2.7.0.tgz",
+        "dist/css/tom-select.default.min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -1219,6 +1261,38 @@
     "simple-keyboard-source.ts": [
       "https://raw.githubusercontent.com/hodgef/simple-keyboard/da156153dcd26957da006fae58256d0e2cdb78e5/src/lib/components/Keyboard.ts",
       "3ec9adbbfb0b9b6cffc2ff881cff5f7f79f20b52cbb45975840d3a770765f284"
+    ],
+    "driver-js-1.14.0.tgz": [
+      "https://registry.npmjs.org/driver.js/-/driver.js-1.14.0.tgz",
+      "e4f1149ac943492ab6666bf1068fd67c8249112d8187cfeea20fad72b3b19ac7"
+    ],
+    "driver-js-LICENSE": [
+      "https://raw.githubusercontent.com/nilbuild/driver.js/47e3c8761720c119aa08c3feb29b36e5b944938a/license",
+      "ec3ce3a08736fefd6a03a6d5b52b0705e6919fe06de9d7bd3fb63dcfb492d76d"
+    ],
+    "driver-js-tour.ts": [
+      "https://raw.githubusercontent.com/nilbuild/driver.js/47e3c8761720c119aa08c3feb29b36e5b944938a/apps/playground/src/examples/tour.ts",
+      "a97c10f1c471f7b44e2b62fcdd1414e4fba1223102921794042958740a937c90"
+    ],
+    "driver-js-highlight.ts": [
+      "https://raw.githubusercontent.com/nilbuild/driver.js/47e3c8761720c119aa08c3feb29b36e5b944938a/apps/playground/src/examples/highlight.ts",
+      "1d6ca8d4f615b1e81c98cfc2d811d6f25aa3682849ae5b68d5d4dca72711db53"
+    ],
+    "tom-select-2.7.0.tgz": [
+      "https://registry.npmjs.org/tom-select/-/tom-select-2.7.0.tgz",
+      "0d3f538965e215cfc32e80cc08710bc11898ab02eaf014b7b10de1aa41463b79"
+    ],
+    "tom-select-LICENSE": [
+      "https://raw.githubusercontent.com/orchidjs/tom-select/73e81418b8a6a51196ea726230eec6a86ae02a68/LICENSE",
+      "f15dc64ea1f373c8af0ee7c020064360497addf335c9c2bcf27c3a6f56a6f0bd"
+    ],
+    "tom-select-defaults.ts": [
+      "https://raw.githubusercontent.com/orchidjs/tom-select/73e81418b8a6a51196ea726230eec6a86ae02a68/src/defaults.ts",
+      "1b835d91b1886fd1c06bb72f4f4bb2323b8463845fbc77bb8fcc25b4ba35262e"
+    ],
+    "tom-select-source.ts": [
+      "https://raw.githubusercontent.com/orchidjs/tom-select/73e81418b8a6a51196ea726230eec6a86ae02a68/src/tom-select.ts",
+      "a75c0846adba19093892abebab6f9e9f8171cfffc3fdc6cf883a6b9927a24fde"
     ],
     "normalize-3.0.3-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/3.0.3/LICENSE.md",

@@ -67,6 +67,10 @@ ATTR_FEATURES = {
     "data-editable-gradient": "degradado editable con ángulo",
     "data-symbol-keyboard": "teclado de caracteres especiales",
     "data-numeric-keypad": "teclado numérico con borrado",
+    "data-guided-workspace-tour": "visita guiada por controles",
+    "data-field-spotlight": "campo resaltado con ayuda",
+    "data-grouped-option-search": "selector de grupos con búsqueda",
+    "data-limited-option-selection": "selección múltiple con límite",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

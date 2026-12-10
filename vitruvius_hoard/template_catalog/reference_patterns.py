@@ -10,6 +10,7 @@ from .control_patterns import CONTROL_SCOPE, PATTERNFLY, SHOELACE
 from .field_patterns import FIELD_SCOPE, FRAMEWORK7, LEAFLET
 from .gallery_control_patterns import GALLERY_CONTROL_SCOPE, NOUI, SPLIDE
 from .gallery_patterns import AUTHORED_STYLES, GALLERY_SCOPE, NORDIC, PROFILE, SPECTRE
+from .guided_choice_patterns import DRIVER, GUIDED_SCOPE, TOM
 from .interaction_patterns import BLUEPRINT, CLARITY, INTERACTION_SCOPE
 from .input_workbench_patterns import INPUT_WORKBENCH_SCOPE, KEYBOARD, PICKR
 from .reading_patterns import MATERIAL, PURE, READING_SCOPE
@@ -264,6 +265,7 @@ PATTERNS = {
     "flatpickr": FLATPICKR, "tufte-css": TUFTE,
     "nouislider": NOUI, "splide": SPLIDE,
     "pickr": PICKR, "simple-keyboard": KEYBOARD,
+    "driver-js": DRIVER, "tom-select": TOM,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
@@ -280,6 +282,7 @@ STYLESHEET = {
     "flatpickr": "flatpickr.min.css", "tufte-css": "tufte.min.css",
     "nouislider": "nouislider.min.css", "splide": "splide.min.css",
     "pickr": "classic.min.css", "simple-keyboard": "index.css",
+    "driver-js": "driver.css", "tom-select": "tom-select.default.min.css",
 }
 SCOPE = """
 <style>
@@ -396,6 +399,7 @@ FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation
                 "flatpickr": TIMETABLE_SCOPE, "tufte-css": TIMETABLE_SCOPE,
                 "nouislider": GALLERY_CONTROL_SCOPE, "splide": GALLERY_CONTROL_SCOPE,
                 "pickr": INPUT_WORKBENCH_SCOPE, "simple-keyboard": INPUT_WORKBENCH_SCOPE,
+                "driver-js": GUIDED_SCOPE, "tom-select": GUIDED_SCOPE,
                 **WORKSPACE_SCOPE, **GALLERY_SCOPE, **READING_SCOPE}
 
 
