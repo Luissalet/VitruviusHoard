@@ -179,6 +179,10 @@ export default function Canvas({ param }) {
   useEffect(() => {
     const sameOpening = lastPreview.current?.project === param && lastPreview.current?.session === previewSession;
     const restore = sameOpening ? (modeChange.current?.mode || held.current) : "navigate";
+    if (!sameOpening) {
+      firstMobileSelection.current = true;
+      setMobileTools(false);
+    }
     lastPreview.current = hasFrame ? { project: param, session: previewSession } : null;
     capabilities.current = null;
     setModes(null);
@@ -208,6 +212,7 @@ export default function Canvas({ param }) {
   }
 
   function navigate() {
+    setMobileTools(false);
     for (const leaving of new Set([modeChange.current?.mode, held.current])) {
       modeMessages("navigate", leaving).forEach(send);
     }
@@ -316,6 +321,7 @@ export default function Canvas({ param }) {
           setConfirmedMode(next);
           finishModeChange();
         } else if (!pending && data.mode_request === undefined) {
+          if (next === "navigate" && held.current !== next) setMobileTools(false);
           if (next === "comment" && held.current !== "comment") { setPanelOpen(true); setRail("activity"); }
           setConfirmedMode(next);
         }

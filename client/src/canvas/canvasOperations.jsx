@@ -33,17 +33,15 @@ export function useCanvasViewport(frameRef, running, frameKey, sheetOpen, naviga
     const publish = () => {
       raf = 0;
       const rect = frame.getBoundingClientRect();
-      if (workspace && navigating && !sheetOpen && matchMedia("(max-width:760px)").matches) {
+      const bottom = sheetOpen && sheet && getComputedStyle(sheet).position === "fixed"
+        ? sheet.getBoundingClientRect().top : innerHeight;
+      if (workspace && navigating && matchMedia("(max-width:760px)").matches) {
         // A dialog in the embedded application lays out against its own viewport.
-        const available = Math.max(240, Math.floor(innerHeight - Math.max(headerHeight(), rect.top) - 8));
+        const available = Math.max(120, Math.floor(bottom - Math.max(headerHeight(), rect.top) - 8));
         workspace.style.setProperty("--canvas-navigate-height", available + "px");
       } else {
         workspace?.style.removeProperty("--canvas-navigate-height");
       }
-      const bottom =
-        sheetOpen && sheet && getComputedStyle(sheet).position === "fixed"
-          ? sheet.getBoundingClientRect().top
-          : innerHeight;
       frame.contentWindow?.postMessage(
         {
           hoardDock: 1,
