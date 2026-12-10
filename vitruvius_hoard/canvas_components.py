@@ -50,7 +50,10 @@ MATERIALS = {
 def material_styles(name):
     if name not in MATERIALS:
         raise ValueError("Material desconocido / Unknown material")
-    return {"backdrop-filter": "none", "color": "inherit", **MATERIALS[name]}
+    defaults = {"backdrop-filter": "none"}
+    if name != "glass":
+        defaults["color"] = "inherit"
+    return {**defaults, **MATERIALS[name]}
 
 
 def material_style(authored, name):
