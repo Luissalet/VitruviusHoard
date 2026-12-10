@@ -87,12 +87,32 @@ def preview_frame(page, *, tail="", extra=""):
 
 def test_section_appended_beside_template_preserves_the_document(page):
     frame, refresh = preview_frame(page)
+    draft = frame.locator("#draft")
+    draft.fill("Working copy")
+    draft.evaluate("""el => {
+      window.original = el;
+      el.setSelectionRange(1, 4, 'backward');
+      el.addEventListener('input', () => el.dataset.seen = el.value);
+    }""")
     result = refresh("before", "after", extra='<section id="booking" data-vsrc="pages/index.html:6:1">Reserva</section>')
     assert result["applied"]
     assert frame.locator("#booking").inner_text() == "Reserva"
     assert frame.evaluate("window.documentStamp") == "original"
     assert frame.evaluate("Boolean(window.inertScriptRan)") is False
     assert frame.locator('meta[name="vitruvius-preview-revision"]').get_attribute("content") == "after"
+    original = '<section id="booking" data-vsrc="pages/index.html:6:1">Reserva</section>'
+    duplicate = '<section id="booking-copy" data-vsrc="pages/index.html:6:55">Reserva</section>'
+    assert refresh("after", "copied", extra=original + duplicate)["applied"]
+    assert frame.locator("#booking + #booking-copy").count() == 1
+    assert refresh("copied", "removed", extra=duplicate)["applied"]
+    assert frame.locator("#booking").count() == 0
+    assert refresh("removed", "restored", extra=original + duplicate)["applied"]
+    assert frame.locator("#booking + #booking-copy").count() == 1
+    assert draft.evaluate("""el => [el === window.original, el === document.activeElement,
+      el.value, el.selectionStart, el.selectionEnd, el.selectionDirection]""") == [
+        True, True, "Working copy", 1, 4, "backward"]
+    draft.fill("Updated")
+    assert draft.get_attribute("data-seen") == "Updated"
 
 
 def test_styling_a_live_control_preserves_its_listener_value_and_runtime_style(page):
@@ -119,8 +139,9 @@ def test_styling_a_live_control_preserves_its_listener_value_and_runtime_style(p
     assert field.evaluate("el => [el.style.background, el.style.padding, el.style.getPropertyValue('--runtime')]") == ["", "8px", "2"]
 
 
-@pytest.mark.parametrize(("initially_keyed", "native_move"), [(True, True), (False, True), (True, False)])
-def test_reparent_and_reorder_keep_the_live_field_and_its_focus(page, initially_keyed, native_move):
+@pytest.mark.parametrize(("initially_keyed", "move_mode"), [(True, "native"), (False, "native"),
+                                                             (True, "fallback"), (True, "collapsed")])
+def test_reparent_and_reorder_keep_the_live_field_and_its_focus(page, initially_keyed, move_mode):
     def panels(left, right):
         return (f'<section id="left" data-vsrc="pages/index.html:8:1">{left}</section>'
                 f'<section id="right" data-vsrc="pages/index.html:10:1">{right}</section>')
@@ -131,8 +152,16 @@ def test_reparent_and_reorder_keep_the_live_field_and_its_focus(page, initially_
 
     button = '<button id="save" data-vsrc="pages/index.html:11:2">Save</button>'
     frame, refresh = preview_frame(page, extra=panels("A " + field(9, initially_keyed) + " B", button))
-    if not native_move:
+    if move_mode == "fallback":
         frame.evaluate("() => { Element.prototype.moveBefore = undefined }")
+    elif move_mode == "collapsed":
+        frame.evaluate("""() => {
+          const move = Element.prototype.moveBefore;
+          Element.prototype.moveBefore = function (child, anchor) {
+            move.call(this, child, anchor);
+            if (child.contains(document.activeElement)) document.activeElement.setSelectionRange(0, 0, 'forward');
+          };
+        }""")
     control = frame.get_by_role("textbox", name="Note")
     control.fill("Work in progress")
     control.evaluate("""el => {

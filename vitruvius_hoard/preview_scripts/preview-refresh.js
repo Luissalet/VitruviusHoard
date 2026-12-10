@@ -55,15 +55,53 @@
     return [...previous].every((template, index) => template.innerHTML === next[index]?.innerHTML);
   }
 
-  function relocationLayouts(beforeRoots, afterRoots, liveNode) {
+  const identity = el => el.id ? "#" + el.id : el.getAttribute("data-vid") && "@" + el.getAttribute("data-vid");
+  const shape = el => JSON.stringify([el.tagName, sourceFile(el), attributes(el, true), el.textContent]);
+
+  function matchLocalChildren(previous, next) {
+    const matches = new Map();
+    const compatible = (a, b) => a.tagName === b.tagName && (!identity(a) || !identity(b) || identity(a) === identity(b));
+    const sameOrder = (a, b) => a.length === b.length && a.every((el, i) => compatible(el, b[i]));
+    if (sameOrder(previous, next)) {
+      next.forEach((el, i) => matches.set(el, previous[i]));
+      return matches;
+    }
+    // A neighbouring insertion can shift all source offsets. Preserve anonymous siblings
+    // only where their authored shape, or their order between keyed edits, identifies them.
+    const groups = nodes => {
+      const byShape = new Map();
+      for (const el of nodes) {
+        const key = shape(el);
+        if (!byShape.has(key)) byShape.set(key, []);
+        byShape.get(key).push(el);
+      }
+      return byShape;
+    };
+    const old = groups(previous);
+    for (const [key, incoming] of groups(next)) {
+      const prior = old.get(key);
+      if (!prior) continue;
+      if (prior.length !== incoming.length) return null;
+      if (sameOrder(prior, incoming)) incoming.forEach((el, i) => matches.set(el, prior[i]));
+    }
+    const kept = new Set(matches.values());
+    const oldAnonymous = previous.filter(el => !kept.has(el) && !identity(el));
+    const newAnonymous = next.filter(el => !matches.has(el) && !identity(el));
+    if (oldAnonymous.length && newAnonymous.length) {
+      if (!sameOrder(oldAnonymous, newAnonymous)) return null;
+      newAnonymous.forEach((el, i) => matches.set(el, oldAnonymous[i]));
+    }
+    return matches;
+  }
+
+  function structuralLayouts(beforeRoots, afterRoots, liveNode) {
     // A changed source offset cannot identify an element that crossed a parent boundary.
     // Pair persistent identities across the page, then pair the remaining siblings in order.
     const index = (roots) => {
       const entries = new Map();
       for (const root of roots) {
         for (const el of [root, ...root.querySelectorAll("[id], [data-vid]")]) {
-          const vid = el.getAttribute("data-vid");
-          const key = el.id ? "#" + el.id : vid && "@" + vid;
+          const key = identity(el);
           if (key) entries.set(key, entries.has(key) ? null : el);
         }
       }
@@ -80,7 +118,6 @@
     function pairNewIdentities(oldIndex, newIndex, roots, undo) {
       const assigned = [...newIndex].filter(([key, el]) => key.startsWith("@") && el && !oldIndex.has(key));
       if (!assigned.length) return;
-      const shape = el => JSON.stringify([el.tagName, sourceFile(el), attributes(el, true), el.textContent]);
       const unique = new Map(), claims = new Map();
       const tags = new Set(assigned.map(([, el]) => el.tagName));
       for (const root of roots) {
@@ -109,9 +146,12 @@
       visited.add(before);
       const original = [...before.children];
       const local = original.filter(el => !identified.has(el));
-      let offset = 0;
-      const children = [...after.children].map(el => pairs.get(el) || local[offset++]);
-      if (local.length !== offset || children.some(el => !el)) return false;
+      const incoming = [...after.children];
+      const matches = matchLocalChildren(local, incoming.filter(el => !pairs.has(el)));
+      if (!matches) return false;
+      const children = incoming.map(el => pairs.get(el) || matches.get(el));
+      const retained = new Set(matches.values());
+      const deleted = local.filter(el => !retained.has(el));
       if (children.length !== original.length || children.some((el, i) => el !== original[i])) {
         const node = liveNode(before);
         const direct = [...before.childNodes];
@@ -119,6 +159,13 @@
             direct.length !== node.childNodes.length || direct.some((child, i) =>
               child.nodeType === Node.ELEMENT_NODE ? liveNode(child) !== node.childNodes[i] :
                 !child.isEqualNode(node.childNodes[i]))) return false;
+        const removals = [];
+        const canCopyOrRemove = (el, existing) => sourceFile(el) === sourceFile(before) &&
+          !el.matches(unsafe) && !el.querySelector(unsafe) && ![...el.querySelectorAll("[id], [data-vid]")].some(child => existing.has(child));
+        for (const el of deleted) {
+          if (!canCopyOrRemove(el, identified)) return false;
+          removals.push(liveNode(el));
+        }
         const order = [];
         let nextChild = 0;
         for (const child of after.childNodes) {
@@ -127,20 +174,26 @@
             continue;
           }
           const el = children[nextChild++];
+          if (!el) {
+            if (!canCopyOrRemove(child, pairs)) return false;
+            order.push(child.cloneNode(true));
+            continue;
+          }
           const live = liveNode(el);
           if (!live || live.contains(node) || el.matches(unsafe) || el.querySelector(unsafe)) return false;
           order.push(live);
         }
-        layouts.set(before, { node, children, order });
+        layouts.set(before, { node, children, order, removals });
       }
-      return children.every((child, i) => visit(child, after.children[i]));
+      return children.every((child, i) => !child || visit(child, incoming[i]));
     }
     return beforeRoots.every((root, i) => visit(root, afterRoots[i])) && layouts.size ? layouts : null;
   }
 
-  function applyLayout({ node, order }) {
+  function applyLayout({ node, order, removals }) {
     // Move the existing controls while both parents are connected. This retains handlers,
     // values, focus and selection. Rebuild only the authored text between siblings.
+    for (const child of removals) child.remove();
     for (const child of [...node.childNodes]) if (child.nodeType !== Node.ELEMENT_NODE) child.remove();
     let anchor = null;
     for (let i = order.length - 1; i >= 0; i--) {
@@ -204,6 +257,7 @@
         reanchor.push({ node: target, before, after, style: true, identityAssigned });
       }
       for (let i = 0; i < children.length; i++) {
+        if (!children[i]) continue; // The layout already contains the new authored subtree.
         const child = plan(children[i], after.children[i], layouts);
         if (!child) return replace(before, after);
         reanchor.push(...child);
@@ -222,7 +276,7 @@
     };
     const actions = planRoots();
     if (actions && !actions.some(action => action.replace)) return actions;
-    const layouts = relocationLayouts(beforeRoots, afterRoots, liveNode);
+    const layouts = structuralLayouts(beforeRoots, afterRoots, liveNode);
     if (!layouts) return actions;
     const relocated = planRoots(layouts);
     return relocated && !relocated.some(action => action.replace)
@@ -283,7 +337,9 @@
   function applyHtml({ documentAfter, actions }) {
     const touched = [];
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const focused = actions.some(action => action.order && !action.node.moveBefore) && document.activeElement;
+    const focused = actions.some(action => action.order) && document.activeElement;
+    const selection = focused?.matches?.("input, textarea") && focused.selectionStart != null
+      ? [focused.selectionStart, focused.selectionEnd, focused.selectionDirection] : null;
     for (const action of actions) {
       const { node, before, after, style, identityAssigned, replace } = action;
       if (action.order) {
@@ -311,6 +367,10 @@
     if (focused?.isConnected && document.activeElement === document.body && focused !== document.body) {
       focused.focus({ preventScroll: true });
     }
+    // Some engines retain the focused field but collapse its range when an ancestor moves.
+    if (selection && focused === document.activeElement &&
+        (focused.selectionStart !== selection[0] || focused.selectionEnd !== selection[1] ||
+         focused.selectionDirection !== selection[2])) focused.setSelectionRange(...selection);
     const proof = revisionMeta(documentAfter)?.getAttribute("data-vtext-edits");
     if (proof) revisionMeta()?.setAttribute("data-vtext-edits", proof);
     else revisionMeta()?.removeAttribute("data-vtext-edits");
