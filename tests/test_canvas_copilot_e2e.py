@@ -424,6 +424,82 @@ def test_mobile_colour_selection_and_return_to_application(instance):
             browser.close()
 
 
+def test_material_inspector_shows_mixed_selection_and_restores_each_surface(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    route = url + "/design/api/app-projects"
+    project = call(route, method="POST", body={"name": "Sample surfaces", "template": "custom", "lang": "en",
+        "files": {FILE: '<main><button id="first" style="background:teal!important">One</button>'
+                        '<button id="second" style="background:orange">Two</button></main>'}})
+    call(f"{route}/{project['id']}/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            first, second = frame.locator("#first"), frame.locator("#second")
+            page.get_by_role("button", name="Inspector", exact=True).click()
+            first.click()
+            presets = page.get_by_role("group", name="Selection material")
+            glass, paper = presets.get_by_role("button", name="Glass"), presets.get_by_role("button", name="Paper")
+            glass.click()
+            expect(glass).to_have_attribute("aria-pressed", "true")
+            second.click(modifiers=["Shift"])
+            expect(glass).to_have_attribute("aria-pressed", "mixed")
+            paper.click()
+            expect(paper).to_have_attribute("aria-pressed", "true")
+            expect(first).to_have_css("background-color", "rgb(250, 245, 232)")
+            expect(second).to_have_css("background-color", "rgb(250, 245, 232)")
+            page.get_by_role("button", name="Remove material").click()
+            expect(first).to_have_css("background-color", "rgb(0, 128, 128)")
+            expect(second).to_have_css("background-color", "rgb(255, 165, 0)")
+            expect(paper).to_have_attribute("aria-pressed", "false")
+            assert [step["action"] for step in call(f"{route}/{project['id']}")["history"]].count("edit") == 3
+        finally:
+            browser.close()
+
+
+def test_duplicating_a_page_sibling_retains_a_live_form(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    source = ('<form id="form"><textarea id="draft"></textarea><input type="checkbox">'
+              '<output>0</output></form><script>draft.oninput = () => '
+              'document.querySelector("output").value = draft.value.length</script>')
+    project = call(api, method="POST", body={"name": "Sample form", "template": "custom", "files": {FILE: source}})
+    project_url = f"{api}/{project['id']}"
+    call(project_url + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page()
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            draft = frame.locator("#draft")
+            checkbox = frame.get_by_role("checkbox")
+            checkbox.check()
+            draft.fill("Card stock")
+            draft.evaluate("el => { window.savedDraft = el; el.setSelectionRange(2, 7, 'backward'); }")
+            insert = {"op": "insert", "component": "button", "to": "#form", "placement": "after"}
+            endpoint = project_url + "/canvas/operations"
+            original = call(endpoint, method="POST", body={"operations": [insert]})
+            expect(frame.locator("#form ~ button")).to_have_count(1)
+            call(endpoint, method="POST", body={"operations": [{"op": "duplicate"}], "targets": original["targets"]})
+            expect(frame.locator("#form ~ button")).to_have_count(2)
+            assert draft.evaluate("el => el === window.savedDraft && el === document.activeElement")
+            assert draft.evaluate("el => [el.selectionStart, el.selectionEnd, el.selectionDirection]") == [2, 7, "backward"]
+            expect(checkbox).to_be_checked()
+            expect(frame.locator("output")).to_have_text("10")
+            page.keyboard.type("X")
+            expect(draft).to_have_value("CaXock")
+            expect(frame.locator("output")).to_have_text("6")
+        finally:
+            browser.close()
+
+
 def test_palette_inserts_before_and_after_a_selected_field(instance):
     from playwright.sync_api import expect, sync_playwright
 
