@@ -165,9 +165,9 @@ for (const filter of filters) filter.addEventListener("click", () => {
 <section id="dock-room" hidden><h2>Sala</h2><p>Quedan dos mesas disponibles.</p></section>
 <section id="dock-settings" hidden><h2>Ajustes</h2><p>Horario de avisos de 9:00 a 17:00.</p></section></div>
 <nav class="bottom dock-nav" aria-label="Vistas del taller">
-<button type="button" class="transparent" aria-controls="dock-agenda" aria-current="page">Agenda</button>
-<button type="button" class="transparent" aria-controls="dock-room">Sala</button>
-<button type="button" class="transparent" aria-controls="dock-settings">Ajustes</button></nav>
+<button type="button" aria-controls="dock-agenda" aria-current="page">Agenda</button>
+<button type="button" aria-controls="dock-room">Sala</button>
+<button type="button" aria-controls="dock-settings">Ajustes</button></nav>
 </section>""",
         """
 const nav = document.querySelector("[data-bottom-nav] nav");
@@ -331,10 +331,10 @@ border:1px solid var(--outline);border-radius:var(--vt-radius,12px);max-width:42
 .reference-beercss .chip-grid button{margin:0;color:inherit;background:var(--surface);}
 .reference-beercss .sample-list{list-style:disc;margin-inline-start:1.4rem;}
 .reference-beercss .sample-list li{padding-block:.5rem;}
-.reference-beercss .dock-example{min-height:21rem;display:grid;grid-template-rows:1fr auto;gap:1.25rem;}
-.reference-beercss .dock-nav{position:static;inset:auto;display:flex;justify-content:flex-start;flex-wrap:wrap;
-background-color:var(--surface-container);width:auto;border-radius:var(--vt-radius,8px);}
-.reference-beercss .dock-nav button{background:transparent;color:inherit;margin:0;}
+.reference-beercss .dock-example{min-height:21rem;display:grid;grid-template:1fr auto / minmax(0,1fr);gap:1.25rem;}
+.reference-beercss .dock-nav{position:static;grid-area:auto;inset:auto;display:flex;flex-wrap:wrap;gap:.3rem;
+background-color:var(--surface-container);width:auto;height:auto;border-radius:var(--vt-radius,8px);}
+.reference-beercss .dock-nav button{flex:1 1 4rem;min-inline-size:0;background:transparent;color:inherit;margin:0;}
 .reference-beercss .dock-nav button[aria-current]{background:var(--primary);color:var(--on-primary);}
 .reference-beercss dialog[open]{background:var(--surface);color:var(--on-surface);
 margin:0 auto;width:min(100%,36rem);max-width:100%;padding:1.4rem;bottom:0;top:auto;border-radius:1rem 1rem 0 0;}
