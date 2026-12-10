@@ -13,10 +13,11 @@ LINE = "var(--vt-line, var(--line, var(--border, color-mix(in srgb, currentColor
 
 MATERIALS = {
     "glass": {
-        "background": f"color-mix(in srgb, {SURFACE} 62%, transparent)",
+        "background": (f"linear-gradient(145deg, #ffffff73, #ffffff12 45%, #638fb84a) "
+                       f"color-mix(in srgb, {SURFACE} 52%, #75accb88)"),
         "backdrop-filter": "blur(14px) saturate(135%)",
-        "border": "1px solid #ffffff73",
-        "box-shadow": "0 6px 20px #18283a24",
+        "border": "1px solid #81a5bd",
+        "box-shadow": "inset 0 1px 1px #ffffffd9, inset 0 -1px 2px #4c759852, 0 6px 18px #21384a29",
     },
     "matte": {"background": SURFACE, "border": f"1px solid {LINE}", "box-shadow": "none"},
     "metal": {
@@ -54,8 +55,31 @@ def material_styles(name):
 
 def material_style(authored, name):
     """Keep authored declarations around the preset so normal CSS order decides overrides."""
+    styles = {} if name == "none" else material_styles(name)
+    return _preset_style(authored, "material", name, styles)
+
+
+def shape_style(authored, name, tag, diameter=None):
+    radii = {"square": "0", "rounded": "12px", "pill": "999px", "circle": "50%"}
+    if name not in radii:
+        raise ValueError("Forma desconocida / Unknown shape")
+    styles = {"border-radius": radii[name], "aspect-ratio": "1" if name == "circle" else "auto"}
+    if name == "circle":
+        if diameter:
+            styles.update(width=diameter, height=diameter)
+        else:
+            styles.update({"height": "auto", "min-height": "0"})
+    if name == "pill" and tag in {"article", "aside", "div", "footer", "form", "header", "main", "nav", "section"}:
+        # Keep a text rectangle clear of the rounded corners, including on narrow cards.
+        styles.update({"border-radius": "8rem", "padding-inline": "clamp(1.25rem, 15%, 2.5rem)",
+                       "padding-block": "clamp(1.25rem, 15%, 2.5rem)"})
+    styles["box-sizing"] = "border-box"
+    return _preset_style(authored, "shape", name, styles)
+
+
+def _preset_style(authored, kind, name, styles):
     base = authored
-    if "/* canvas-material */" in authored:
+    if f"/* canvas-{kind} */" in authored:
         # A quoted custom property can contain the same characters. Only top-level CSS
         # comments delimit our block; keep the surrounding source spelling intact.
         lines = [0, *(match.end() for match in re.finditer(r"\r\n|[\r\n\f]", authored))]
@@ -64,23 +88,22 @@ def material_style(authored, name):
             if token.type != "comment":
                 continue
             offset = lines[token.source_line - 1] + token.source_column - 1
-            if token.value == " canvas-material ":
+            if token.value == f" canvas-{kind} ":
                 start = offset
-            elif token.value == " /canvas-material " and start is not None:
+            elif token.value == f" /canvas-{kind} " and start is not None:
                 end = authored.find("*/", offset)
                 base = authored[:start] + (authored[end + 2:] if end >= 0 else "")
                 break
     if name == "none":
         return base
-    styles = material_styles(name)
     declarations = tinycss2.parse_declaration_list(base, skip_comments=True, skip_whitespace=True)
     important = {d.lower_name for d in declarations if d.type == "declaration" and d.important}
     separator = ";" if base.strip() and not base.rstrip().endswith(";") else ""
-    block = [f"/* canvas-material */--canvas-material:{name};"]
+    block = [f"/* canvas-{kind} */--canvas-{kind}:{name};"]
     for prop, value in styles.items():
         priority = " !important" if any(p == prop or p.startswith(prop + "-") for p in important) else ""
         block.append(f"{prop}:{value}{priority};")
-    return base + separator + "".join(block) + "/* /canvas-material */"
+    return base + separator + "".join(block) + f"/* /canvas-{kind} */"
 
 
 def component_markup(kind, lang, label=None):

@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from typing import Literal
 
 from .app_source_map import _HTML, _VOID, _attribute_edit, source_position, source_tag
-from .canvas_components import component_markup, material_style
+from .canvas_components import component_markup, material_style, shape_style
 
 
 class ElementRef(BaseModel):
@@ -35,6 +35,7 @@ class Operation(BaseModel):
     op: Literal[
         "style",
         "material",
+        "shape",
         "scroll",
         "position",
         "move",
@@ -520,10 +521,17 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                             if node in boxes and isinstance(value, (int, float)):
                                 boxes[node] = {**boxes[node], key: value}
                     page.styles(node, changes)
-            elif op.op == "material":
+            elif op.op in {"material", "shape"}:
                 for node in nodes:
-                    before = dict(page.locate(node).attrs).get("style") or ""
-                    after = material_style(before, op.value)
+                    tag = page.locate(node)
+                    before = dict(tag.attrs).get("style") or ""
+                    if op.op == "material":
+                        after = material_style(before, op.value)
+                    else:
+                        box = boxes.get(node, {})
+                        dimension = max(box.get("w", 0), box.get("h", 0))
+                        diameter = f"{round(dimension)}px" if dimension > 0 else None
+                        after = shape_style(before, op.value, tag.name, diameter)
                     if before != after:
                         page.attribute(node, "style", after or None)
             else:

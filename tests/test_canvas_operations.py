@@ -100,6 +100,23 @@ def test_materials_can_be_removed_after_independent_edits(canvas):
     assert field_style() == with_material
 
 
+def test_replacing_container_pill_restores_authored_spacing_and_material(canvas):
+    store, project, apply = canvas
+    apply([{"op": "style", "styles": {"padding": "6px"}}, {"op": "material", "value": "glass"},
+           {"op": "shape", "value": "pill"}], ["#field"])
+
+    def style():
+        source = store.get(project["id"])["files"]["pages/index.html"]
+        tag = next(t for t in _HTML(source).tags if dict(t.attrs).get("id") == "field")
+        return dict(tag.attrs)["style"]
+
+    assert "padding-inline:clamp" in style() and "--canvas-material:glass" in style()
+    assert not apply([{"op": "shape", "value": "pill"}], ["#field"])["changed"]
+    apply([{"op": "shape", "value": "square"}], ["#field"])
+    assert "padding:6px" in style() and "padding-inline" not in style()
+    assert "--canvas-material:glass" in style() and "--canvas-shape:square" in style()
+
+
 def test_cycle_rolls_back_whole_batch(canvas):
     store, project, apply = canvas
     with pytest.raises(ValueError):

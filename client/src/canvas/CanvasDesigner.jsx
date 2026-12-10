@@ -32,10 +32,10 @@ const PIECES = [
   ["divider", "Separador", "Divider"],
 ];
 const SHAPES = [
-  ["0", "Recta", "Square"],
-  ["12px", "Redonda", "Rounded"],
-  ["999px", "Píldora", "Pill"],
-  ["50%", "Círculo", "Circle"],
+  ["square", "Recta", "Square"],
+  ["rounded", "Redonda", "Rounded"],
+  ["pill", "Píldora", "Pill"],
+  ["circle", "Círculo", "Circle"],
 ];
 const EDGES = [
   ["left", "Izquierda", "Left"],
@@ -313,20 +313,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
               <ProjectColors es={es} selection={live} onApply={style} />
               <div className="piece-options">
                 {SHAPES.map((row) =>
-                  button(row[ix], () => {
-                    const diameter = Math.max(1, Math.round(Math.max(dims.w, dims.h))) + "px";
-                    style({
-                      "border-radius": row[0],
-                      ...(row[0] === "50%"
-                        ? {
-                            "aspect-ratio": "1",
-                            width: diameter,
-                            height: diameter,
-                            "box-sizing": "border-box",
-                          }
-                        : { "aspect-ratio": null }),
-                    });
-                  }),
+                  button(row[ix], () => operate([{ op: "shape", value: row[0] }])),
                 )}
               </div>
               {range(tr("Radio", "Radius"), "border-radius", "borderRadius", 80)}
