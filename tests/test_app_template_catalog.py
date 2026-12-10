@@ -678,3 +678,28 @@ def test_near_duplicate_shape_keeps_keyboard_shortcuts_and_live_region_priority(
     source = '<div role="separator" aria-keyshortcuts="ArrowLeft ArrowRight"><output aria-live="polite"></output></div>'
     assert page_shape(source)[1] != page_shape(source.replace("ArrowLeft ArrowRight", "ArrowUp ArrowDown"))[1]
     assert page_shape(source)[1] != page_shape(source.replace("polite", "assertive"))[1]
+
+
+
+@pytest.mark.parametrize("verb", ["omit", "skip", "leave out"])
+def test_conversational_exclusion_keeps_requested_control_and_style(verb):
+    brief = interpret(f"A page with a waveform player with cue points. Please {verb} audio range selection, charts or tables, in dark mode", None)
+    assert (brief.kind, brief.mode, brief.style) == ("page", "dark", "nocturne")
+    assert brief.features == ("reproductor de onda con puntos de escucha",)
+    assert brief.excluded == ("grafica", "seleccion de un fragmento de audio", "tabla")
+
+
+def test_spanish_exclusion_of_a_qualified_control_with_contracted_article():
+    brief = interpret("Un bloque con selección de un fragmento de audio. Prescinde del comparador de revisiones por palabras, en oscuro", None)
+    assert brief.features == ("seleccion de un fragmento de audio",)
+    assert brief.excluded == ("comparador de revisiones por palabras",)
+    assert (brief.kind, brief.mode) == ("block", "dark")
+
+
+def test_near_duplicate_shape_keeps_media_controls_and_caption_behavior():
+    source = ('<video controls muted preload="metadata" playsinline src="sample.webm">'
+              '<track kind="captions" srclang="es" src="captions.vtt" default></video>')
+    for changed in (source.replace(" controls", " autoplay"), source.replace(" muted", " loop"),
+                    source.replace("metadata", "none"), source.replace('captions"', 'subtitles"'),
+                    source.replace('"es"', '"en"'), source.replace(' default', '')):
+        assert page_shape(source)[1] != page_shape(changed)[1]

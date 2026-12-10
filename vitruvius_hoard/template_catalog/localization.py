@@ -84,6 +84,10 @@ FEATURES_EN = {
     "aumento sincronizado de dos vistas": "synchronized zoom across two views",
     "separadores ajustables en tres paneles": "adjustable dividers in a three-pane layout",
     "paneles apilados con altura ajustable": "stacked panels with adjustable height",
+    "reproductor de onda con puntos de escucha": "waveform player with cue points",
+    "seleccion de un fragmento de audio": "audio range selection",
+    "comparador de revisiones por palabras": "word-level revision comparison",
+    "comparacion de lineas sin espacios de borde": "line comparison ignoring edge whitespace",
 }
 
 FEATURE_ALIASES_EN = {
@@ -184,6 +188,10 @@ FEATURE_ALIASES_EN = {
     "aumento sincronizado de dos vistas": ("synchronised zoom across two views", "zoom two views together"),
     "separadores ajustables en tres paneles": ("resize three panes with dividers", "redistribute the width of three panes"),
     "paneles apilados con altura ajustable": ("resize stacked panels", "change the height of stacked panels"),
+    "reproductor de onda con puntos de escucha": ("jump between audio cue points", "waveform with playback cues"),
+    "seleccion de un fragmento de audio": ("select a range on a waveform", "mark the start and end of an audio clip"),
+    "comparador de revisiones por palabras": ("compare revisions word by word", "review added and removed words"),
+    "comparacion de lineas sin espacios de borde": ("compare lines ignoring leading and trailing spaces", "ignore leading and trailing spaces when comparing lines"),
 }
 
 PAGE_LABELS_EN = {

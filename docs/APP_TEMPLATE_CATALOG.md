@@ -116,3 +116,7 @@ En inglés, «multi-select with a selection limit» identifica el control tanto 
 Panzoom aporta un plano que se amplía con botones o con Mayús y rueda, y que se desplaza mediante arrastre o flechas. También aporta dos vistas de muestras que comparten un control de aumento. Split.js aporta tres paneles cuyo ancho se reparte con dos separadores y dos paneles apilados para editar y previsualizar una nota. Los separadores admiten arrastre, flechas, Inicio y Fin. Los proyectos conservan los avisos MIT y el JavaScript local.
 
 «A page with a pan and zoom floor plan, no stacked panels with adjustable height, charts or tables, in dark mode» mantiene el plano como requisito positivo y excluye los paneles apilados, las gráficas y las tablas. La comparación de fuentes distingue los atajos declarados y la prioridad de las regiones que anuncian cambios.
+
+wavesurfer.js aporta un reproductor con forma de onda y puntos de escucha y un bloque para marcar y escuchar un fragmento. La muestra sonora se sintetiza en el navegador. JsDiff aporta una comparación de revisiones por palabras y un bloque que compara líneas ignorando opcionalmente los espacios al principio y al final. Los proyectos conservan los avisos BSD de tres cláusulas y el JavaScript local.
+
+«Prescinde del comparador de revisiones por palabras», «omit», «skip» y «leave out» permiten pedir que se excluya un control. Las propuestas conservan los requisitos positivos y el estilo. La comparación de fuentes distingue los controles de reproducción, la precarga y la configuración de las pistas de subtítulos.

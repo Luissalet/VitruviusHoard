@@ -46,7 +46,8 @@ EXCLUSION_END = (
 )
 EXCLUDES = re.compile(
     rf"(?:[,;]\s*no(?!\s+(?:only|just|solo|sólo|solamente)\b)"
-    rf"|\b(?:sin|without|evitar?|avoid|exclude|pero\s+no|no\s+(?:quiero|uses|utilices|necesito)|"
+    rf"|\b(?:sin|without|evitar?|avoid|exclude|omit(?:e|ir)?|skip|leave\s+out|prescind(?:e|ir)\s+de(?:l\b)?|"
+    rf"pero\s+no|no\s+(?:quiero|uses|utilices|necesito)|"
     rf"que\s+no\s+(?:tenga|incluya|lleve)|(?:with|and|but)\s+no|"
     rf"(?:do\s+not|don['’]t)\s+(?:include|use|want|need)))\s+([^,.;!?]+?)(?={EXCLUSION_END})",
     re.I,
@@ -220,6 +221,10 @@ FEATURE_INTENT = {
     "aumento sincronizado de dos vistas": ("aumento sincronizado de dos vistas", "ampliar dos vistas a la vez", "ampliar dos muestras a la vez"),
     "separadores ajustables en tres paneles": ("separadores ajustables en tres paneles", "tres paneles con separadores ajustables", "repartir el ancho de tres paneles"),
     "paneles apilados con altura ajustable": ("paneles apilados con altura ajustable", "cambiar la altura de dos paneles apilados", "ajustar la altura de paneles apilados"),
+    "reproductor de onda con puntos de escucha": ("reproductor de onda con puntos de escucha", "saltar entre puntos de escucha del audio", "reproductor con marcas de escucha"),
+    "seleccion de un fragmento de audio": ("seleccion de un fragmento de audio", "elegir un intervalo en la forma de onda", "marcar el inicio y fin de un fragmento de audio"),
+    "comparador de revisiones por palabras": ("comparador de revisiones por palabras", "comparar dos versiones por palabras", "revisar palabras anadidas y retiradas"),
+    "comparacion de lineas sin espacios de borde": ("comparacion de lineas sin espacios de borde", "ignorar espacios al principio y al final de las lineas", "comparar lineas ignorando espacios de borde"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {

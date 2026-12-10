@@ -10,8 +10,8 @@ import unicodedata
 
 ATTRIBUTE = re.compile(r"""\s+(?P<name>[^\s=/>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?""")
 VALID_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
-STATE_FLAGS = {"checked", "disabled", "formnovalidate", "hidden", "multiple", "novalidate", "open",
-               "readonly", "required", "selected", "webkitdirectory"}
+STATE_FLAGS = {"autoplay", "checked", "controls", "default", "disabled", "formnovalidate", "hidden", "loop",
+               "multiple", "muted", "novalidate", "open", "playsinline", "readonly", "required", "selected", "webkitdirectory"}
 INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-controls", "aria-describedby", "aria-errormessage",
                                    "aria-expanded", "aria-invalid", "aria-keyshortcuts", "aria-labelledby", "aria-live",
                                    "aria-orientation", "aria-pressed",
@@ -23,6 +23,8 @@ FIELD_BEHAVIOR = {"accept", "autocomplete", "capture", "enterkeyhint", "form", "
 TABLE_BEHAVIOR = {"aria-sort", "colspan", "headers", "rowspan", "scope"}
 LINK_BEHAVIOR = {"download", "href", "target", "type"}
 SUBMIT_BEHAVIOR = {"action", "enctype", "formaction", "formenctype", "formmethod", "formtarget", "method", "target", "type"}
+MEDIA_BEHAVIOR = {"controlslist", "preload", "src"}
+TRACK_BEHAVIOR = {"kind", "label", "src", "srclang"}
 PREFORMATTED = {"pre", "textarea"}
 
 
@@ -107,6 +109,8 @@ class PageShape(HTMLParser):
                     or name in INTERACTION_STATE
                     or (tag in SUBMITTED_FIELDS and name in FIELD_BEHAVIOR)
                     or (tag in {"th", "td"} and name in TABLE_BEHAVIOR)
+                    or (tag in {"audio", "video"} and name in MEDIA_BEHAVIOR)
+                    or (tag == "track" and name in TRACK_BEHAVIOR)
                     or (tag in {"label", "output"} and name == "for")
                     or (tag == "optgroup" and name == "label")
                     or (tag in {"a", "area"} and name in LINK_BEHAVIOR)
