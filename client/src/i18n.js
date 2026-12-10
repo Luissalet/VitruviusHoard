@@ -844,23 +844,7 @@ const DICT = {
   },
 };
 
-export function initialLang() {
-  try {
-    const saved = localStorage.getItem("vitruvius-lang");
-    if (saved === "es" || saved === "en") return saved;
-  } catch {
-    // storage may be blocked; fall back to the browser language
-  }
-  return (navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en";
-}
-
-export function saveLang(lang) {
-  try {
-    localStorage.setItem("vitruvius-lang", lang);
-  } catch {
-    // not critical
-  }
-}
+export { initialLanguage as initialLang, storeLanguage as saveLang } from "../../vitruvius_hoard/software/web/language.js";
 
 export function makeT(lang) {
   const dict = DICT[lang] || DICT.es;
