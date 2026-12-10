@@ -490,8 +490,12 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
     position: sticky;
     top: 0;
     z-index: 3;
+    width: 100%;
     min-height: 32px;
-    margin: 0 0 0 auto;
+    border: 0;
+    border-radius: 0;
+    padding-inline: .75rem;
+    text-align: end;
     background: var(--surface);
     font-size: 0.75rem;
   }
@@ -504,6 +508,7 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   .piece-menu button {
     min-height: 32px;
   }
+  .piece-color-chips button { width: 2.5rem; height: 2.5rem; }
   .piece-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
