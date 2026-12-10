@@ -116,7 +116,7 @@ export function useProjectCanvas(frameRef, projectId, previewUrl, revision, loca
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ session, id: message.id, ok: message.ok,
-            result: message.result, error: message.error }),
+            result: message.result, error: message.error, discard_if_closed: true }),
         }).catch(() => {});
       }
     }

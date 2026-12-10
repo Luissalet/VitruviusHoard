@@ -23,7 +23,7 @@ from .transfer_assistant.voice import TransferVoice, VOICE_PREFIX, _json
 SCRIPT_ROOT = "/__vitruvius_preview__/"
 # Additional preview-only scripts live alongside the application package.
 INSPECTOR_SCRIPT = "preview-inspector.js"
-PREVIEW_SCRIPTS = (INSPECTOR_SCRIPT, "preview-refresh.js")
+PREVIEW_SCRIPTS = (INSPECTOR_SCRIPT, "canvas-builder.js", "preview-refresh.js")
 SCRIPT_DIR = Path(__file__).with_name("preview_scripts")
 
 

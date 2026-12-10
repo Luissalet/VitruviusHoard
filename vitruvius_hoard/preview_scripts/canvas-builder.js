@@ -1,0 +1,429 @@
+// Direct manipulation in the running document. Only the final operation crosses the frame.
+(() => {
+  const LEAVES = new Set(
+    "area base br col embed hr img input link meta param source track wbr button a label select option textarea svg path h1 h2 h3 h4 h5 h6 p".split(
+      " ",
+    ),
+  );
+
+  // Adapted guideline matching. Compare the leading edge, centre and trailing edge
+  // with each candidate and use the smallest signed correction inside the threshold.
+  function nearestGuide(positions, guides, threshold) {
+    let best;
+    for (const pos of positions) {
+      for (const guide of guides) {
+        const offset = pos - guide;
+        const distance = Math.abs(offset);
+        if (distance <= threshold && (!best || distance < best.distance)) best = { offset, distance, guide };
+      }
+    }
+    return best;
+  }
+
+  window.installCanvasBuilder = function ({
+    root,
+    getSelection,
+    describe,
+    hitAt,
+    choose,
+    post,
+    active,
+    es,
+    repaint,
+  }) {
+    const stage = document.createElement("div");
+    stage.innerHTML =
+      '<style>.piece-tools,.piece-drop-label{position:fixed;box-sizing:border-box;font:600 12px/1.2 system-ui,sans-serif;color:#f6f7fa;background:#202733;border:1px solid #53667c;border-radius:6px;box-shadow:0 2px 6px #10172230}.piece-tools{display:flex;padding:2px;pointer-events:auto;gap:1px;z-index:2}.piece-tools button{appearance:none;display:grid;place-items:center;min-width:30px;height:28px;padding:3px;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer}.piece-tools button:focus-visible,.piece-tools button:hover{background:#475b78;outline:1px solid #b1caff}.piece-tools [data-action=move]{cursor:move;touch-action:none}.piece-tools svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.piece-drop{position:fixed;box-sizing:border-box;pointer-events:none;border:2px solid #135ad1;background:#2375eb1c}.piece-drop-label{padding:4px 7px;pointer-events:none;z-index:3}.piece-guide{position:fixed;pointer-events:none;background:#d64288}.piece-guide.x{width:1px;top:0;bottom:0}.piece-guide.y{height:1px;left:0;right:0}[hidden]{display:none!important}</style><div class="piece-tools" role="toolbar" hidden></div><div class="piece-drop" hidden></div><div class="piece-drop-label" hidden></div><i class="piece-guide x" hidden></i><i class="piece-guide y" hidden></i>';
+    root.append(stage);
+    const tools = stage.querySelector(".piece-tools"),
+      marker = stage.querySelector(".piece-drop");
+    const label = stage.querySelector(".piece-drop-label"),
+      xGuide = stage.querySelector(".x"),
+      yGuide = stage.querySelector(".y");
+    const paths = {
+      move: "M8 3l-2 2m2-2 2 2M8 3v10m0 0-2-2m2 2 2-2M3 8l2-2M3 8l2 2M3 8h10m0 0-2-2m2 2-2 2",
+      parent: "M4 10l4-4 4 4",
+      child: "M4 6l4 4 4-4",
+      more: "M3 8h.1M8 8h.1M13 8h.1",
+    };
+    const names = {
+      move: ["Mover libremente", "Move freely"],
+      parent: ["Subir al padre", "Select parent"],
+      child: ["Bajar al hijo", "Select child"],
+      more: ["Acciones del elemento", "Element actions"],
+    };
+    for (const [action, path] of Object.entries(paths)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.action = action;
+      button.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="' + path + '"/></svg>';
+      tools.append(button);
+    }
+    let gesture = null,
+      nextPoint = null,
+      animation = 0,
+      suppressClick = false,
+      palette = null,
+      awaiting = null;
+    let previewSheet;
+    function preview(styles) {
+      if (previewSheet)
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== previewSheet);
+      previewSheet = null;
+      if (!styles || !Object.keys(styles).length) return;
+      const declarations = document.createElement("span").style;
+      for (const [k, v] of Object.entries(styles)) declarations.setProperty(k, v, "important");
+      const selectors = selected().map((el) => describe(el).selector);
+      if (!selectors.length) return;
+      previewSheet = new CSSStyleSheet();
+      previewSheet.replaceSync(selectors.join(",") + "{" + declarations.cssText + "}");
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, previewSheet];
+    }
+    window.addEventListener("vitruvius:preview-updated", () => preview(null));
+    const name = (spanish, english) => (es() ? spanish : english);
+    const position = (element, x, y) => {
+      element.style.left = Math.round(x) + "px";
+      element.style.top = Math.round(y) + "px";
+    };
+    const clamp = (n, low, high) => Math.max(low, Math.min(n, Math.max(low, high)));
+    const ref = (element) => {
+      const { selector, vsrc, revision, tag, box, vgen } = describe(element);
+      return { selector, vsrc, revision, tag, box, vgen };
+    };
+    const authored = (node) =>
+      node?.closest("[data-vsrc]")?.closest("[data-vgen]") ? null : node?.closest("[data-vsrc]");
+    const selected = () => getSelection().filter((el) => el.isConnected);
+    const commit = (operations, targets) => post("dock/operate", { operations, targets });
+    function menu(point) {
+      post("dock/piece-menu", { x: point.x, y: point.y });
+    }
+    function relative(action) {
+      const n = selected()[0];
+      const next =
+        action === "parent" ? authored(n?.parentElement) : n?.querySelector("[data-vsrc]:not([data-vgen])");
+      if (next && next !== n) choose(next);
+    }
+    function paint() {
+      const n = selected()[0];
+      if (!active()) {
+        awaiting = null;
+        hideFeedback();
+        if (previewSheet) preview(null);
+      }
+      tools.hidden = !active() || !n || Boolean(gesture?.started);
+      if (tools.hidden) return;
+      const rect = n.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) {
+        tools.hidden = true;
+        return;
+      }
+      tools.setAttribute("aria-label", name("Selección", "Selection"));
+      for (const b of tools.children) {
+        b.title = names[b.dataset.action][es() ? 0 : 1];
+        b.setAttribute("aria-label", b.title);
+      }
+      const top = rect.top > 78 ? rect.top - 72 : rect.bottom + 34;
+      position(
+        tools,
+        clamp(rect.left, 4, innerWidth - tools.offsetWidth - 4),
+        clamp(top, 4, innerHeight - tools.offsetHeight - 4),
+      );
+    }
+    function hideFeedback() {
+      marker.hidden = true;
+      label.hidden = true;
+      xGuide.hidden = true;
+      yGuide.hidden = true;
+    }
+    function hint(el, placement) {
+      const r = el.getBoundingClientRect();
+      const inside = placement === "inside",
+        after = placement === "after";
+      const horizontal =
+        !inside &&
+        ["flex", "inline-flex"].includes(getComputedStyle(el.parentElement).display) &&
+        getComputedStyle(el.parentElement).flexDirection.startsWith("row");
+      position(marker, horizontal && after ? r.right : r.left, !horizontal && after ? r.bottom : r.top);
+      marker.style.width = (horizontal ? 3 : r.width) + "px";
+      marker.style.height = (horizontal || inside ? r.height : 3) + "px";
+      marker.hidden = false;
+      label.textContent =
+        {
+          inside: name("Dentro de", "Inside"),
+          before: name("Antes de", "Before"),
+          after: name("Después de", "After"),
+        }[placement] +
+        " · " +
+        (el.id || el.localName);
+      label.hidden = false;
+      position(
+        label,
+        clamp(r.left, 4, innerWidth - label.offsetWidth - 4),
+        clamp((after ? r.bottom : r.top) - 24, 4, innerHeight - 26),
+      );
+    }
+    function destination(point, sources) {
+      const el = authored(hitAt({ clientX: point.x, clientY: point.y }));
+      if (!el || sources.some((source) => source === el || source.contains(el))) return null;
+      const r = el.getBoundingClientRect();
+      const flex = el.parentElement && getComputedStyle(el.parentElement);
+      const horizontal = flex?.display.includes("flex") && flex.flexDirection.startsWith("row");
+      const part = horizontal
+        ? (point.x - r.left) / Math.max(1, r.width)
+        : (point.y - r.top) / Math.max(1, r.height);
+      const placement = LEAVES.has(el.localName)
+        ? part < 0.5
+          ? "before"
+          : "after"
+        : part < 0.22
+          ? "before"
+          : part > 0.78
+            ? "after"
+            : "inside";
+      return { el, placement };
+    }
+    function begin(event, free, element) {
+      if (!active() || event.button !== 0 || !element || event.shiftKey) return;
+      const nodes = selected().includes(element) ? selected() : [element];
+      const rect = element.getBoundingClientRect();
+      const guides = { x: [0, innerWidth / 2, innerWidth], y: [0, innerHeight / 2, innerHeight] };
+      if (free)
+        for (const sibling of element.parentElement?.children || []) {
+          if (nodes.includes(sibling)) continue;
+          const r = sibling.getBoundingClientRect();
+          guides.x.push(r.left, r.left + r.width / 2, r.right);
+          guides.y.push(r.top, r.top + r.height / 2, r.bottom);
+        }
+      gesture = {
+        free,
+        nodes,
+        targets: nodes.map(ref),
+        rect,
+        guides,
+        x: event.clientX,
+        y: event.clientY,
+        id: event.pointerId,
+        started: false,
+      };
+      if (free)
+        event
+          .composedPath()
+          .find((node) => node.dataset?.action === "move")
+          ?.setPointerCapture(event.pointerId);
+    }
+    function draw() {
+      animation = 0;
+      if (!gesture || !nextPoint) return;
+      const g = gesture,
+        p = nextPoint;
+      let dx = p.x - g.x,
+        dy = p.y - g.y;
+      if (!g.started && Math.hypot(dx, dy) < 5) return;
+      if (!g.started) {
+        g.started = true;
+        post("dock/gesture", { phase: "start" });
+      }
+      if (!g.free) {
+        const drop = destination(p, g.nodes);
+        g.drop = drop;
+        if (drop) hint(drop.el, drop.placement);
+        else hideFeedback();
+      } else {
+        const r = g.rect;
+        const sx =
+          !p.alt && nearestGuide([r.left + dx, r.left + r.width / 2 + dx, r.right + dx], g.guides.x, 5);
+        const sy =
+          !p.alt && nearestGuide([r.top + dy, r.top + r.height / 2 + dy, r.bottom + dy], g.guides.y, 5);
+        if (sx) {
+          dx -= sx.offset;
+          xGuide.style.left = sx.guide + "px";
+        }
+        xGuide.hidden = !sx;
+        if (sy) {
+          dy -= sy.offset;
+          yGuide.style.top = sy.guide + "px";
+        }
+        yGuide.hidden = !sy;
+        g.delta = { x: Math.round(dx), y: Math.round(dy) };
+        position(marker, r.left + dx, r.top + dy);
+        marker.style.width = r.width + "px";
+        marker.style.height = r.height + "px";
+        marker.hidden = false;
+      }
+    }
+    function end(event, cancelled = false) {
+      if (!gesture || event.pointerId !== gesture.id) return;
+      if (animation) cancelAnimationFrame(animation);
+      if (!cancelled) {
+        nextPoint = { x: event.clientX, y: event.clientY, alt: event.altKey };
+        draw();
+      }
+      const g = gesture;
+      gesture = null;
+      nextPoint = null;
+      animation = 0;
+      hideFeedback();
+      if (g.started) {
+        suppressClick = true;
+        setTimeout(() => {
+          suppressClick = false;
+        }, 120);
+        if (!cancelled && g.free && g.delta) commit([{ op: "move", ...g.delta }], g.targets);
+        if (!cancelled && !g.free && g.drop)
+          commit([{ op: "relocate", to: ref(g.drop.el), placement: g.drop.placement }], g.targets);
+        post("dock/gesture", { phase: cancelled ? "cancel" : "end" });
+      }
+      repaint();
+    }
+    function pointer(event) {
+      if (event.type === "pointerdown") {
+        const action = event.composedPath().find((node) => node.dataset?.action)?.dataset.action;
+        if (action === "move") {
+          begin(event, true, selected()[0]);
+          return true;
+        }
+        if (action || awaiting) return false;
+        if (event.composedPath().includes(root)) return false;
+        if (authored(hitAt(event))) begin(event, false, authored(hitAt(event)));
+      }
+      if (event.type === "pointerup" || event.type === "pointercancel") {
+        const wasDrag = gesture?.started;
+        end(event, event.type === "pointercancel");
+        return wasDrag;
+      }
+      return false;
+    }
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        if (gesture?.id !== event.pointerId) return;
+        nextPoint = { x: event.clientX, y: event.clientY, alt: event.altKey };
+        if (!animation) animation = requestAnimationFrame(draw);
+      },
+      true,
+    );
+    window.addEventListener("pointercancel", (event) => end(event, true), true);
+    tools.addEventListener("click", (event) => {
+      const action = event.target.closest("button")?.dataset.action;
+      if (action === "more") {
+        const r = tools.getBoundingClientRect();
+        menu({ x: r.left, y: r.bottom });
+      } else if (action === "parent" || action === "child") relative(action);
+    });
+    function shortcut(event) {
+      if (
+        !active() ||
+        event.isComposing ||
+        (event.composedPath().some((n) => n.matches?.("input,textarea,[contenteditable=true]")) &&
+          event.composedPath().includes(root))
+      )
+        return false;
+      const key = event.key.toLowerCase(),
+        mod = event.ctrlKey || event.metaKey;
+      if (key === "escape" && awaiting) {
+        awaiting = null;
+        hideFeedback();
+        return true;
+      }
+      const targets = selected().map(ref);
+      if (mod && (key === "z" || key === "y")) {
+        post("dock/piece-history", { redo: key === "y" || event.shiftKey });
+        return true;
+      }
+      if (!targets.length) return false;
+      if (key === "delete" || key === "backspace") {
+        commit([{ op: "delete" }], targets);
+        return true;
+      }
+      if (mod && key === "d") {
+        commit([{ op: "duplicate" }], targets);
+        return true;
+      }
+      if (event.altKey && ["arrowup", "arrowdown"].includes(key)) {
+        relative(key === "arrowup" ? "parent" : "child");
+        return true;
+      }
+      if (key.startsWith("arrow") && !mod) {
+        const d = event.shiftKey ? 10 : 1;
+        commit(
+          [
+            {
+              op: "move",
+              x: key === "arrowleft" ? -d : key === "arrowright" ? d : 0,
+              y: key === "arrowup" ? -d : key === "arrowdown" ? d : 0,
+            },
+          ],
+          targets,
+        );
+        return true;
+      }
+      if (key === "contextmenu" || (event.shiftKey && key === "f10")) {
+        const r = tools.getBoundingClientRect();
+        menu({ x: r.left, y: r.bottom });
+        return true;
+      }
+      return false;
+    }
+    function dragPalette(event) {
+      if (!palette) return;
+      event.preventDefault();
+      const drop = destination({ x: event.clientX, y: event.clientY }, []);
+      if (event.type === "dragover") {
+        if (drop) hint(drop.el, drop.placement);
+        else hideFeedback();
+      } else {
+        if (drop)
+          commit([{ op: "insert", component: palette, to: ref(drop.el), placement: drop.placement }], []);
+        palette = null;
+        hideFeedback();
+      }
+    }
+    window.addEventListener("dragover", dragPalette, true);
+    window.addEventListener("drop", dragPalette, true);
+    function nextDrop(data) {
+      awaiting = { ...data, targets: selected().map(ref) };
+      label.textContent = name("Pulsa el destino · Esc para salir", "Click the destination · Esc to leave");
+      position(label, 8, 8);
+      label.hidden = false;
+    }
+    function pickDestination(event) {
+      if (!awaiting || event.composedPath().includes(root)) return false;
+      const node = authored(hitAt(event));
+      if (!node) return true;
+      const { component, placement, targets } = awaiting;
+      awaiting = null;
+      hideFeedback();
+      commit(
+        [
+          component
+            ? {
+                op: "insert",
+                component,
+                to: ref(node),
+                placement: LEAVES.has(node.localName) ? "after" : "inside",
+              }
+            : { op: "relocate", to: ref(node), placement },
+        ],
+        component ? [] : targets,
+      );
+      return true;
+    }
+    return {
+      paint,
+      pointer,
+      shortcut,
+      relative,
+      preview,
+      nextDrop,
+      pickDestination,
+      bounds: () => (tools.hidden ? [] : [tools.getBoundingClientRect()]),
+      hit: (e) => e.composedPath().includes(stage),
+      suppress: () => suppressClick,
+      menu,
+      setPalette: (value) => {
+        palette = value;
+        if (!value) hideFeedback();
+      },
+    };
+  };
+})();

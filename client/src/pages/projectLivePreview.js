@@ -88,6 +88,21 @@ export function useProjectLivePreview(id, initialPreview, baseline, activeFrame,
     let visible = { ...initialPreview, key: 0, src: previewNavigationUrl(initialPreview.url) };
     let frameKey = 0;
     let processing = false;
+    let gesturing = false;
+    let resume;
+    const finishGesture = () => {
+      gesturing = false;
+      resume?.();
+      resume = undefined;
+    };
+    const onGesture = event => {
+      if (event.source !== activeFrame.current?.contentWindow || event.origin !== new URL(visible.src).origin ||
+          event.data?.hoardDock !== 1 || event.data.type !== "dock/gesture") return;
+      if (event.data.phase === "start") gesturing = true;
+      else if (["end", "cancel"].includes(event.data.phase)) finishGesture();
+    };
+    window.addEventListener("message", onGesture);
+    window.addEventListener("pagehide", finishGesture);
     let pending = null;
     setFrames([visible]);
 
@@ -133,6 +148,9 @@ export function useProjectLivePreview(id, initialPreview, baseline, activeFrame,
         if (!ready && state && src !== entry && !signal.aborted) ready = await prepare(entry);
         if (signal.aborted) return;
         if (!ready) throw new Error("Preview did not finish loading");
+        // An already-saved agent edit can load behind a pointer gesture on the visible document.
+        if (gesturing) await new Promise(resolve => { resume = resolve; });
+        if (signal.aborted) return;
         visible = ready.candidate;
         setFrames([visible]);
         post(ready.frame, visible.src, "canvas/changed", detail);
@@ -164,6 +182,9 @@ export function useProjectLivePreview(id, initialPreview, baseline, activeFrame,
     };
     stream.addEventListener("revision", receive);
     return () => {
+      window.removeEventListener("message", onGesture);
+      window.removeEventListener("pagehide", finishGesture);
+      finishGesture();
       controller.abort();
       stream.close();
     };

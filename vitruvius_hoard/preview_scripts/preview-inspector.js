@@ -11,7 +11,7 @@
   const MAX_SELECTION = 24;
   const MAX_HTML = 1200;
   const COMPUTED = ['display', 'width', 'height', 'color', 'backgroundColor', 'fontFamily', 'fontSize', 'fontWeight',
-    'lineHeight', 'margin', 'padding', 'borderRadius', 'borderWidth', 'gap'];
+    'lineHeight', 'margin', 'padding', 'borderRadius', 'borderWidth', 'gap', 'position', 'overflowY', 'opacity', 'boxShadow', 'borderColor'];
 
   const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
   const escapeCss = value => (globalThis.CSS && CSS.escape ? CSS.escape(value)
@@ -355,6 +355,7 @@
   let hostLanguage;
   let hostTheme;
   let canvasHost = false;
+  let hostViewport;
   let mode = false;
   let commenting = false;
   let pins = []; // comments pinned on this page: {id, n, status, selector, vsrc, own_vsrc, tag, text, revision}
@@ -368,6 +369,7 @@
   let expired = []; // chosen elements that are no longer the same element on the revision now served
   let lastRevision, updatedTs = null;
   let cursorSheet;
+  let builder;
   let layer; let root; let edits; let frame = 0; let watcher = 0;
 
   const post = (type, fields = {}) => { if (hostOrigin !== null) window.parent.postMessage({hoardDock: 1, type, ...fields}, hostOrigin); };
@@ -701,9 +703,10 @@
       const width = node.offsetWidth;
       const height = node.offsetHeight;
       const x = Math.max(8, Math.min(rect.left, innerWidth - width - 8));
-      const y = rect.bottom + height + 8 <= innerHeight
-        ? Math.max(8, rect.bottom + 4)
-        : Math.max(8, rect.top - height - 4);
+      const top = canvasHost && hostViewport ? Math.max(0, hostViewport.top) : 0;
+      const bottom = canvasHost && hostViewport ? Math.min(innerHeight, hostViewport.bottom) : innerHeight;
+      const preferred = rect.bottom + height + 8 <= bottom ? rect.bottom + 4 : rect.top - height - 4;
+      const y = Math.max(top + 6, Math.min(preferred, bottom - height - 6));
       position(node, x, y);
     }
 
@@ -761,7 +764,8 @@
       const current = gesture;
       gesture = null;
       guide.hidden = true;
-      emitGesture(current, phase);
+      if (canvasHost && phase === 'end') queueMicrotask(() => emitGesture(current, phase));
+      else emitGesture(current, phase);
       const { element, property, originalStyle, appliedStyle, originalValue, originalPriority } = current;
       if (appliedStyle !== undefined && element.getAttribute('style') === appliedStyle) {
         if (originalStyle === null) element.removeAttribute('style');
@@ -926,14 +930,14 @@
       const next = source(element) && element.isConnected ? element : null;
       if (next !== selected) {
         observer.disconnect();
-        restoreGesture();
+        if (!canvasHost || !gesture) restoreGesture();
         closeEditor();
         closeStylePanel();
         selected = next;
         if (next) observer.observe(next);
       }
       if (waitingFor && waitingFor === meta.content) waitingFor = null;
-      if (!next || source(next).startsWith('public/index.html:') || !locateHandles(next)) {
+      if (!next || (!canvasHost && source(next).startsWith('public/index.html:')) || !locateHandles(next)) {
         for (const handle of handles) handle.hidden = true;
         return;
       }
@@ -962,6 +966,7 @@
       gesture = {
         element, handle, pointer, property, start, value: start,
         revision: meta.content, path: location.pathname + location.search,
+        ref: canvasHost ? {selector:selectorFor(element, env.count), vsrc:source(element), tag:tagOf(element), revision:meta.content} : null,
         originalStyle: element.getAttribute('style'),
         originalValue: element.style.getPropertyValue(property),
         originalPriority: element.style.getPropertyPriority(property),
@@ -1005,6 +1010,14 @@
       const current = restoreGesture('end');
       announce('');
       if (!current || current.start === current.value) return;
+      if (canvasHost && !current.shared && current.ref && current.path === location.pathname + location.search) {
+        builder?.preview({[current.property]:current.value+'px'});
+        const sizing = current.property === 'width' || current.property === 'height';
+        const operation = sizing ? {op:'resize', [current.property]:current.value}
+          : {op:'style', styles:{[current.property]:current.value+'px'}};
+        post('dock/operate', {targets:[current.ref], operations:[operation]});
+        return;
+      }
       if (current.revision !== meta.content || current.path !== location.pathname + location.search || !current.element.isConnected) {
         announce(copy().missing);
         return;
@@ -1018,6 +1031,7 @@
         event.preventDefault();
         handle.focus({ preventScroll: true });
         handle.setPointerCapture(event.pointerId);
+        gesture.shared = event.shiftKey;
         gesture.x = event.clientX;
         gesture.y = event.clientY;
       });
@@ -1116,8 +1130,9 @@
     });
     input.addEventListener('blur', () => commitEditor());
     new MutationObserver(() => {
-      const interrupted = gesture || editor || confirmation;
-      restoreGesture(); closeEditor(); closePanel(false); waitingFor = null; redraw();
+      const interrupted = (!canvasHost && gesture) || editor || confirmation;
+      if (!canvasHost) restoreGesture();
+      closeEditor(); closePanel(false); waitingFor = null; redraw();
       if (interrupted) announce(copy().missing);
     }).observe(meta, { attributes: true, attributeFilter: ['content'] });
 
@@ -1179,6 +1194,13 @@
 
   function paintEdits() {
     edits?.paint(mode && selected.length === 1 ? selected[0] : null);
+    if (!builder && root && canvasHost && window.installCanvasBuilder) {
+      builder = window.installCanvasBuilder({root, getSelection: () => selected,
+        describe: el => ({...describeElement(el, env), revision: revision()}), hitAt: elementAt,
+        choose: el => {post('dock/piece-chosen'); selected = [el]; expired = []; schedule(); report();}, post,
+        active: () => canvasHost && mode, es: () => (hostLanguage || document.documentElement.lang) === 'es', repaint: schedule});
+    }
+    builder?.paint();
   }
 
   function drawOutline(drawings, badges, element, kind, number) {
@@ -1229,7 +1251,7 @@
     if (!badges.length) return;
     const viewport = {width: document.documentElement.clientWidth, height: document.documentElement.clientHeight};
     const occupied = visibleContentBounds();
-    occupied.push(...(edits?.handleBounds() || []), ...[...pinLayer.children].map(pin => pin.getBoundingClientRect()));
+    occupied.push(...(edits?.handleBounds() || []),...(builder?.bounds() || []), ...[...pinLayer.children].map(pin => pin.getBoundingClientRect()));
     const sizes = badges.map(({tag}) => tag.getBoundingClientRect());
     badges.forEach(({tag, rect, shortLabel}, index) => {
       let size = sizes[index];
@@ -1334,7 +1356,11 @@
       !isOwn(element) && element.getClientRects().length && getComputedStyle(element).visibility === 'visible'
       && !element.matches('input[type=hidden]'));
     const limit = 200;
-    const rows = [], depths = new Map();
+    const rows = [], depths = new Map(), counts = new Map();
+    const count = selector => {
+      if (!counts.has(selector)) counts.set(selector, env.count(selector));
+      return counts.get(selector);
+    };
     listedElements = new Map();
     for (const element of elements.slice(0, limit)) {
       if (!layerIds.has(element)) layerIds.set(element, ++nextLayerId);
@@ -1349,6 +1375,8 @@
       const hasText = element.matches('a,button,p,label,h1,h2,h3,h4,h5,h6,[role="button"]') || !element.children.length;
       const text = label || (hasText && compact(element.textContent)) || element.id;
       rows.push({id, tag: tagOf(element), text: compact(text || '').slice(0, 96), depth,
+        parentId: parent ? layerIds.get(parent) : null,
+        selector: selectorFor(element, count), vsrc: attrOf(element, 'data-vsrc'), vgen: attrOf(element, 'data-vgen'),
         selected: exposesSelection() && selected.includes(element)});
     }
     const payload = {page: pageId(), revision: revision(), source_path: sourcePath(), items: rows, total: elements.length};
@@ -1366,6 +1394,10 @@
 
   function choose(element, additive) {
     if (!element) return;
+    if (canvasHost) {
+      window.focus();
+      post('dock/piece-chosen');
+    }
     const at = selected.indexOf(element);
     if (additive) { if (at >= 0) selected.splice(at, 1); else if (selected.length < MAX_SELECTION) selected.push(element); }
     else selected = at >= 0 && selected.length === 1 ? [] : [element];
@@ -1402,7 +1434,9 @@
     if (draft === element) post('dock/comment-target', {page: pageId(), revision: item.revision, element: item, crop: clip ? clip.data_url : null, attrs: identityAttrs(element)});
   }
   function onClick(event) {
-    if (edits?.hit(event)) { keepInInspector(event); return; }
+    if (mode && builder?.pickDestination(event)) {swallow(event);return;}
+    if (builder?.suppress()) { swallow(event); return; }
+    if (edits?.hit(event) || builder?.hit(event)) { keepInInspector(event); return; }
     // Select intercepts the pointer press, so a click outside can leave the editor without a native blur.
     if (mode) edits?.commitEditor();
     const pin = pinOf(event);
@@ -1417,10 +1451,16 @@
     else choose(element, additive);
   }
   function onBlock(event) {
-    const hitOverlay = edits?.hit(event);
+    if (mode && builder && event.type === 'contextmenu') {
+      const target = elementAt(event);
+      if (target && !selected.includes(target)) { selected = [target]; expired = []; schedule(); report(); }
+      builder.menu({x:event.clientX, y:event.clientY}); swallow(event); return;
+    }
+    if (mode && builder?.pointer(event)) { swallow(event); return; }
+    const hitOverlay = edits?.hit(event) || builder?.hit(event);
     if (!active() && !hitOverlay) return;
     if (pinOf(event)) { keepInInspector(event); return; }
-    if (mode && event.type === 'dblclick' && (!hitOverlay || edits.hitHandle(event))) {
+    if (mode && event.type === 'dblclick' && (!hitOverlay || edits?.hitHandle(event))) {
       const element = edits?.doubleClick(event, hitOverlay);
       if (element) { selected = [element]; schedule(); report(); swallow(event); return; }
     }
@@ -1430,6 +1470,7 @@
   function onKey(event) {
     if (event.altKey && event.shiftKey && event.code === 'KeyS') { event.preventDefault(); setMode(!mode); return; }
     if (event.altKey && event.shiftKey && event.code === 'KeyC') { event.preventDefault(); setMode(!commenting, 'comment'); return; }
+    if (!edits?.hit(event) && builder?.shortcut(event)) { swallow(event); return; }
     if (!active() || (edits?.hit(event) && (event.key !== 'Escape' || edits.editing()))) return;
     if (mode && event.altKey && event.key === 'Enter' && selected.length === 1 && edits) {
       swallow(event); edits.focus(); return;
@@ -1473,6 +1514,22 @@
     hostOrigin = accepted;
     const data = event.data;
     edits?.message(data);
+    if (data.type === 'inspect/viewport' && Number.isFinite(data.top) && data.bottom > data.top) {
+      hostViewport = {top: data.top, bottom: data.bottom};
+      schedule();
+    }
+    if (data.type === 'inspect/focus-handle' && canvasHost && mode && selected.length === 1) edits?.focus();
+    if (data.type === 'inspect/relative' && mode) builder?.relative(data.direction);
+    if (data.type === 'inspect/pick-destination' || data.type === 'inspect/place-component') {
+      if (!mode) setMode(true);
+      builder?.nextDrop(data);
+    }
+    if (data.type === 'inspect/style-preview' && mode) builder?.preview(data.styles);
+    if (data.type === 'inspect/palette') { if (data.component && !mode) setMode(true); builder?.setPalette(data.component); }
+    if (data.type === 'inspect/recall' && mode && data.revision === revision() && Array.isArray(data.selectors)) {
+      const nodes = data.selectors.flatMap(selector => { try { return all(selector).slice(0, 1); } catch { return []; } });
+      selected = nodes; expired = []; schedule(); report();
+    }
     if (data.type === 'inspect/edits-config') {
       hostLanguage = data.lang;
       hostTheme = data.theme;
@@ -1483,6 +1540,17 @@
       canvasHost = data.canvas === true;
       const message = snapshot(); lastRevision = message.revision;
       publishContext(message.selection); post('dock/inspector-ready', message);
+    }
+    else if (data.type === 'inspect/measure' && typeof data.id === 'string') {
+      const selection = [];
+      for (const selector of data.selectors || []) {
+        let matches;
+        try { matches = all(selector); } catch { continue; }
+        if (matches.length === 1 && matches[0].getClientRects().length) {
+          selection.push({...describeElement(matches[0], env), selector, revision: revision()});
+        }
+      }
+      post('dock/result', {id: data.id, ok: true, result: {selection}});
     }
     else if (data.type === 'inspect/read-selection' && typeof data.id === 'string') {
       if (selected.length && (revision() !== lastRevision || selected.some(element => !element.isConnected))) settle();
