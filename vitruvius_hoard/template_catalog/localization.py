@@ -1,0 +1,105 @@
+"""English labels for the same structural evidence used in Spanish recommendations."""
+
+from .markup import slug
+
+FEATURES_EN = {
+    "formulario": "form", "tabla": "table", "grafica": "chart", "navegacion": "navigation",
+    "contenido desplegable": "expandable content", "reproductor de audio": "audio player", "video": "video",
+    "ejemplo de codigo": "code example", "datos de contacto": "contact information", "progreso": "progress indicator",
+    "dialogo": "dialog", "medidor": "meter", "tabla ordenable": "sortable table", "tabla con filtros": "filterable table",
+    "codigo de un solo uso": "one-time code", "medidor de contrasena": "password strength meter",
+    "selector de intervalo": "range picker", "progreso de lecciones": "lesson progress",
+    "aviso temporal": "temporary notice", "lista de validacion": "validation checklist",
+    "indicador de pasos": "step indicator", "lista filtrable": "filterable list", "copia de codigo": "copy code",
+    "pestanas": "tabs", "panel lateral": "side panel", "selector de fecha": "date picker",
+    "menu desplegable": "dropdown menu", "selector con busqueda": "searchable selector",
+    "dialogo desplazable": "scrollable dialog", "procedimiento ordenado": "ordered procedure",
+    "recuadro de requisitos": "requirements summary", "importe con unidad": "amount with unit",
+    "validacion del campo": "field validation", "interruptor de ajustes": "settings switch",
+    "nota lateral": "margin note", "migas de pan": "breadcrumbs", "aviso descartable": "dismissible notice",
+    "filtro segmentado": "segmented filter", "paginacion": "pagination", "respuestas editables": "editable answers",
+    "contador de caracteres": "character counter", "fecha por partes": "separate date fields",
+    "resumen de errores": "error summary", "estado por tarea": "status per task", "control deslizante": "slider",
+    "varios archivos": "multiple file attachments", "carga de archivo": "file upload",
+    "factura desglosada": "itemised invoice", "registro de ejecucion": "execution log",
+    "prioridad de tareas": "task priorities", "periodo de facturacion": "billing period",
+    "cronologia de incidencias": "incident timeline", "etiquetas de filtro extraibles": "removable filter chips",
+    "barra de navegacion inferior": "bottom navigation bar", "panel inferior modal": "modal bottom sheet",
+    "aviso con deshacer": "notice with undo", "menu contextual": "context menu",
+}
+
+FEATURE_ALIASES_EN = {
+    "paginacion": ("paginated results", "page numbers", "next and previous page"),
+    "contador de caracteres": ("character count", "characters remaining"),
+    "fecha por partes": ("day month and year", "three date fields"),
+    "resumen de errores": ("list of form errors", "errors that link back to each field"),
+    "varios archivos": ("multiple files", "attach several documents"),
+    "tabla ordenable": ("sort by column", "click a table header"),
+    "tabla con filtros": ("filter table rows",),
+    "periodo de facturacion": ("monthly and annual pricing", "monthly or yearly pricing", "billing cycle"),
+    "factura desglosada": ("invoice with line items", "invoice with tax", "itemized invoice"),
+    "cronologia de incidencias": ("timeline of incidents", "time line of an incident"),
+    "registro de ejecucion": ("log of runs", "filter logs by severity"),
+    "etiquetas de filtro extraibles": ("remove filter chips", "dismissible filter chips"),
+    "barra de navegacion inferior": ("bottom bar to switch views", "bottom nav"),
+    "panel inferior modal": ("sheet that opens from the bottom", "bottom sheet"),
+    "aviso con deshacer": ("undo button after archiving", "undo an archive", "undo snackbar"),
+    "menu contextual": ("right click menu", "contextual actions"),
+}
+
+PAGE_LABELS_EN = {
+    "contact": "contact", "services": "services", "menu": "menu", "post": "article",
+    "installation": "installation", "api": "API reference", "examples": "examples",
+    "courses": "course catalogue", "lesson": "lesson", "booking": "booking", "cart": "basket", "checkout": "checkout",
+}
+
+PAGE_ALIASES_EN = {
+    "contact": ("contact page", "services and contact"),
+    "services": ("services page", "services and contact"),
+    "menu": ("menu page", "menu and contact"),
+    "post": ("separate article page", "linked article page"),
+    "installation": ("installation guide", "installation page"),
+    "api": ("api reference", "endpoint documentation"),
+    "examples": ("code examples", "examples page"),
+    "courses": ("course catalogue", "course catalog", "course list"),
+    "lesson": ("lesson page", "show the lessons"),
+    "booking": ("booking page", "book a room", "campsite booking"),
+    "cart": ("basket page", "cart page", "basket and checkout"),
+    "checkout": ("checkout page", "basket and checkout", "place an order"),
+}
+
+DOMAINS_EN = {
+    "banca": ("bank balance", "personal finance", "bank transactions", "banking dashboard"),
+    "kanban": ("kanban board", "board for moving tasks", "to do in progress and done"),
+    "reserva": ("book a room", "arrival and departure dates", "campsite booking"),
+    "restaurant": ("restaurant menu", "food menu"), "landing": ("landing page", "product launch page"),
+    "documentacion": ("document an api", "api documentation", "technical manual"),
+    "calendario": ("monthly calendar", "appointment calendar"), "reproductor": ("music player", "listen to tracks"),
+    "mapa": ("list of trails", "map of trails"), "onboarding": ("welcome wizard", "first run setup"),
+    "ajustes": ("display settings", "user preferences"), "tienda": ("online store", "product catalogue"),
+    "administracion": ("inventory records", "inventory table"), "evento": ("conference schedule", "event sessions"),
+    "servicios": ("business services", "consulting services"), "blog": ("blog index", "articles page"),
+    "portfolio": ("project portfolio", "portfolio of work"), "perfil": ("resume", "professional experience"),
+    "educacion": ("course catalogue", "course catalog", "lesson progress"),
+}
+
+
+def localized_features(features):
+    return [FEATURES_EN[key] for feature in features if (key := slug(feature).replace("-", " ")) in FEATURES_EN]
+
+
+def english_reason(match, kind, page_count, pages, features, suggested):
+    label = {"block": "block", "page": "page", "application": "application"}[kind]
+    if match == "fallback":
+        result = [f"An editable {label} offered as a general starting point."]
+    else:
+        result = [f"An editable {label} from the template library."]
+        if page_count > 1:
+            result.append(f"Includes {page_count} linked pages.")
+        if pages:
+            result.append("Requested pages: " + ", ".join(PAGE_LABELS_EN[page] for page in pages) + ".")
+        if features:
+            result.append("Includes " + ", ".join(features) + ".")
+    if suggested:
+        result.append(f"Suggested style: {suggested['name']}.")
+    return " ".join(result)

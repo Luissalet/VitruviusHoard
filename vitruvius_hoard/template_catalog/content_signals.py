@@ -19,6 +19,11 @@ ATTR_FEATURES = {
     "data-summary-edit": "respuestas editables", "data-show-page": "paginación",
     "data-segment": "filtro segmentado", "data-dismissable": "aviso descartable",
     "data-breadcrumb-trail": "migas de pan",
+    "data-invoice": "factura desglosada", "data-execution-log": "registro de ejecución",
+    "data-task-priority": "prioridad de tareas", "data-billing-period": "periodo de facturación",
+    "data-incident-timeline": "cronología de incidencias", "data-removable-chips": "etiquetas de filtro extraíbles",
+    "data-bottom-nav": "barra de navegación inferior", "data-bottom-sheet": "panel inferior modal",
+    "data-undo-notice": "aviso con deshacer", "data-context-actions": "menú contextual",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

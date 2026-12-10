@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 import re
 
+from .localization import DOMAINS_EN, FEATURES_EN, FEATURE_ALIASES_EN, PAGE_ALIASES_EN
 from .markup import slug
 
 DOMAINS = {
@@ -30,10 +31,11 @@ DOMAINS = {
     "educacion": ("catalogo de cursos", "seguir lecciones", "aula de cursos", "avance de las lecciones"),
 }
 MODE = re.compile(r"\b(?:modo |tema |estilo )?(oscur[oa]s?|dark|clar[oa]s?|light)\b")
-BLOCK = re.compile(r"\b(?:un |una )?(?:bloque|componente|seccion|fragmento)\s+(?:de|para|con|reutilizable)\b")
-PAGE = re.compile(r"\b(?:pagina completa|landing page|pagina de aterrizaje|sitio web)\b")
-APP = re.compile(r"\b(?:aplicacion completa|aplicacion de escritorio|panel completo|entorno de trabajo)\b")
-MULTIPAGE = re.compile(r"\b(?:multipagina|varias paginas|paginas enlazadas|un sitio con|otra pagina)\b")
+BLOCK = re.compile(r"\b(?:(?:bloque|componente|seccion|fragmento)\s+(?:de|para|con|reutilizable)"
+                   r"|(?:block|component|section)\s+(?:for|with|that|to)|reusable block)\b")
+PAGE = re.compile(r"\b(?:pagina completa|landing page|pagina de aterrizaje|sitio web|full page|a page (?:for|with|to))\b")
+APP = re.compile(r"\b(?:aplicacion completa|aplicacion de escritorio|panel completo|entorno de trabajo|desktop application|complete app)\b")
+MULTIPAGE = re.compile(r"\b(?:multipagina|varias paginas|paginas enlazadas|un sitio con|otra pagina|multiple pages|linked pages|multi page)\b")
 PAGE_INTENT = {
     "contact": ("pagina de contacto", "pagina para contactar", "otra de contacto", "servicios y contacto", "carta y contacto"),
     "services": ("pagina de servicios", "paginas de servicios", "servicios y contacto"),
@@ -101,6 +103,16 @@ FEATURE_INTENT = {
     "filtro segmentado": ("botones segmentados", "filtrar por estado", "filtro de estado", "filtro segmentado"),
     "aviso descartable": ("aviso que pueda cerrar", "aviso que se puede cerrar", "cerrar el aviso", "aviso descartable"),
     "migas de pan": ("migas de pan", "ruta de migas", "niveles enlazados", "ruta con la seccion actual"),
+    "factura desglosada": ("desglose de factura", "factura con partidas", "factura con iva", "base imponible y total"),
+    "registro de ejecucion": ("registro de ejecucion", "historial de ejecuciones", "filtrar por nivel", "duracion de cada fase"),
+    "prioridad de tareas": ("tareas con prioridades", "prioridad de tareas", "encargos agrupados"),
+    "periodo de facturacion": ("planes mensuales y anuales", "precio mensual y anual", "mensual y anual", "periodo de facturacion"),
+    "cronologia de incidencias": ("cronologia de incidencias", "linea de tiempo de una incidencia", "linea de tiempo de incidencias"),
+    "etiquetas de filtro extraibles": ("quitar cada filtro", "etiquetas de filtro", "chips extraibles", "quitar etiquetas"),
+    "barra de navegacion inferior": ("navegacion inferior", "barra inferior de navegacion", "barra abajo para cambiar de vista"),
+    "panel inferior modal": ("panel inferior modal", "dialogo que emerge desde abajo", "panel desde abajo"),
+    "aviso con deshacer": ("aviso con deshacer", "deshacer despues de archivar", "deshacer el archivo"),
+    "menu contextual": ("menu contextual", "menu con clic derecho", "acciones con clic derecho"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {
@@ -138,7 +150,8 @@ class Brief:
 
 def interpret(description, requested_kind):
     text = words(description)
-    domains = tuple(name for name, phrases in DOMAINS.items() if any(contains(text, phrase) for phrase in phrases))
+    domains = tuple(name for name, phrases in DOMAINS.items()
+                    if any(contains(text, phrase) for phrase in phrases + DOMAINS_EN[name]))
     found_mode = MODE.search(text)
     mode = None if found_mode is None else (
         "dark" if found_mode[1].startswith("oscur") or found_mode[1] == "dark" else "light")
@@ -153,11 +166,15 @@ def interpret(description, requested_kind):
     style = next((name for name, phrases in STYLE_PHRASES.items() if any(contains(text, phrase) for phrase in phrases)), None)
     if mode == "dark" and style is None:
         style = "nocturne"
-    features = tuple(feature for feature, phrases in FEATURE_INTENT.items()
-                     if any(contains(text, phrase) for phrase in phrases))
+    english_features = tuple(feature for feature, label in FEATURES_EN.items()
+                             if any(contains(text, phrase) for phrase in (label, *FEATURE_ALIASES_EN.get(feature, ()))))
+    features = tuple(dict.fromkeys((*english_features, *(feature for feature, phrases in FEATURE_INTENT.items()
+                                                        if any(contains(text, phrase) for phrase in phrases)))))
     pages = tuple(page for page, phrases in PAGE_INTENT.items()
-                  if any(contains(text, phrase) for phrase in phrases))
-    return Brief(text, description + " " + " ".join(domains), domains, kind, mode, style,
+                  if any(contains(text, phrase) for phrase in phrases + PAGE_ALIASES_EN[page]))
+    translated = (feature for feature in english_features if feature not in GENERAL_FEATURES)
+    query = " ".join((description, *domains, *translated))
+    return Brief(text, query, domains, kind, mode, style,
                  bool(pages or MULTIPAGE.search(text)), features, pages)
 
 

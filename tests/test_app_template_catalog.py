@@ -8,7 +8,7 @@ from PIL import Image
 from vitruvius_hoard.template_catalog import bootstrap_kit, ingest
 from vitruvius_hoard.template_catalog.catalog import catalog_dir, detail, document
 from vitruvius_hoard.template_catalog.content_signals import describe_markup
-from vitruvius_hoard.template_catalog.dedup import Duplicates, bundle_shape
+from vitruvius_hoard.template_catalog.dedup import Duplicates, bundle_shape, scripts_digest
 from vitruvius_hoard.template_catalog.ingest import metadata, save
 from vitruvius_hoard.template_catalog.markup import annotate, page_shape
 from vitruvius_hoard.template_catalog.multisite import normalize_site
@@ -318,3 +318,42 @@ def test_native_control_configuration_distinguishes_visual_duplicates():
     assert page_shape(first)[1] != page_shape(second)[1]
     features, _ = describe_markup({"pages/index.html": second + '<ul class="govuk-error-summary__list"></ul>'})
     assert {"varios archivos", "resumen de errores"} <= set(features)
+
+
+def test_exact_dedup_keeps_the_builtin_template_without_a_thumbnail(tmp_path):
+    from vitruvius_hoard.template_catalog.catalog import content, load_record
+    row = load_record(tmp_path, "intervalo")
+    files = content(tmp_path, row, "original")
+    shape = bundle_shape(files, scripts_digest(files))
+    duplicates = Duplicates(tmp_path, {row["id"]: row})
+    assert duplicates.exact_match({"id": "candidate"}, shape) == row["id"]
+
+
+def test_english_description_uses_observed_controls_in_both_reasons(client, services):
+    import copy
+
+    row = copy.deepcopy(ingest.ORIGINALS["intervalo"][0])
+    row.update(id="sample-paginated-list", kind="block", origin="imported", features=["paginación", "navegación"])
+    ingest.save(catalog_dir(services.config.data_dir), row, {"pages/index.html": "<nav></nav>"}, {})
+    result = client.post(PATH + "/recommend", json={
+        "description": "A block for paginated results with page numbers in dark mode",
+    }).json()["recommendations"][0]
+    assert result["id"] == row["id"]
+    assert "paginación" in result["reason"]
+    assert "pagination" in result["features_en"] and "Includes pagination" in result["reason_en"]
+
+
+def test_normalization_keeps_authored_names_ahead_of_placeholder_fallback():
+    from vitruvius_hoard.template_catalog.normalize import normalize
+    record = {"name": "Sample", "description": "Sample form", "kind": "block", "framework": "plain", "mode": "light"}
+    source = """<html><head><link rel="stylesheet" href="theme.css"></head><body><main>
+<input id="item-name" placeholder="Sample name"><label for="item-name">Item name</label>
+<label>Notes<textarea placeholder="Example notes"></textarea></label>
+<input aria-labelledby="item-team" placeholder="Team example"><p id="item-team">Team</p>
+<input placeholder="Filter items"></main></body></html>"""
+    files, _ = normalize(source, record, "index.html", lambda path: "main{color:teal}", {})
+    page = files["pages/index.html"]
+    assert 'aria-label="Sample name"' not in page
+    assert 'aria-label="Example notes"' not in page
+    assert 'aria-label="Team example"' not in page
+    assert 'aria-label="Filter items"' in page

@@ -13,6 +13,7 @@ from .. import library
 from ..app_project_results import project_source
 from ..app_projects import _standalone_runtime
 from ..hoard_link.agentkit import AppError
+from .localization import english_reason, localized_features
 from .markup import annotate, slug
 from .originals import ORIGINALS
 from .recommendation import PAGE_LABELS, interpret, matching_pages, prioritize, words
@@ -67,7 +68,7 @@ def tile(record):
     return {**{key: record[key] for key in keys}, "quality": {"score": quality["score"]} if quality else None,
             "thumbnail": thumbnail, "thumbnail_mobile": thumbnail + "?width=390",
             "page_count": len(record.get("pages") or ["/"]), "features": record.get("features", []),
-            "styles": options(record)}
+            "features_en": localized_features(record.get("features", [])), "styles": options(record)}
 
 
 def content(root, record, style):
@@ -184,12 +185,13 @@ def lexical(rows, query):
     if not strict and not loose:
         return [], set()
     with sqlite3.connect(":memory:") as db:
-        db.execute("CREATE VIRTUAL TABLE starters USING fts5(id UNINDEXED, name, category, tags, description, headings, features)")
-        db.executemany("INSERT INTO starters VALUES(?,?,?,?,?,?,?)", (
+        db.execute("CREATE VIRTUAL TABLE starters USING fts5(id UNINDEXED, name, category, tags, description, headings, features, features_en)")
+        db.executemany("INSERT INTO starters VALUES(?,?,?,?,?,?,?,?)", (
             (row["id"], row["name"], row["category"], " ".join(row["tags"]), row["description"],
-             " ".join(row.get("headings", [])), " ".join(row.get("features", []))) for row in rows
+             " ".join(row.get("headings", [])), " ".join(row.get("features", [])),
+             " ".join(localized_features(row.get("features", [])))) for row in rows
         ))
-        sql = "SELECT id FROM starters WHERE starters MATCH ? ORDER BY bm25(starters,0,9,10,5,1,.65,1.5), id"
+        sql = "SELECT id FROM starters WHERE starters MATCH ? ORDER BY bm25(starters,0,9,10,5,1,.65,1.5,1.5), id"
         exact = [id for (id,) in db.execute(sql, (strict,))] if strict else []
         broad = [id for (id,) in db.execute(sql, (loose,))] if loose else []
     return list(dict.fromkeys(exact + broad)), set(exact)
@@ -245,6 +247,8 @@ def recommend(services, description, kind=None):
         row = by_id[id]
         labels = [tag for tag in [row["category"], *row["tags"]] if terms & set(words(tag).split())][:3]
         reason = row["description"]
+        related_pages = matching_pages(row, brief)
+        features = [feature for feature in row.get("features", []) if words(feature) in brief.features]
         if match == "fallback":
             reason = "Alternativa general. " + reason
         elif labels or domains:
@@ -252,15 +256,15 @@ def recommend(services, description, kind=None):
         if match != "fallback":
             if brief.multipage and len(row.get("pages", [])) > 1:
                 reason += f" Incluye {len(row['pages'])} páginas enlazadas."
-                related_pages = matching_pages(row, brief)
                 if related_pages:
                     reason += " Páginas solicitadas: " + ", ".join(PAGE_LABELS[page] for page in related_pages) + "."
-            features = [feature for feature in row.get("features", []) if words(feature) in brief.features]
             if features:
                 reason += " Contiene " + ", ".join(features) + "."
         if suggested:
             reason += f" Estilo sugerido: {suggested['name']}."
-        results.append({**tile(row), "reason": reason, "match": match,
+        reason_en = english_reason(match, row["kind"], len(row.get("pages", [])), related_pages,
+                                    localized_features(features or row.get("features", [])[:3]), suggested)
+        results.append({**tile(row), "reason": reason, "reason_en": reason_en, "match": match,
                         "suggested_style": suggested["id"] if suggested else "original"})
     return {"recommendations": results, "search": "hybrid" if semantic_order else "text"}
 
