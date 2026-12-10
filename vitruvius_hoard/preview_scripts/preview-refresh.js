@@ -77,8 +77,24 @@
       }
       return byShape;
     };
-    const old = groups(previous);
-    for (const [key, incoming] of groups(next)) {
+    // A duplicate has the same authored shape as the original and a fresh identity.
+    // Match retained identities before considering anonymous siblings of that shape.
+    const keyed = nodes => {
+      const byId = new Map();
+      for (const el of nodes) {
+        const key = identity(el);
+        if (key) byId.set(key, byId.has(key) ? null : el);
+      }
+      return byId;
+    };
+    const previousIds = keyed(previous), nextIds = keyed(next);
+    for (const [key, el] of nextIds) {
+      const prior = previousIds.get(key);
+      if (el && prior && compatible(prior, el)) matches.set(el, prior);
+    }
+    const retained = new Set(matches.values());
+    const old = groups(previous.filter(el => !retained.has(el)));
+    for (const [key, incoming] of groups(next.filter(el => !matches.has(el)))) {
       const prior = old.get(key);
       if (!prior) continue;
       if (prior.length !== incoming.length) return null;
