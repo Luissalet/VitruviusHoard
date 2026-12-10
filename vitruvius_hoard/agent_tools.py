@@ -1256,7 +1256,8 @@ TOOLS: list[Tool] = [
          "Omit targets for the current selection. Each operation uses the preceding result in one undoable change. "
          "Example: operations=[{op:'material',value:'glass'},{op:'resize',width:'flexible'}]. "
          "Insert or relocate with to and placement=inside, before or after. Anchor to an edge or another element. "
-         "Use style for position:sticky, overflow-y:auto, shape, colour or typography.",
+         "Use {op:'scroll'} for internal scrolling, {op:'position',value:'sticky',edge:'top'} to pin while scrolling, "
+         "or value:'fixed' to pin to the viewport. Use style for shape, colour and typography.",
          CanvasOperationArgs, ann(False, False, False), run_app_project_canvas_operate),
     Tool("app_project_canvas_edit", "Edit preview size, spacing or text with undo. Editar tamaño, espaciado o texto.",
         AppCanvasEditToolArgs, ann(False, False, True), run_app_project_canvas_edit),

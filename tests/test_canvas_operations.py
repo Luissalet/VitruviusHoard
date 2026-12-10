@@ -109,6 +109,22 @@ def test_height_change_keeps_flexible_width(canvas):
     assert "flex:1 1 auto" in html and "height:42px" in html
 
 
+def test_scroll_and_position_preserve_independent_sizes_and_offsets(canvas):
+    store, project, apply = canvas
+    def css():
+        return store.get(project["id"])["files"]["pages/index.html"]
+
+    apply([{"op": "scroll"}], ["#tools"])
+    assert "--canvas-scroll-limit" in css()
+    apply([{"op": "scroll", "value": "visible"}], ["#tools"])
+    assert "--canvas-scroll-limit" not in css()
+    apply([{"op": "style", "styles": {"max-height": "120px", "left": "17px"}},
+           {"op": "scroll"}, {"op": "position", "value": "sticky", "edge": "top"}], ["#tools"])
+    assert all(value in css() for value in ("max-height:120px", "left:17px", "top:0", "position:sticky"))
+    apply([{"op": "position", "value": "fixed", "edge": "bottom"}], ["#tools"])
+    assert all(value in css() for value in ("bottom:0", "top:auto", "left:17px"))
+
+
 def test_targeted_agent_deletion_records_control_in_history(tmp_path):
     store = AppProjects(tmp_path)
     html = '<form id="form"><input name="name" id="entry"><button type="submit">Save</button></form>'

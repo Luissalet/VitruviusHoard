@@ -18,6 +18,8 @@ La herramienta `app_project_canvas_operate` edita la fuente HTML del proyecto y 
 {"id":"proyecto","operations":[{"op":"material","value":"glass"},{"op":"resize","width":"flexible"}]}
 ```
 
+Para dar desplazamiento interno a la selección usa `{"op":"scroll"}`. Para fijarla a la ventana usa `{"op":"position","value":"fixed","edge":"top"}`. El valor `sticky` la mantiene en su contenedor durante el desplazamiento. Los controles de Diseño llaman a las mismas operaciones.
+
 Para anidar, usa `{"op":"relocate","to":"#barra","placement":"inside"}`. También se admiten `before` y `after`. Para añadir un botón usa `{"op":"insert","component":"button","to":"#barra"}`. Para anclar, usa `{"op":"anchor","edge":"top","to":"#cabecera"}`; omite `to` para anclar a la ventana. Una sección con scroll admite `{"op":"style","styles":{"overflow-y":"auto","max-height":"24rem"}}`. Para alinear o distribuir por selector hace falta una vista previa abierta que proporcione las medidas. Las demás operaciones con identificadores persistentes también funcionan con la vista previa cerrada.
 
 Usa `app_template_catalog_search`, `app_template_catalog_get`, `app_template_catalog_recommend` y `app_template_catalog_create` para buscar, comparar, recomendar y crear plantillas editables. El detalle de una plantilla con varias páginas incluye sus rutas, títulos y miniaturas en `pages`. Al crearla se conservan las páginas enlazadas. `POST /design/api/app-projects/{id}/canvas/operations` aplica las mismas operaciones desde la interfaz.

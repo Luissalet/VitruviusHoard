@@ -35,6 +35,8 @@ class Operation(BaseModel):
     op: Literal[
         "style",
         "material",
+        "scroll",
+        "position",
         "move",
         "resize",
         "insert",
@@ -223,6 +225,22 @@ class SourcePage:
 
     def styles(self, node, changes):
         self.files[node.file] = _style(self.files[node.file], self.locate(node), changes)
+
+    def scroll(self, node, mode):
+        if mode not in {"auto", "scroll", "visible", "hidden"}:
+            raise ValueError("Desplazamiento desconocido / Unknown scrolling mode")
+        authored = dict(self.locate(node).attrs).get("style") or ""
+        dimensions = {d.lower_name: tinycss2.serialize(d.value).strip()
+                      for d in tinycss2.parse_declaration_list(authored) if d.type == "declaration"}
+        limit = "var(--canvas-scroll-limit, min(60vh, 24rem))"
+        changes = {"overflow": mode}
+        if mode in {"auto", "scroll"} and not any(
+            name in dimensions for name in ("height", "max-height", "block-size", "max-block-size")
+        ):
+            changes["max-height"] = limit
+        elif mode in {"visible", "hidden"} and dimensions.get("max-height") == limit:
+            changes["max-height"] = None
+        self.styles(node, changes)
 
     def attribute(self, node, name, value):
         source = self.files[node.file]
@@ -469,6 +487,9 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                 nodes = [page.duplicate(node) for node in nodes]
             elif op.op in {"align", "distribute"}:
                 _arrange(page, nodes, boxes, op)
+            elif op.op == "scroll":
+                for node in nodes:
+                    page.scroll(node, op.value or "auto")
             elif op.op == "move":
                 for node in nodes:
                     page.move(node, op.x, op.y)
@@ -505,6 +526,15 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                     changes = op.styles
                 elif op.op == "material":
                     changes = material_styles(op.value)
+                elif op.op == "position":
+                    if op.value not in {"static", "relative", "absolute", "fixed", "sticky"}:
+                        raise ValueError("Posición desconocida / Unknown positioning mode")
+                    if op.edge not in {"left", "right", "top", "bottom"}:
+                        raise ValueError("Elige un borde / Choose an edge")
+                    changes = {"position": op.value}
+                    if op.value in {"fixed", "sticky"}:
+                        opposite = {"top": "bottom", "bottom": "top", "left": "right", "right": "left"}
+                        changes.update({op.edge: "0", opposite[op.edge]: "auto"})
                 elif op.op == "anchor":
                     if op.edge not in {"left", "right", "top", "bottom"}:
                         raise ValueError("Elige un borde / Choose an edge")
@@ -525,16 +555,21 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                     else:
                         changes["position-anchor"] = None
                 for node in nodes:
+                    node_changes = changes
                     if op.op == "anchor":
                         page.attach_anchor(node, destination, op.edge)
                     elif (
-                        op.op == "style"
+                        op.op in {"style", "position"}
                         and "position" in changes
                         and dict(page.locate(node).attrs).get("data-canvas-anchor")
                     ):
+                        old_edge = dict(page.locate(node).attrs).get("data-canvas-edge")
                         page.attach_anchor(node, None, None)
-                        changes = {**changes, "position-anchor": None}
-                    page.styles(node, changes)
+                        node_changes = {"position-anchor": None}
+                        if old_edge in {"top", "bottom", "left", "right"}:
+                            node_changes[old_edge] = None
+                        node_changes.update(changes)
+                    page.styles(node, node_changes)
         files = {path: value for path, value in page.files.items() if current["files"][path] != value}
         target = {"selector": first.selector} if first else {}
         if body.targets and isinstance(body.targets[0], ElementRef):
