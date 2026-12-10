@@ -3,9 +3,12 @@
 import json
 import re
 
+from PIL import Image
+
 from vitruvius_hoard.template_catalog.catalog import catalog_dir, detail, document
+from vitruvius_hoard.template_catalog.dedup import Duplicates
 from vitruvius_hoard.template_catalog.ingest import metadata, save
-from vitruvius_hoard.template_catalog.markup import annotate
+from vitruvius_hoard.template_catalog.markup import annotate, page_shape
 from vitruvius_hoard.template_catalog.normalize import infer_tokens, normalize
 
 PATH = "/api/app-template-catalog"
@@ -30,6 +33,9 @@ def test_recommend_and_create_from_the_catalog(client, services):
     assert "color-scheme:dark" in project["files"]["assets/starter-tokens.css"]
     assert project["files"]["pages/index.html"] == default["files"]["pages/index.html"]
     assert client.get(f"{PATH}/margen/thumbnail?style=nocturne").headers["content-type"] == "image/webp"
+    mobile = client.get(default["thumbnail_mobile"].removeprefix("/design"))
+    assert mobile.status_code == 200 and mobile.headers["content-type"] == "image/webp"
+    assert client.get(f"{PATH}/margen/thumbnail?width=123").status_code == 400
     assert client.post(f"{PATH}/margen/projects", json={"style": "bad"}).status_code == 400
     assert client.get(f"{PATH}/desconocido").status_code == 404
 
@@ -65,3 +71,40 @@ def test_pending_attribution_is_visible_without_reusable_source(client, services
     assert result["provenance"]["license_status"] == "pending"
     assert "files" not in result
     assert client.post(f"{PATH}/{row['id']}/projects", json={}).status_code == 409
+
+
+def test_description_prefers_the_requested_layout_and_style(client):
+    description = "Una página de aterrizaje para presentar un producto oscuro y técnico"
+    result = client.post(PATH + "/recommend", json={"description": description}).json()["recommendations"]
+    assert result[0]["id"] == "cimbra"
+    assert result[0]["suggested_style"] == "nocturne"
+    assert result[0]["match"] == "text"
+    assert len({(row["kind"], row["category"], row["provenance"]["origin"]) for row in result}) >= 2
+
+
+def test_stable_ids_and_canonical_duplicate_signature():
+    source = '<main title="Conserva data-vid=manual"><button>Guardar</button><button data-vid="button">Salir</button></main>'
+    html = annotate(source)
+    assert 'title="Conserva data-vid=manual"' in html
+    assert 'data-vid="button-2">Guardar' in html
+    assert 'data-vid="button">Salir' in html
+    assert annotate(html) == html
+    first = '<button class="btn primary" data-vid="a" type="button">Guardar</button>'
+    second = '<button type="button" class="primary btn" data-vid="b"> Guardar </button>'
+    assert page_shape(first) == page_shape(second)
+    assert page_shape(first)[0] != page_shape(first.replace("Guardar", "Publicar"))[0]
+
+
+def test_dedup_needs_matching_structure_text_and_image_for_near_match(tmp_path):
+    pixels = tmp_path / "thumb.png"
+    Image.new("RGB", (20, 20), "white").save(pixels)
+    colors = Duplicates(tmp_path, {})
+    row = {"id": "first", "kind": "block", "category": "producto"}
+    shape = page_shape('<section class="green"><h2>Fichas de papel para equipos de archivo</h2></section>')
+    colors.add(row, shape, pixels)
+    candidate = {**row, "id": "second"}
+    similar = page_shape('<section class="red"><h2>Fichas de papel para equipos de archivo</h2></section>')
+    assert colors.exact_match(candidate, shape) == "first"
+    assert colors.exact_match(candidate, similar) is None
+    assert colors.visual_match(candidate, similar, pixels) == "first"
+    assert colors.visual_match(candidate, page_shape("<p>Fichas de papel para equipos de archivo</p>"), pixels) is None
