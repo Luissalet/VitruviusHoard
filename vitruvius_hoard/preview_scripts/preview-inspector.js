@@ -180,6 +180,9 @@
     const box = rect(element);
     const computed = {};
     const styles = style(element) || {};
+    const image = styles.backgroundImage;
+    if (image) computed.backgroundImage = image === 'none' || (image.startsWith('linear-gradient(') &&
+      image.length <= 1024 && !image.includes('url(')) ? image : 'custom';
     for (const key of COMPUTED) if (styles[key] !== undefined && styles[key] !== '') computed[key] = String(styles[key]).slice(0, 120);
     const classes = String(attrOf(element, 'class') || '').split(/\s+/).filter(Boolean).slice(0, 12);
     const {tag, role, label, text} = presentationOf(element);

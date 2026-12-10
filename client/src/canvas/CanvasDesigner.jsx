@@ -95,9 +95,11 @@ function colorValue(value, fallback) {
   // Rasterising one pixel converts computed oklch(), color() and rgb() to input[type=color]'s sRGB.
   const context = colorContext ??= document.createElement("canvas").getContext("2d", {willReadFrequently:true});
   if (!context) return fallback;
+  context.clearRect(0, 0, 1, 1);
   context.fillStyle = value;
   context.fillRect(0, 0, 1, 1);
   const rgb = context.getImageData(0, 0, 1, 1).data;
+  if (!rgb[3]) return fallback;
   return "#" + Array.from(rgb.slice(0, 3), n => n.toString(16).padStart(2, "0")).join("");
 }
 
@@ -156,11 +158,93 @@ export function ComponentPalette({ es, blankPage, onInsert, frameRef, send, sele
   );
 }
 
+// Computed gradients may contain commas inside colour functions.
+function editableGradient(image) {
+  const prefix = "linear-gradient(";
+  if (!image?.startsWith(prefix) || !image.endsWith(")")) return null;
+  const args = [];
+  let depth = 0, start = prefix.length;
+  for (let i = start; i < image.length - 1; i++) {
+    if (image[i] === "(") depth++;
+    if (image[i] === ")") depth--;
+    if (!depth && image[i] === ",") {
+      args.push(image.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  args.push(image.slice(start, -1).trim());
+  const direction = args.length === 3 ? args.shift() : "180deg";
+  const directions = { "to top": 0, "to right": 90, "to bottom": 180, "to left": 270 };
+  const degrees = /^-?[\d.]+deg$/.test(direction) ? Number.parseFloat(direction) : directions[direction];
+  if (!Number.isFinite(degrees) || args.length !== 2) return null;
+  const stops = args.map(arg => {
+    if (CSS.supports("color", arg)) return { color: arg, position: "" };
+    const tokens = arg.match(/^(.*?)(\s+-?[\d.]+(?:%|px|em|rem))$/);
+    return tokens && CSS.supports("color", tokens[1]) ? { color: tokens[1], position: tokens[2] } : null;
+  });
+  return stops.every(Boolean) ? { direction, degrees: (degrees % 360 + 360) % 360, stops } : null;
+}
+
+function GradientEditor({ es, selection, apply, preview }) {
+  const tr = (spanish, english) => es ? spanish : english;
+  const css = selection[0].computed || {};
+  const source = css.backgroundImage || "none";
+  const revision = selection[0].revision;
+  const [draft, setDraft] = useState(null);
+  const localRevisions = useRef(new Set());
+  useEffect(() => {
+    if (!draft?.saved || (revision !== draft.saved &&
+        (revision === draft.base || localRevisions.current.has(revision)))) return;
+    setDraft(null);
+    localRevisions.current.clear();
+  }, [revision, draft]);
+  const image = draft?.image ?? source;
+  const same = draft || selection.every(item => (item.computed?.backgroundImage || "none") === source);
+  const gradient = same && editableGradient(image);
+  const commit = async styles => {
+    const next = {image: styles["background-image"], base: revision};
+    setDraft(next);
+    const result = await apply(styles);
+    if (result?.changed) localRevisions.current.add(result.revision);
+    setDraft(current => current !== next ? current : result?.changed ? {...next, saved: result.revision} : null);
+  };
+  const property = (direction, stops) => ({
+    "background-image": "linear-gradient(" + [direction, ...stops.map(stop => stop.color + stop.position)].join(", ") + ")",
+  });
+  if (!gradient) {
+    const label = !same ? tr("Aplicar un degradado común", "Apply a shared gradient")
+      : image === "none" ? tr("Añadir degradado", "Add gradient") : tr("Cambiar a degradado de dos colores", "Replace with a two-colour gradient");
+    return <button type="button" className="btn btn-sm" onClick={() => commit(property("135deg", [
+      { color: colorValue(css.backgroundColor, "#456784"), position: "" }, { color: "#88acce", position: "" },
+    ]))}>{label}</button>;
+  }
+  return <fieldset className="piece-gradient">
+    <legend>{tr("Degradado", "Gradient")}</legend>
+    <div className="piece-gradient-preview" style={{ backgroundImage: image }} aria-hidden="true" />
+    <div className="piece-gradient-stops">{gradient.stops.map((stop, index) => {
+      const label = index ? tr("Final del degradado", "Gradient end") : tr("Inicio del degradado", "Gradient start");
+      return <label className="piece-field" key={index}>{label}
+        <input type="color" aria-label={label} value={colorValue(stop.color, "#000000")} onChange={event => {
+          const stops = gradient.stops.map((current, i) => i === index ? {...current, color: event.target.value} : current);
+          commit(property(gradient.direction, stops));
+        }} />
+      </label>;
+    })}</div>
+    <Range name={tr("Ángulo del degradado", "Gradient angle")} initial={Math.round(gradient.degrees)} max={360} unit="°"
+      onPreview={n => preview(property(n + "deg", gradient.stops))}
+      onCommit={n => commit(property(n + "deg", gradient.stops))} />
+    <button className="btn-link" type="button" onClick={() => commit({"background-image": "none"})}>
+      {tr("Quitar degradado", "Remove gradient")}
+    </button>
+  </fieldset>;
+}
+
 function ProjectColors({ es, selection, onApply }) {
   const [property, setProperty] = useState("background");
   const colors = Object.entries(selection[0]?.color_tokens || {})
     .filter(([name]) => selection.every(item => item.color_tokens?.[name]));
   if (!colors.length) return null;
+  const names = colors.map(([name]) => colorName(name, es));
   const title = es ? "Colores del proyecto" : "Project colours";
   return (
     <fieldset className="piece-colors">
@@ -177,8 +261,10 @@ function ProjectColors({ es, selection, onApply }) {
         ))}
       </div>
       <div className="piece-color-chips">
-        {colors.map(([name, value]) => {
-          const label = colorName(name, es);
+        {colors.map(([name, value], index) => {
+          const caption = names[index];
+          const qualifier = name.match(/\d+$/)?.[0] || colorValue(value, value);
+          const label = names.indexOf(caption) === index ? caption : caption + " · " + qualifier;
           return (
             <button type="button" key={name} title={label} aria-label={label}
               aria-pressed={selection.every(item => item.color_bindings?.[property] === name)}
@@ -322,25 +408,8 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
                 )}
               </div>
               {range(tr("Radio", "Radius"), "border-radius", "borderRadius", 80)}
-              {color(tr("Relleno", "Fill"), "background", "backgroundColor", "#4b77a2")}
-              <label className="piece-field">
-                {tr("Degradado", "Gradient")}
-                <input
-                  type="color"
-                  aria-label={tr("Final del degradado", "Gradient end")}
-                  defaultValue="#88acce"
-                  onChange={(e) =>
-                    style({
-                      background:
-                        "linear-gradient(135deg, " +
-                        colorValue(css.backgroundColor, "#456784") +
-                        ", " +
-                        e.target.value +
-                        ")",
-                    })
-                  }
-                />
-              </label>
+              {color(tr("Relleno", "Fill"), "background-color", "backgroundColor", "#4b77a2")}
+              <GradientEditor key={live.map(s => s.selector).join("|")} es={es} selection={live} apply={style} preview={preview} />
               {color(tr("Borde", "Border"), "border-color", "borderColor", "#64748b")}
               <Range
                 name={tr("Grosor del borde", "Border width")}

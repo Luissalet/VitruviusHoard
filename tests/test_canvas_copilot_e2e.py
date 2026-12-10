@@ -623,6 +623,54 @@ def test_palette_inserts_before_and_after_a_selected_field(instance):
             browser.close()
 
 
+@pytest.mark.parametrize("width,lang", [(1440, "en"), (390, "es")])
+def test_gradient_inspector_edits_authored_stops_and_recovers_them_from_history(instance, width, lang):
+    from playwright.sync_api import expect, sync_playwright
+
+    es = lang == "es"
+    def label(spanish, english):
+        return spanish if es else english
+
+    url = instance["url"]
+    route = url + "/design/api/app-projects"
+    source = ('<main style="--bs-accent-base:#463a7a;--bs-amber-025:#ffeaca"><button id="sample" '
+              'style="background-color:#243447;background-image:linear-gradient(90deg, '
+              'rgba(0, 100, 200, 0.6) 15%, rgb(200, 80, 40) 85%)">Ink sample</button></main>')
+    project = call(route, method="POST", body={"name": "Print samples", "template": "custom", "lang": lang, "files": {FILE: source}})
+    base = f"{route}/{project['id']}"
+    call(base + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 844 if es else 900}, locale=lang)
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Inspector", exact=True).click()
+            frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            piece = frame.locator("#sample")
+            piece.click()
+            colours = page.get_by_role("group", name=label("Colores del proyecto", "Project colours"))
+            expect(colours.get_by_role("button", name=label("Acento", "Accent"), exact=True)).to_be_visible()
+            expect(colours.get_by_role("button", name=label("Ámbar claro", "Light amber"), exact=True)).to_be_visible()
+            editor = page.get_by_role("group", name=label("Degradado", "Gradient"), exact=True)
+            end = editor.get_by_label(label("Final del degradado", "Gradient end"))
+            expect(end).to_have_value("#c85028")
+            angle = editor.get_by_role("slider")
+            expect(angle).to_have_value("90")
+            angle.press("ArrowRight")
+            expect(piece).to_have_css("background-image", re.compile(r"91deg.*0\.6\) 15%.*85%"))
+            end.fill("#559988")
+            expect(piece).to_have_css("background-image", re.compile(r"91deg.*rgb\(85, 153, 136\) 85%"))
+            editor.get_by_role("button", name=label("Quitar degradado", "Remove gradient")).click()
+            expect(piece).to_have_css("background-image", "none")
+            expect(piece).to_have_css("background-color", "rgb(36, 52, 71)")
+            page.get_by_role("button", name=label("Deshacer", "Undo"), exact=True).first.click()
+            expect(end).to_have_value("#559988")
+            expect(angle).to_have_value("91")
+            assert "91deg" in call(base)["files"][FILE]
+        finally:
+            browser.close()
+
+
 def test_resize_can_restore_a_concurrent_measure_without_reverting_other_styles(instance):
     from playwright.sync_api import expect, sync_playwright
 
