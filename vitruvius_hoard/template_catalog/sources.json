@@ -271,7 +271,45 @@
       "version": "b2c51533969062a5f025a8e750ac867edbaa6389",
       "archive": "uswds.zip",
       "download": "https://codeload.github.com/uswds/uswds/zip/b2c51533969062a5f025a8e750ac867edbaa6389",
-      "sha256": "587037932beadd8752e1727f6f4693e0b1af9e3b6cc5e0b3eff4bf3d1fbade44"
+      "sha256": "587037932beadd8752e1727f6f4693e0b1af9e3b6cc5e0b3eff4bf3d1fbade44",
+      "compiled_stylesheet": [
+        "uswds-3.13.0.tgz",
+        "dist/css/uswds.min.css"
+      ]
+    },
+    {
+      "id": "govuk-frontend",
+      "title": "GOV.UK Frontend",
+      "author": "Government Digital Service and contributors",
+      "license": "MIT",
+      "license_path": "LICENSE.txt",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/alphagov/govuk-frontend",
+      "version": "v6.4.0",
+      "archive": "govuk-frontend.zip",
+      "download": "https://codeload.github.com/alphagov/govuk-frontend/zip/refs/tags/v6.4.0",
+      "sha256": "f19467d64303d4593c3b22f58ff05d057a9e9b63214d3d8d8259d0d49ed2f73a",
+      "compiled_stylesheet": [
+        "govuk-frontend-6.4.0.tgz",
+        "dist/govuk/govuk-frontend.min.css"
+      ]
+    },
+    {
+      "id": "foundation-sites",
+      "title": "Foundation for Sites",
+      "author": "ZURB and contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/foundation/yeti",
+      "version": "v6.9.0",
+      "archive": "foundation-sites.zip",
+      "download": "https://codeload.github.com/foundation/yeti/zip/refs/tags/v6.9.0",
+      "sha256": "17bed18c8e3119828712d4a423a52ff8579aaa32186823d3e6597785222723d4",
+      "compiled_stylesheet": [
+        "foundation-sites-6.9.0.tgz",
+        "dist/css/foundation.min.css"
+      ]
     }
   ],
   "assets": {
@@ -330,6 +368,14 @@
     "uswds-3.13.0.tgz": [
       "https://registry.npmjs.org/@uswds/uswds/-/uswds-3.13.0.tgz",
       "869faed6bdd6a9950b3144186b8f343060bb0de57ba09e1a643b5f627d91cb0b"
+    ],
+    "govuk-frontend-6.4.0.tgz": [
+      "https://registry.npmjs.org/govuk-frontend/-/govuk-frontend-6.4.0.tgz",
+      "55f89cdca774729d28e7b81b8c5469292095a7a5a2a8e45e7eb9247328e9d3d0"
+    ],
+    "foundation-sites-6.9.0.tgz": [
+      "https://registry.npmjs.org/foundation-sites/-/foundation-sites-6.9.0.tgz",
+      "947855ed0db6ee70ea7904d428a599fb1b010d9a2fbb8a981cc5bf762f53aad5"
     ]
   }
 }

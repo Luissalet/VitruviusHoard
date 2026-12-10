@@ -1,20 +1,10 @@
 
 """Editable adaptations of selected patterns in pinned open design references."""
 
-from dataclasses import dataclass
 from html import escape
 import re
 
-
-@dataclass(frozen=True)
-class Pattern:
-    name: str
-    category: str
-    description: str
-    upstream: str
-    marker: str
-    markup: str
-    script: str = ""
+from .service_patterns import FOUNDATION, GOVUK, Pattern
 
 
 EMAIL = """
@@ -247,8 +237,14 @@ USWDS = {
 <div><button type="submit" class="usa-button">Revisar presupuesto</button></div><output aria-live="polite"></output></form>"""),
 }
 
-PATTERNS = {"sumi-css": SUMI, "simple-css": SIMPLE, "uswds": USWDS}
-STYLESHEET = {"sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css"}
+PATTERNS = {
+    "sumi-css": SUMI, "simple-css": SIMPLE, "uswds": USWDS,
+    "govuk-frontend": GOVUK, "foundation-sites": FOUNDATION,
+}
+STYLESHEET = {
+    "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
+    "govuk-frontend": "govuk-frontend.min.css", "foundation-sites": "foundation.min.css",
+}
 SCOPE = """
 <style>
 body.reference-pattern{grid-template-columns:1fr;margin:0;}
@@ -295,6 +291,70 @@ font-family:var(--vt-body,"Segoe UI",sans-serif);}
 """
 
 
+GOVUK_SCOPE = """
+<style>
+body.reference-govuk-frontend{background:var(--vt-bg,#edf4f2);color:var(--vt-fg,#242f2c);font-family:var(--vt-body,"Trebuchet MS",sans-serif);}
+.reference-govuk-frontend :is(h1,h2){font-family:var(--vt-heading,Cambria,serif);}
+.reference-govuk-frontend :is(.govuk-label,.govuk-hint,.govuk-input,.govuk-button,.govuk-summary-list,.govuk-tag,.govuk-fieldset__legend){font-family:inherit;}
+.reference-govuk-frontend :is(h1,h2,.govuk-label,.govuk-hint,.govuk-fieldset__legend,.govuk-error-summary,
+.govuk-summary-list,.govuk-task-list__name-and-hint){color:inherit;}
+.reference-govuk-frontend :is(.govuk-input,.govuk-textarea,.govuk-file-upload){
+background:var(--vt-panel,#fafdfc);color:inherit;border-color:var(--vt-muted,#51615b);border-radius:var(--vt-radius,4px);}
+.reference-govuk-frontend :is(.govuk-input,.govuk-textarea):focus{outline:2px solid currentColor;outline-offset:3px;box-shadow:none;}
+.reference-govuk-frontend .govuk-button{background:var(--vt-primary,#14604d);color:var(--vt-on-primary,#f5fcf9);
+border-radius:var(--vt-radius,4px);box-shadow:none;margin-block:.5rem;}
+.reference-govuk-frontend .govuk-error-summary{background:var(--vt-panel,#fffbfa);border-radius:var(--vt-radius,4px);}
+.reference-govuk-frontend :is(.govuk-link,.govuk-error-summary__list a){color:var(--vt-fg,#193c35);text-decoration:underline;}
+.reference-govuk-frontend .govuk-link{padding-inline:.25rem;}
+.reference-govuk-frontend .govuk-tag{background:var(--vt-soft,#dcefe5);color:var(--vt-fg,#174c3e);}
+.reference-govuk-frontend .govuk-tag--grey{background:var(--vt-panel,#e8edeb);}
+.reference-govuk-frontend .govuk-task-list__item{color:inherit;position:relative;padding-inline:.5rem;}
+.reference-govuk-frontend .govuk-task-list label{display:flex;align-items:center;gap:.55rem;min-height:44px;}
+.reference-govuk-frontend .govuk-date-input__item{margin-right:.65rem;}
+.reference-govuk-frontend .govuk-file-upload{width:100%;padding:.4rem;border:1px solid;}
+.reference-govuk-frontend .govuk-file-upload::file-selector-button{color:inherit;font:inherit;background:var(--vt-soft,#e9efe9);border:0;padding:.4rem;}
+.reference-govuk-frontend #file-list{overflow-wrap:anywhere;}
+</style>
+"""
+
+FOUNDATION_SCOPE = """
+<style>
+body.reference-foundation-sites{background:var(--vt-bg,#eaf2f4);color:var(--vt-fg,#213239);font-family:var(--vt-body,"Trebuchet MS",sans-serif);}
+.reference-foundation-sites :is(h1,h2){font-family:var(--vt-heading,Cambria,serif);}
+.reference-foundation-sites :is(.breadcrumbs,.label,.button){font-family:inherit;}
+.reference-foundation-sites :is(h1,h2,label,.breadcrumbs li,.breadcrumbs a){color:inherit;}
+.reference-foundation-sites :is(.card,.callout){background:var(--vt-panel,#f5fafb);color:inherit;
+border-color:var(--vt-line,#c8caba);border-radius:var(--vt-radius,6px);}
+.reference-foundation-sites .range-panel{max-width:28rem;padding:1.5rem;}
+.reference-foundation-sites .range-panel .slider{margin:0;height:auto;background:none;}
+.reference-foundation-sites .range-panel label{font-size:1.15rem;}
+.reference-foundation-sites .range-panel output{font-size:1.35rem;}
+.reference-foundation-sites input[type=range]{width:100%;accent-color:var(--vt-primary,#30634c);}
+.reference-foundation-sites :is(.button,.pagination .current,.label){
+background:var(--vt-primary,#2b624f);color:var(--vt-on-primary,#f5fcf9);border-radius:var(--vt-radius,4px);}
+.reference-foundation-sites .button.hollow{background:transparent;color:inherit;border-color:var(--vt-muted,#596952);}
+.reference-foundation-sites .label.secondary{background:var(--vt-soft,#e3e6db);color:inherit;}
+.reference-foundation-sites .button-group{flex-wrap:wrap;gap:.35rem;}
+.reference-foundation-sites .pagination{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;}
+.reference-foundation-sites .pagination li{display:block;color:inherit;}
+.reference-foundation-sites .pagination button{min-width:44px;padding:.35rem;}
+.reference-foundation-sites .result-list li{padding:.75rem 0;border-bottom:1px solid var(--vt-line,#c8caba);}
+.reference-foundation-sites .result-list .label{margin-inline-start:.35rem;}
+.reference-foundation-sites .notice-panel{max-width:42rem;padding-inline-end:3.7rem;}
+.reference-foundation-sites .close-button{color:inherit;min-width:44px;top:.35rem;right:.4rem;}
+.reference-foundation-sites :is(a,button):focus-visible{outline:2px solid currentColor;outline-offset:3px;}
+.reference-foundation-sites a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;color:inherit;}
+.reference-foundation-sites .material-sample{height:clamp(7rem,20vw,13rem);}
+.reference-foundation-sites .porcelain{background:linear-gradient(142deg,#c8bd9e,#f8edd6 57%,#d9c6a9 58%,#e8dbc4);}
+.reference-foundation-sites .terracotta{background:radial-gradient(ellipse at 38% 30%,#d29274,#b96e54 60%,#9f5739);}
+.reference-foundation-sites .slate{background:linear-gradient(155deg,#606c70,#2b343a 61%,#49565a 62%,#252f34);}
+.reference-foundation-sites .sample-notes{margin-top:1.75rem;}
+</style>
+"""
+
+FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation-sites": FOUNDATION_SCOPE}
+
+
 def example_path(id):
     return f"patterns/{id}/index.html"
 
@@ -307,7 +367,7 @@ def build(id, pattern, read):
     upstream = read(pattern.upstream.split("#")[0])
     if not upstream or pattern.marker not in upstream:
         raise ValueError(f"No se encontró el patrón base de {pattern.name}.")
-    extra = USWDS_SCOPE if id == "uswds" else ""
+    extra = FAMILY_SCOPE.get(id, "")
     script = f"<script>{pattern.script}</script>" if pattern.script else ""
     return (f'<html lang="es"><head><title>{escape(pattern.name)}</title>'
             f'<link rel="stylesheet" href="{STYLESHEET[id]}">{SCOPE}{extra}</head>'

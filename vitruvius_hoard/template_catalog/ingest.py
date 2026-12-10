@@ -104,7 +104,7 @@ def collection(cache, source, extras):
         members = {entry[len(prefix):] for entry in bundle.namelist() if entry.startswith(prefix)}
 
         def read(name):
-            if name in members and name.endswith((".css", ".js", ".html", ".md", ".svg", ".twig")):
+            if name in members and name.endswith((".css", ".js", ".html", ".md", ".svg", ".twig", ".njk")):
                 return bundle.read(prefix + name).decode("utf-8-sig")
             return None
 
@@ -143,8 +143,8 @@ def collection(cache, source, extras):
             id = source["id"]
             license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
             stylesheet = reference_patterns.STYLESHEET[id]
-            css = (reference_patterns.css_only(npm("uswds-3.13.0.tgz", f"dist/css/{stylesheet}"))
-                   if id == "uswds" else read(stylesheet))
+            compiled = source.get("compiled_stylesheet")
+            css = reference_patterns.css_only(npm(*compiled)) if compiled else read(stylesheet)
             if not css:
                 raise ValueError(f"No se encontró la hoja de estilo {stylesheet}.")
             dependencies[stylesheet] = css
@@ -368,7 +368,7 @@ def metadata(source, path):
         tags.extend([category, collection_label])
     if "content_license" in source:
         provenance["content_license"] = source["content_license"]
-    if re.fullmatch(r"[a-f0-9]{40}", source["version"]):
+    if adapter == "reference-patterns" or re.fullmatch(r"[a-f0-9]{40}", source["version"]):
         provenance["file_url"] = f'{source["url"]}/blob/{source["version"]}/{provenance["path"]}'
     custom_theme = (adapter == "freeframe" and group in open_curation.GROUPS or
                     adapter == "landing-atlas" and group in open_curation.ATLAS_PIECES)
