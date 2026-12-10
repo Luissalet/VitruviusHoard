@@ -55,6 +55,7 @@ exclude = ["theseus_tests*", "babel_tests*"]
 namespaces = false
 
 [tool.setuptools.package-data]
+"vitruvius_hoard.template_catalog" = ["*.json", "*.css", "*.js"]
 "vitruvius_hoard.benchmarks" = ["*.json", "*.Dockerfile"]
 "vitruvius_hoard.showcase" = ["*.json", "*.html", "*.css", "*.js", "*.md", "assets/*", "skills/*/*.md"]
 "vitruvius_hoard.craft" = ["*.json", "*.html", "*.js"]

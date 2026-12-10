@@ -1,0 +1,43 @@
+"""Application template catalogue routes, mounted within Design."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import FileResponse
+
+from .app_projects import execute
+from .deps import services
+from ..template_catalog import catalog, render, tools
+
+router = APIRouter(prefix="/api/app-template-catalog")
+
+
+@router.get("")
+def browse(request: Request, query: Annotated[tools.Browse, Query()]):
+    return execute(lambda: tools.browse(services(request), query))
+
+
+@router.post("/recommend")
+def recommend(request: Request, body: tools.Recommend):
+    return execute(lambda: tools.recommend(services(request), body))
+
+
+@router.get("/{id}")
+def view(request: Request, id: str, include_files: bool = False):
+    return execute(lambda: tools.view(services(request), tools.View(id=id, include_files=include_files)))
+
+
+@router.get("/{id}/thumbnail")
+def thumbnail(request: Request, id: str, style: str = "original"):
+    service = services(request)
+
+    def serve():
+        path = render.thumbnail(service, catalog.catalog_dir(service.config.data_dir), id, style)
+        return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "private, max-age=3600"})
+
+    return execute(serve)
+
+
+@router.post("/{id}/projects", status_code=201)
+def create(request: Request, id: str, body: tools.NewProject):
+    return execute(lambda: catalog.create(services(request), id, **body.model_dump(), author={"kind": "person"}))

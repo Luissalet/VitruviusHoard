@@ -1,0 +1,228 @@
+"""Read the starter library and create regular editable application projects."""
+
+from copy import deepcopy
+from functools import lru_cache
+from hashlib import sha256
+from html import escape
+import json
+from pathlib import Path
+import re
+import sqlite3
+
+from .. import library, tokens
+from ..app_project_results import project_source
+from ..app_projects import _standalone_runtime
+from ..hoard_link.agentkit import AppError
+from .markup import annotate, slug
+from .originals import ORIGINALS
+from .styles import css_for, options, preset_roles
+
+HERE = Path(__file__).parent
+PREFIX = "/design/api/app-template-catalog"
+CUSTOM_STYLE = "assets/starter-tokens.css"
+VERIFIED_LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "CC0-1.0",
+                     "CC-BY-3.0", "CC-BY-4.0", "Unlicense"}
+
+
+def catalog_dir(data_dir):
+    return Path(data_dir) / "app-template-catalog"
+
+
+def record_path(root, id):
+    if not id or slug(id) != id or len(id) > 160:
+        raise LookupError("Plantilla desconocida.")
+    return root / "entries" / id / "record.json"
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=2048)
+def cached_record(path, modified, size):
+    return read_json(path)
+
+
+def load_record(root, id):
+    path = record_path(root, id)
+    try:
+        version = path.stat()
+        return cached_record(path, version.st_mtime_ns, version.st_size)
+    except FileNotFoundError:
+        if id in ORIGINALS:
+            return ORIGINALS[id][0]
+        raise LookupError("Plantilla desconocida.") from None
+
+
+def records(root):
+    ids = set(ORIGINALS) | {path.parent.name for path in (root / "entries").glob("*/record.json")}
+    return [load_record(root, id) for id in sorted(ids)]
+
+
+def tile(record):
+    keys = ("id", "name", "category", "kind", "tone", "density", "mode", "description", "tags", "origin", "provenance")
+    quality = record.get("quality")
+    return {**{key: record[key] for key in keys}, "quality": {"score": quality["score"]} if quality else None,
+            "thumbnail": f"{PREFIX}/{record['id']}/thumbnail", "styles": options(record)}
+
+
+def content(root, record, style):
+    id = record["id"]
+    if id in ORIGINALS:
+        _, body, custom = ORIGINALS[id]
+        title = escape(record["name"])
+        mast = annotate(f'<header class="mast" data-vid="starter-mast"><span data-vid="starter-brand">{title}</span></header>')
+        layout = (
+            '<!doctype html>\n<html lang="es"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f'<title>{title}</title><link rel="stylesheet" href="{CUSTOM_STYLE}">'
+            '<link rel="stylesheet" href="assets/starter.css"><script defer src="assets/starter.js"></script></head>'
+            f'<body>{mast}{{{{content}}}}</body></html>\n'
+        )
+        # The mast and editable page use distinct explicit IDs.
+        files = {"layout.html": layout,
+                 "pages/index.html": body + "\n",
+                 "assets/starter.css": (HERE / "starter.css").read_text(encoding="utf-8") + custom + "\n",
+                 "assets/starter.js": (HERE / "starter.js").read_text(encoding="utf-8")}
+    else:
+        directory = record_path(root, id).parent
+        files = read_json(directory / (record["source_key"] + ".json"))
+        for path, digest in record.get("assets", {}).items():
+            files[path] = (root / "blobs" / digest).read_text(encoding="utf-8")
+    return {**files, CUSTOM_STYLE: css_for(record, style)}
+
+
+def document(files):
+    """Inline registered local assets for the same offline document in the headless renderer."""
+    html = files["layout.html"].replace("{{content}}", files["pages/index.html"])
+    html = re.sub(r'<link rel="stylesheet" href="([^"]+)">', lambda m:
+                  "<style>" + files[m[1]] + "</style>" if m[1] in files else m[0], html)
+    scripts = []
+
+    def inline_script(match):
+        if match[1] not in files:
+            return match[0]
+        scripts.append("<script>" + files[match[1]].replace("</script", r"<\/script") + "</script>")
+        return ""
+    html = re.sub(r'<script defer src="([^"]+)"></script>', inline_script, html)
+    return html.replace("</body>", "\n".join(scripts) + "</body>")
+
+
+
+def detail(root, id, include_files=False):
+    record = load_record(root, id)
+    result = tile(record)
+    result["quality"] = record.get("quality")
+    result["tokens"] = (preset_roles(record["preset"], record["mode"], serif=record["tone"] == "editorial")
+                        if record["origin"] == "original" else record.get("tokens", {}))
+    if include_files and record["provenance"]["license_status"] == "verified":
+        result["files"] = content(root, record, "original")
+    return result
+
+
+def create(services, id, name=None, style="original", description=None, *, author=None, include_files=False):
+    root = catalog_dir(services.config.data_dir)
+    record = load_record(root, id)
+    provenance = record["provenance"]
+    if provenance["license_status"] != "verified" or provenance["license"] not in VERIFIED_LICENSES:
+        raise AppError("license_unverified", "La licencia de la plantilla está por comprobar.", status=409)
+    name = record["name"] if name is None else name.strip()
+    if not name:
+        raise ValueError("Escribe un nombre para el proyecto.")
+    files = content(root, record, style)
+    spec = {"format": "vitruvius-app/v1", "name": name, "fields": [],
+            "description": record["description"] if description is None else description,
+            "template": id, "catalog_template": {"id": id, "style": style, "provenance": provenance}}
+    files["project.json"] = json.dumps(spec, ensure_ascii=False, indent=2) + "\n"
+    files["server.py"] = _standalone_runtime()
+    if "LICENSE" not in files:
+        files["LICENSE"] = (HERE.parent / "LICENSE").read_text(encoding="utf-8")
+    project = services.app_projects.create(name, id, files=files, author=author)
+    return project_source(project, include_files=include_files, include_all_files=include_files)
+
+
+def lexical(rows, query):
+    """Use Vitruvius's shared query expansion and FTS5 ranking over template metadata."""
+    words = library._tokens(query)
+    strict = library._fts_query(" ".join(words), "and") if words else ""
+    loose = library._fts_query(" ".join(words), "or") if words else ""
+    if not strict and not loose:
+        return [], set()
+    with sqlite3.connect(":memory:") as db:
+        db.execute("CREATE VIRTUAL TABLE starters USING fts5(id UNINDEXED, name, category, tags, description)")
+        db.executemany("INSERT INTO starters VALUES(?,?,?,?,?)", (
+            (row["id"], row["name"], row["category"], " ".join(row["tags"]), row["description"]) for row in rows
+        ))
+        sql = "SELECT id FROM starters WHERE starters MATCH ? ORDER BY bm25(starters,0,9,10,5,1), id"
+        exact = [id for (id,) in db.execute(sql, (strict,))] if strict else []
+        broad = [id for (id,) in db.execute(sql, (loose,))] if loose else []
+    return list(dict.fromkeys(exact + broad)), set(exact)
+
+
+def browse(root, q="", kind=None, mode=None, origin=None, limit=24, offset=0):
+    rows = [row for row in records(root) if all(not value or row[key] == value for key, value in (
+        ("kind", kind), ("mode", mode), ("origin", origin)))]
+    if q.strip():
+        order, _ = lexical(rows, q)
+        by_id = {row["id"]: row for row in rows}
+        rows = [by_id[id] for id in order]
+    else:
+        rows.sort(key=lambda row: (row["origin"] != "original", row["category"], row["name"]))
+    return {"templates": [tile(row) for row in rows[offset:offset + limit]], "total": len(rows),
+            "offset": offset, "limit": limit}
+
+
+@lru_cache(maxsize=4)
+def vectors(embedder, model, descriptions):
+    return [vector for i in range(0, len(descriptions), 32)
+            for vector in embedder.embed(list(descriptions[i:i + 32]))]
+
+
+def semantic(rows, text, embedder):
+    if not rows or embedder is None:
+        return []
+    try:
+        if not (embedder.ready() or (getattr(embedder, "cached", lambda: False)() and embedder.ensure_loaded())):
+            return []
+        import numpy as np
+        descriptions = tuple(" · ".join((row["name"], row["category"], row["description"], ", ".join(row["tags"])))
+                             for row in rows)
+        matrix = np.asarray(vectors(embedder, str(getattr(embedder, "model", "")), descriptions))
+        query = np.asarray(embedder.embed_query(text))
+        norms = np.linalg.norm(matrix, axis=1) * np.linalg.norm(query)
+        scores = np.divide(matrix @ query, norms, out=np.zeros(len(rows), dtype=float), where=norms > 0)
+        return [rows[int(i)]["id"] for i in np.argsort(-scores)[:30] if scores[i] > 0.18]
+    except (OSError, RuntimeError, TypeError, ValueError, ImportError):
+        return []
+
+
+def recommend(services, description, kind=None):
+    rows = [row for row in records(catalog_dir(services.config.data_dir))
+            if (not kind or kind == row["kind"]) and row["provenance"]["license_status"] == "verified"]
+    by_id = {row["id"]: row for row in rows}
+    text_order, exact = lexical(rows, description)
+    semantic_order = semantic(rows, description, getattr(services, "embedder", None))
+    scores = {}
+    for order, weight in ((text_order, 1.8), (semantic_order, 1.0)):
+        for index, id in enumerate(order):
+            scores[id] = scores.get(id, 0) + weight / (15 + index) + (0.1 if id in exact else 0)
+    order = sorted(scores, key=lambda id: (-scores[id], by_id[id]["origin"] != "original", id))
+    defaults = [row["id"] for row in rows if row["origin"] == "original"]
+    results = []
+    terms = {slug(word) for word in library._tokens(description)}
+    for id in list(dict.fromkeys(order + defaults + list(by_id)))[:3]:
+        row = by_id[id]
+        both = id in text_order and id in semantic_order
+        match = "both" if both else "text" if id in text_order else "semantic" if id in semantic_order else "fallback"
+        labels = [tag for tag in [row["category"], *row["tags"]] if terms & set(slug(tag).split("-"))][:3]
+        reason = row["description"]
+        if labels:
+            reason += " Coincide con " + ", ".join(labels) + "."
+        elif match == "fallback":
+            reason = "Alternativa general. " + reason
+        results.append({**tile(row), "reason": reason, "match": match})
+    return {"recommendations": results, "search": "hybrid" if semantic_order else "text"}
+
+
+def thumbnail_key(html):
+    return sha256(html.encode("utf-8")).hexdigest()[:20]

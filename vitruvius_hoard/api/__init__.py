@@ -1,6 +1,7 @@
 """API routers."""
 
 from .app_canvas import router as app_canvas_router
+from .app_template_catalog import router as app_template_catalog_router
 from .app_projects import router as app_projects_router
 from .family_related import router as family_related_router
 from .family_memory import router as family_memory_router
@@ -23,4 +24,4 @@ from .parity import router as parity_router
 from .remake import router as remake_router
 from ..benchmarks.routes import router as benchmark_router
 
-ROUTERS = [family_related_router, family_memory_router, app_projects_router, app_canvas_router, status_router, library_router, render_router, tokens_router, references_router, settings_router, motion_router, diagrams_router, rules_router, seo_router, marks_router, protocols_router, studio_router, studies_router, parity_router, remake_router, benchmark_router, agent_router]
+ROUTERS = [family_related_router, family_memory_router, app_projects_router, app_template_catalog_router, app_canvas_router, status_router, library_router, render_router, tokens_router, references_router, settings_router, motion_router, diagrams_router, rules_router, seo_router, marks_router, protocols_router, studio_router, studies_router, parity_router, remake_router, benchmark_router, agent_router]

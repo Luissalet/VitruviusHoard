@@ -1,0 +1,76 @@
+"""Argument models shared by HTTP, the native MCP host and the design module."""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from . import catalog
+
+Kind = Literal["application", "page", "block"]
+
+
+class Browse(BaseModel):
+    q: str = Field("", max_length=400)
+    kind: Kind | None = None
+    mode: Literal["light", "dark"] | None = None
+    origin: Literal["original", "imported"] | None = None
+    limit: int = Field(24, ge=1, le=100)
+    offset: int = Field(0, ge=0)
+
+
+class View(BaseModel):
+    id: str
+    include_files: bool = False
+
+
+class Recommend(BaseModel):
+    description: str = Field(min_length=1, max_length=1000)
+    kind: Kind | None = None
+
+
+class NewProject(BaseModel):
+    name: str | None = Field(None, max_length=160)
+    style: str = "original"
+    description: str | None = Field(None, max_length=2000)
+    include_files: bool = False
+
+
+class Create(NewProject):
+    id: str
+
+
+def browse(service, args):
+    return catalog.browse(catalog.catalog_dir(service.config.data_dir), **args.model_dump())
+
+
+def view(service, args):
+    return catalog.detail(catalog.catalog_dir(service.config.data_dir), **args.model_dump())
+
+
+def recommend(service, args):
+    return catalog.recommend(service, **args.model_dump())
+
+
+DECLARATIONS = [
+    ("app_template_catalog_search", "Lista o busca por texto en el catálogo de aplicaciones, páginas y bloques.", Browse, browse),
+    ("app_template_catalog_get", "Consulta descripción, procedencia, miniatura y variantes de estilo de una plantilla.", View, view),
+    ("app_template_catalog_recommend", "Propone hasta tres plantillas para una descripción libre y explica por qué encaja cada una.", Recommend, recommend),
+    ("app_template_catalog_create", "Crea un proyecto editable a partir de una plantilla con el estilo elegido.", Create, None),
+]
+
+
+def tools(Tool, ann, project_tool_author):
+    def create(service, args):
+        return catalog.create(service, **args.model_dump(), author=project_tool_author())
+
+    return [Tool(name, description, model, ann(True) if run else ann(draft_safe=True),
+                 run or create, capped=False) for name, description, model, run in DECLARATIONS]
+
+
+def native_entries():
+    return [{"module": "design", "name": name, "description": description,
+             "inputSchema": model.model_json_schema(),
+             "annotations": {"readOnlyHint": bool(run), "destructiveHint": False,
+                             "idempotentHint": bool(run), "openWorldHint": False,
+                             **({"draftSafeHint": True} if not run else {})}}
+            for name, description, model, run in DECLARATIONS]
