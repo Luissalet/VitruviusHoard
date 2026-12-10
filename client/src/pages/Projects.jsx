@@ -270,24 +270,55 @@ export default function Projects({ param }) {
     } finally { setBusy(""); }
   };
 
-  const deleteArchived = async (item) => {
+  const deleteProject = async (item) => {
     setBusy("delete");
+    let archivedHere = false;
     try {
+      if (!item.archived) {
+        const receipt = await api.appProjectArchive(item.id, {
+          operation: "archive", confirm: true, lang, expected_revision: item.revision, expected_updated_ts: item.updated_ts,
+        });
+        item = { ...item, ...receipt };
+        archivedHere = true;
+      }
       const result = await api.appProjectDelete(item.id, {
         confirm: true, lang, expected_revision: item.revision, expected_updated_ts: item.updated_ts,
       });
       setProjects((current) => ({
-        ...current, archived: current.archived.filter(({ id }) => id !== item.id),
+        active: current.active.filter(({ id }) => id !== item.id), archived: current.archived.filter(({ id }) => id !== item.id),
       }));
       notify(result.warning || (es ? "Proyecto borrado definitivamente" : "Project permanently deleted"));
     } catch (error) {
       notify(error.message);
+      if (archivedHere) setShowArchived(true);
+      else if (currentId.current === item.id && error.status === 409) loadProject(item.id);
     } finally {
       setDeletePending(null);
+      if (archivedHere && currentId.current === item.id) {
+        loadSequence.current++;
+        setProject(null);
+        setPreview(null);
+        window.location.hash = "#/projects";
+      }
       await loadList();
       setBusy("");
     }
   };
+
+  const confirmDeletion = deletePending && (<div className="flex flex-col gap-2 mt-2" role="group" aria-labelledby="project-delete-question">
+              <p id="project-delete-question" className="font-semibold break-words">
+                {es ? `¿Borrar definitivamente «${deletePending.name}»?` : `Permanently delete “${deletePending.name}”?`}
+              </p>
+              <p className="help">{es
+                ? "Se borrarán sus datos, versiones y exportaciones guardadas. No se puede deshacer."
+                : "Its data, revisions and saved exports will be deleted. This cannot be undone."}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn" disabled={!!busy} onClick={() => setDeletePending(null)}>{es ? "Cancelar" : "Cancel"}</button>
+                <button type="button" className="btn btn-danger" disabled={!!busy} onClick={() => deleteProject(deletePending)}>{busy === "delete"
+                  ? (es ? "Borrando…" : "Deleting…")
+                  : (es ? "Confirmar borrado" : "Confirm deletion")}</button>
+              </div>
+            </div>);
 
   return <div className="flex flex-col gap-6">
     <h1 className="text-[20px] font-semibold">{es ? "Aplicaciones" : "Applications"}</h1>
@@ -373,22 +404,9 @@ export default function Projects({ param }) {
                 onClick={() => changeArchive(item, "restore")}>{es ? "Restaurar" : "Restore"}</button>
               <button type="button" className="btn btn-danger" disabled={!!busy || !!deletePending}
                 aria-expanded={deletePending?.id === item.id}
-                onClick={() => setDeletePending(item)}>{es ? "Borrar definitivamente…" : "Delete permanently…"}</button>
+                onClick={() => setDeletePending({ ...item, archived: true })}>{es ? "Borrar definitivamente…" : "Delete permanently…"}</button>
             </div>
-            {deletePending?.id === item.id && <div className="flex flex-col gap-2 mt-2" role="group" aria-labelledby="project-delete-question">
-              <p id="project-delete-question" className="font-semibold break-words">
-                {es ? `¿Borrar definitivamente «${deletePending.name}»?` : `Permanently delete “${deletePending.name}”?`}
-              </p>
-              <p className="help">{es
-                ? "Se borrarán sus datos, versiones y exportaciones guardadas. No se puede deshacer."
-                : "Its data, revisions and saved exports will be deleted. This cannot be undone."}</p>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn" disabled={!!busy} onClick={() => setDeletePending(null)}>{es ? "Cancelar" : "Cancel"}</button>
-                <button type="button" className="btn btn-danger" disabled={!!busy} onClick={() => deleteArchived(deletePending)}>{busy === "delete"
-                  ? (es ? "Borrando…" : "Deleting…")
-                  : (es ? "Confirmar borrado" : "Confirm deletion")}</button>
-              </div>
-            </div>}
+            {deletePending?.id === item.id && confirmDeletion}
           </li>)}
         </ul> : <p className="help">{es ? "No hay proyectos archivados." : "There are no archived projects."}</p>) : <>
           {!projects.length && <p className="help">{es ? "Crea una aplicación para empezar." : "Create an application to begin."}</p>}
@@ -413,11 +431,17 @@ export default function Projects({ param }) {
             {preview?.state === "running" && <a className="btn" href={`/design${preview.open_path}?lang=${lang}`} target="_blank" rel="noopener noreferrer">{es ? "Abrir en pestaña" : "Open in tab"}</a>}
             {preview?.state === "running" && <button className="btn" disabled={!!busy} onClick={() => run("stop")}>{es ? "Detener vista previa" : "Stop preview"}</button>}
             <button className="btn" disabled={!!busy} onClick={capture}>{busy === "render" ? (es ? "Capturando…" : "Capturing…") : (es ? "Capturar para revisión" : "Capture for review")}</button>
-            <button type="button" className="btn" disabled={!!busy || !!archivePending} aria-expanded={!!archivePending}
+            <button type="button" className="btn" disabled={!!busy || !!archivePending || !!deletePending} aria-expanded={!!archivePending}
               onClick={() => setArchivePending({ id: project.id, revision: project.revision, updated_ts: project.updated_ts, name: project.name })}>
               {es ? "Archivar proyecto…" : "Archive project…"}
             </button>
+            <button type="button" className="btn btn-danger" disabled={!!busy || !!archivePending || !!deletePending}
+              aria-expanded={deletePending?.id === project.id}
+              onClick={() => setDeletePending({ id: project.id, revision: project.revision, updated_ts: project.updated_ts, name: project.name, archived: false })}>
+              {es ? "Borrar proyecto…" : "Delete project…"}
+            </button>
           </div>
+          {deletePending?.id === project.id && confirmDeletion}
           {archivePending && <div className="border-t mt-3 pt-3" style={{ borderColor: "var(--line)" }} role="group" aria-labelledby="project-archive-question">
             <p id="project-archive-question" className="font-semibold break-words">{es ? "¿Archivar " + archivePending.name + "?" : "Archive " + archivePending.name + "?"}</p>
             <p className="help mt-1">{es
