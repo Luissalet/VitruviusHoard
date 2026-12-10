@@ -523,7 +523,7 @@ export default function Canvas({ param }) {
               </div>
               <div id="canvas-pane-elements" role="tabpanel" aria-labelledby="canvas-tab-elements" hidden={rail !== "elements"}>
                 {running
-                  ? <CanvasElements elements={elements} onSelect={selectElement} operate={builder.operate} onRetry={requestElements} es={es} />
+                  ? <CanvasElements elements={elements} onSelect={selectElement} operate={builder.operate} send={send} onRetry={requestElements} es={es} />
                   : <div className="canvas-inspector-section">
                       <p className="canvas-empty">{es ? "Abre la vista previa para ver los elementos." : "Open the preview to see its elements."}</p>
                     </div>}

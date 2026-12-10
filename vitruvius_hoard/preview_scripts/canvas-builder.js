@@ -65,7 +65,7 @@
       suppressClick = false,
       palette = null,
       awaiting = null;
-    let previewSheet;
+    let previewSheet, layerTarget;
     const touchSheet = new CSSStyleSheet();
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, touchSheet];
     let touchTargets = [];
@@ -118,9 +118,11 @@
       allowTouchDrag(active() ? selection : []);
       if (!active()) {
         awaiting = null;
+        layerTarget = null;
         hideFeedback();
         if (previewSheet) preview(null);
       }
+      if (layerTarget?.el.isConnected) hint(layerTarget.el, layerTarget.placement);
       tools.hidden = !active() || !n || Boolean(gesture?.started);
       if (tools.hidden) return;
       const rect = n.getBoundingClientRect();
@@ -165,7 +167,7 @@
           after: name("Después de", "After"),
         }[placement] +
         " · " +
-        (el.id || el.localName);
+        (el.getAttribute("aria-label") || el.id || el.localName);
       label.hidden = false;
       position(
         label,
@@ -427,6 +429,16 @@
       preview,
       nextDrop,
       pickDestination,
+      layerDestination(el, placement, reveal) {
+        if (el?.isConnected && ["inside", "before", "after"].includes(placement)) {
+          layerTarget = { el, placement };
+          if (reveal) el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+          hint(el, placement);
+        } else if (layerTarget) {
+          layerTarget = null;
+          hideFeedback();
+        }
+      },
       bounds: () => (tools.hidden ? [] : [tools.getBoundingClientRect()]),
       hit: (e) => e.composedPath().includes(stage),
       suppress: () => suppressClick,

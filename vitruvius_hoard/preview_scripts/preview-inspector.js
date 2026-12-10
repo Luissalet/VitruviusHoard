@@ -1582,6 +1582,11 @@
     }
     if (data.type === 'inspect/focus-handle' && canvasHost && mode && selected.length === 1) edits?.focus();
     if (data.type === 'inspect/relative' && mode) builder?.relative(data.direction);
+    if (data.type === 'inspect/layer-destination' && canvasHost) {
+      const current = mode && data.page === pageId() && data.revision === revision();
+      const element = current && listedElements.get(data.id);
+      builder?.layerDestination(element, data.placement, data.reveal);
+    }
     if (data.type === 'inspect/pick-destination' || data.type === 'inspect/place-component') {
       if (!mode) setMode(true);
       builder?.nextDrop(data);

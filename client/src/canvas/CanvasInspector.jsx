@@ -7,7 +7,7 @@ import { CanvasMaterials } from "./CanvasActivity.jsx";
 
 const leafTags = new Set("area base br col embed hr img input link meta param source track wbr button a label select option textarea svg path h1 h2 h3 h4 h5 h6 p".split(" "));
 
-export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
+export function CanvasElements({ elements, onSelect, onRetry, operate, send, es }) {
   const drag = useRef(null);
   const [drop,setDrop] = useState(null);
   const touchDrag = useRef(null);
@@ -24,6 +24,15 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
   const validTarget = (item) => item.vsrc && !item.vgen && !excluded.has(item.id)
     && (placementChoice !== "inside" || !leafTags.has(item.tag));
   const destinations = choosing ? items.filter(validTarget) : items;
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    if (choosing) return () => sendRef.current({ type: "inspect/layer-destination", id: null });
+  }, [choosing, placementChoice, elements?.revision]);
+  function previewTarget(item, reveal = false) {
+    if (choosing) send({ type: "inspect/layer-destination", id: item && validTarget(item) ? item.id : null,
+      placement: placementChoice, page: elements.page, revision: elements.revision, reveal });
+  }
   useEffect(() => { setPlacementChoice(null); }, [elements?.page]);
   useEffect(() => { if (!selected.length) setPlacementChoice(null); }, [selected.length]);
   function finishChoice() {
@@ -101,7 +110,7 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
                 {es ? "Mover a otra capa…" : "Move to another layer…"}
               </button>}
             </div>}
-            <ul className="canvas-layer-list" onKeyDown={moveLayerFocus}>
+            <ul className="canvas-layer-list" onKeyDown={moveLayerFocus} onPointerLeave={() => previewTarget(null)}>
               {items.map((item) => <li key={item.id}>
                 <button type="button" aria-pressed={item.selected} tabIndex={item.id === tabStop ? 0 : -1}
                   data-layer-id={item.id} disabled={choosing && !validTarget(item)} draggable={Boolean(!choosing && item.vsrc && !item.vgen)}
@@ -113,7 +122,9 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
                   onDrop={event=>{event.preventDefault();const source=drag.current;drag.current=null;setDrop(null);
                     if(source&&source.id!==item.id&&item.vsrc)operate([{op:"relocate",to:locate(item),placement:placement(event,item)}],[locate(source)]);}}
                   onDragEnd={()=>{drag.current=null;setDrop(null);}}
-                  onFocus={() => setFocused(item.id)}
+                  onFocus={() => { setFocused(item.id); previewTarget(item, true); }}
+                  onBlur={() => previewTarget(null)}
+                  onPointerEnter={() => previewTarget(item)}
                   style={{ paddingInlineStart: 9 + Math.min(item.depth, 5) * 10 }}
                   title={item.text ? `${item.tag} · ${item.text}` : item.tag}
                   onClick={(event) => activateLayer(item, event)}>

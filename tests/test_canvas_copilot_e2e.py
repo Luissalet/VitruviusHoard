@@ -456,9 +456,13 @@ def test_choose_a_layer_destination_with_the_keyboard(instance):
             target = layers.get_by_role("button", name="Stored", exact=True)
             expect(target).to_be_disabled()
             position.select_option("after")
-            target.press("Enter")
             frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            target.focus()
+            expect(frame.locator(".piece-drop-label")).to_have_text("After · other")
+            expect(frame.locator(".piece-drop")).to_be_visible()
+            target.press("Enter")
             expect(frame.locator("#to > #other + #sample")).to_have_count(1)
+            expect(frame.locator(".piece-drop")).to_be_hidden()
             saved = call(f"{route}/{project['id']}")
             assert [step["action"] for step in saved["history"]].count("edit") == 1
         finally:
