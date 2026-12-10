@@ -12,7 +12,8 @@ test("chips use the human name and localized type without exposing technical ide
   assert.equal(chipText({ tag: "section", selector: "section#portada", label: "Portada", text: "VISITAS Portada ..." }, false),
     "Section · Portada");
   assert.equal(chipText({ tag: "a", classes: ["boton"], text: "  Visitas\n  en grupo  " }, true), "Enlace · Visitas en grupo");
-  assert.equal(chipText({ tag: "div", role: "constructor", selector: "#internal" }, true), "Elemento");
+  assert.equal(chipText({ tag: "div", role: "constructor", selector: "#internal" }, true), "Contenedor");
+  assert.equal(chipText({ tag: "sample-piece", role: "constructor", selector: "#internal" }, true), "Elemento");
   const long = "🙂".repeat(58);
   assert.equal(chipText({ tag: "img", label: long }, false), "Image · " + "🙂".repeat(55) + "…");
   assert.equal(sourceText(item, true), "pages/index.html:7:5");
