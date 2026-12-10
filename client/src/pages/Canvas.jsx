@@ -478,6 +478,12 @@ export default function Canvas({ param }) {
               aria-keyshortcuts={item === "select" ? "Alt+Shift+S" : item === "comment" ? "Alt+Shift+C" : undefined}
               onClick={() => choose(item)}>{MODE_TEXT[item][locale]}</button>)}
           </div>
+          <div className="canvas-history-tools" role="group" aria-label={es ? "Historial del lienzo" : "Canvas history"}>
+            <button type="button" className="btn btn-sm" aria-keyshortcuts="Control+Z Meta+Z"
+              disabled={!builder.canUndo} onClick={() => builder.history(false)}>{es ? "Deshacer" : "Undo"}</button>
+            <button type="button" className="btn btn-sm" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+              disabled={!builder.canRedo} onClick={() => builder.history(true)}>{es ? "Rehacer" : "Redo"}</button>
+          </div>
           <p className="help canvas-mode-hint" id="canvas-mode-status" role="status">{areaActive ? <>
             {es ? "Arrastra para rodear las piezas. " : "Drag around the pieces. "}
             <span className="canvas-area-keys">{es ? "Mayús añade a la selección. Esc cancela." : "Shift adds to the selection. Esc cancels."}</span>

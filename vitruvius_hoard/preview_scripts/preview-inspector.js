@@ -84,6 +84,7 @@
   // The preview is served as a standalone script. The Node parity test keeps
   // its outline labels in step with the workbench's selection cards.
   const ELEMENT_LABELS = {
+    div: ['Contenedor', 'Container'], span: ['Texto', 'Text'], strong: ['Texto destacado', 'Strong text'],
     a: ['Enlace', 'Link'], link: ['Enlace', 'Link'], button: ['Botón', 'Button'],
     heading: ['Título', 'Heading'], section: ['Sección', 'Section'], region: ['Sección', 'Section'],
     article: ['Artículo', 'Article'], main: ['Contenido principal', 'Main content'], aside: ['Panel', 'Panel'],
@@ -1406,6 +1407,7 @@
     const elements = [...document.body.querySelectorAll(layerSelector)].filter(element =>
       !isOwn(element) && element.getClientRects().length && getComputedStyle(element).visibility === 'visible'
       && !element.matches('input[type=hidden]'));
+    const es = /^es(?:-|$)/i.test(hostLanguage || document.documentElement.lang);
     const rows = [], depths = new Map(), counts = new Map();
     const count = selector => {
       if (!counts.has(selector)) counts.set(selector, env.count(selector));
@@ -1423,8 +1425,12 @@
       const label = element.getAttribute('aria-label') || element.getAttribute('alt') ||
         element.getAttribute('placeholder') || element.getAttribute('title');
       const hasText = element.matches('a,button,p,label,h1,h2,h3,h4,h5,h6,[role="button"]') || !element.children.length;
-      const text = label || (hasText && compact(element.textContent)) || element.id;
-      rows.push({id, tag: tagOf(element), text: compact(text || '').slice(0, 96), depth,
+      const tag = tagOf(element);
+      const caption = displayLabel(element, tag);
+      const text = label || (hasText && compact(element.textContent)) || caption || element.id;
+      const name = caption || text;
+      const displayName = formatOutlineLabel({ tag, role: attrOf(element, 'role'), label: name }, es);
+      rows.push({id, tag, displayName, text: compact(text || '').slice(0, 96), depth,
         parentId: parent ? layerIds.get(parent) : null,
         selector: selectorFor(element, count), vsrc: attrOf(element, 'data-vsrc'), vgen: attrOf(element, 'data-vgen'),
         selected: exposesSelection() && selected.includes(element)});
@@ -1454,6 +1460,18 @@
     schedule(); report();
   }
 
+  let areaCandidates = null;
+  function visibleAreaCandidates() {
+    const candidates = [];
+    for (const element of document.body.querySelectorAll('[data-vsrc]')) {
+      if (isOwn(element) || element.closest('[data-vgen]')) continue;
+      const rect = element.getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.right <= 0 || rect.bottom <= 0 || rect.left >= innerWidth || rect.top >= innerHeight) continue;
+      const hit = elementAt({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
+      if (hit && element.contains(hit)) candidates.push({element, rect});
+    }
+    return candidates;
+  }
   function chooseArea(area) {
     const { left, top, right, bottom } = area;
     if (![left, top, right, bottom].every(Number.isFinite) || right <= left || bottom <= top) return;
@@ -1461,12 +1479,11 @@
     const enclosed = [];
     let limited = false;
     // Visit parents first. A card wholly inside the rectangle moves as one piece with its children.
-    for (const element of document.body.querySelectorAll('[data-vsrc]')) {
-      if (isOwn(element) || element.closest('[data-vgen]') || enclosed.some(parent => parent.contains(element))) continue;
-      const rect = element.getBoundingClientRect();
-      if (!rect.width || !rect.height || rect.left < left || rect.top < top || rect.right > right || rect.bottom > bottom) continue;
-      const hit = elementAt({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
-      if (!hit || !element.contains(hit)) continue;
+    const candidates = areaCandidates || visibleAreaCandidates();
+    areaCandidates = null;
+    for (const {element, rect} of candidates) {
+      if (!element.isConnected || enclosed.some(parent => parent.contains(element))) continue;
+      if (rect.left < left || rect.top < top || rect.right > right || rect.bottom > bottom) continue;
       if (!next.has(element) && next.size >= MAX_SELECTION) { limited = true; break; }
       enclosed.push(element);
       next.add(element);
@@ -1541,6 +1558,13 @@
     swallow(event);
   }
   function onKey(event) {
+    const key = event.key.toLowerCase();
+    if (canvasHost && !event.isComposing && !event.altKey && (event.ctrlKey || event.metaKey) &&
+        (key === 'z' || key === 'y') && !event.composedPath().some(node =>
+          node.matches?.('input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],dialog,[aria-modal=true]'))) {
+      post('dock/piece-history', { redo: key === 'y' || event.shiftKey });
+      swallow(event); return;
+    }
     if (event.altKey && event.shiftKey && event.code === 'KeyS') { event.preventDefault(); setMode(!mode); return; }
     if (event.altKey && event.shiftKey && event.code === 'KeyC') { event.preventDefault(); setMode(!commenting, 'comment'); return; }
     if (!edits?.hit(event) && builder?.shortcut(event)) { swallow(event); return; }
@@ -1658,6 +1682,8 @@
         updated_ts: exposesSelection() ? updatedTs : null } });
     }
     else if (data.type === 'inspect/mode') setMode(data.on, data.kind === 'comment' ? 'comment' : 'select', data.mode_request);
+    else if (data.type === 'inspect/begin-area' && canvasHost && mode) areaCandidates = visibleAreaCandidates();
+    else if (data.type === 'inspect/cancel-area' && canvasHost) areaCandidates = null;
     else if (data.type === 'inspect/select-area' && canvasHost && mode) chooseArea(data);
     else if (data.type === 'inspect/pick' && active() && Number.isFinite(data.x) && Number.isFinite(data.y) &&
       data.x >= 0 && data.y >= 0 && data.x < innerWidth && data.y < innerHeight) {

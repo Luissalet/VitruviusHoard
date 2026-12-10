@@ -41,13 +41,20 @@
     const label = stage.querySelector(".piece-drop-label"),
       xGuide = stage.querySelector(".x"),
       yGuide = stage.querySelector(".y");
+    const containerOutline = document.createElement("div");
+    containerOutline.className = "piece-drop-container";
+    containerOutline.style.cssText = "position:fixed;box-sizing:border-box;pointer-events:none;border:2px dashed #2476d7;background:#2375eb14";
+    containerOutline.hidden = true;
+    stage.prepend(containerOutline);
     const paths = {
+      relocate: "M5 4h.1M9 4h.1M5 8h.1M9 8h.1M5 12h.1M9 12h.1M12 9l2 2-2 2",
       move: "M8 3l-2 2m2-2 2 2M8 3v10m0 0-2-2m2 2 2-2M3 8l2-2M3 8l2 2M3 8h10m0 0-2-2m2 2-2 2",
       parent: "M4 10l4-4 4 4",
       child: "M4 6l4 4 4-4",
       more: "M3 8h.1M8 8h.1M13 8h.1",
     };
     const names = {
+      relocate: ["Arrastrar para colocar", "Drag to place"],
       move: ["Mover libremente", "Move freely"],
       parent: ["Subir al padre", "Select parent"],
       child: ["Bajar al hijo", "Select child"],
@@ -57,6 +64,10 @@
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.action = action;
+      if (action === "relocate") {
+        button.style.touchAction = "none";
+        button.style.cursor = "grab";
+      }
       button.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="' + path + '"/></svg>';
       tools.append(button);
     }
@@ -145,6 +156,7 @@
     }
     function hideFeedback() {
       marker.hidden = true;
+      containerOutline.hidden = true;
       label.hidden = true;
       xGuide.hidden = true;
       yGuide.hidden = true;
@@ -153,13 +165,23 @@
       const r = el.getBoundingClientRect();
       const inside = placement === "inside",
         after = placement === "after";
-      const horizontal =
-        !inside &&
-        ["flex", "inline-flex"].includes(getComputedStyle(el.parentElement).display) &&
-        getComputedStyle(el.parentElement).flexDirection.startsWith("row");
-      position(marker, horizontal && after ? r.right : r.left, !horizontal && after ? r.bottom : r.top);
-      marker.style.width = (horizontal ? 3 : r.width) + "px";
-      marker.style.height = (horizontal || inside ? r.height : 3) + "px";
+      const container = inside ? el : el.parentElement;
+      const bounds = container.getBoundingClientRect();
+      position(containerOutline, bounds.left, bounds.top);
+      containerOutline.style.width = bounds.width + "px";
+      containerOutline.style.height = bounds.height + "px";
+      containerOutline.hidden = false;
+      const flow = getComputedStyle(container);
+      const horizontal = flow.display.includes("flex") && flow.flexDirection.startsWith("row");
+      const reverse = flow.display.includes("flex") && flow.flexDirection.endsWith("reverse");
+      const last = inside && [...el.children].reverse().find(child => child.getClientRects().length);
+      const edge = last ? last.getBoundingClientRect() : r;
+      const trailing = (inside ? Boolean(last) : after) !== reverse;
+      const lineX = horizontal && trailing ? edge.right - 3 : edge.left;
+      const lineY = !horizontal && trailing ? edge.bottom - 3 : edge.top;
+      position(marker, lineX, lineY);
+      marker.style.width = (horizontal ? 3 : edge.width) + "px";
+      marker.style.height = (horizontal ? edge.height : 3) + "px";
       marker.hidden = false;
       label.textContent =
         {
@@ -177,7 +199,11 @@
       );
     }
     function destination(point, sources) {
-      const el = authored(hitAt({ clientX: point.x, clientY: point.y }));
+      let el = authored(hitAt({ clientX: point.x, clientY: point.y }));
+      if (el?.matches("span,strong,em,b,i,small,path")) {
+        const parent = authored(el.parentElement);
+        if (parent) el = parent;
+      }
       if (!el || sources.some((source) => source === el || source.contains(el))) return null;
       const r = el.getBoundingClientRect();
       const flex = el.parentElement && getComputedStyle(el.parentElement);
@@ -185,13 +211,19 @@
       const part = horizontal
         ? (point.x - r.left) / Math.max(1, r.width)
         : (point.y - r.top) / Math.max(1, r.height);
+      const fraction = flex?.display.includes("flex") && flex.flexDirection.endsWith("reverse") ? 1 - part : part;
+      if (fraction >= 0.22 && fraction <= 0.78 && el.matches("p,h1,h2,h3,h4,h5,h6")) {
+        const container = authored(el.parentElement);
+        if (container && !LEAVES.has(container.localName) && !sources.some(source => source.contains(container)))
+          return { el: container, placement: "inside" };
+      }
       const placement = LEAVES.has(el.localName)
-        ? part < 0.5
+        ? fraction < 0.5
           ? "before"
           : "after"
-        : part < 0.22
+        : fraction < 0.22
           ? "before"
-          : part > 0.78
+          : fraction > 0.78
             ? "after"
             : "inside";
       return { el, placement };
@@ -219,11 +251,8 @@
         id: event.pointerId,
         started: false,
       };
-      if (free)
-        event
-          .composedPath()
-          .find((node) => node.dataset?.action === "move")
-          ?.setPointerCapture(event.pointerId);
+      event.composedPath().find(node => ["relocate", "move"].includes(node.dataset?.action))
+        ?.setPointerCapture(event.pointerId);
     }
     function draw() {
       animation = 0;
@@ -292,13 +321,14 @@
     function pointer(event) {
       if (event.type === "pointerdown") {
         const action = event.composedPath().find((node) => node.dataset?.action)?.dataset.action;
-        if (action === "move") {
-          begin(event, true, selected()[0]);
+        if (action === "relocate" || action === "move") {
+          begin(event, action === "move" || event.altKey, selected()[0]);
           return true;
         }
         if (action || awaiting) return false;
         if (event.composedPath().includes(root)) return false;
-        if (authored(hitAt(event))) begin(event, false, authored(hitAt(event)));
+        const hit = authored(hitAt(event));
+        if (hit) begin(event, event.altKey, selected().find(node => node.contains(hit)) || hit);
       }
       if (event.type === "pointerup" || event.type === "pointercancel") {
         const wasDrag = gesture?.started;
@@ -319,7 +349,9 @@
     window.addEventListener("pointercancel", (event) => end(event, true), true);
     tools.addEventListener("click", (event) => {
       const action = event.target.closest("button")?.dataset.action;
-      if (action === "more") {
+      if (suppressClick) return;
+      if (action === "relocate") nextDrop({ auto: true });
+      else if (action === "more") {
         const r = tools.getBoundingClientRect();
         menu({ x: r.left, y: r.bottom });
       } else if (action === "parent" || action === "child") relative(action);
@@ -340,10 +372,6 @@
         return true;
       }
       const targets = selected().map(ref);
-      if (mod && (key === "z" || key === "y")) {
-        post("dock/piece-history", { redo: key === "y" || event.shiftKey });
-        return true;
-      }
       if (!targets.length) return false;
       if (key === "delete" || key === "backspace") {
         commit([{ op: "delete" }], targets);
@@ -402,9 +430,12 @@
     }
     function pickDestination(event) {
       if (!awaiting || event.composedPath().includes(root)) return false;
-      const node = authored(hitAt(event));
+      const point = {x: event.clientX, y: event.clientY};
+      const drop = awaiting.auto ? destination(point, selected()) : null;
+      const node = awaiting.auto ? drop?.el : authored(hitAt(event));
       if (!node) return true;
-      const { component, placement, targets } = awaiting;
+      const { component, targets } = awaiting;
+      const placement = drop?.placement ?? awaiting.placement;
       awaiting = null;
       hideFeedback();
       commit(

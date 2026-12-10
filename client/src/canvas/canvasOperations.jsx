@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { canvasHistoryEntries, latestUndoableEdit } from "./canvasPanel.js";
 
@@ -218,9 +218,17 @@ export function useCanvasOperations({
     };
     const shortcut = (event) => {
       const { selection, send } = latest.current;
-      if (event.defaultPrevented || event.isComposing || !selection.some((item) => !item.expired)) return;
+      if (event.defaultPrevented || event.isComposing) return;
       const target = event.target;
-      if (target.closest?.("input,textarea,select,[contenteditable=true],[role=menu],dialog")) return;
+      if (event.composedPath().some(node => node.matches?.("input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],dialog,[aria-modal=true]"))) return;
+      const key = event.key.toLowerCase();
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && !event.altKey && (key === "z" || key === "y") && getId()) {
+        event.preventDefault();
+        methods.current.history(key === "y" || event.shiftKey);
+        return;
+      }
+      if (!selection.some((item) => !item.expired) || target.closest?.("[role=menu]")) return;
       if (event.altKey && event.key === "Enter") {
         event.preventDefault();
         frameRef.current?.focus({ preventScroll: true });
@@ -228,10 +236,7 @@ export function useCanvasOperations({
         return;
       }
       if (target !== document.body && !target.closest?.(".canvas-layer-list")) return;
-      const key = event.key.toLowerCase();
-      const mod = event.ctrlKey || event.metaKey;
-      if (mod && (key === "z" || key === "y")) methods.current.history(key === "y" || event.shiftKey);
-      else if (mod && key === "d") void methods.current.operate([{ op: "duplicate" }]);
+      if (mod && key === "d") void methods.current.operate([{ op: "duplicate" }]);
       else if (key === "delete" || key === "backspace") void methods.current.operate([{ op: "delete" }]);
       else return;
       event.preventDefault();
@@ -243,7 +248,10 @@ export function useCanvasOperations({
       window.removeEventListener("keydown", shortcut);
     };
   }, [frameRef]);
-  return { operate, history, menu, close: () => setMenu(null), status };
+  const entries = useMemo(() => project ? canvasHistoryEntries(project) : [], [project]);
+  return { operate, history, menu, close: () => setMenu(null), status,
+    canUndo: Boolean(project?.history?.at(-1)?.undo_revision || latestUndoableEdit(entries)),
+    canRedo: Boolean(entries[0]?.redoRevision) };
 }
 
 export function PieceMenu({ at, onClose, show, operate, history, send, es, multiple }) {

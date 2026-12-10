@@ -50,18 +50,54 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
     return !canContainPiece(n.tag) ? (part<.5?"before":"after")
       : part<.24?"before":part>.76?"after":"inside";
   }
+  const layerById = new Map(items.map(item => [item.id, item]));
+  function canDrop(source, item) {
+    if (!source || !item?.vsrc || item.vgen) return false;
+    for (let ancestor = item; ancestor; ancestor = layerById.get(ancestor.parentId)) {
+      if (ancestor.id === source.id) return false;
+    }
+    return true;
+  }
+  const lastDrop = useRef(null);
+  function showDrop(item, place) {
+    if (lastDrop.current?.id === item?.id && lastDrop.current?.place === place) return;
+    lastDrop.current = item ? {id: item.id, place} : null;
+    setDrop(lastDrop.current);
+    send({type: "inspect/layer-destination", id: item?.id ?? null,
+      placement: place, page: elements.page, revision: elements.revision});
+  }
   function touchDestination(event) {
     const button = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-layer-id]");
     const item = button && items.find((row) => row.id === Number(button.dataset.layerId));
-    if (!item || item.id === touchDrag.current?.id || !item.vsrc || item.vgen) return null;
+    if (!canDrop(touchDrag.current, item)) return null;
     return {item, place: placement(event, item, button)};
+  }
+  const scrollFrame = useRef(0);
+  const touchPoint = useRef(null);
+  useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
+  function followTouch() {
+    scrollFrame.current = 0;
+    if (!touchDrag.current || !touchPoint.current) return;
+    const {clientX, clientY, panel} = touchPoint.current;
+    const rect = panel.getBoundingClientRect();
+    const tabs = panel.querySelector(".canvas-rail-tabs")?.getBoundingClientRect();
+    const top = Math.max(rect.top, tabs?.bottom || 0);
+    const step = clientY < top + 22 ? -8 : clientY > rect.bottom - 22 ? 8 : 0;
+    const previous = panel.scrollTop;
+    if (step) panel.scrollTop += step;
+    const destination = touchDestination({clientX, clientY});
+    showDrop(destination?.item, destination?.place);
+    if (panel.scrollTop !== previous) scrollFrame.current = requestAnimationFrame(followTouch);
   }
   function finishTouch(event) {
     const source = touchDrag.current;
     if (!source) return;
     const destination = event.type === "pointerup" && touchDestination(event);
     touchDrag.current = null;
-    setDrop(null);
+    touchPoint.current = null;
+    cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = 0;
+    showDrop(null);
     if (destination) {
       operate([{op:"relocate", to:locate(destination.item), placement:destination.place}], [locate(source)]);
     }
@@ -119,17 +155,18 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
                   data-layer-id={item.id} disabled={choosing && !validTarget(item)} draggable={Boolean(!choosing && item.vsrc && !item.vgen)}
                   data-drop={drop?.id===item.id?drop.place:undefined}
                   onDragStart={event=>{drag.current=item;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",item.text||item.tag);}}
-                  onDragOver={event=>{if(!drag.current||item.id===drag.current.id||!item.vsrc||item.vgen)return;
-                    event.preventDefault();setDrop({id:item.id,place:placement(event,item)});}}
-                  onDragLeave={()=>setDrop(null)}
-                  onDrop={event=>{event.preventDefault();const source=drag.current;drag.current=null;setDrop(null);
-                    if(source&&source.id!==item.id&&item.vsrc)operate([{op:"relocate",to:locate(item),placement:placement(event,item)}],[locate(source)]);}}
-                  onDragEnd={()=>{drag.current=null;setDrop(null);}}
+                  onDragOver={event=>{if(!canDrop(drag.current,item)){showDrop(null);return;}
+                    event.preventDefault();showDrop(item,placement(event,item));}}
+                  onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget))showDrop(null);}}
+                  onDrop={event=>{event.preventDefault();const source=drag.current;drag.current=null;showDrop(null);
+                    if(canDrop(source,item))operate([{op:"relocate",to:locate(item),placement:placement(event,item)}],[locate(source)]);}}
+                  onDragEnd={()=>{drag.current=null;showDrop(null);}}
                   onFocus={() => { setFocused(item.id); previewTarget(item, true); }}
                   onBlur={() => previewTarget(null)}
-                  onPointerEnter={() => previewTarget(item)}
-                  style={{ paddingInlineStart: 9 + Math.min(item.depth, 5) * 10 }}
-                  title={item.text ? `${item.tag} · ${item.text}` : item.tag}
+                  onPointerMove={event => { if (event.pointerType === "mouse" && (event.movementX || event.movementY)) previewTarget(item); }}
+                  style={{ paddingInlineStart: 8 + Math.min(item.depth, 9) * 15 }}
+                  title={item.displayName || item.text || item.tag}
+                  aria-label={item.text || item.displayName} aria-description={item.displayName}
                   onClick={(event) => activateLayer(item, event)}>
                   {!choosing && item.vsrc && !item.vgen && <span className="layer-touch-grip" aria-hidden="true"
                     onPointerDown={event=>{
@@ -140,13 +177,14 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, send, es 
                     }}
                     onPointerMove={event=>{
                       if (touchDrag.current?.id !== item.id) return;
-                      const destination = touchDestination(event);
-                      setDrop(destination && {id:destination.item.id,place:destination.place});
+                      const slot = event.currentTarget.closest(".canvas-rail-slot");
+                      const panel = slot.scrollHeight > slot.clientHeight ? slot : slot.querySelector(".canvas-inspector");
+                      touchPoint.current = {clientX: event.clientX, clientY: event.clientY, panel};
+                      if (!scrollFrame.current) scrollFrame.current = requestAnimationFrame(followTouch);
                     }}
                     onPointerUp={finishTouch} onPointerCancel={finishTouch}
                     onClick={event=>event.stopPropagation()}>⠿</span>}
-                  <code aria-hidden={Boolean(item.text)}>{item.tag}</code>
-                  {item.text && <span>{item.text}</span>}
+                  <span>{item.displayName || item.text || item.tag}</span>
                   {drop?.id===item.id && <span className="layer-drop-label">{{inside:es?"Dentro":"Inside",before:es?"Antes":"Before",after:es?"Después":"After"}[drop.place]}</span>}
                 </button>
               </li>)}

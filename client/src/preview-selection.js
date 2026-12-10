@@ -16,6 +16,7 @@ export function elementName(item) {
 }
 
 const ELEMENT_LABELS = {
+  div: ["Contenedor", "Container"], span: ["Texto", "Text"], strong: ["Texto destacado", "Strong text"],
   a: ["Enlace", "Link"], link: ["Enlace", "Link"], button: ["Botón", "Button"],
   heading: ["Título", "Heading"], section: ["Sección", "Section"], region: ["Sección", "Section"],
   article: ["Artículo", "Article"], main: ["Contenido principal", "Main content"], aside: ["Panel", "Panel"],

@@ -619,6 +619,54 @@ def test_palette_inserts_before_and_after_a_selected_field(instance):
             browser.close()
 
 
+def test_primary_handle_nests_and_history_works_from_both_documents(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    route = instance["url"] + "/design/api/app-projects"
+    source = ('<style>section{margin:12px;padding:12px;min-height:84px;border:1px solid}</style>'
+              '<main><section id="draft"><button id="piece">Stitch</button></section>'
+              '<section id="stored"><h2>Samples</h2></section></main>')
+    project = call(route, method="POST", body={"name": "Sample drawer", "template": "custom", "files": {FILE: source}})
+    call(f"{route}/{project['id']}/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-GB")
+            page.goto(instance["url"] + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            page.get_by_role("button", name="Select", exact=True).click()
+            frame.locator("#piece").click()
+            grip = frame.get_by_role("button", name="Drag to place")
+            expect(grip).to_be_visible()
+            start = grip.bounding_box()
+            target = frame.locator("#stored h2").bounding_box()
+            page.mouse.move(start["x"] + start["width"]/2, start["y"] + start["height"]/2)
+            page.mouse.down()
+            page.mouse.move(target["x"] + target["width"]/2, target["y"] + target["height"]/2, steps=8)
+            expect(frame.locator(".piece-drop-label")).to_have_text("Inside · Samples")
+            expect(frame.locator(".piece-drop-container")).to_be_visible()
+            expect(frame.locator(".piece-drop")).to_be_visible()
+            page.mouse.up()
+            expect(frame.locator("#stored > #piece")).to_have_count(1)
+            undo = page.get_by_role("button", name="Undo", exact=True).first
+            redo = page.get_by_role("button", name="Redo", exact=True).first
+            expect(undo).to_be_enabled()
+            undo.press("Control+z")
+            expect(frame.locator("#draft > #piece")).to_have_count(1)
+            redo.click()
+            expect(frame.locator("#stored > #piece")).to_have_count(1)
+            frame.locator("#piece").press("Control+z")
+            expect(frame.locator("#draft > #piece")).to_have_count(1)
+            frame.locator("#piece").press("Control+Shift+z")
+            expect(frame.locator("#stored > #piece")).to_have_count(1)
+            page.reload()
+            expect(frame.locator("#stored > #piece")).to_have_count(1)
+            receipt = call(f"{route}/{project['id']}")
+            assert sum(step["action"] == "edit" for step in receipt["history"]) == 1
+        finally:
+            browser.close()
+
+
 def test_choose_a_layer_destination_with_the_keyboard(instance):
     from playwright.sync_api import expect, sync_playwright
 

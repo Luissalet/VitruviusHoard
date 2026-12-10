@@ -145,6 +145,7 @@ html[data-hoard-copilot-position="left"] .hoard-copilot { left: 14px; right: aut
 
 /* Canvas workspace */
 .canvas-mode-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.canvas-history-tools { display: inline-flex; gap: 4px; }
 .canvas-modes {
   display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px;
   border: 1px solid var(--line); border-radius: 9px; background: var(--surface);
@@ -204,6 +205,7 @@ html[data-hoard-copilot-position="left"] .hoard-copilot { left: 14px; right: aut
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 3px; max-height: 232px;
   list-style: none; overflow: auto; scrollbar-width: thin;
 }
+.canvas-layer-list { max-height: none; overflow: visible; }
 .canvas-layer-list button {
   display: flex; align-items: baseline; gap: 6px; width: 100%; min-height: 28px;
   padding: 3px 6px; border-radius: 5px; text-align: start; cursor: pointer;

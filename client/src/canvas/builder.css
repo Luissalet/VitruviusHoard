@@ -444,7 +444,8 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   display: none;
 }
 @media (pointer: coarse) {
-  .layer-touch-grip {
+  .canvas-layer-list button .layer-touch-grip {
+    flex: 0 0 28px;
     display: inline-grid;
     place-content: center;
     width: 28px;
@@ -520,6 +521,7 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
     display: block;
     max-height: 46dvh;
     overflow: auto;
+    scroll-padding-top: 5rem;
     overscroll-behavior: contain;
     background: var(--surface);
     border-top: 1px solid var(--line);

@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { previewPoint } from "./canvasPanel.js";
 
 export function AreaSelectionButton({ active, onToggle, children }) {
@@ -22,12 +22,18 @@ export function AreaSelectionButton({ active, onToggle, children }) {
 export default function CanvasSelectionArea({ frameRef, send, close }) {
   const box = useRef(null);
   const drag = useRef(null);
+  const channel = useRef(send);
+  channel.current = send;
+  useEffect(() => () => {
+    if (drag.current) channel.current({type: "inspect/cancel-area"});
+  }, []);
 
   function start(event) {
     if (!event.isPrimary || event.button !== 0 || !frameRef.current || drag.current) return;
     const point = previewPoint(frameRef.current, event, true);
     if (!point) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    send({type: "inspect/begin-area"});
     drag.current = { pointer: event.pointerId, point, additive: event.shiftKey };
   }
 
@@ -53,7 +59,7 @@ export default function CanvasSelectionArea({ frameRef, send, close }) {
     if (!rect) return;
     if (event.type === "pointerup" && rect.right - rect.left >= 3 && rect.bottom - rect.top >= 3) {
       send({ type: "inspect/select-area", ...rect, additive: drag.current.additive || event.shiftKey });
-    }
+    } else send({type: "inspect/cancel-area"});
     drag.current = null;
     // Keep the receiver until the browser has finished dispatching the touch release.
     requestAnimationFrame(close);
