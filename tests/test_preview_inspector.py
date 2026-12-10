@@ -36,6 +36,20 @@ def test_repeated_generated_and_unannotated_elements_say_so():
     assert "file" in generated and "no source position" in plain["note"].lower()
 
 
+def test_selection_retains_the_measured_surface_and_existing_layout_properties():
+    shadow = ", ".join(["inset 0 2px 6px rgba(0, 0, 0, 0.3)"] * 5)
+    gradient = "linear-gradient(90deg, rgba(10, 20, 30, 0.75) 25%, rgb(40, 50, 60) 85%)"
+    layout = {key: "auto" for key in ("display", "width", "height", "color", "backgroundColor", "fontFamily",
+                                     "fontSize", "fontWeight", "lineHeight", "margin", "padding", "borderRadius",
+                                     "borderWidth", "gap", "position", "overflowY", "opacity")}
+    measured = {**layout, "backgroundImage": gradient, "boxShadow": shadow, "borderColor": "navy",
+                "borderStyle": "solid", "backdropFilter": "blur(14px)"}
+    item = preview_inspector.normalise([{"selector": "#sample", "computed": measured,
+                                        "material": "glass", "material_transitioning": True}])[0]
+    assert item["computed"] == measured
+    assert item["material_transitioning"]
+
+
 def test_selection_is_per_project_replaced_and_cleared():
     store = preview_inspector.PreviewSelections()
     assert store.get("a")["count"] == 0

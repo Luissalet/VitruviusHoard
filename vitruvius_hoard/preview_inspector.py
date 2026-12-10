@@ -38,6 +38,13 @@ def _number(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
 
 
+def _computed_styles(raw):
+    if not isinstance(raw, dict):
+        return {}
+    limits = {"backgroundImage": 1024, "boxShadow": 2048}
+    return {str(key)[:40]: str(value)[:limits.get(key, 120)] for key, value in list(raw.items())[:32]}
+
+
 def _item(raw):
     if not isinstance(raw, dict) or not isinstance(raw.get("selector"), str) or not raw["selector"].strip():
         return None
@@ -50,7 +57,7 @@ def _item(raw):
         "classes": [c[:60] for c in raw.get("classes", []) if isinstance(c, str)][:12] if isinstance(raw.get("classes"), list) else [],
         "text": _text(raw.get("text"), MAX_TEXT) or "",
         "box": {key: _number((raw.get("box") or {}).get(key)) for key in _BOX} if isinstance(raw.get("box"), dict) else dict.fromkeys(_BOX, 0),
-        "computed": {str(k)[:40]: str(v)[:120] for k, v in list(raw["computed"].items())[:16]} if isinstance(raw.get("computed"), dict) else {},
+        "computed": _computed_styles(raw.get("computed")),
         "vsrc": vsrc, "vgen": vgen, "same_vsrc_count": count, "own_vsrc": raw.get("own_vsrc") is True,
         "html": _text(raw.get("html"), MAX_HTML) or "", "revision": _text(raw.get("revision"), 64) or None,
         "expired": raw.get("expired") is True, "index": raw["index"] if isinstance(raw.get("index"), int) and not isinstance(raw.get("index"), bool) else 0,
@@ -60,6 +67,8 @@ def _item(raw):
     material = raw.get("material")
     if isinstance(material, str) and material in MATERIALS:
         item["material"] = material
+        if raw.get("material_transitioning") is True:
+            item["material_transitioning"] = True
     tokens = raw.get("color_tokens")
     if isinstance(tokens, dict) and tokens:
         item["color_tokens"] = {name: value for name, value in list(tokens.items())[:12]
