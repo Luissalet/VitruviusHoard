@@ -543,3 +543,22 @@ def test_near_duplicate_shape_keeps_table_header_bindings():
     for changed in (source.replace('scope="col"', 'scope="row"'), source.replace('headers="matte"', 'headers="gloss"'),
                     source.replace("<td ", '<td colspan="2" ')):
         assert page_shape(source)[1] != page_shape(changed)[1]
+
+
+def test_recommendation_reads_negative_controls_and_affirmative_follow_up():
+    spanish = interpret("Un bloque sin diálogos. No quiero tablas ni gráficas y sí un selector de semana numerada", None)
+    assert spanish.excluded == ("dialogo", "grafica", "tabla")
+    assert spanish.features == ("selector de semana numerada",)
+    english = interpret("A page with a calendar. Don't use tables or charts but with a calendar with a date range", None)
+    assert english.excluded == ("grafica", "tabla")
+    assert "calendario con intervalo de fechas" in english.features
+    assert interpret("No quiero modo oscuro; necesito un calendario", None).mode == "light"
+
+
+def test_duplicates_distinguish_link_and_form_actions():
+    link = '<a href="partes.pdf" download="partes.pdf" target="_self">Partes</a>'
+    assert page_shape(link)[1] != page_shape(link.replace('download="partes.pdf" ', ""))[1]
+    assert page_shape(link)[1] != page_shape(link.replace("_self", "_blank"))[1]
+    form = '<form enctype="multipart/form-data"><button formmethod="post">Guardar</button></form>'
+    assert page_shape(form)[1] != page_shape(form.replace("multipart/form-data", "text/plain"))[1]
+    assert page_shape(form)[1] != page_shape(form.replace("post", "get"))[1]

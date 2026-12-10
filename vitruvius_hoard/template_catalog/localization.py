@@ -60,6 +60,10 @@ FEATURES_EN = {
     "grafica de unidades y porcentajes": "chart with counts and percentages",
     "tabla editable con totales": "editable table with live totals",
     "grupos de filas plegables": "collapsible table row groups",
+    "calendario con intervalo de fechas": "calendar with a date range",
+    "selector de semana numerada": "numbered week picker",
+    "notas enlazadas con vuelta al texto": "footnotes linked back to the text",
+    "epigrafe con fuente desplegable": "epigraph with expandable attribution",
 }
 
 FEATURE_ALIASES_EN = {
@@ -136,6 +140,10 @@ FEATURE_ALIASES_EN = {
     "grafica de unidades y porcentajes": ("switch a chart between counts and percentages", "compare counts and percentages in a chart"),
     "tabla editable con totales": ("edit table cells and recalculate totals", "sum a column of editable cells"),
     "grupos de filas plegables": ("collapse groups of table rows", "expand and collapse table row groups"),
+    "calendario con intervalo de fechas": ("pick start and end dates", "select a date range on a calendar"),
+    "selector de semana numerada": ("pick a week by its number", "choose a numbered week"),
+    "notas enlazadas con vuelta al texto": ("jump to a footnote and back", "footnotes with return links"),
+    "epigrafe con fuente desplegable": ("expand the source of a quotation", "epigraph with a source disclosure"),
 }
 
 PAGE_LABELS_EN = {

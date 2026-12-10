@@ -55,6 +55,10 @@ ATTR_FEATURES = {
     "data-chart-value-share": "gráfica de unidades y porcentajes",
     "data-table-live-total": "tabla editable con totales",
     "data-table-collapsible-groups": "grupos de filas plegables",
+    "data-calendar-date-range": "calendario con intervalo de fechas",
+    "data-numbered-week-picker": "selector de semana numerada",
+    "data-linked-footnotes": "notas enlazadas con vuelta al texto",
+    "data-epigraph-source": "epígrafe con fuente desplegable",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

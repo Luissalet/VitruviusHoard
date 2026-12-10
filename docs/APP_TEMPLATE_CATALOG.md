@@ -90,3 +90,7 @@ La descripción admite nombres de estilo en inglés como «industrial look» y d
 Charts.css aporta una gráfica con series seleccionables y otra con barras que alternan entre cantidades y porcentajes. Tabulator aporta una tabla que recalcula el total al editar las celdas y otra con grupos de filas plegables. Se incluyen las hojas de estilos locales y los avisos MIT.
 
 «Una página con series de gráfica seleccionables sin tablas y en oscuro» propone la gráfica de series con Nocturno. La búsqueda reconoce las gráficas de Charts.css por su presentación aunque el HTML conserve los encabezados de los datos. «Sin modo oscuro» solicita una variante clara. La deduplicación conserva las asociaciones de las celdas con sus encabezados y el alcance de las filas y columnas.
+
+Flatpickr aporta un calendario con selección de inicio y fin mediante ratón o teclado y un selector de semanas numeradas. Tufte CSS aporta un artículo con notas enlazadas al texto y un epígrafe con procedencia desplegable. Las fichas conservan los avisos MIT y usan las hojas de estilos locales. La adaptación de Tufte CSS emplea tipografías del sistema.
+
+La búsqueda interpreta expresiones como «no quiero tablas» y «don’t use charts». «No quiero tablas ni gráficas y sí un selector de semana numerada» conserva el selector como requisito. La deduplicación distingue enlaces destinados a descargar, destinos de navegación y formularios con distintas opciones de envío.

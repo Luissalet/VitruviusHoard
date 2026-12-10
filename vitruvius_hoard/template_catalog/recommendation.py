@@ -33,19 +33,20 @@ DOMAINS = {
     "educacion": ("catalogo de cursos", "seguir lecciones", "aula de cursos", "avance de las lecciones"),
 }
 THEME_MODE = re.compile(
-    r"\b(?:(?P<excluded>sin|without|no|evita|avoid)\s+(?:(?:un|una|an?)\s+)?)?"
+    r"\b(?:(?P<excluded>sin|without|evita|avoid|no(?:\s+(?:quiero|uses|utilices))?"
+    r"|(?:don t|do not)\s+(?:want|use))\s+(?:(?:un|una|an?)\s+)?)?"
     r"(?:(?:modo|tema|estilo|en|interfaz|pantalla|lienzo|paleta)\s+(?P<es>oscur[oa]s?|clar[oa]s?)"
     r"|(?P<en>dark|light)\s+(?:mode|theme|interface|palette|dashboard|page|block))\b"
 )
 DARK_TONE = re.compile(r"\b(?:oscur[oa]s?|dark)\b")
 EXCLUSION_END = (
     r"\s+(?:"
-    r"(?:y\s+)?(?:con|en\s+(?:oscuro|claro|modo|estilo|tema))|"
+    r"(?:y\s+)?(?:con|en\s+(?:oscuro|claro|modo|estilo|tema)|s[íi](?=\s+))|"
     r"(?:and\s+)?(?:with|in\s+(?:an?\s+)?(?:dark|light))|pero|but)\b|[,.;!?]|$"
 )
 EXCLUDES = re.compile(
-    rf"\b(?:sin|without|evita|exclude|que\s+no\s+(?:tenga|incluya|lleve)|"
-    rf"with\s+no|(?:do\s+not|don['’]t)\s+include)\s+([^,.;!?]+?)(?={EXCLUSION_END})",
+    rf"\b(?:sin|without|evitar?|avoid|exclude|no\s+(?:quiero|uses|utilices)|que\s+no\s+(?:tenga|incluya|lleve)|"
+    rf"with\s+no|(?:do\s+not|don['’]t)\s+(?:include|use|want))\s+([^,.;!?]+?)(?={EXCLUSION_END})",
     re.I,
 )
 EXCLUSION_TAIL = re.compile(rf",\s*([^,.;!?]+?)(?={EXCLUSION_END})", re.I)
@@ -188,6 +189,12 @@ FEATURE_INTENT = {
     "grafica de unidades y porcentajes": ("grafica de unidades y porcentajes", "alternar entre unidades y porcentajes"),
     "tabla editable con totales": ("tabla editable con totales", "editar celdas y recalcular totales"),
     "grupos de filas plegables": ("grupos de filas plegables", "plegar grupos de filas de una tabla"),
+    "calendario con intervalo de fechas": ("calendario con intervalo de fechas", "elegir fecha de inicio y fin",
+                                          "seleccionar las fechas de inicio y fin"),
+    "selector de semana numerada": ("selector de semana numerada", "elegir una semana por su numero"),
+    "notas enlazadas con vuelta al texto": ("notas enlazadas con vuelta al texto", "saltar a una nota y volver",
+                                           "notas a pie con enlaces de vuelta"),
+    "epigrafe con fuente desplegable": ("epigrafe con fuente desplegable", "desplegar la procedencia de una cita"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {

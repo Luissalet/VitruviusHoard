@@ -10,12 +10,15 @@ import unicodedata
 
 ATTRIBUTE = re.compile(r"""\s+(?P<name>[^\s=/>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?""")
 VALID_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
-STATE_FLAGS = {"checked", "disabled", "hidden", "multiple", "open", "readonly", "required", "selected"}
+STATE_FLAGS = {"checked", "disabled", "formnovalidate", "hidden", "multiple", "novalidate", "open",
+               "readonly", "required", "selected"}
 INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-controls", "aria-expanded", "aria-pressed", "aria-selected"}
 SUBMITTED_FIELDS = {"button", "input", "option", "select", "textarea"}
 FIELD_BEHAVIOR = {"accept", "autocomplete", "form", "list", "max", "maxlength", "min", "minlength",
                   "name", "pattern", "step", "value"}
 TABLE_BEHAVIOR = {"aria-sort", "colspan", "headers", "rowspan", "scope"}
+LINK_BEHAVIOR = {"download", "href", "target", "type"}
+SUBMIT_BEHAVIOR = {"action", "enctype", "formaction", "formenctype", "formmethod", "formtarget", "method", "target", "type"}
 PREFORMATTED = {"pre", "textarea"}
 
 
@@ -101,8 +104,8 @@ class PageShape(HTMLParser):
                     or (tag in SUBMITTED_FIELDS and name in FIELD_BEHAVIOR)
                     or (tag in {"th", "td"} and name in TABLE_BEHAVIOR)
                     or (tag == "label" and name == "for")
-                    or tag in {"a", "button", "input", "select", "form"}
-                    and name in {"href", "type", "method", "action", "formaction"}]
+                    or (tag in {"a", "area"} and name in LINK_BEHAVIOR)
+                    or (tag in {"button", "input", "select", "form"} and name in SUBMIT_BEHAVIOR)]
         self.tags.append(repr((tag, sorted(behavior))) if behavior else tag)
         stable = []
         for name, value in attrs:
