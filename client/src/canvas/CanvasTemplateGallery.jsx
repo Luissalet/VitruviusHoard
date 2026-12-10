@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { preferredRecommendation } from "./templateRecommendations.js";
 import { originalSwatches } from "./projectColors.js";
+
+const formatNames = {
+  application: ["Aplicación", "Application"],
+  page: ["Página", "Page"],
+  block: ["Bloque", "Block"],
+};
 
 function thumbnail(path, style) {
   const url = new URL(path, window.location.origin);
@@ -21,6 +28,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
   const requestId = useRef(0),
     detailId = useRef(0);
   const tr = (spanish, english) => (es ? spanish : english);
+  const suggestionsOnly = mode === "recommend" && rows.length > 0 && !preferredRecommendation(rows);
   const pages = chosen?.pages || [];
   const features = (es ? chosen?.features : chosen?.features_en) || [];
   const page = pages.find((item) => item.path === pagePath) || pages[0];
@@ -93,7 +101,8 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
         labels: result.excluded_labels, englishLabels: result.excluded_labels_en });
       setTotal(result.recommendations.length);
       setState("ready");
-      if (result.recommendations.length) await choose(result.recommendations[0]);
+      const preferred = preferredRecommendation(result.recommendations);
+      if (preferred) await choose(preferred);
     } catch (e) {
       if (seq === requestId.current) {
         setError(e.message);
@@ -178,6 +187,12 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
           {tr("Buscando plantillas…", "Finding templates…")}
         </p>
       )}
+      {state === "ready" && suggestionsOnly && (
+        <p className="help template-alternative" role="status">
+          {tr("Ninguna de estas plantillas incluye los controles que has pedido. Puedes cambiar la descripción o elegir una plantilla para adaptarla.",
+              "None of these templates includes the controls you asked for. You can change the description or choose a template to adapt.")}
+        </p>
+      )}
       {state === "ready" && !rows.length && (
         <p className="help">
           {tr("No hay plantillas para esta búsqueda.", "No templates match this search.")}
@@ -202,7 +217,8 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
                 <img loading="lazy" src={thumbnail(row.thumbnail, style)} alt="" />
               </picture>
               <strong>{row.name}</strong>
-              {row.feature_coverage?.requested > 1 && <span className="template-coverage">
+              {mode === "recommend" && formatNames[row.kind] && <span>{formatNames[row.kind][es ? 0 : 1]}</span>}
+              {(row.feature_coverage?.requested > 1 || suggestionsOnly) && <span className="template-coverage">
                 <meter min={0} max={row.feature_coverage.requested} value={row.feature_coverage.matched}
                   aria-label={tr("Controles solicitados que incluye", "Requested controls included")}
                   aria-valuetext={es ? `${row.feature_coverage.matched} de ${row.feature_coverage.requested}` :

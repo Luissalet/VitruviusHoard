@@ -55,7 +55,7 @@ En el lienzo, pulsa **Seleccionar → Selección rectangular** y arrastra alrede
 
 Al empezar en blanco, **Añadir primera pieza** abre la paleta. La barra superior ocupa el ancho del lienzo y sigue visible al desplazarte. La zona con scroll trae filas de ejemplo. En móvil, abre **Proyecto** para acceder a las acciones del proyecto.
 
-Al seleccionar una plantilla, el botón **Crear y abrir en el lienzo** queda a la vista mientras recorres la galería. Puedes cambiar el nombre, el idioma y el estilo antes de crearla.
+Al seleccionar una plantilla, el botón **Crear y abrir en el lienzo** queda a la vista mientras recorres la galería. Puedes cambiar el nombre, el idioma y el estilo antes de crearla. Cada propuesta indica si es una aplicación, una página o un bloque. Si ninguna incluye los controles pedidos, la galería muestra la cobertura y te permite elegir una base para adaptarla o cambiar la descripción.
 
 En **Diseño → Aspecto y material**, las muestras del tema tienen nombres como **Acento** y **Ámbar claro**. En un degradado lineal de dos colores puedes elegir cada extremo y ajustar el ángulo con el deslizador. **Quitar degradado** deja visible el relleno de la pieza. **Deshacer** recupera los colores, la posición de las paradas y el ángulo.
 
