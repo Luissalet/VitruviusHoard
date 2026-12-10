@@ -524,6 +524,52 @@
       ],
       "compiled_license": "LICENSE",
       "standalone_css": true
+    },
+    {
+      "id": "clarity",
+      "title": "Clarity Design System",
+      "author": "Clarity contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/vmware-clarity/ng-clarity",
+      "version": "a335be40d8be134b33bcf460db872f374abf3b5f",
+      "reference_files": {
+        "LICENSE": "clarity-LICENSE.txt",
+        "projects/demo/src/app/datagrid/hide-show-columns/hide-show.html": "clarity-columns.html",
+        "projects/demo/src/app/stack-view/stack-view-angular-basic.html": "clarity-stack.html",
+        "projects/demo/src/app/signpost/signpost.demo.html": "clarity-signpost.html"
+      },
+      "compiled_stylesheet": [
+        "clr-ui-18.5.1.tgz",
+        "clr-ui.min.css"
+      ],
+      "dependency_notices": [
+        "clarity-NOTICE.txt"
+      ],
+      "standalone_css": true
+    },
+    {
+      "id": "blueprint",
+      "title": "Blueprint",
+      "author": "Palantir and Blueprint contributors",
+      "license": "Apache-2.0",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/palantir/blueprint",
+      "version": "3362326bec190d98b4dd52c149390f4ff89e4f8b",
+      "reference_files": {
+        "LICENSE": "blueprint-LICENSE.txt",
+        "packages/core/src/components/tag-input/tagInput.tsx": "blueprint-tags.tsx",
+        "packages/core/src/components/breadcrumbs/breadcrumbs.tsx": "blueprint-breadcrumbs.tsx",
+        "packages/core/src/hooks/hotkeys/useHotkeys.ts": "blueprint-hotkeys.ts"
+      },
+      "compiled_stylesheet": [
+        "blueprint-core-6.24.0.tgz",
+        "lib/css/blueprint.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -682,6 +728,50 @@
     "primer-v21-pagination.scss": [
       "https://raw.githubusercontent.com/primer/css/42997a4f3950307ccdd5d82c3f4f752c8b154441/src/pagination/pagination.scss",
       "15aec9c8e074cb055b641004f89f4af56ae504210b3fa05659b1aa81bf4c6255"
+    ],
+    "clr-ui-18.5.1.tgz": [
+      "https://registry.npmjs.org/@clr/ui/-/ui-18.5.1.tgz",
+      "9e5bd0fa8e3c52c4c127514d186c080e253fcd00954849d15f4558be18ce3860"
+    ],
+    "clarity-LICENSE.txt": [
+      "https://raw.githubusercontent.com/vmware-clarity/ng-clarity/a335be40d8be134b33bcf460db872f374abf3b5f/LICENSE",
+      "21213d87a09249c697b5344cbfb00f709eff12b2667d9d21ec52937c7481062f"
+    ],
+    "clarity-columns.html": [
+      "https://raw.githubusercontent.com/vmware-clarity/ng-clarity/a335be40d8be134b33bcf460db872f374abf3b5f/projects/demo/src/app/datagrid/hide-show-columns/hide-show.html",
+      "91e8be063ac4a03fd43ba723e8abb7426eb68bca7a7e98633277d80171665638"
+    ],
+    "clarity-stack.html": [
+      "https://raw.githubusercontent.com/vmware-clarity/ng-clarity/a335be40d8be134b33bcf460db872f374abf3b5f/projects/demo/src/app/stack-view/stack-view-angular-basic.html",
+      "ef047056dedfd297724d7fc78307d488f9f52fb558bd50e635cf62dd7477fad8"
+    ],
+    "clarity-signpost.html": [
+      "https://raw.githubusercontent.com/vmware-clarity/ng-clarity/a335be40d8be134b33bcf460db872f374abf3b5f/projects/demo/src/app/signpost/signpost.demo.html",
+      "ec7edc3a4550542ac6b8ea58ca8ceb806bb9e1c68070324118b28970df048d86"
+    ],
+    "clarity-NOTICE.txt": [
+      "https://raw.githubusercontent.com/vmware-clarity/ng-clarity/a335be40d8be134b33bcf460db872f374abf3b5f/Clarity_NOTICE.txt",
+      "51c8e953811736d83dde6f4f830a5bd02997fc1f8240f1c55e03660d95c4548f"
+    ],
+    "blueprint-core-6.24.0.tgz": [
+      "https://registry.npmjs.org/@blueprintjs/core/-/core-6.24.0.tgz",
+      "f62b56e2d56b5bc52739a41b31976595ae716105b75f845b0d00f45dececf054"
+    ],
+    "blueprint-LICENSE.txt": [
+      "https://raw.githubusercontent.com/palantir/blueprint/3362326bec190d98b4dd52c149390f4ff89e4f8b/LICENSE",
+      "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9"
+    ],
+    "blueprint-tags.tsx": [
+      "https://raw.githubusercontent.com/palantir/blueprint/3362326bec190d98b4dd52c149390f4ff89e4f8b/packages/core/src/components/tag-input/tagInput.tsx",
+      "3a4906e167641b11415b79fd9939a1596d642e9b5a5f12839d9032095a3c35ca"
+    ],
+    "blueprint-breadcrumbs.tsx": [
+      "https://raw.githubusercontent.com/palantir/blueprint/3362326bec190d98b4dd52c149390f4ff89e4f8b/packages/core/src/components/breadcrumbs/breadcrumbs.tsx",
+      "b2041e0605380b40afd6f8a87a36521709142c751ea41cd76ae7f9c8402407c1"
+    ],
+    "blueprint-hotkeys.ts": [
+      "https://raw.githubusercontent.com/palantir/blueprint/3362326bec190d98b4dd52c149390f4ff89e4f8b/packages/core/src/hooks/hotkeys/useHotkeys.ts",
+      "2f62a5a8269083cd34d08d40dce8168b5754341349782a220f00ff4e742d432e"
     ],
     "normalize-8.0.1-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/8.0.1/LICENSE.md",

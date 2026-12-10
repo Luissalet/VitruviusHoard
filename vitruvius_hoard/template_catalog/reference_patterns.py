@@ -7,6 +7,7 @@ import re
 from .audit_patterns import AUDIT_SCOPE, CARBON, PRIMER
 from .control_patterns import CONTROL_SCOPE, PATTERNFLY, SHOELACE
 from .gallery_patterns import AUTHORED_STYLES, GALLERY_SCOPE, NORDIC, PROFILE, SPECTRE
+from .interaction_patterns import BLUEPRINT, CLARITY, INTERACTION_SCOPE
 from .reading_patterns import MATERIAL, PURE, READING_SCOPE
 from .service_patterns import FOUNDATION, GOVUK, Pattern
 from .workspace_patterns import BEER, TABLER, WORKSPACE_SCOPE
@@ -250,6 +251,7 @@ PATTERNS = {
     "pure-layouts": PURE, "materialize-css": MATERIAL,
     "shoelace": SHOELACE, "patternfly": PATTERNFLY,
     "carbon": CARBON, "primer": PRIMER,
+    "clarity": CLARITY, "blueprint": BLUEPRINT,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
@@ -259,6 +261,7 @@ STYLESHEET = {
     "pure-layouts": "pure.min.css", "materialize-css": "materialize.min.css",
     "shoelace": "shoelace-light.css", "patternfly": "patternfly.min.css",
     "carbon": "carbon.min.css", "primer": "primer.css",
+    "clarity": "clr-ui.min.css", "blueprint": "blueprint.css",
 }
 SCOPE = """
 <style>
@@ -369,7 +372,7 @@ background:var(--vt-primary,#2b624f);color:var(--vt-on-primary,#f5fcf9);border-r
 
 FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation-sites": FOUNDATION_SCOPE,
                 "shoelace": CONTROL_SCOPE, "patternfly": CONTROL_SCOPE, "carbon": AUDIT_SCOPE, "primer": AUDIT_SCOPE,
-                **WORKSPACE_SCOPE, **GALLERY_SCOPE, **READING_SCOPE}
+                "clarity": INTERACTION_SCOPE, "blueprint": INTERACTION_SCOPE, **WORKSPACE_SCOPE, **GALLERY_SCOPE, **READING_SCOPE}
 
 
 def example_path(id):
