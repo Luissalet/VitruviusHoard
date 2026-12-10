@@ -18,7 +18,7 @@ Para cambiar un campo de contenedor mientras se está rellenando, envía `{"op":
 
 La persona puede cambiar los dos colores y el ángulo de un degradado lineal desde el inspector. Para aplicar ese mismo cambio con el agente, envía una operación `style` con `{"styles":{"background-image":"linear-gradient(90deg, #275298, #ffc97a)"}}`. Para quitarlo conserva el color de fondo y establece `background-image` en `none`. Cada cambio se puede deshacer desde el historial compartido.
 
-Los acabados de material conservan los colores y degradados del proyecto. Si cambias la altura o la anchura durante un arrastre sobre esa misma propiedad, la persona puede recuperar tu medida desde el aviso del lienzo. Las dos operaciones quedan en el historial.
+Los acabados de material conservan los colores y degradados del proyecto. Para confirmar un cambio de apariencia, compara el estilo calculado del borde, la sombra y el filtro de fondo de la pieza antes y después. El panel del lienzo avisa si los tres siguen iguales. Si cambias la altura o la anchura durante un arrastre sobre esa misma propiedad, la persona puede recuperar tu medida desde el aviso del lienzo. Las dos operaciones quedan en el historial.
 
 Para redondear una tarjeta y darle un acabado translúcido, envía `{"operations":[{"op":"shape","value":"pill"},{"op":"material","value":"glass"}]}` a `app_project_canvas_operate`. Las formas admitidas son `square`, `rounded`, `pill` y `circle`. La píldora reserva espacio alrededor del contenido de un contenedor. El lote se puede deshacer desde la barra del lienzo.
 

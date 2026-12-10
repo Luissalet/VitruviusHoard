@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { CanvasDesigner } from "../canvas/CanvasDesigner.jsx";
 import CanvasStart from "../canvas/CanvasStart.jsx";
-import { PieceMenu, useCanvasOperations, useCanvasViewport } from "../canvas/canvasOperations.jsx";
+import { MaterialAppearanceStatus, PieceMenu, useCanvasOperations, useCanvasViewport } from "../canvas/canvasOperations.jsx";
 import "../canvas/builder.css";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -551,6 +551,7 @@ export default function Canvas({ param }) {
                   {tab === "activity" ? (es ? "Conversación" : "Conversation") : tab==="design" ? (es ? "Diseño" : "Design") : (es ? "Elementos" : "Elements")}
                 </button>)}
               </div>
+              <MaterialAppearanceStatus projectId={project.id} selection={selection} es={es} />
               <div id="canvas-pane-activity" role="tabpanel" aria-labelledby="canvas-tab-activity" hidden={rail !== "activity"}>
                 <CanvasConversation es={es} projectId={project.id} />
                 <CanvasTimeline steps={liveSteps.filter((step) => step.projectId === param

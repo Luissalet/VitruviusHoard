@@ -431,7 +431,8 @@ def test_material_inspector_shows_mixed_selection_and_restores_each_surface(inst
     url = instance["url"]
     route = url + "/design/api/app-projects"
     project = call(route, method="POST", body={"name": "Sample surfaces", "template": "custom", "lang": "en",
-        "files": {FILE: '<main><button id="first" style="background:teal!important">One</button>'
+        "files": {FILE: '<style>#second{border:3px solid navy!important;box-shadow:none!important;backdrop-filter:none!important}</style>'
+                        '<main><button id="first" style="background:teal!important">One</button>'
                         '<button id="second" style="background:orange">Two</button></main>'}})
     call(f"{route}/{project['id']}/preview", method="POST", body={"operation": "start"})
     with sync_playwright() as playwright:
@@ -468,7 +469,11 @@ def test_material_inspector_shows_mixed_selection_and_restores_each_surface(inst
             expect(first).to_have_css("background-color", "rgb(0, 128, 128)")
             expect(second).to_have_css("background-color", "rgb(255, 165, 0)")
             expect(first).not_to_have_css("box-shadow", "none")
+            observation = page.locator(".canvas-material-observation")
+            expect(observation).to_contain_text("Two")
+            expect(second).to_have_css("box-shadow", "none")
             page.get_by_role("button", name="Remove material").click()
+            expect(observation).to_be_hidden()
             expect(first).to_have_css("background-color", "rgb(0, 128, 128)")
             expect(second).to_have_css("background-color", "rgb(255, 165, 0)")
             expect(paper).to_have_attribute("aria-pressed", "false")

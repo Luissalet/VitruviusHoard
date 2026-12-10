@@ -87,6 +87,40 @@ export function useCanvasViewport(frameRef, running, frameKey, sheetOpen, naviga
   }, [frameRef, running, frameKey, sheetOpen, navigating]);
 }
 
+const materialProperties = ["borderWidth", "borderColor", "borderStyle", "boxShadow", "backdropFilter"];
+
+export function MaterialAppearanceStatus({ projectId, selection, es }) {
+  const prior = useRef({ projectId, items: new Map() });
+  const [unaffected, setUnaffected] = useState([]);
+  useEffect(() => {
+    if (prior.current.projectId !== projectId) prior.current = { projectId, items: new Map() };
+    const next = new Map();
+    for (const item of selection) {
+      if (item.expired || !item.selector || !item.revision) continue;
+      const paint = materialProperties.map(property => item.computed?.[property]);
+      if (paint.some(value => value === undefined)) continue;
+      const previous = prior.current.items.get(item.selector);
+      if (item.material_transitioning) {
+        if (previous) next.set(item.selector, {...previous, unchanged: false});
+        continue;
+      }
+      const samePaint = previous && paint.every((value, i) => value === previous.paint[i]);
+      const unchanged = Boolean(item.material && samePaint && (previous.unchanged ||
+        (item.material !== previous.material && item.revision !== previous.revision)));
+      next.set(item.selector, {paint, material: item.material, revision: item.revision, unchanged, label: item.label || item.text || item.tag});
+    }
+    if (next.size) prior.current.items = next;
+    setUnaffected([...next.values()].filter(item => item.unchanged).map(item => item.label));
+  }, [selection, projectId]);
+  if (!unaffected.length) return null;
+  const message = unaffected.length === 1
+    ? (es ? `El material se ha guardado. El borde, la sombra y el filtro de «${unaffected[0]}» siguen iguales en la vista previa.`
+          : `Material saved. The border, shadow and filter on “${unaffected[0]}” look the same in the preview.`)
+    : (es ? `El material se ha guardado. El borde, la sombra y el filtro siguen iguales en ${unaffected.length} piezas.`
+          : `Material saved. The border, shadow and filter look the same on ${unaffected.length} components.`);
+  return <p className="piece-status canvas-material-observation" role="status">{message}</p>;
+}
+
 export function useCanvasOperations({
   project,
   frameRef,

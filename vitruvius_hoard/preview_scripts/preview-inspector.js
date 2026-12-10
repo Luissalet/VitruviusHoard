@@ -11,7 +11,7 @@
   const MAX_SELECTION = 24;
   const MAX_HTML = 1200;
   const COMPUTED = ['display', 'width', 'height', 'color', 'backgroundColor', 'fontFamily', 'fontSize', 'fontWeight',
-    'lineHeight', 'margin', 'padding', 'borderRadius', 'borderWidth', 'gap', 'position', 'overflowY', 'opacity', 'boxShadow', 'borderColor'];
+    'lineHeight', 'margin', 'padding', 'borderRadius', 'borderWidth', 'gap', 'position', 'overflowY', 'opacity', 'boxShadow', 'borderColor', 'borderStyle', 'backdropFilter'];
 
   const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
   const escapeCss = value => (globalThis.CSS && CSS.escape ? CSS.escape(value)
@@ -183,7 +183,9 @@
     const image = styles.backgroundImage;
     if (image) computed.backgroundImage = image === 'none' || (image.startsWith('linear-gradient(') &&
       image.length <= 1024 && !image.includes('url(')) ? image : 'custom';
-    for (const key of COMPUTED) if (styles[key] !== undefined && styles[key] !== '') computed[key] = String(styles[key]).slice(0, 120);
+    for (const key of COMPUTED) {
+      if (styles[key] !== undefined && styles[key] !== '') computed[key] = String(styles[key]).slice(0, key === 'boxShadow' ? 2048 : 120);
+    }
     const classes = String(attrOf(element, 'class') || '').split(/\s+/).filter(Boolean).slice(0, 12);
     const {tag, role, label, text} = presentationOf(element);
     return {
@@ -390,6 +392,7 @@
     }
     return [];
   }
+  const surfaceTransition = name => name === 'backdrop-filter' || name === 'box-shadow' || name?.startsWith('border');
   const projectColorRoles = [
     '--vt-primary', '--vt-on-primary', '--vt-bg', '--vt-panel', '--vt-fg', '--vt-muted', '--vt-line', '--vt-soft',
     '--accent', '--primary', '--surface', '--panel', '--ink', '--text', '--muted', '--line', '--border',
@@ -414,6 +417,8 @@
     if (canvasHost && mode) {
       item.color_tokens = colorTokens(element);
       item.material = element.style?.getPropertyValue('--canvas-material').trim() || null;
+      if (item.material && element.getAnimations?.().some(animation =>
+        animation.playState === 'running' && surfaceTransition(animation.transitionProperty))) item.material_transitioning = true;
       item.color_bindings = {};
       for (const property of ['background', 'border-color', 'color']) {
         const value = element.style?.getPropertyValue(property) ||
@@ -1748,6 +1753,9 @@
   window.addEventListener('click', onClick, true);
   for (const type of ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'submit', 'dblclick', 'auxclick', 'contextmenu']) window.addEventListener(type, onBlock, true);
   document.addEventListener('keydown', onKey, true);
+  for (const event of ['transitionend', 'transitioncancel']) document.addEventListener(event, e => {
+    if (canvasHost && mode && selected.includes(e.target) && surfaceTransition(e.propertyName)) report();
+  });
   window.addEventListener('scroll', schedule, true);
   window.addEventListener('resize', () => { schedule(); scheduleElements(); });
   document.fonts?.addEventListener('loadingdone', schedule);
