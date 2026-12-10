@@ -7,6 +7,7 @@ from pathlib import PurePosixPath
 import posixpath
 import re
 from urllib.parse import quote, unquote, urlsplit
+from xml.etree import ElementTree
 
 from ..rules.pagesrc import colors_in, to_hex
 from .catalog import CUSTOM_STYLE
@@ -25,6 +26,31 @@ HTML = re.compile(r"<html\b([^>]*)>", re.I | re.S)
 STYLESHEET = re.compile(r"""<link\b[^>]*\brel=["']stylesheet["'][^>]*>""", re.I)
 HREF = re.compile(r"""href=["']([^"']+)["']""", re.I)
 TONE = {"application": "sobrio", "marketing": "editorial", "neobrutalism": "expresivo", "templates": "sobrio"}
+STATIC_SVG = {"svg", "g", "path", "rect", "circle", "ellipse", "line", "polygon", "polyline", "defs",
+              "linearGradient", "radialGradient", "stop", "clipPath", "mask", "pattern", "title", "desc", "text", "tspan", "use"}
+
+
+def vector_data(source):
+    if not source or len(source.encode("utf-8")) > 100_000 or re.search(r"<!DOCTYPE|<!ENTITY|<\?(?!xml\s)", source, re.I):
+        return None
+    try:
+        root = ElementTree.fromstring(source)
+    except ElementTree.ParseError:
+        return None
+    namespace = "{http://www.w3.org/2000/svg}"
+    if root.tag != namespace + "svg":
+        return None
+    for element in root.iter():
+        if not element.tag.startswith(namespace) or element.tag.removeprefix(namespace) not in STATIC_SVG:
+            return None
+        for key, value in element.attrib.items():
+            if element.tag == namespace + "use" and key == "href" and re.fullmatch(r"#[\w.-]+", value):
+                continue
+            if key.lower().startswith("on") or "}" in key or key in {"href", "src", "style"}:
+                return None
+            if any(not match[0].lower().startswith("url(#") for match in URL.finditer(value)):
+                return None
+    return "data:image/svg+xml," + quote(source, safe="")
 
 
 def clean_css(source):
@@ -45,13 +71,14 @@ def clean_css(source):
 class LocalHTML(HTMLParser):
     """Keep useful markup and scripts from the pinned tree, with a closed local asset set."""
 
-    def __init__(self, path, read, dependencies, *, routes=None, base=None):
+    def __init__(self, path, read, dependencies, *, routes=None, base=None, allow_vectors=False):
         super().__init__(convert_charrefs=False)
         self.path = path
         self.read = read
         self.dependencies = dependencies
         self.routes = routes or {}
         self.base = base
+        self.allow_vectors = allow_vectors
         self.asset_scope = '/' if self.routes else ''
         self.assets = {}
         self.parts = []
@@ -115,6 +142,17 @@ class LocalHTML(HTMLParser):
         if local:
             self.parts.append(f'<link rel="stylesheet" href="{local}">')
 
+    def picture(self, ref):
+        if self.allow_vectors:
+            try:
+                url = urlsplit(ref)
+            except ValueError:
+                return MEDIA
+            path = self.local_path(unquote(url.path))
+            if not (url.scheme or url.netloc) and path.endswith(".svg") and PurePosixPath(path).is_relative_to(self.base):
+                return vector_data(self.read(path)) or MEDIA
+        return MEDIA
+
     def handle_starttag(self, tag, attrs, close=""):
         if self.discard:
             return
@@ -126,6 +164,9 @@ class LocalHTML(HTMLParser):
         if tag == "script":
             ref = attrs.get("src")
             self.script = True
+            if (attrs.get("type") or "").lower() in {"application/ld+json", "application/json", "importmap"}:
+                self.discard = True
+                return
             if ref:
                 local = self.asset(ref, ".js")
                 if local:
@@ -141,11 +182,12 @@ class LocalHTML(HTMLParser):
         if tag in {"img", "source", "video", "audio", "input"}:
             for field in ("src", "poster"):
                 if field in attrs and attrs[field] and not attrs[field].startswith("data:"):
-                    attrs[field] = MEDIA
+                    attrs[field] = self.picture(attrs[field]) if tag == "img" and field == "src" else MEDIA
             if tag == "img":
                 attrs.setdefault("alt", "")
-                attrs.setdefault("width", "640")
-                attrs.setdefault("height", "420")
+                if attrs.get("src") == MEDIA:
+                    attrs.setdefault("width", "640")
+                    attrs.setdefault("height", "420")
         if self.routes and tag == "form" and (attrs.get("action") or "").startswith("/_form/"):
             attrs["data-starter-demo"] = None
         for field in ("srcset", "ping", "action", "formaction", "integrity", "crossorigin", "autofocus"):
@@ -205,8 +247,9 @@ class LocalHTML(HTMLParser):
         self.parts.append(f"&#{name};")
 
 
-def normalize(source, record, path, read, dependencies, *, default_css=None, routes=None, base=None, namespace=""):
-    stage = LocalHTML(path, read, dependencies, routes=routes, base=base)
+def normalize(source, record, path, read, dependencies, *, default_css=None, routes=None, base=None, namespace="",
+              allow_vectors=False):
+    stage = LocalHTML(path, read, dependencies, routes=routes, base=base, allow_vectors=allow_vectors)
     head = HEAD.search(source)
     styles = [HREF.search(link) for link in STYLESHEET.findall(head[1] if head else "")]
     if default_css and not any(styles):

@@ -37,7 +37,7 @@ def source_title(source, fallback):
     return " ".join(unescape(match[1]).split())[:100] if match else fallback
 
 
-def normalize_site(paths, record, read, dependencies, *, adapt=None):
+def normalize_site(paths, record, read, dependencies, *, adapt=None, allow_vectors=False):
     entry = paths[0]
     base = posixpath.dirname(entry)
     outputs = {path: application_route(posixpath.relpath(path, base)) for path in paths}
@@ -54,7 +54,7 @@ def normalize_site(paths, record, read, dependencies, *, adapt=None):
         route_key = sha256(route.encode()).hexdigest()[:10]
         namespace = f"page-{slug(route)[:40] or 'home'}-{route_key}--"
         page, local_assets = normalize(raw, record, path, read, dependencies, routes=routes, base=base,
-                                       namespace=namespace)
+                                       namespace=namespace, allow_vectors=allow_vectors)
         layout = page["layout.html"]
         opening = re.search(r"<body\b[^>]*>", layout, re.I)
         attributes = BodyAttributes(opening[0]).values

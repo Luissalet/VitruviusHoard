@@ -10,7 +10,7 @@ from zipfile import BadZipFile, ZipFile
 
 from ..hoard_link.atomic import write_bytes_atomic, write_json_atomic, write_text_atomic
 from ..hoard_link.agentkit import AppError
-from . import bootstrap_kit, editorial_starters
+from . import bootstrap_kit, editorial_starters, open_curation, open_sites
 from .catalog import HERE, VERIFIED_LICENSES, content, document, record_path, records
 from .curated import adapt
 from .curated_more import adapt_more
@@ -104,7 +104,7 @@ def collection(cache, source, extras):
         members = {entry[len(prefix):] for entry in bundle.namelist() if entry.startswith(prefix)}
 
         def read(name):
-            if name in members and name.endswith((".css", ".js", ".html", ".md")):
+            if name in members and name.endswith((".css", ".js", ".html", ".md", ".svg")):
                 return bundle.read(prefix + name).decode("utf-8-sig")
             return None
 
@@ -133,6 +133,12 @@ def collection(cache, source, extras):
         elif framework == "html5up":
             license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
             paths = ["index.html"]
+        elif framework in {"freeframe", "landing-atlas"}:
+            license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
+            if framework == "freeframe":
+                paths = [f"{folder}/index.html" for folder in open_sites.FREEFRAME]
+            else:
+                paths = [f"designs/{folder}/index.html" for folder in open_sites.ATLAS]
         elif framework == "linked-sites":
             license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
             region = "plain" if source["id"] == "pagehaus" else "templates"
@@ -187,7 +193,11 @@ def collection(cache, source, extras):
             paths = [name for name in members if re.fullmatch(r"v[12]-[\w-]+/index.html", name)]
         for path in sorted(paths):
             linked_pages = []
-            if framework == "bootstrap-kit":
+            if framework == "freeframe":
+                linked_pages = open_sites.site_variants(path)
+            elif framework == "landing-atlas":
+                linked_pages = [path]
+            elif framework == "bootstrap-kit":
                 linked_pages = [path]
             elif framework == "startbootstrap-editorial":
                 linked_pages = [path]
@@ -229,6 +239,8 @@ def metadata(source, path):
         kind = "application" if "sign-in" in group else "page"
     elif adapter in {"linked-sites", "html5up", "startbootstrap-editorial"}:
         kind = "page"
+    elif adapter in {"freeframe", "landing-atlas"}:
+        kind = "page" if adapter == "landing-atlas" else open_sites.FREEFRAME[group][2]
     elif adapter == "bulma":
         kind = "application" if group in {"admin", "inbox", "forum", "kanban", "kanban-search", "login",
                                           "loginpage", "newloginpage", "register", "search", "app-page"} else "page"
@@ -330,19 +342,29 @@ def metadata(source, path):
         category, *tags = bootstrap_kit.EXAMPLE_GROUPS[pack]
         tags.extend([candidate, section])
         description = f"{candidate} en un bloque editable de {category}."
+    if adapter == "freeframe":
+        collection_label, category, _, description, _, keywords = open_sites.FREEFRAME[group]
+        tags.extend(keywords.split(", "))
+    elif adapter == "landing-atlas":
+        collection_label, category, description, keywords = open_sites.ATLAS[group]
+        tags.extend(keywords.split(", "))
     if "content_license" in source:
         provenance["content_license"] = source["content_license"]
     if re.fullmatch(r"[a-f0-9]{40}", source["version"]):
         provenance["file_url"] = f'{source["url"]}/blob/{source["version"]}/{path}'
-    return dict(id=id, name=collection_label + (f" · {sample}" if sample.isdigit() else ""), framework={
+    custom_theme = (adapter == "freeframe" and group in open_curation.GROUPS or
+                    adapter == "landing-atlas" and group in open_curation.ATLAS_PIECES)
+    return dict(id=id, name=collection_label + (f" · {sample}" if sample.isdigit() else ""), framework="plain" if custom_theme else {
         "hyperui": "tailwind", "bootstrap": "bootstrap", "pico": "pico",
         "bulma": "bulma", "startbootstrap": "bootstrap", "startbootstrap-editorial": "bootstrap",
-        "linked-sites": "plain", "html5up": "plain", "bootstrap-kit": "bootstrap-kit"}[adapter],
+        "linked-sites": "plain", "html5up": "plain", "bootstrap-kit": "bootstrap-kit",
+        "freeframe": "tailwind", "landing-atlas": "plain"}[adapter],
         kind=kind, category=category, tone=TONE.get(family, "sobrio"), density="compacta" if family == "application" else "media",
-        mode="light", tags=list(dict.fromkeys(filter(None, [label, *tags, collection_id, family]))),
+        mode="dark" if adapter == "landing-atlas" and group in open_sites.ATLAS_DARK else "light",
+        tags=list(dict.fromkeys(filter(None, [label, *tags, collection_id, family]))),
         description=description, origin="imported", provenance=provenance,
         **({"style_modes": ["light", "dark"]} if (
-            adapter == "bulma" and curated or adapter in {"html5up", "bootstrap-kit"}
+            custom_theme or adapter == "bulma" and curated or adapter in {"html5up", "bootstrap-kit"}
             or collection_id == "novpix" and group in {"business", "restaurant", "personal-blog", "event-conference"}
         ) else {}))
 
@@ -424,10 +446,17 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                         if adapter == "startbootstrap-editorial":
                             return (editorial_starters.profile(raw) if source["id"] == "start-resume" else
                                     editorial_starters.journal(raw, file))
+                        if adapter in {"freeframe", "landing-atlas"}:
+                            curated_site = (open_curation.freeframe(file, raw) if adapter == "freeframe" else
+                                            open_curation.atlas(file, raw, row["name"], row["description"]))
+                            if curated_site:
+                                return curated_site
+                            return open_sites.refine(raw, row["name"] if file == path else None)
                         return adapt_site(source["id"], file, raw)
 
                     files, assets, pages = normalize_site(
-                        linked_pages, row, read, dependencies, adapt=adapt_linked)
+                        linked_pages, row, read, dependencies, adapt=adapt_linked,
+                        allow_vectors=adapter in {"freeframe", "landing-atlas"})
                     if adapter == "bootstrap-kit":
                         assets.update(bootstrap_kit.module_assets(path, read, dependencies))
                         files["layout.html"] = files["layout.html"].replace(
@@ -471,7 +500,8 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                     continue
                 quality = {**minimum_report, **({"page_scores": scores} if linked_pages else {})}
                 row["features"], row["headings"] = describe_markup(files)
-                duplicate = seen.visual_match(row, shape, thumbnail)
+                mobile = thumbnail_path(root, document(page), row["kind"], 390)
+                duplicate = seen.visual_match(row, shape, thumbnail, mobile)
                 if duplicate:
                     publish({"id": id, "status": "duplicate", "of": duplicate, "method": "structure-text-image"})
                     continue
@@ -479,12 +509,11 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                           f'{row["provenance"]["url"]} · {row["provenance"]["version"]}\n{path}\n\n'
                           'Adaptación: fuentes locales, contenido de muestra, identificadores de lienzo y variantes de estilo.\n')
                 files.update(LICENSE=license_text, **{"ATTRIBUTION.txt": notice})
-                mobile = thumbnail_path(root, document(page), row["kind"], 390)
                 row.update(fingerprint=shape[0], quality=quality, thumbnail_key=thumbnail.stem, thumbnail_mobile_key=mobile.stem,
                            tokens=extracted, accent_families=extracted["accent_families"],
                            score_min=minimum, import_format=3)
                 save(root, row, files, assets)
-                seen.add(row, shape, thumbnail)
+                seen.add(row, shape, thumbnail, mobile)
                 publish({"id": id, "status": "imported", "score": quality["score"]})
             except (ValueError, OSError, AppError) as error:
                 publish({"id": id, "status": "invalid", "error": str(error)})

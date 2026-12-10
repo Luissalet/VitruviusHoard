@@ -207,6 +207,32 @@
       "archive": "start-clean-blog.zip",
       "download": "https://codeload.github.com/StartBootstrap/startbootstrap-clean-blog/zip/1ebc4f8f3b6194335df237a2a7837955a5a4a9aa",
       "sha256": "ccf27cf6095db641cbb17bd76c1410c813ab70b173378d2dfd04743c0b30e629"
+    },
+    {
+      "id": "freeframe",
+      "title": "Freeframe Templates",
+      "author": "Freeframe",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "freeframe",
+      "url": "https://github.com/empeeryal/freeframe-templates",
+      "version": "519f58b61d98b14bc86f01bc691e5f8919681281",
+      "archive": "freeframe.zip",
+      "download": "https://codeload.github.com/empeeryal/freeframe-templates/zip/519f58b61d98b14bc86f01bc691e5f8919681281",
+      "sha256": "d3f36f434e8503d1606b41ac163dc6218b6dd3228aaa8ba4aaef47e188e7e229"
+    },
+    {
+      "id": "landing-atlas",
+      "title": "Landing Page Atlas",
+      "author": "vezeqs",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "landing-atlas",
+      "url": "https://github.com/vezeqs/landing-page-atlas",
+      "version": "d7d16e51c3280bc763437741a54d921e2061492d",
+      "archive": "landing-atlas.zip",
+      "download": "https://codeload.github.com/vezeqs/landing-page-atlas/zip/d7d16e51c3280bc763437741a54d921e2061492d",
+      "sha256": "89954c84dd8aea9f7b2651b67c4106b53f66b426bf75022c7206a267ce2e623c"
     }
   ],
   "assets": {

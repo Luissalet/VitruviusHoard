@@ -26,6 +26,17 @@ def picture_hash(thumbnail):
                for row in range(8) for col in range(8))
 
 
+def picture_pair(large, small):
+    return picture_hash(large), picture_hash(small) if small and small.is_file() else None
+
+
+def visual_group(row, shape):
+    kind = row["kind"]
+    if kind == "block" or kind == "page" and len(row.get("pages", [])) <= 1:
+        return kind, shape[1]
+    return None
+
+
 class Duplicates:
     def __init__(self, root, installed):
         self.exact = defaultdict(set)
@@ -37,26 +48,33 @@ class Duplicates:
             path = root / "thumbnails" / (row["thumbnail_key"] + ".webp")
             if source.is_file() and path.is_file():
                 document = read_json(source)
-                self.add(row, bundle_shape(document), path)
+                mobile = root / "thumbnails" / (row.get("thumbnail_mobile_key", "") + ".webp")
+                self.add(row, bundle_shape(document), path, mobile)
 
     def exact_match(self, row, shape):
         return min(self.exact[shape[0]] - {row["id"]}, default=None)
 
-    def visual_match(self, row, shape, thumbnail):
+    def visual_match(self, row, shape, thumbnail, mobile=None):
         words = shape[2]
-        candidates = self.near.get(shape[1], {})
-        if row["kind"] != "block" or len(words) < 6 or not candidates:
+        group = visual_group(row, shape)
+        candidates = self.near.get(group, {})
+        if len(words) < 6 or not candidates:
             return None
-        image = picture_hash(thumbnail)
+        image, narrow = picture_pair(thumbnail, mobile)
+        whole_page = row["kind"] == "page"
         matches = []
-        for id, (other, other_image) in candidates.items():
+        for id, (other, (other_image, other_narrow)) in candidates.items():
+            if id == row["id"] or (whole_page and (narrow is None or other_narrow is None)):
+                continue
             overlap = len(words & other) / len(words | other)
             distance = (image ^ other_image).bit_count()
-            if id != row["id"] and overlap >= .9 and distance <= 4:
-                matches.append((-overlap, distance, id))
-        return min(matches)[2] if matches else None
+            mobile_distance = (narrow ^ other_narrow).bit_count() if narrow is not None and other_narrow is not None else 0
+            if overlap >= (.95 if whole_page else .9) and distance <= 4 and mobile_distance <= 4:
+                matches.append((-overlap, distance, mobile_distance, id))
+        return min(matches)[-1] if matches else None
 
-    def add(self, row, shape, thumbnail):
+    def add(self, row, shape, thumbnail, mobile=None):
         self.exact[shape[0]].add(row["id"])
-        if row["kind"] == "block":
-            self.near[shape[1]][row["id"]] = shape[2], picture_hash(thumbnail)
+        group = visual_group(row, shape)
+        if group is not None:
+            self.near[group][row["id"]] = shape[2], picture_pair(thumbnail, mobile)
