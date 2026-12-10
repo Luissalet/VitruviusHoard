@@ -12,12 +12,13 @@ const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired }) => ({
   expired,
 });
 
-export function useCanvasViewport(frameRef, running, frameKey, sheetOpen) {
+export function useCanvasViewport(frameRef, running, frameKey, sheetOpen, navigating) {
   useEffect(() => {
     const frame = frameRef.current;
     if (!running || !frame) return;
     const nav = document.querySelector(".app-navigation");
-    const sheet = frame.closest(".canvas-workspace")?.querySelector(".canvas-rail-slot");
+    const workspace = frame.closest(".canvas-workspace");
+    const sheet = workspace?.querySelector(".canvas-rail-slot");
     const headerHeight = () => {
       const rect = nav?.getBoundingClientRect();
       return rect && rect.width >= innerWidth * 0.8 && rect.top <= 1 ? rect.bottom : 0;
@@ -32,6 +33,13 @@ export function useCanvasViewport(frameRef, running, frameKey, sheetOpen) {
     const publish = () => {
       raf = 0;
       const rect = frame.getBoundingClientRect();
+      if (workspace && navigating && !sheetOpen && matchMedia("(max-width:760px)").matches) {
+        // A dialog in the embedded application lays out against its own viewport.
+        const available = Math.max(240, Math.floor(innerHeight - Math.max(headerHeight(), rect.top) - 8));
+        workspace.style.setProperty("--canvas-navigate-height", available + "px");
+      } else {
+        workspace?.style.removeProperty("--canvas-navigate-height");
+      }
       const bottom =
         sheetOpen && sheet && getComputedStyle(sheet).position === "fixed"
           ? sheet.getBoundingClientRect().top
@@ -70,6 +78,7 @@ export function useCanvasViewport(frameRef, running, frameKey, sheetOpen) {
     schedule();
     return () => {
       observer.disconnect();
+      workspace?.style.removeProperty("--canvas-navigate-height");
       clearTimeout(settled);
       cancelAnimationFrame(raf);
       frame.removeEventListener("load", schedule);
@@ -77,7 +86,7 @@ export function useCanvasViewport(frameRef, running, frameKey, sheetOpen) {
       window.removeEventListener("resize", schedule);
       window.removeEventListener("message", receive);
     };
-  }, [frameRef, running, frameKey, sheetOpen]);
+  }, [frameRef, running, frameKey, sheetOpen, navigating]);
 }
 
 export function useCanvasOperations({

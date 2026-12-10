@@ -100,7 +100,7 @@ export default function Canvas({ param }) {
   const previewRevisionLabel = canvasRevisionLabel(project?.revisions || [], visibleRevision, es);
   const frameKey = frames[0]?.key;
   const hasFrame = running && frameKey !== undefined;
-  useCanvasViewport(frameRef, hasFrame, frameKey, mobileTools && panelOpen);
+  useCanvasViewport(frameRef, hasFrame, frameKey, mobileTools && panelOpen, mode === "navigate");
   const previewSession = running ? (preview.session || preview.url) : null;
 
   const loadProjects = async () => {
@@ -475,7 +475,7 @@ export default function Canvas({ param }) {
         <div className="canvas-workspace" data-tools-open={mobileTools && panelOpen} data-panel-closed={!panelOpen || undefined}>
           {running
             ? <div className="relative min-w-0">
-                <PreviewFrames frames={frames} frameRef={attachFrame} allow={previewAllow(project)} title={es ? "Vista previa de aplicación" : "Application preview"} height="var(--canvas-height)" />
+                <PreviewFrames frames={frames} frameRef={attachFrame} allow={previewAllow(project)} title={es ? "Vista previa de aplicación" : "Application preview"} height="var(--canvas-navigate-height, var(--canvas-height))" />
                 {requestedMode && <div className="canvas-mode-shield" aria-hidden="true" onPointerDown={shieldDown}
                   onPointerUp={shieldEnd} onPointerCancel={shieldEnd} onLostPointerCapture={shieldEnd} />}
               </div>
