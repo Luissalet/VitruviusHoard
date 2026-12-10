@@ -13,6 +13,7 @@ class Pattern:
     markup: str
     script: str = ""
     kind: str = "block"
+    revision: str | None = None
 
 
 GOVUK_PATH = "packages/govuk-frontend/src/govuk/components/{component}/template.njk"

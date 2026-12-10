@@ -41,7 +41,7 @@ for (const option of samples) {
     for (const sample of samples) document.getElementById(sample.getAttribute("aria-controls")).hidden = !sample.checked;
   });
 }
-""", kind="page"),
+""", kind="page", revision="responsive-fields-2"),
     "precision-rating": Pattern(
         "Valoración con medios puntos", "formularios",
         "Bloque de valoración de una muestra con precisión de medio punto y total visible.",
@@ -299,9 +299,17 @@ html body.reference-shoelace {background-color:var(--vt-bg,#edf6f1);}
 }
 .reference-pattern .split-list label:has(input:checked) {background:var(--vt-soft,#dcebe3);border-radius:7px;}
 .reference-pattern .split-list input[type=radio] {min-block-size:1rem;margin:0;flex:none;}
-.reference-pattern .split-review dl {display:grid;grid-template-columns:max-content auto;gap:.35rem 1rem;margin:.75rem 0;}
+.reference-pattern .split-review {container-type:inline-size;overflow-wrap:anywhere;}
+.reference-pattern .split-review dl {
+  display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:.35rem 1rem;margin:.75rem 0;
+}
 .reference-pattern .split-review dt {font-weight:600;}
 .reference-pattern .split-review dd {margin:0;font-variant-numeric:tabular-nums;}
+@container (max-width:12rem) {
+  .reference-pattern .split-review h2 {font-size:clamp(.95rem,calc(.45rem + 9cqi),1.25rem);}
+  .reference-pattern .split-review dl {grid-template-columns:minmax(0,1fr);row-gap:.2rem;}
+  .reference-pattern .split-review dt:not(:first-child) {margin-block-start:.4rem;}
+}
 .reference-pattern .kit-transfer {
   display:grid;grid-template-areas:none;grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr);gap:.75rem;
 }

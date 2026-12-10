@@ -399,6 +399,8 @@ def metadata(source, path):
         collection_label, category, description = pattern.name, pattern.category, pattern.description
         kind = pattern.kind
         provenance["path"] = pattern.upstream
+        if pattern.revision:
+            provenance["adaptation_version"] = pattern.revision
         tags.extend([category, collection_label])
     if "content_license" in source:
         provenance["content_license"] = source["content_license"]
