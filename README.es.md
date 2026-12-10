@@ -51,6 +51,10 @@ La herramienta `render_preview` abre URL públicas o de bucle local y archivos H
 
 ### Proyectos de aplicación e instrumentos
 
+En **Diseño → Aspecto y material**, una marca identifica el material de la pieza. Al seleccionar varias, un guion indica los materiales que solo tienen algunas. **Quitar material** recupera los estilos de cada pieza y conserva los ajustes hechos después, como el radio o el color del texto.
+
+Al pedir una plantilla puedes indicar qué controles quieres excluir. Por ejemplo, «una página con panel de lectura y filtro de mensajes pendientes, sin gráficas ni diálogos» busca una bandeja de lectura y cuenta los dos controles solicitados.
+
 Al abrir un **Lienzo** vacío puedes elegir una plantilla en la galería, describir la aplicación para comparar tres propuestas con sus motivos o empezar en blanco con un clic. **Nueva aplicación** vuelve a este inicio desde un proyecto abierto. Si la plantilla contiene varias páginas, **Página de vista previa** permite inspeccionar cada una con el estilo elegido. La aplicación creada se abre por su portada. Desde **Aplicaciones** también puedes pulsar **Elegir plantilla con el agente** o utilizar los iniciadores clásicos.
 
 El agente usa `app_project_canvas_operate` para modificar la selección de la persona o piezas identificadas por selector. Para elegir una plantilla dispone de `app_template_catalog_search`, `app_template_catalog_get`, `app_template_catalog_recommend` y `app_template_catalog_create`.

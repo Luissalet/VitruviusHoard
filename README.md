@@ -51,6 +51,8 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 
 ### Application projects and instruments
 
+En **Diseño → Aspecto y material**, la marca indica qué material tiene la pieza. Usa **Quitar material** para recuperar su aspecto anterior conservando los ajustes posteriores. Al elegir plantilla por descripción, puedes excluir controles con frases como «sin gráficas ni diálogos».
+
 Desde el propio **Lienzo** puedes elegir una plantilla, obtener tres propuestas al describir la aplicación o empezar en blanco. El idioma elegido se guarda en el proyecto y sus páginas. Los textos de muestra se pueden editar en el lienzo. La guía recoge los tiradores, el árbol de capas, los materiales y los atajos para trabajar junto al agente. [Edición visual de aplicaciones](README.es.md#proyectos-de-aplicación-e-instrumentos)
 
 La ficha muestra los controles de la plantilla y explica la recomendación en el idioma de la interfaz. En **Colores del proyecto**, una muestra vincula el relleno, el borde o el texto de la selección al color elegido del tema. En móvil, **Navegar** cierra la bandeja de edición.

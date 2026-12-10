@@ -16,6 +16,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
     [total, setTotal] = useState(0),
     [state, setState] = useState("idle");
   const [error, setError] = useState("");
+  const [exclusions, setExclusions] = useState({ count: 0 });
   const [pagePath, setPagePath] = useState("/");
   const requestId = useRef(0),
     detailId = useRef(0);
@@ -88,6 +89,8 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
       const result = await api.templateRecommend(description.trim());
       if (seq !== requestId.current) return;
       setRows(result.recommendations);
+      setExclusions({ count: result.excluded_features?.length || 0,
+        labels: result.excluded_labels, englishLabels: result.excluded_labels_en });
       setTotal(result.recommendations.length);
       setState("ready");
       if (result.recommendations.length) await choose(result.recommendations[0]);
@@ -102,6 +105,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
     setter(value);
     setOffset(0);
   };
+  const excludedLabels = es ? exclusions.labels : exclusions.englishLabels;
   return (
     <section className="template-gallery" aria-label={tr("Galería de plantillas", "Template gallery")}>
       {mode === "recommend" ? (
@@ -159,6 +163,15 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
         </div>
       )}
       {error && <p role="alert">{error}</p>}
+      {mode === "recommend" && state === "ready" && exclusions.count > 0 && (
+        <div className="template-exclusions help" role="status">
+          {excludedLabels?.length === exclusions.count ? <>
+            <strong>{tr("Controles excluidos", "Excluded controls")}</strong>
+            <ul>{excludedLabels.map(label => <li key={label}>{label}</li>)}</ul>
+          </> : exclusions.count === 1 ? tr("Se ha excluido un tipo de control.", "One control type was excluded.")
+            : tr(`Se han excluido ${exclusions.count} tipos de control.`, `${exclusions.count} control types were excluded.`)}
+        </div>
+      )}
       {state === "loading" && (
         <p className="help" role="status">
           {tr("Buscando plantillas…", "Finding templates…")}

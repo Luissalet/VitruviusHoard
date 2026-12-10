@@ -389,6 +389,9 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
 .canvas-start-create { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
 .canvas-start-create .label:first-child { flex: 1 1 14rem; }
 .template-brief { display: grid; justify-items: start; gap: .65rem; }
+.template-exclusions, .template-exclusions ul { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem .7rem; }
+.template-exclusions ul { list-style: none; margin: 0; padding: 0; }
+.template-exclusions li { padding-inline-start: .55rem; border-inline-start: 1px solid currentColor; }
 .template-brief .label { width: 100%; }
 .template-brief textarea { display: block; width: 100%; margin-top: .35rem; resize: vertical; }
 @media (max-width: 760px) {

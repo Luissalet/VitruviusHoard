@@ -24,6 +24,10 @@ En modo Seleccionar, `app_project_selection` devuelve en `color_tokens` los nomb
 {"id":"proyecto","operations":[{"op":"material","value":"glass"},{"op":"resize","width":"flexible"}]}
 ```
 
+`app_project_selection` identifica el material aplicado en `material` de cada pieza. Para quitarlo, envía `{"op":"material","value":"none"}`. Se recuperan los estilos de la pieza y se conservan ajustes posteriores como el radio o el color. Los estilos de proyectos guardados antes de que el inspector identificase los materiales sirven como base.
+
+En las recomendaciones de plantillas, `excluded_features` recoge los tipos de control excluidos. Sus nombres están en `excluded_labels` y `excluded_labels_en`. El indicador `feature_coverage` cuenta los controles pedidos en positivo.
+
 Para dar desplazamiento interno a la selección usa `{"op":"scroll"}`. Para fijarla a la ventana usa `{"op":"position","value":"fixed","edge":"top"}`. El valor `sticky` la mantiene en su contenedor durante el desplazamiento. Los controles de Diseño llaman a las mismas operaciones.
 
 Para anidar, usa `{"op":"relocate","to":"#barra","placement":"inside"}`. También se admiten `before` y `after`. Para añadir un botón usa `{"op":"insert","component":"button","to":"#barra"}`. Para anclar, usa `{"op":"anchor","edge":"top","to":"#cabecera"}`; omite `to` para anclar a la ventana. Una sección con scroll admite `{"op":"style","styles":{"overflow-y":"auto","max-height":"24rem"}}`. Para alinear o distribuir por selector hace falta una vista previa abierta que proporcione las medidas. Las demás operaciones con identificadores persistentes también funcionan con la vista previa cerrada.
