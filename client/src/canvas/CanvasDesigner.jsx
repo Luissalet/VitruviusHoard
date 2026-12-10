@@ -88,19 +88,20 @@ function Range({ name, initial, min = 0, max, unit = "px", onPreview, onCommit }
   );
 }
 
+let colorContext;
 function colorValue(value, fallback) {
-  if (/^#[0-9a-f]{6}$/i.test(value || "")) return value;
-  const rgb = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(value || "");
-  return rgb
-    ? "#" +
-        rgb
-          .slice(1)
-          .map((n) => Number(n).toString(16).padStart(2, "0"))
-          .join("")
-    : fallback;
+  if (!value || !CSS.supports("color", value)) return fallback;
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value;
+  // Rasterising one pixel converts computed oklch(), color() and rgb() to input[type=color]'s sRGB.
+  const context = colorContext ??= document.createElement("canvas").getContext("2d", {willReadFrequently:true});
+  if (!context) return fallback;
+  context.fillStyle = value;
+  context.fillRect(0, 0, 1, 1);
+  const rgb = context.getImageData(0, 0, 1, 1).data;
+  return "#" + Array.from(rgb.slice(0, 3), n => n.toString(16).padStart(2, "0")).join("");
 }
 
-export function ComponentPalette({ es, onInsert, frameRef, send, selection, multiple }) {
+export function ComponentPalette({ es, blankPage, onInsert, frameRef, send, selection, multiple }) {
   const ix = es ? 1 : 2;
   const drag = usePaletteDrag(frameRef, send);
   const [preferred, setPreferred] = useState("inside");
@@ -124,7 +125,7 @@ export function ComponentPalette({ es, onInsert, frameRef, send, selection, mult
             onFocus={() => hint(row[0])} onPointerEnter={event => {
               if (!event.currentTarget.disabled && event.pointerType === "mouse") hint(row[0]);
             }} onClick={() => { setPreferred(row[0]); hint(row[0]); }}>{row[ix]}</button>)}</div>
-      </fieldset> : <p className="canvas-empty">{es
+      </fieldset> : blankPage ? <p className="canvas-empty">{es ? "Pulsa una pieza para añadirla a la página." : "Choose a piece to add it to the page."}</p> : <p className="canvas-empty">{es
         ? "Elige una pieza y pulsa su destino en el lienzo, o arrástrala hasta allí."
         : "Choose a component and click its destination on the canvas, or drag it there."}</p>}
       <p className="palette-touch-help">{es ? "En pantalla táctil, arrastra desde el tirador de puntos." : "On a touch screen, drag from the dotted grip."}</p>
@@ -189,7 +190,7 @@ function ProjectColors({ es, selection, onApply }) {
   );
 }
 
-export function CanvasDesigner({ es, selection, operate, send, section, onSection, layers, frameRef }) {
+export function CanvasDesigner({ es, selection, operate, send, section, onSection, layers, frameRef, blankPage }) {
   const live = selection.filter((item) => !item.expired),
     item = live[0],
     css = item?.computed || {};
@@ -205,6 +206,10 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
   const open = (name) => section === name;
   const change = (name) => onSection(section === name ? "" : name);
   const insert = (component, placement) => {
+    if (!item && blankPage) {
+      operate([{ op: "insert", component, placement: "inside", to: '[data-vid="canvas"]' }], []);
+      return;
+    }
     if (!item) {
       send({ type: "inspect/place-component", component });
       return;
@@ -454,7 +459,11 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
               </label>
               {button(tr("Anclar", "Anchor"), () => {
                 const n = layers?.items?.find((n) => String(n.id) === anchorTarget);
-                operate([{ op: "anchor", edge, ...(n ? { to: { ...n, revision: layers.revision } } : {}) }]);
+                if (!n && css.position === "sticky") {
+                  operate([{ op: "position", value: "sticky", edge }]);
+                } else {
+                  operate([{ op: "anchor", edge, ...(n ? { to: { ...n, revision: layers.revision } } : {}) }]);
+                }
               })}
             </>,
           )}
@@ -521,6 +530,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
         "pieces",
         tr("Insertar componente", "Insert component"),
         <ComponentPalette
+          blankPage={blankPage}
           es={es}
           selection={item}
           multiple={live.length > 1}
