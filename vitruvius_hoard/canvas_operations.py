@@ -1,0 +1,598 @@
+"""Apply canvas operations to literal source spans, retaining the project's own history."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from uuid import uuid4
+
+import tinycss2
+from pydantic import BaseModel, Field
+from typing import Literal
+
+from .app_source_map import _HTML, _VOID, _attribute_edit, source_position, source_tag
+from .canvas_components import component_markup, material_styles
+
+
+class ElementRef(BaseModel):
+    selector: str = ""
+    vsrc: str | None = None
+    tag: str = ""
+    revision: str | None = None
+    box: dict[str, float] | None = None
+    vgen: str | None = None
+    expired: bool = False
+
+
+Reference = str | ElementRef
+
+
+class Operation(BaseModel):
+    op: Literal[
+        "style",
+        "material",
+        "move",
+        "resize",
+        "insert",
+        "relocate",
+        "duplicate",
+        "delete",
+        "anchor",
+        "align",
+        "distribute",
+    ]
+    styles: dict[str, str | None] = Field(default_factory=dict)
+    value: str | None = None
+    x: float = 0
+    y: float = 0
+    width: float | Literal["flexible", "fill", "content"] | None = None
+    height: float | Literal["flexible", "fill", "content"] | None = None
+    component: str | None = None
+    label: str | None = None
+    to: Reference | None = None
+    placement: Literal["before", "after", "inside"] = "inside"
+    edge: Literal["left", "right", "top", "bottom", "center-x", "center-y"] = "top"
+    axis: Literal["x", "y"] = "x"
+
+
+class OperationsBody(BaseModel):
+    targets: list[Reference] = Field(default_factory=list)
+    operations: list[Operation] = Field(min_length=1)
+    lang: Literal["es", "en"] = "en"
+
+
+def _number(value):
+    if not math.isfinite(value):
+        raise ValueError("Indica una medida finita / Supply a finite measurement")
+    return f"{round(value, 3):g}"
+
+
+def _attribute(source, tag, name, value):
+    return _attribute_edit(source, tag, {"kind": "attribute", "name": name, "value": value})
+
+
+def _key(selector):
+    if selector.startswith("#") and len(selector) > 1:
+
+        def css_character(match):
+            value = match[1].strip()
+            return chr(int(value, 16)) if re.fullmatch(r"[a-fA-F0-9]{1,6}", value) else match[1]
+
+        return "id", re.sub(r"\\([a-fA-F0-9]{1,6}\s?|.)", css_character, selector[1:])
+    match = re.fullmatch(r"""\[(data-vid|id)=(["'])(.*?)\2\]""", selector)
+    if match:
+        return match[1], re.sub(r'\\(["\\])', r"\1", match[3])
+    return None
+
+
+@dataclass(frozen=True)
+class Node:
+    file: str
+    attr: str
+    value: str
+
+    @property
+    def selector(self):
+        return f"[{self.attr}={json.dumps(self.value, ensure_ascii=False)}]"
+
+
+def _node_end(tag):
+    if tag.end is not None:
+        return tag.end
+    if tag.name in _VOID or tag.raw.rstrip().endswith("/>"):
+        return tag.start + len(tag.raw)
+    raise ValueError("La etiqueta requiere un cierre explícito / The element needs an explicit closing tag")
+
+
+def _style(source, tag, changes):
+    before = dict(tag.attrs).get("style") or ""
+    if not changes:
+        return source
+    for name in changes:
+        if not re.fullmatch(r"(?:--)?[a-z][a-z0-9-]*", name):
+            raise ValueError("Nombre de propiedad no válido / Invalid style property")
+    declarations = tinycss2.parse_declaration_list(before, skip_whitespace=False, skip_comments=False)
+    important = {d.lower_name for d in declarations if d.type == "declaration" and d.important}
+    chunks = []
+    for declaration in declarations:
+        if declaration.type == "declaration" and declaration.name.lower() in changes:
+            continue
+        chunks.append(declaration.serialize())
+        if declaration.type == "declaration":
+            chunks.append(";")
+    for name, value in changes.items():
+        if value is not None:
+            parsed = tinycss2.parse_declaration_list(
+                f"{name}:{value}", skip_whitespace=True, skip_comments=True
+            )
+            if len(parsed) != 1 or parsed[0].type != "declaration":
+                raise ValueError("Valor de estilo no válido / Invalid style value")
+            priority = " !important" if name in important and not parsed[0].important else ""
+            chunks.append(f"{name}:{value}{priority};")
+    return _attribute(source, tag, "style", "".join(chunks).strip() or None)
+
+
+class SourcePage:
+    """Index the latest text after each splice, without serialising the parsed HTML."""
+
+    def __init__(self, files, baseline):
+        self.files = {name: content for name, content in files.items() if name.endswith(".html")}
+        self.baseline = baseline
+        self.cache = {}
+
+    def parse(self, name):
+        source = self.files[name]
+        cached = self.cache.get(name)
+        if cached is None or cached.source is not source:
+            self.cache[name] = _HTML(source)
+        return self.cache[name]
+
+    def matching(self, attr, value, filenames):
+        return [
+            (name, tag)
+            for name in filenames
+            for tag in self.parse(name).tags
+            if dict(tag.attrs).get(attr) == value
+        ]
+
+    def bind(self, ref):
+        if isinstance(ref, str):
+            ref = ElementRef(selector=ref)
+        if ref.expired or ref.vgen:
+            raise ValueError("Selecciona un elemento de la plantilla / Select an authored template element")
+        filename = source_position(ref.vsrc)[0] if ref.vsrc else None
+        names = [filename] if filename in self.files else list(self.files)
+        key = _key(ref.selector)
+        if key:
+            matches = self.matching(*key, names)
+            if len(matches) == 1:
+                return Node(matches[0][0], *key)
+            raise ValueError(
+                "El selector no identifica un único elemento / Selector must identify one element"
+            )
+        if not ref.vsrc or not ref.revision or filename not in self.files:
+            raise ValueError(
+                "Indica un selector estable o selecciona un elemento / Supply a stable selector or select an element"
+            )
+        _, line, col = source_position(ref.vsrc)
+        base = self.baseline(ref.revision).get(filename)
+        if base is None:
+            raise ValueError("Falta el fichero de origen / Source file missing")
+        old = source_tag(base, line, col, ref.tag)
+        alias = "v-" + hashlib.sha256(f"{ref.revision}/{ref.vsrc}".encode()).hexdigest()[:16]
+        aliases = self.matching("data-vid", alias, names)
+        if len(aliases) == 1:
+            return Node(filename, "data-vid", alias)
+        source = self.files[filename]
+        parsed = self.parse(filename)
+        # Match an unchanged prefix or suffix, even if a neighbouring identical control moved.
+        offset = old.start
+        stop = offset + len(old.raw)
+        # A newly inserted lookalike may share the same opening tag. Prefer
+        # a unique unchanged fragment, then use unchanged surrounding text.
+        fragment = base[offset : _node_end(old)] if old.end is not None else old.raw
+        location = source.find(fragment)
+        if location < 0 or source.find(fragment, location + 1) >= 0:
+            candidates = set()
+            if source[:stop] == base[:stop]:
+                candidates.add(offset)
+            if source.endswith(base[offset:]):
+                candidates.add(len(source) - (len(base) - offset))
+            if len(candidates) != 1:
+                raise ValueError("Vuelve a elegir el elemento que cambió / Select the changed element again")
+            location = candidates.pop()
+        tag = next((item for item in parsed.tags if item.start == location and item.raw == old.raw), None)
+        if tag is None:
+            raise ValueError("El elemento cambió / Element changed")
+        attrs = dict(tag.attrs)
+        for attr in ("data-vid", "id"):
+            if attrs.get(attr) and len(self.matching(attr, attrs[attr], names)) == 1:
+                return Node(filename, attr, attrs[attr])
+        self.files[filename] = _attribute(source, tag, "data-vid", alias)
+        return Node(filename, "data-vid", alias)
+
+    def locate(self, node):
+        matches = self.matching(node.attr, node.value, [node.file])
+        if len(matches) != 1:
+            raise ValueError("El elemento ya no existe o es ambiguo / Element is missing or ambiguous")
+        return matches[0][1]
+
+    def styles(self, node, changes):
+        self.files[node.file] = _style(self.files[node.file], self.locate(node), changes)
+
+    def attribute(self, node, name, value):
+        source = self.files[node.file]
+        self.files[node.file] = _attribute(source, self.locate(node), name, value)
+
+    def attach_anchor(self, node, destination, edge):
+        if destination:
+            target = destination
+            visited = {node}
+            while target:
+                if target in visited:
+                    raise ValueError("Anclaje circular / Circular anchor")
+                visited.add(target)
+                previous = dict(self.locate(target).attrs).get("data-canvas-anchor")
+                target = self.bind(previous) if previous else None
+            script = (
+                Path(__file__)
+                .with_name("preview_scripts")
+                .joinpath("canvas-anchor-runtime.js")
+                .read_text(encoding="utf-8")
+            )
+            host = node.file if node.file.startswith("public/") else "layout.html"
+            source = self.files[host]
+            if not any(
+                t.name == "script" and "data-canvas-anchors" in dict(t.attrs) for t in self.parse(host).tags
+            ):
+                position = re.search(r"</head\s*>", source, re.I)
+                at = position.start() if position else len(source)
+                self.files[host] = (
+                    source[:at]
+                    + '<script type="module" data-canvas-anchors>'
+                    + script
+                    + "</script>"
+                    + source[at:]
+                )
+        self.attribute(node, "data-canvas-anchor", destination.selector if destination else None)
+        self.attribute(node, "data-canvas-edge", edge if destination else None)
+
+    def move(self, node, dx, dy):
+        if not dx and not dy:
+            return
+        attrs = dict(self.locate(node).attrs)
+        declarations = tinycss2.parse_declaration_list(
+            attrs.get("style") or "", skip_whitespace=True, skip_comments=True
+        )
+        values = {
+            d.name: tinycss2.serialize(d.value).strip() for d in declarations if d.type == "declaration"
+        }
+        authored = values.get("translate", "none")
+        if "--canvas-x" in authored or "--canvas-y" in authored:
+            translate = authored
+        else:
+            parts = (
+                [
+                    t.serialize()
+                    for t in tinycss2.parse_component_value_list(authored)
+                    if t.type not in {"whitespace", "comment"}
+                ]
+                if authored != "none"
+                else []
+            )
+            x, y = (parts + ["0px", "0px"])[:2]
+            translate = f"calc({x} + var(--canvas-x, 0px)) calc({y} + var(--canvas-y, 0px))"
+            if len(parts) == 3:
+                translate += " " + parts[2]
+        changes = {"translate": translate}
+        for name, delta in [("--canvas-x", dx), ("--canvas-y", dy)]:
+            if delta:
+                old = values.get(name, "0px")
+                changes[name] = _number(float(old.removesuffix("px")) + delta) + "px"
+        self.styles(node, changes)
+
+    def insert(self, destination, placement, fragment):
+        tag = self.locate(destination)
+        source = self.files[destination.file]
+        if placement == "inside":
+            if tag.name in _VOID or tag.name in {"script", "style", "textarea", "title"} or tag.end is None:
+                raise ValueError(
+                    "Suelta antes o después de este elemento / Drop before or after this element"
+                )
+            offset = source.rfind("</", tag.start + len(tag.raw), tag.end)
+        else:
+            offset = tag.start if placement == "before" else _node_end(tag)
+        self.files[destination.file] = source[:offset] + fragment + source[offset:]
+
+    def remove(self, node):
+        tag = self.locate(node)
+        if tag.name in {"body", "html", "head"}:
+            raise ValueError("Elige un elemento de contenido / Select a content element")
+        source = self.files[node.file]
+        end = _node_end(tag)
+        self.files[node.file] = source[: tag.start] + source[end:]
+        return source[tag.start : end]
+
+    def relocate(self, nodes, destination, placement):
+        target = self.locate(destination)
+        for node in nodes:
+            tag = self.locate(node)
+            if node.file == destination.file and tag.start <= target.start < _node_end(tag):
+                raise ValueError("El destino está dentro del origen / Destination is inside the source")
+        fragment = "".join(self.remove(node) for node in nodes)
+        self.insert(destination, placement, fragment)
+        return [Node(destination.file, node.attr, node.value) for node in nodes]
+
+    def outermost(self, nodes):
+        ranges = [(node, self.locate(node)) for node in nodes]
+        return [
+            node
+            for node, tag in ranges
+            if not any(
+                parent.file == node.file and enclosing.start < tag.start < _node_end(enclosing)
+                for parent, enclosing in ranges
+            )
+        ]
+
+    def duplicate(self, node):
+        tag = self.locate(node)
+        fragment = self.files[node.file][tag.start : _node_end(tag)]
+        tags = _HTML(fragment).tags
+        suffix = "-" + uuid4().hex[:8]
+        ids = {value: value + suffix for tag in tags for attr, value in tag.attrs if attr == "id" and value}
+        pieces = []
+        cursor = 0
+        identities = {
+            (attr, value) for tag in tags for attr, value in tag.attrs if attr in {"id", "data-vid"}
+        }
+        for tag in tags:
+            opening = tag.raw
+            for attr, original in reversed(tag.attrs):
+                value = None
+                if original and attr in {"id", "data-vid"}:
+                    value = original + suffix
+                elif original and attr in {
+                    "for",
+                    "aria-labelledby",
+                    "aria-describedby",
+                    "aria-controls",
+                    "commandfor",
+                    "list",
+                    "form",
+                    "popovertarget",
+                    "headers",
+                }:
+                    value = " ".join(ids.get(part, part) for part in original.split())
+                elif attr == "href" and original and original.startswith("#") and original[1:] in ids:
+                    value = "#" + ids[original[1:]]
+                elif attr == "data-canvas-anchor" and original and (key := _key(original)) in identities:
+                    value = Node(node.file, key[0], key[1] + suffix).selector
+                if value and value != original:
+                    opening = _attribute(opening, _HTML(opening).tags[0], attr, value)
+            if opening != tag.raw:
+                pieces.extend((fragment[cursor : tag.start], opening))
+                cursor = tag.start + len(tag.raw)
+        pieces.append(fragment[cursor:])
+        self.insert(node, "after", "".join(pieces))
+        return Node(node.file, node.attr, node.value + suffix)
+
+
+def _dimension(axis, value, flex_axis):
+    if isinstance(value, (int, float)):
+        if value < 0:
+            raise ValueError("Indica un tamaño positivo / Supply a positive size")
+        size = _number(value) + "px"
+    else:
+        size = {"fill": "100%", "flexible": "auto", "content": "fit-content"}[value]
+    result = {axis: size}
+    if value == "flexible":
+        result.update({"flex": "1 1 auto", "min-" + axis: "0", "--canvas-flex-axis": axis})
+    elif flex_axis == axis:
+        result.update({"flex": None, "--canvas-flex-axis": None, "min-" + axis: None})
+    return result
+
+
+def _arrange(page, nodes, boxes, op):
+    if len(nodes) < (3 if op.op == "distribute" else 2) or any(node not in boxes for node in nodes):
+        raise ValueError(
+            "Selecciona elementos visibles con sus medidas / Select visible elements with their bounds"
+        )
+    axis = op.axis if op.op == "distribute" else "x" if op.edge in {"left", "right", "center-x"} else "y"
+    size = "w" if axis == "x" else "h"
+
+    def shift(node, delta):
+        page.move(node, delta if axis == "x" else 0, delta if axis == "y" else 0)
+        boxes[node] = {**boxes[node], axis: boxes[node][axis] + delta}
+
+    if op.op == "distribute":
+        ordered = sorted(nodes, key=lambda n: boxes[n][axis])
+        first, last = boxes[ordered[0]], boxes[ordered[-1]]
+        gap = (last[axis] + last[size] - first[axis] - sum(boxes[n][size] for n in nodes)) / (len(nodes) - 1)
+        at = first[axis] + first[size] + gap
+        for node in ordered[1:-1]:
+            shift(node, at - boxes[node][axis])
+            at += boxes[node][size] + gap
+    else:
+        factor = 1 if op.edge in {"right", "bottom"} else 0.5 if op.edge.startswith("center") else 0
+        positions = [boxes[node][axis] + boxes[node][size] * factor for node in nodes]
+        for node, position in zip(nodes, positions):
+            shift(node, positions[0] - position)
+
+
+def apply_operations(projects, project_id, body, *, actor=None, author=None):
+    """Plan a batch against the current files, then use the normal revision writer exactly once."""
+    with projects.lock:
+        current = projects.get(project_id)
+        revisions = {current["revision"]: current["files"]}
+
+        def baseline(revision):
+            if revision not in revisions:
+                revisions[revision] = projects.get(project_id, revision)["files"]
+            return revisions[revision]
+
+        page = SourcePage(current["files"], baseline)
+        selected = [(ref, page.bind(ref)) for ref in body.targets]
+        nodes = list(dict.fromkeys(node for _, node in selected))
+        boxes = {
+            node: ref.box
+            for ref, node in selected
+            if isinstance(ref, ElementRef) and ref.box and all(k in ref.box for k in ("x", "y", "w", "h"))
+        }
+        destinations = [page.bind(op.to) if op.to is not None else None for op in body.operations]
+        first = nodes[0] if nodes else next((d for d in destinations if d), None)
+        for op, destination in zip(body.operations, destinations):
+            if op.op in {"duplicate", "relocate", "delete"}:
+                nodes = page.outermost(nodes)
+            if op.op == "insert":
+                target = destination or (nodes[0] if nodes else None)
+                if target is None:
+                    raise ValueError("Selecciona el destino / Select a destination")
+                identity, fragment = component_markup(op.component, body.lang, op.label)
+                page.insert(target, op.placement, fragment)
+                nodes = [Node(target.file, "data-vid", identity)]
+                continue
+            if not nodes:
+                raise ValueError("Selecciona un elemento / Select an element")
+            if op.op == "relocate":
+                if destination is None:
+                    raise ValueError("Elige el destino / Choose a destination")
+                nodes = page.relocate(nodes, destination, op.placement)
+            elif op.op == "delete":
+                for node in nodes:
+                    page.remove(node)
+                nodes = []
+            elif op.op == "duplicate":
+                nodes = [page.duplicate(node) for node in nodes]
+            elif op.op in {"align", "distribute"}:
+                _arrange(page, nodes, boxes, op)
+            elif op.op == "move":
+                for node in nodes:
+                    page.move(node, op.x, op.y)
+                    if node in boxes:
+                        boxes[node] = {
+                            **boxes[node],
+                            "x": boxes[node]["x"] + op.x,
+                            "y": boxes[node]["y"] + op.y,
+                        }
+            elif op.op == "resize":
+                for node in nodes:
+                    declarations = tinycss2.parse_declaration_list(
+                        dict(page.locate(node).attrs).get("style") or ""
+                    )
+                    flex_axis = next(
+                        (
+                            tinycss2.serialize(d.value).strip()
+                            for d in declarations
+                            if d.type == "declaration" and d.name == "--canvas-flex-axis"
+                        ),
+                        None,
+                    )
+                    changes = {}
+                    for axis, key in (("width", "w"), ("height", "h")):
+                        value = getattr(op, axis)
+                        if value is not None:
+                            changes.update(_dimension(axis, value, flex_axis))
+                            if node in boxes and isinstance(value, (int, float)):
+                                boxes[node] = {**boxes[node], key: value}
+                    page.styles(node, changes)
+            else:
+                changes = {}
+                if op.op == "style":
+                    changes = op.styles
+                elif op.op == "material":
+                    changes = material_styles(op.value)
+                elif op.op == "anchor":
+                    if op.edge not in {"left", "right", "top", "bottom"}:
+                        raise ValueError("Elige un borde / Choose an edge")
+                    changes = {
+                        "position": "absolute" if destination else "fixed",
+                        **dict.fromkeys(("left", "right", "bottom", "top"), "auto"),
+                        op.edge: "0",
+                    }
+                    if destination:
+                        anchor = "--v-" + hashlib.sha256(destination.value.encode()).hexdigest()[:12]
+                        page.styles(destination, {"anchor-name": anchor})
+                        changes.update(
+                            {
+                                "position-anchor": anchor,
+                                op.edge: f"var(--canvas-anchor-offset,anchor({op.edge}))",
+                            }
+                        )
+                    else:
+                        changes["position-anchor"] = None
+                for node in nodes:
+                    if op.op == "anchor":
+                        page.attach_anchor(node, destination, op.edge)
+                    elif (
+                        op.op == "style"
+                        and "position" in changes
+                        and dict(page.locate(node).attrs).get("data-canvas-anchor")
+                    ):
+                        page.attach_anchor(node, None, None)
+                        changes = {**changes, "position-anchor": None}
+                    page.styles(node, changes)
+        files = {path: value for path, value in page.files.items() if current["files"][path] != value}
+        target = {"selector": first.selector} if first else {}
+        if body.targets and isinstance(body.targets[0], ElementRef):
+            ref = body.targets[0]
+            target.update({k: v for k, v in ref.model_dump(include={"vsrc", "box"}).items() if v})
+        structural = any(op.op in {"relocate", "delete"} for op in body.operations)
+        saved = (
+            projects.update(
+                project_id,
+                files,
+                current["revision"],
+                target=target,
+                actor=actor,
+                author=author,
+                lang=body.lang,
+                **({"canvas_structure": True} if structural and actor is not None else {}),
+            )
+            if files
+            else current
+        )
+        return {
+            "changed": bool(files),
+            "revision": saved["revision"],
+            "targets": [n.selector for n in nodes],
+            **({"undo": saved["undo"]} if files else {}),
+        }
+
+
+def operate(services, project_id, body, *, actor=None, author=None):
+    """Resolve the live selection and its geometry before entering the source transaction."""
+    from .preview_inspector import read_selection
+
+    targets = body.targets
+    if not targets and not (body.operations[0].op == "insert" and body.operations[0].to):
+        snapshot = read_selection(services, project_id)
+        targets = [
+            ElementRef.model_validate({**item, "revision": item.get("revision") or snapshot.get("revision")})
+            for item in snapshot["selection"]
+        ]
+    arrange = any(op.op in {"align", "distribute"} for op in body.operations)
+    if arrange:
+        missing = [
+            ref if isinstance(ref, str) else ref.selector
+            for ref in targets
+            if isinstance(ref, str) or not ref.box
+        ]
+        if missing:
+            reply = services.app_projects.canvas.measure(project_id, missing)
+            if not reply["ok"]:
+                raise ValueError(reply["error"]["message"])
+            measured = {
+                item["selector"]: ElementRef.model_validate(item) for item in reply["result"]["selection"]
+            }
+            targets = [measured.get(ref if isinstance(ref, str) else ref.selector, ref) for ref in targets]
+    return apply_operations(
+        services.app_projects,
+        project_id,
+        body.model_copy(update={"targets": targets}),
+        actor=actor,
+        author=author,
+    )

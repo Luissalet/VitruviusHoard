@@ -1264,8 +1264,30 @@ class AppProjects:
         return list(removed.values())
 
 
+    @staticmethod
+    def _canvas_removed_controls(previous, changes):
+        from collections import Counter
+
+        def identity(control):
+            return control.kind, control.element_id, control.name
+
+        removed = []
+        for path, source in changes.items():
+            if not path.endswith(".html") or path not in previous:
+                continue
+            for before, after in form_control_edits(previous[path], source, include_removed=True):
+                counts = Counter(identity(c) for c in after.controls) if after is not None else Counter()
+                for index, control in enumerate(before.controls, 1):
+                    key = identity(control)
+                    if counts[key]:
+                        counts[key] -= 1
+                    else:
+                        removed.append({"file": path, "form": before.ref,
+                                        "control": before.control_ref(control) or f"@{index}"})
+        return removed
+
     def update(self, id, files, expected_revision, *, actor=None, target=None, examples=None, tokens_id=None,
-               author=None, target_presentation=None, lang=None, remove_controls=None):
+               author=None, target_presentation=None, lang=None, remove_controls=None, canvas_structure=False):
         with self.lock:
             current = self.get(id)
             files = dict(files)
@@ -1311,8 +1333,11 @@ class AppProjects:
             if author is None:
                 author = ({"kind": "agent", "id": actor.get("id", "agent"), "name": actor.get("name")}
                           if actor else {"kind": "person"})
-            removed = (self._check_form_controls(current["files"], files, lang, remove_controls)
-                       if author.get("kind") == "agent" else [])
+            removed = []
+            if canvas_structure:
+                removed = self._canvas_removed_controls(current["files"], files)
+            elif author.get("kind") == "agent":
+                removed = self._check_form_controls(current["files"], files, lang, remove_controls)
             details = self._change_details(current, merged, target, examples, tokens_id)
             if removed:
                 details["removed_controls"] = removed
