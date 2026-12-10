@@ -6,10 +6,13 @@ import re
 from PIL import Image
 
 from vitruvius_hoard.template_catalog.catalog import catalog_dir, detail, document
+from vitruvius_hoard.template_catalog.content_signals import describe_markup
 from vitruvius_hoard.template_catalog.dedup import Duplicates
 from vitruvius_hoard.template_catalog.ingest import metadata, save
 from vitruvius_hoard.template_catalog.markup import annotate, page_shape
+from vitruvius_hoard.template_catalog.multisite import normalize_site
 from vitruvius_hoard.template_catalog.normalize import infer_tokens, normalize
+from vitruvius_hoard.template_catalog.site_curation import adapt_site
 
 PATH = "/api/app-template-catalog"
 
@@ -80,6 +83,10 @@ def test_description_prefers_the_requested_layout_and_style(client):
     assert result[0]["suggested_style"] == "nocturne"
     assert result[0]["match"] == "text"
     assert len({(row["kind"], row["category"], row["provenance"]["origin"]) for row in result}) >= 2
+    columns = client.post(PATH + "/recommend", json={
+        "description": "Quiero una plantilla de la biblioteca para un tablero con columnas pendiente, en curso y hecho",
+    }).json()["recommendations"]
+    assert columns[0]["id"] == "tablones"
 
 
 def test_stable_ids_and_canonical_duplicate_signature():
@@ -108,3 +115,52 @@ def test_dedup_needs_matching_structure_text_and_image_for_near_match(tmp_path):
     assert colors.exact_match(candidate, similar) is None
     assert colors.visual_match(candidate, similar, pixels) == "first"
     assert colors.visual_match(candidate, page_shape("<p>Fichas de papel para equipos de archivo</p>"), pixels) is None
+
+
+def test_linked_site_keeps_pages_and_supports_per_page_thumbnail(client, services):
+    source = dict(id="novpix", title="Example sites", license="MIT", author="Example",
+                  url="https://example.test/sites", version="example", adapter="linked-sites")
+    home = "templates/business/index.html"
+    contact = "templates/business/contact.html"
+    head = '<html lang="es"><head><link rel="stylesheet" href="site.css"></head>'
+    upstream = {
+        home: head + '<body class="home"><h1>Un taller</h1><a href="contact.html#message">Contacto</a></body></html>',
+        contact: head + '<body class="contact"><h1 id="message">Contacto</h1><form action="/_form/contact">'
+                        '<label>Correo <input name="email"></label><button>Enviar</button></form></body></html>',
+        "templates/business/site.css": ':root{--accent:#205653}body.contact{font-family:Georgia}',
+    }
+    row = metadata(source, home)
+    files, assets, pages = normalize_site([home, contact], row, upstream.get, {})
+    row["pages"] = pages
+    row["features"], row["headings"] = describe_markup(files)
+    row["tokens"] = infer_tokens(files["pages/index.html"], assets, files["layout.html"])
+    assert 'href="/contact#message"' in files["pages/index.html"]
+    assert 'data-starter-demo' in files["pages/contact.html"]
+    assert '"class": "contact"' in files["pages/contact.html"]
+    ids = re.findall(r'data-vid="([^"]+)"', files["pages/index.html"] + files["pages/contact.html"])
+    assert len(set(ids)) == len(ids)
+    assert any(identifier.startswith("page-contact-") and identifier.endswith("--email") for identifier in ids)
+    assert "font-family:Georgia" in document({**files, **assets}, "pages/contact.html")
+    save(catalog_dir(services.config.data_dir), row, {**files, "LICENSE": "MIT"}, assets)
+
+    preview = client.get(f"{PATH}/{row['id']}").json()
+    assert preview["page_count"] == 2 and "formulario" in preview["features"]
+    contact_page = preview["pages"][1]
+    assert contact_page["path"] == "/contact"
+    mobile = client.get(contact_page["thumbnail_mobile"].removeprefix("/design"))
+    assert mobile.status_code == 200 and mobile.headers["content-type"] == "image/webp"
+    assert client.get(f"{PATH}/{row['id']}/thumbnail", params={"page": "/missing"}).status_code == 404
+    selection = client.post(PATH + "/recommend", json={"description": "Un sitio con páginas de servicios y contacto"}).json()
+    assert selection["recommendations"][0]["id"] == row["id"]
+    assert "2 páginas enlazadas" in selection["recommendations"][0]["reason"]
+    assert "Páginas solicitadas: contacto." in selection["recommendations"][0]["reason"]
+    made = client.post(f"{PATH}/{row['id']}/projects", json={"style": "nocturne", "include_files": True})
+    assert made.status_code == 201
+    assert made.json()["files"]["pages/contact.html"] == files["pages/contact.html"]
+    assert 'data-theme="dark"' in made.json()["files"]["layout.html"]
+
+
+def test_curated_site_keeps_navigation_labels_and_destinations():
+    source = adapt_site("novpix", "templates/business/index.html", "<main></main>")
+    assert '<a href="services.html">Servicios</a>' in source
+    assert '<a href="contact.html">Contacto</a>' in source
