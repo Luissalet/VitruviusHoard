@@ -15,6 +15,10 @@ const englishFeatures = {
   "diálogo desplazable": "scrollable dialog", "procedimiento ordenado": "ordered steps",
   "recuadro de requisitos": "requirements summary", "importe con unidad": "amount with unit",
   "validación del campo": "field validation", "interruptor de ajustes": "settings switch", "nota lateral": "side note",
+  "respuestas editables": "editable answers", "paginación": "pagination", "filtro segmentado": "segmented filter",
+  "aviso descartable": "dismissible notice", "migas de pan": "breadcrumbs", "contador de caracteres": "character count",
+  "fecha por partes": "day, month and year fields", "resumen de errores": "error summary", "estado por tarea": "task status",
+  "control deslizante": "slider", "varios archivos": "multiple file upload", "carga de archivo": "file upload",
 };
 
 function thumbnail(path, style) {
