@@ -33,18 +33,24 @@ def main():
     cache = args.cache or root / "downloads"
     browser = BrowserWorker(root, timeout_s=30)
     report = []
+
+    def record(row):
+        report.append(row)
+        print(json.dumps(row, ensure_ascii=True), flush=True)
+
     try:
         if not args.skip_originals:
             report.extend(render_originals(root, browser))
         if not args.originals_only:
-            report.extend(ingested(root, browser, cache, args.source or source_ids(),
-                                   minimum=args.minimum, maximum=args.maximum_per_source, rebuild=args.rebuild,
-                                   progress=lambda row: print(json.dumps(row, ensure_ascii=True), flush=True)))
+            ingested(root, browser, cache, args.source or source_ids(), minimum=args.minimum,
+                     maximum=args.maximum_per_source, rebuild=args.rebuild, progress=record)
     finally:
         browser.stop()
         write_json_atomic(root / "import-report.json", report)
-    print(json.dumps(Counter(row["status"] for row in report), ensure_ascii=True))
+    counts = Counter(row["status"] for row in report)
+    print(json.dumps(counts, ensure_ascii=True))
+    return int(bool(counts["source_failed"]))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

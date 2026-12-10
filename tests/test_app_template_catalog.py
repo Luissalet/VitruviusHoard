@@ -5,6 +5,7 @@ import re
 
 from PIL import Image
 
+from vitruvius_hoard.template_catalog import ingest
 from vitruvius_hoard.template_catalog.catalog import catalog_dir, detail, document
 from vitruvius_hoard.template_catalog.content_signals import describe_markup
 from vitruvius_hoard.template_catalog.dedup import Duplicates
@@ -164,3 +165,26 @@ def test_curated_site_keeps_navigation_labels_and_destinations():
     source = adapt_site("novpix", "templates/business/index.html", "<main></main>")
     assert '<a href="services.html">Servicios</a>' in source
     assert '<a href="contact.html">Contacto</a>' in source
+
+
+def test_import_keeps_completed_entries_after_source_failure(monkeypatch, tmp_path, services):
+    def fake_collection(cache, source, extras):
+        if source["id"] == "bootstrap":
+            raise OSError("Dependency unavailable")
+        if source["id"] == "hyperui":
+            path = "public/examples/marketing/heroes/1.html"
+            body = "<main><h1>Archivo de papel</h1><p>Clasifica el material por tamaño.</p></main>"
+        else:
+            path = "v2-html/index.html"
+            body = "<main><h1>Taller de maquetas</h1><p>Organiza las mesas de montaje.</p></main>"
+        yield path, body, lambda _: None, {"demo.css": "main{font-family:Georgia}"}, "MIT", "demo.css", []
+
+    monkeypatch.setattr(ingest, "collection", fake_collection)
+    root = catalog_dir(tmp_path)
+    streamed = []
+    report = ingest.ingested(root, services.browser, tmp_path, ["hyperui", "bootstrap", "pico"],
+                             minimum=0, progress=streamed.append)
+    assert report == streamed
+    assert [row["status"] for row in report] == ["imported", "source_failed", "imported"]
+    assert report[1]["source"] == "bootstrap"
+    assert detail(root, report[0]["id"])["id"] == report[0]["id"]

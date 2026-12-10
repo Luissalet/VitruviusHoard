@@ -6,7 +6,7 @@ import json
 import re
 import tarfile
 from urllib.request import urlopen
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 from ..hoard_link.atomic import write_bytes_atomic, write_json_atomic, write_text_atomic
 from ..hoard_link.agentkit import AppError
@@ -83,8 +83,11 @@ def downloaded(cache, filename, url, expected):
     path = cache / filename
     if not path.exists():
         cache.mkdir(parents=True, exist_ok=True)
-        with urlopen(url, timeout=60) as response:
-            data = response.read(64 * 1024 * 1024 + 1)
+        try:
+            with urlopen(url, timeout=60) as response:
+                data = response.read(64 * 1024 * 1024 + 1)
+        except OSError as error:
+            raise OSError(f"No se pudo descargar {filename}: {error}") from error
         if sha256(data).hexdigest() != expected.lower():
             raise ValueError(f"Archivo distinto del registrado: {filename}")
         write_bytes_atomic(path, data)
@@ -251,6 +254,7 @@ def metadata(source, path):
         collection_label = "Operaciones semanales"
         description = "Panel de almacén con una serie semanal y una tabla de órdenes ficticias."
         tags.extend(["almacén", "operaciones", "gráfica", "inventario"])
+        provenance["adaptation_version"] = "dashboard-es-1"
     curated = {
         ("start-shop", "index"): ("Almacén de papel", "Escaparate con productos, precios y cesta de ejemplo."),
         ("start-sidebar", "index"): ("Archivo del taller", "Aplicación con menú lateral plegable y dos secciones enlazadas."),
@@ -331,15 +335,28 @@ def rendered_entry_exists(root, cached):
                for item in (cached.get("pages") or [cached]) for field in fields)
 
 
+def available_candidates(cache, source, extras, publish):
+    try:
+        yield from collection(cache, source, extras)
+    except (BadZipFile, tarfile.TarError, OSError, ValueError, KeyError) as error:
+        publish({"source": source["id"], "status": "source_failed", "error": str(error)})
+
+
 def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maximum=None, rebuild=False, progress=None):
     registry = json.loads((HERE / "sources.json").read_text(encoding="utf-8"))
     installed = {row["id"]: row for row in records(root)}
     seen = Duplicates(root, installed)
     report = []
+
+    def publish(row):
+        report.append(row)
+        if progress:
+            progress(row)
+
     for source in registry["sources"]:
         if source["id"] not in source_ids:
             continue
-        candidates = collection(cache, source, registry["assets"])
+        candidates = available_candidates(cache, source, registry["assets"], publish)
         for index, (path, html, read, dependencies, license_text, default_css, linked_pages) in enumerate(candidates):
             if maximum is not None and index >= maximum:
                 break
@@ -350,14 +367,14 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
             cached = installed.get(id, {})
             if row["provenance"]["license_status"] != "verified":
                 save(root, row, None, {})
-                report.append({"id": id, "status": "license_pending"})
+                publish({"id": id, "status": "license_pending"})
                 continue
             if (not rebuild and cached.get("provenance") == row["provenance"] and cached.get("score_min") == minimum
                     and cached.get("import_format") in ({3} if linked_pages else {1, 2, 3})
                     and rendered_entry_exists(root, cached)):
                 if any(cached.get(key) != value for key, value in row.items()):
                     save(root, {**cached, **row}, None, {})
-                report.append({"id": id, "status": "retained", "score": cached["quality"]["score"]})
+                publish({"id": id, "status": "retained", "score": cached["quality"]["score"]})
                 continue
             try:
                 if linked_pages:
@@ -372,11 +389,11 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                 page = {**files, **assets}
                 shape = bundle_shape(files)
                 if row["kind"] == "page" and shape[2] <= {"start", "here", "hello", "world"}:
-                    report.append({"id": id, "status": "placeholder_only"})
+                    publish({"id": id, "status": "placeholder_only"})
                     continue
                 duplicate = seen.exact_match(row, shape)
                 if duplicate:
-                    report.append({"id": id, "status": "duplicate", "of": duplicate, "method": "canonical"})
+                    publish({"id": id, "status": "duplicate", "of": duplicate, "method": "canonical"})
                     continue
                 extracted = infer_tokens(files["pages/index.html"], assets, files["layout.html"])
                 scores = {}
@@ -388,8 +405,8 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                     if item["path"] == "/":
                         thumbnail = thumb
                     if quality["score"] < minimum or any(f["check_id"] in unusable for f in quality["findings"]):
-                        report.append({"id": id, "status": "lint_rejected", "score": quality["score"],
-                                       "page": item["path"], "findings": quality["findings"]})
+                        publish({"id": id, "status": "lint_rejected", "score": quality["score"],
+                                 "page": item["path"], "findings": quality["findings"]})
                         break
                     scores[item["path"]] = quality["score"]
                     if minimum_report is None or quality["score"] < minimum_report["score"]:
@@ -404,7 +421,7 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                 row["features"], row["headings"] = describe_markup(files)
                 duplicate = seen.visual_match(row, shape, thumbnail)
                 if duplicate:
-                    report.append({"id": id, "status": "duplicate", "of": duplicate, "method": "structure-text-image"})
+                    publish({"id": id, "status": "duplicate", "of": duplicate, "method": "structure-text-image"})
                     continue
                 notice = (f'{row["provenance"]["origin"]} · {row["provenance"]["author"]}\n'
                           f'{row["provenance"]["url"]} · {row["provenance"]["version"]}\n{path}\n\n'
@@ -416,12 +433,9 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                            score_min=minimum, import_format=3)
                 save(root, row, files, assets)
                 seen.add(row, shape, thumbnail)
-                report.append({"id": id, "status": "imported", "score": quality["score"]})
+                publish({"id": id, "status": "imported", "score": quality["score"]})
             except (ValueError, OSError, AppError) as error:
-                report.append({"id": id, "status": "invalid", "error": str(error)})
-            finally:
-                if progress and report:
-                    progress(report[-1])
+                publish({"id": id, "status": "invalid", "error": str(error)})
     return report
 
 
