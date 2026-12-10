@@ -64,7 +64,7 @@ export default function CanvasStart({ lang, notify }) {
     <fieldset disabled={busy} className="canvas-start-content">
       <CanvasTemplateGallery key={mode} mode={mode} es={es} chosen={choice} onChoose={setChoice}
         description={description} onDescriptionChange={setDescription}/>
-      {choice && <form className="canvas-start-create" onSubmit={(event) => {
+      {choice && <form id="canvas-start-create" className="canvas-start-create" onSubmit={(event) => {
         event.preventDefault(); void create(false);
       }}>
         <label className="label">{es ? "Nombre de la aplicación" : "Application name"}
@@ -75,10 +75,13 @@ export default function CanvasStart({ lang, notify }) {
             <option value="es" lang="es">Español</option><option value="en" lang="en">English</option>
           </select>
         </label>
-        <button className="btn btn-primary" disabled={choice.provenance?.license_status !== "verified"}>
-          {es ? "Crear y abrir en el lienzo" : "Create and open canvas"}
-        </button>
       </form>}
+      {choice && <div className="canvas-start-confirm">
+        <strong>{choice.name}</strong>
+        <button type="submit" form="canvas-start-create" className="btn btn-primary" disabled={choice.provenance?.license_status !== "verified"}>
+          {busy ? (es ? "Abriendo…" : "Opening…") : (es ? "Crear y abrir en el lienzo" : "Create and open canvas")}
+        </button>
+      </div>}
     </fieldset>
     {busy && <p role="status" className="help">{es ? "Abriendo la aplicación…" : "Opening the application…"}</p>}
     {error && <p role="alert">{error}</p>}

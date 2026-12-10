@@ -385,8 +385,30 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
 .canvas-start-option svg { flex: none; color: var(--accent); }
 .canvas-start-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .canvas-start-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.canvas-start-content { display: grid; gap: 1rem; min-width: 0; }
+.canvas-start-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
+.canvas-start .template-gallery { min-width: 0; }
 .canvas-start-create { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.canvas-start-confirm {
+  position: sticky;
+  bottom: max(.5rem, env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .6rem .75rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  box-shadow: 0 3px 12px #0003;
+}
+.canvas-start-confirm strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.canvas-start-confirm button { flex-shrink: 0; }
+@media (max-width: 760px) {
+  html:has(.hoard-copilot-toggle:not([hidden])) .canvas-start-confirm { padding-inline-start: 3.5rem; }
+}
+.canvas-start:has(.canvas-start-confirm) :is(.template-choice, input, select) { scroll-margin-block-end: 4.5rem; }
 .canvas-start-create .label:first-child { flex: 1 1 14rem; }
 .template-brief { display: grid; justify-items: start; gap: .65rem; }
 .template-exclusions, .template-exclusions ul { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem .7rem; }
@@ -580,3 +602,18 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
 
 .canvas-first-piece { position:absolute; inset-inline-start:50%; top:1.25rem; transform:translateX(-50%); z-index:1; white-space:nowrap; }
 @media (max-width:760px){.canvas-preview-start {grid-column:1 / -1;justify-self:start;}}
+
+.piece-gradient { min-width: 0; display: grid; gap: .5rem; border: 1px solid var(--line); padding: .6rem; border-radius: .45rem; }
+.piece-gradient legend { padding-inline: .25rem; }
+.piece-gradient-preview { height: .8rem; border-radius: .25rem; border: 1px solid var(--line); }
+.piece-gradient-stops { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.piece-gradient-stops .piece-field { flex: 1 1 7rem; }
+.piece-gradient .btn-link { justify-self: start; }
+
+#canvas-conversation { --hoard-copilot-inline-height: clamp(22rem, 63dvh, 40rem); }
+@media (max-width: 760px) {
+  .canvas-workspace[data-tools-open="true"] .canvas-rail-slot:has(#canvas-pane-activity:not([hidden]) .hoard-copilot[data-inline]:not([hidden])) {
+    max-height: 72dvh;
+  }
+  #canvas-conversation { --hoard-copilot-inline-height: clamp(18rem, 51dvh, 31rem); }
+}
