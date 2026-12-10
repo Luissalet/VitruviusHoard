@@ -31,9 +31,13 @@ DOMAINS = {
     "educacion": ("catalogo de cursos", "seguir lecciones", "aula de cursos", "avance de las lecciones"),
 }
 MODE = re.compile(r"\b(?:modo |tema |estilo )?(oscur[oa]s?|dark|clar[oa]s?|light)\b")
+EXCLUDES = re.compile(
+    r"\b(?:sin|without|evita|exclude)\s+([^,.;!?]+?)(?=\s+(?:(?:y\s+)?con|(?:and\s+)?with|pero|but)\b|[,.;!?]|$)",
+    re.I,
+)
 BLOCK = re.compile(r"\b(?:(?:bloque|componente|seccion|fragmento)\s+(?:de|para|con|reutilizable)"
-                   r"|(?:block|component|section)\s+(?:for|with|that|to)|reusable block)\b")
-PAGE = re.compile(r"\b(?:pagina completa|landing page|pagina de aterrizaje|sitio web|full page|a page (?:for|with|to))\b")
+                   r"|(?:block|component|section)\s+(?:for|with|without|that|to)|reusable block)\b")
+PAGE = re.compile(r"\b(?:pagina completa|landing page|pagina de aterrizaje|sitio web|full page|a page (?:for|with|without|to)|una pagina (?:con|para|sin))\b")
 APP = re.compile(r"\b(?:aplicacion completa|aplicacion de escritorio|panel completo|entorno de trabajo|desktop application|complete app)\b")
 MULTIPAGE = re.compile(r"\b(?:multipagina|varias paginas|paginas enlazadas|un sitio con|otra pagina|multiple pages|linked pages|multi page)\b")
 PAGE_INTENT = {
@@ -61,14 +65,14 @@ PAGE_LABELS = {"contact": "contacto", "services": "servicios", "menu": "carta", 
                "courses": "catálogo de cursos", "lesson": "lección", "booking": "reserva", "cart": "cesta", "checkout": "pago"}
 FEATURE_INTENT = {
     "formulario": ("formulario", "dejar sus datos", "registro de asistentes", "seccion de contacto"),
-    "tabla": ("tabla", "ordenar filas", "listado tabular"),
-    "grafica": ("grafica", "curva", "serie de datos", "serie temporal"),
+    "tabla": ("tabla", "tablas", "ordenar filas", "listado tabular"),
+    "grafica": ("grafica", "graficas", "curva", "serie de datos", "serie temporal"),
     "contenido desplegable": ("desplegable", "preguntas frecuentes"),
     "ejemplo de codigo": ("ejemplo de codigo", "fragmentos de codigo"),
     "reproductor de audio": ("reproductor", "escuchar pistas", "cambiar de pista"),
     "tabla ordenable": ("tabla ordenable", "ordenar por columna", "ordenar pulsando una cabecera", "ordenar por importe"),
     "tabla con filtros": ("tabla con filtros", "filtrar filas", "filtrar registros"),
-    "dialogo": ("dialogo", "ventana modal", "interaccion modal"),
+    "dialogo": ("dialogo", "dialogos", "ventana modal", "ventanas modales", "interaccion modal"),
     "dialogo desplazable": ("dialogo con scroll", "modal con scroll", "dialogo con contenido desplazable"),
     "panel lateral": ("panel lateral", "abrir un cajon", "menu lateral"),
     "selector de fecha": ("selector de fecha", "campo de fecha"),
@@ -124,6 +128,15 @@ FEATURE_INTENT = {
     "productos ordenables por precio": ("ordenar fichas por precio", "productos ordenables por precio"),
     "perfil publico": ("perfil publico", "perfil publico con trabajo"),
     "contacto desplegable": ("contacto desplegable", "desplegar los datos de contacto"),
+    "bandeja con lectura": ("panel de lectura", "bandeja con lectura"),
+    "filtro de mensajes pendientes": ("filtro de mensajes pendientes", "solo los mensajes sin leer", "filtrar por mensajes pendientes"),
+    "indice lateral": ("indice lateral", "indice al lado"),
+    "filtro editorial": ("filtrar articulos por tema", "filtro de publicaciones por tema"),
+    "boton flotante de acciones": ("boton flotante", "menu de atajos flotante"),
+    "hora y duracion": ("hora y duracion", "calcular la hora de cierre", "hora de inicio y duracion"),
+    "ampliacion de muestra": ("ampliar una muestra", "ampliacion de muestra", "ampliar una imagen con un clic"),
+    "navegacion segun desplazamiento": ("indice que sigue el desplazamiento", "resaltar la seccion al hacer scroll", "navegacion segun desplazamiento"),
+    "visibilidad de contrasena": ("mostrar la contrasena", "mostrar y ocultar la contrasena", "visibilidad de contrasena"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {
@@ -157,10 +170,29 @@ class Brief:
     multipage: bool
     features: tuple[str, ...]
     pages: tuple[str, ...]
+    excluded: tuple[str, ...]
+    semantic_query: str
+
+
+def feature_signals(text):
+    english = tuple(feature for feature, label in FEATURES_EN.items()
+                    if any(contains(text, phrase) for phrase in (label, *FEATURE_ALIASES_EN.get(feature, ()))))
+    spanish = tuple(feature for feature, phrases in FEATURE_INTENT.items()
+                    if any(contains(text, phrase) for phrase in phrases))
+    return tuple(dict.fromkeys((*english, *spanish))), english
 
 
 def interpret(description, requested_kind):
-    text = words(description)
+    excluded = set()
+
+    def explicit_exclusion(match):
+        features, _ = feature_signals(words(match[1]))
+        excluded.update(features)
+        return " " if features else match[0]
+
+    positive = EXCLUDES.sub(explicit_exclusion, description).strip()
+    text = words(positive)
+    shape = words(description)
     domains = tuple(name for name, phrases in DOMAINS.items()
                     if any(contains(text, phrase) for phrase in phrases + DOMAINS_EN[name]))
     found_mode = MODE.search(text)
@@ -170,23 +202,21 @@ def interpret(description, requested_kind):
     if not kind:
         if APP.search(text):
             kind = "application"
-        elif BLOCK.search(text) and not (PAGE.search(text) or "portfolio" in domains):
+        elif BLOCK.search(shape) and not (PAGE.search(text) or "portfolio" in domains):
             kind = "block"
-        elif PAGE.search(text):
+        elif PAGE.search(shape):
             kind = "page"
     style = next((name for name, phrases in STYLE_PHRASES.items() if any(contains(text, phrase) for phrase in phrases)), None)
     if mode == "dark" and style is None:
         style = "nocturne"
-    english_features = tuple(feature for feature, label in FEATURES_EN.items()
-                             if any(contains(text, phrase) for phrase in (label, *FEATURE_ALIASES_EN.get(feature, ()))))
-    features = tuple(dict.fromkeys((*english_features, *(feature for feature, phrases in FEATURE_INTENT.items()
-                                                        if any(contains(text, phrase) for phrase in phrases)))))
+    features, english_features = feature_signals(text)
+    features = tuple(feature for feature in features if feature not in excluded)
     pages = tuple(page for page, phrases in PAGE_INTENT.items()
                   if any(contains(text, phrase) for phrase in phrases + PAGE_ALIASES_EN[page]))
-    translated = (feature for feature in english_features if feature not in GENERAL_FEATURES)
-    query = " ".join((description, *domains, *translated))
+    translated = (feature for feature in english_features if feature not in GENERAL_FEATURES and feature not in excluded)
+    query = " ".join((positive, *domains, *translated))
     return Brief(text, query, domains, kind, mode, style,
-                 bool(pages or MULTIPAGE.search(text)), features, pages)
+                 bool(pages or MULTIPAGE.search(text)), features, pages, tuple(sorted(excluded)), positive)
 
 
 def matching_pages(row, brief):

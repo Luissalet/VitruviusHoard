@@ -235,12 +235,14 @@ def semantic(rows, text, embedder):
 
 
 def recommend(services, description, kind=None):
-    rows = [row for row in records(catalog_dir(services.config.data_dir))
-            if (not kind or kind == row["kind"]) and row["provenance"]["license_status"] == "verified"]
-    by_id = {row["id"]: row for row in rows}
     brief = interpret(description, kind)
+    excluded = set(brief.excluded)
+    rows = [row for row in records(catalog_dir(services.config.data_dir))
+            if (not kind or kind == row["kind"]) and row["provenance"]["license_status"] == "verified"
+            and excluded.isdisjoint(map(words, row.get("features", [])))]
+    by_id = {row["id"]: row for row in rows}
     text_order, exact = lexical(rows, brief.lexical_query)
-    semantic_order = semantic(rows, description, getattr(services, "embedder", None))
+    semantic_order = semantic(rows, brief.semantic_query, getattr(services, "embedder", None))
     results = []
     terms = set(words(brief.lexical_query).split())
     requested = set(brief.features) - GENERAL_FEATURES
@@ -270,7 +272,8 @@ def recommend(services, description, kind=None):
                                     localized_features(features or row.get("features", [])[:3]), suggested, covered)
         results.append({**tile(row), "reason": reason, "reason_en": reason_en, "match": match, "feature_coverage": covered,
                         "suggested_style": suggested["id"] if suggested else "original"})
-    return {"recommendations": results, "search": "hybrid" if semantic_order else "text"}
+    return {"recommendations": results, "search": "hybrid" if semantic_order else "text",
+            "excluded_features": list(brief.excluded)}
 
 
 def thumbnail_key(html):

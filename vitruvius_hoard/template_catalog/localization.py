@@ -32,9 +32,17 @@ FEATURES_EN = {
     "filtro de colecciones": "collection filter", "cesta de productos": "product basket",
     "productos ordenables por precio": "products sortable by price", "perfil publico": "public profile",
     "contacto desplegable": "expandable contact details",
+    "bandeja con lectura": "inbox with reading pane", "filtro de mensajes pendientes": "unread messages filter",
+    "indice lateral": "side table of contents", "filtro editorial": "article topic filter",
+    "boton flotante de acciones": "floating action button", "hora y duracion": "time and duration picker",
+    "ampliacion de muestra": "image zoom", "navegacion segun desplazamiento": "scroll-linked navigation",
+    "visibilidad de contrasena": "password visibility toggle",
 }
 
 FEATURE_ALIASES_EN = {
+    "grafica": ("graphs", "graph", "charts"),
+    "tabla": ("tables",),
+    "dialogo": ("dialogs", "modals", "modal window"),
     "paginacion": ("paginated results", "page numbers", "next and previous page"),
     "contador de caracteres": ("character count", "characters remaining"),
     "fecha por partes": ("day month and year", "three date fields"),
@@ -62,6 +70,15 @@ FEATURE_ALIASES_EN = {
     "productos ordenables por precio": ("sort product cards by price", "products by price"),
     "perfil publico": ("public contact profile",),
     "contacto desplegable": ("reveal the contact details", "expand contact details"),
+    "bandeja con lectura": ("messages with a reading pane", "message reader"),
+    "filtro de mensajes pendientes": ("show only unread messages", "filter unread messages", "unread filter"),
+    "indice lateral": ("sidebar index", "table of contents on the side"),
+    "filtro editorial": ("filter articles by topic", "filter posts by topic"),
+    "boton flotante de acciones": ("floating shortcut menu",),
+    "hora y duracion": ("start time and duration", "calculate the end time"),
+    "ampliacion de muestra": ("enlarge a sample", "click to enlarge a graphic"),
+    "navegacion segun desplazamiento": ("highlight the current section on scroll", "navigation that follows scrolling"),
+    "visibilidad de contrasena": ("show and hide a password", "show password button"),
 }
 
 PAGE_LABELS_EN = {

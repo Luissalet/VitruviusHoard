@@ -50,3 +50,9 @@ Spectre.css aporta autocompletado por teclado, comparación visual, un estado va
 Cuando una descripción pide varios controles, la recomendación favorece las plantillas que reúnen todos los controles reconocidos. La ficha de propuesta indica cuántos coinciden en `feature_coverage.matched` y cuántos ha reconocido en `feature_coverage.requested`. El motivo lo explica en castellano e inglés. La cobertura se calcula sobre los controles presentes en la fuente de la plantilla.
 
 El importador descarga los archivos fijados por bloques y contrasta la huella SHA-256 completa antes de publicarlos en caché. Al reconstruir una ficha, sustituye su huella exacta y su comparación visual en el índice de duplicados.
+
+Pure CSS layouts aporta una bandeja con panel de lectura, un manual con índice y una revista con temas filtrables. Materialize CSS aporta una bandeja de acciones, un selector de franja horaria, una muestra ampliable, un índice que sigue la sección visible y un control para mostrar u ocultar un valor. Las adaptaciones incluyen las hojas de estilo locales y los avisos BSD de tres cláusulas, MIT y Normalize.css. Cada variante aplica la paleta y la tipografía de Diseño a los controles de la ficha.
+
+Una petición puede excluir controles reconocidos con expresiones como «sin gráficas ni diálogos» o «without charts or dialogs». La respuesta devuelve las claves detectadas en `excluded_features` y filtra las fichas que contienen esos controles. `feature_coverage` cuenta los controles solicitados en positivo. El motivo sigue disponible en los dos idiomas.
+
+La huella exacta trata como equivalentes las declaraciones de tipo que designan un script clásico y las distintas grafías de un atributo booleano presente. Conserva la distinción entre scripts clásicos y módulos.

@@ -30,6 +30,11 @@ ATTR_FEATURES = {
     "data-collection-filter": "filtro de colecciones", "data-add-product": "cesta de productos",
     "data-price-sort": "productos ordenables por precio", "data-contact-profile": "perfil público",
     "data-contact-disclosure": "contacto desplegable",
+    "data-message-reading": "bandeja con lectura", "data-pending-messages": "filtro de mensajes pendientes",
+    "data-manual-sidebar": "índice lateral", "data-editorial-filter": "filtro editorial",
+    "data-floating-actions": "botón flotante de acciones", "data-time-window": "hora y duración",
+    "data-enlarge-sample": "ampliación de muestra", "data-section-tracker": "navegación según desplazamiento",
+    "data-visible-password": "visibilidad de contraseña",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

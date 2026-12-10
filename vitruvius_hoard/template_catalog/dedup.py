@@ -10,6 +10,10 @@ from .catalog import content, read_json, record_path
 from .markup import page_shape
 
 
+SCRIPT_FLAGS = {"async", "defer", "nomodule"}
+CLASSIC_SCRIPT_TYPES = {"", "text/javascript", "application/javascript", "text/ecmascript", "application/ecmascript"}
+
+
 class ScriptContent(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=False)
@@ -19,8 +23,14 @@ class ScriptContent(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if tag == "script":
-            self.attributes = tuple(sorted((name, value or "") for name, value in attrs
-                                           if name not in {"data-vid", "data-vsrc"}))
+            attributes = {}
+            for name, value in attrs:
+                if name not in {"data-vid", "data-vsrc"}:
+                    attributes.setdefault(name, value or "")
+            if "language" not in attributes and attributes.get("type", "").strip().lower() in CLASSIC_SCRIPT_TYPES:
+                attributes.pop("type", None)
+            self.attributes = tuple(sorted((name, "" if name in SCRIPT_FLAGS else value)
+                                           for name, value in attributes.items()))
             self.body = ""
 
     def handle_data(self, data):

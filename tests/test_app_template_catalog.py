@@ -393,3 +393,27 @@ def test_rebuilt_template_supersedes_its_previous_duplicate_signature(tmp_path):
     assert duplicate.exact_match(candidate, first) is None
     assert duplicate.visual_match(candidate, first, thumb) is None
     assert duplicate.exact_match(candidate, second) == "rebuilt"
+
+
+def test_classic_script_mime_and_boolean_spelling_do_not_create_duplicates():
+    body = "<h1>Muestras</h1>"
+    default = {"pages/index.html": body + "<script defer>run();</script>"}
+    explicit = {"pages/index.html": body + '<script type="text/javascript" defer="defer">run();</script>'}
+    module = {"pages/index.html": body + '<script type="module" defer>run();</script>'}
+    assert bundle_shape(default) == bundle_shape(explicit)
+    assert bundle_shape(default) != bundle_shape(module)
+
+
+def test_recommendation_respects_excluded_controls_in_both_languages(client, services):
+    import copy
+
+    for id, features in [("sample-ledger-chart", ["tabla", "gráfica"]), ("sample-ledger-list", ["tabla"])]:
+        row = copy.deepcopy(ingest.ORIGINALS["intervalo"][0])
+        row.update(id=id, kind="block", origin="imported", features=features, name="Registro de muestras")
+        ingest.save(catalog_dir(services.config.data_dir), row, {"pages/index.html": "<table></table>"}, {})
+    for description in ("Un bloque de registro con tabla y sin gráficas",
+                        "A block with a table, without charts"):
+        result = client.post(PATH + "/recommend", json={"description": description, "kind": "block"}).json()
+        assert result["excluded_features"] == ["grafica"]
+        assert result["recommendations"][0]["id"] == "sample-ledger-list"
+        assert all("gráfica" not in row["features"] for row in result["recommendations"])
