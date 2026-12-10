@@ -64,12 +64,22 @@
     const names = labelled ? labelled.split(' ').map(id => element.ownerDocument?.getElementById(id))
       .filter(Boolean).map(textOf).join(' ') : '';
     const labels = Array.from(element.labels || [], textOf).join(' ');
-    const caption = tag === 'figure' ? element.querySelector?.('figcaption')
+    let caption = tag === 'figure' ? element.querySelector?.('figcaption')
       : tag === 'table' ? element.querySelector?.('caption')
       : /^(section|article|aside|header|footer|main|nav)$/.test(tag)
         ? element.querySelector?.('h1, h2, h3, h4, h5, h6') : null;
+    if (!caption && /^(section|article|aside|fieldset|div)$/.test(tag)) {
+      const first = element.firstElementChild;
+      if (first?.matches('legend,summary,p,small,strong,h1,h2,h3,h4,h5,h6') && textOf(first).length <= 64) caption = first;
+    }
     return compact(names || attrOf(element, 'aria-label') || labels || attrOf(element, 'alt')
       || (caption && textOf(caption))).slice(0, MAX_TEXT);
+  }
+
+  function pieceName(element, tag) {
+    const hasText = !element.children.length || element.matches('a,button,label,[role="button"],p,h1,h2,h3,h4,h5,h6');
+    return displayLabel(element, tag) || attrOf(element, 'placeholder') || attrOf(element, 'title')
+      || (hasText && textOf(element)) || '';
   }
 
   function presentationOf(element) {
@@ -1270,7 +1280,8 @@
     if (!builder && root && canvasHost && window.installCanvasBuilder) {
       builder = window.installCanvasBuilder({root, getSelection: () => selected,
         describe: el => ({...describeElement(el, env), revision: revision()}), hitAt: elementAt,
-        targetLabel: el => displayLabel(el, tagOf(el)) || (el.matches('button,a,label,h1,h2,h3,h4,h5,h6') && textOf(el)) || el.id || tagOf(el),
+        targetLabel: el => pieceName(el, tagOf(el)) || formatOutlineLabel({tag: tagOf(el), role: attrOf(el, 'role')},
+          /^es(?:-|$)/i.test(hostLanguage || document.documentElement.lang)),
         choose: el => {post('dock/piece-chosen'); selected = [el]; expired = []; schedule(); report();}, post,
         active: () => canvasHost && mode, es: () => (hostLanguage || document.documentElement.lang) === 'es', repaint: schedule});
     }
@@ -1445,15 +1456,10 @@
       const depth = parent ? depths.get(parent) + 1 : 0;
       depths.set(element, depth);
       listedElements.set(id, element);
-      const label = element.getAttribute('aria-label') || element.getAttribute('alt') ||
-        element.getAttribute('placeholder') || element.getAttribute('title');
-      const hasText = element.matches('a,button,p,label,h1,h2,h3,h4,h5,h6,[role="button"]') || !element.children.length;
       const tag = tagOf(element);
-      const caption = displayLabel(element, tag);
-      const text = label || (hasText && compact(element.textContent)) || caption || element.id;
-      const name = caption || text;
+      const name = pieceName(element, tag);
       const displayName = formatOutlineLabel({ tag, role: attrOf(element, 'role'), label: name }, es);
-      rows.push({id, tag, displayName, mainId: layerIds.get(element.closest("main")) ?? null, text: compact(text || '').slice(0, 96), depth,
+      rows.push({id, tag, displayName, mainId: layerIds.get(element.closest("main")) ?? null, text: compact(name || element.id).slice(0, 96), depth,
         parentId: parent ? layerIds.get(parent) : null,
         selector: selectorFor(element, count), vsrc: attrOf(element, 'data-vsrc'), vgen: attrOf(element, 'data-vgen'),
         selected: exposesSelection() && selected.includes(element)});
@@ -1469,6 +1475,34 @@
   function elementAt(event) {
     const hit = document.elementsFromPoint ? document.elementsFromPoint(event.clientX, event.clientY).find(element => !isOwn(element)) : event.target;
     return hit && hit !== document.documentElement ? hit : null;
+  }
+
+  // Forgive a near miss on the edge of a card without stealing clicks on its contents.
+  function selectionAt(event) {
+    const hit = elementAt(event);
+    if (!canvasHost || !mode || commenting || !hit?.matches('body, main, div, section')) return hit;
+    if (!hit.matches('body, main')) {
+      const style = getComputedStyle(hit);
+      if (!/grid|flex/.test(style.display) || style.backgroundColor !== 'rgba(0, 0, 0, 0)'
+        || style.backgroundImage !== 'none') return hit;
+    }
+    const {clientX: x, clientY: y} = event;
+    const distances = new Map();
+    for (const [dx, dy] of [[-6, 0], [6, 0], [0, -6], [0, 6]]) {
+      const under = elementAt({clientX: x + dx, clientY: y + dy});
+      for (let card = under; card && card !== hit && hit.contains(card); card = card.parentElement) {
+        if (!card.matches('article,section,aside,fieldset,figure,div,[role="region"]')) continue;
+        const style = getComputedStyle(card);
+        if (style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.backgroundImage === 'none'
+          && !parseFloat(style.borderTopWidth)) continue;
+        const r = card.getBoundingClientRect();
+        const distance = Math.hypot(Math.max(r.left - x, x - r.right, 0), Math.max(r.top - y, y - r.bottom, 0));
+        if (distance <= 6) distances.set(card, distance);
+        break;
+      }
+    }
+    const closest = [...distances].sort((a, b) => a[1] - b[1]);
+    return closest.length && closest[0][1] !== closest[1]?.[1] ? closest[0][0] : hit;
   }
 
   function choose(element, additive, fromLayerList = false) {
@@ -1535,7 +1569,7 @@
   }
   function onMove(event) {
     if (!active()) return;
-    updateHover((mode && edits?.hit(event)) || pinOf(event) ? null : elementAt(event));
+    updateHover((mode && edits?.hit(event)) || pinOf(event) ? null : selectionAt(event));
   }
   const pinOf = event => { const path = event.composedPath ? event.composedPath() : []; const pin = path.find(node => node && node.dataset && node.dataset.pin); return pin ? pin.dataset.pin : null; };
   // The crop is the clip the selection already makes (captureClip); a page that cannot draw it gives none, and the comment is kept anyway.
@@ -1556,7 +1590,7 @@
     if (pin) { swallow(event); post('dock/comment-focus', {page: pageId(), revision: revision(), id: pin}); return; }
     if (!active()) return;
     swallow(event);
-    if (commenting || event.detail <= 1) pickElement(elementAt(event), event.shiftKey);
+    if (commenting || event.detail <= 1) pickElement(selectionAt(event), event.shiftKey);
   }
   function pickElement(element, additive) {
     if (!element) return;
@@ -1565,7 +1599,7 @@
   }
   function onBlock(event) {
     if (mode && builder && event.type === 'contextmenu') {
-      const target = elementAt(event);
+      const target = selectionAt(event);
       if (target && !selected.includes(target)) { selected = [target]; expired = []; schedule(); report(); }
       builder.menu({x:event.clientX, y:event.clientY}); swallow(event); return;
     }
@@ -1713,7 +1747,7 @@
     else if (data.type === 'inspect/select-area' && canvasHost && mode) chooseArea(data);
     else if (data.type === 'inspect/pick' && active() && Number.isFinite(data.x) && Number.isFinite(data.y) &&
       data.x >= 0 && data.y >= 0 && data.x < innerWidth && data.y < innerHeight) {
-      pickElement(elementAt({clientX: data.x, clientY: data.y}), data.additive === true);
+      pickElement(selectionAt({clientX: data.x, clientY: data.y}), data.additive === true);
     }
     else if (data.type === 'inspect/elements') {
       if (Number.isSafeInteger(data.limit)) layerLimit = Math.max(layerLimit, data.limit);
