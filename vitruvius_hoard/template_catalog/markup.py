@@ -11,7 +11,8 @@ import unicodedata
 ATTRIBUTE = re.compile(r"""\s+(?P<name>[^\s=/>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?""")
 VALID_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 STATE_FLAGS = {"checked", "disabled", "hidden", "multiple", "open", "readonly", "required", "selected"}
-INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-expanded", "aria-pressed", "aria-selected"}
+INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-controls", "aria-expanded", "aria-pressed", "aria-selected"}
+SUBMITTED_FIELDS = {"button", "input", "option", "select", "textarea"}
 
 
 def slug(value):
@@ -85,6 +86,8 @@ class PageShape(HTMLParser):
             return
         behavior = [(name, self.attribute_value(name, value)) for name, value in attrs if name.startswith("on")
                     or name in INTERACTION_STATE
+                    or (tag in SUBMITTED_FIELDS and name in {"name", "value"})
+                    or (tag == "label" and name == "for")
                     or tag in {"a", "button", "input", "select", "form"}
                     and name in {"href", "type", "method", "action", "formaction"}]
         self.tags.append(repr((tag, sorted(behavior))) if behavior else tag)

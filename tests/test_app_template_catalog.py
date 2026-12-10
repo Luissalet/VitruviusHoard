@@ -444,3 +444,29 @@ def test_short_inbox_description_reports_both_requested_controls(client, service
     best = response["recommendations"][0]
     assert best["id"] == "sample-inbox-page"
     assert best["feature_coverage"] == {"matched": 2, "requested": 2}
+
+
+def test_comma_separated_exclusions_preserve_following_requirements(client, services):
+    row = dict(ingest.ORIGINALS["intervalo"][0], id="sample-inbox-page", kind="page", origin="imported", style_modes=True,
+               name="Bandeja de ejemplo", features=["bandeja con lectura", "filtro de mensajes pendientes"])
+    ingest.save(catalog_dir(services.config.data_dir), row, {"pages/index.html": "<main></main>"}, {})
+    for description in (
+        "Una página sin gráficos, tablas ni diálogos, con panel de lectura y filtro de mensajes pendientes y en oscuro",
+        "A page with a reading pane and unread message filter without charts, tables, or dialogs and in dark mode",
+    ):
+        result = client.post(PATH + "/recommend", json={"description": description}).json()
+        assert result["excluded_features"] == ["dialogo", "grafica", "tabla"]
+        assert result["excluded_labels_en"] == ["dialog", "chart", "table"]
+        first = result["recommendations"][0]
+        assert first["id"] == "sample-inbox-page"
+        assert first["suggested_style"] == "nocturne"
+        assert first["feature_coverage"] == {"matched": 2, "requested": 2}
+
+
+def test_near_duplicate_shape_keeps_form_payload_and_control_target():
+    first = '<label for="sample">Muestra</label><input id="sample" name="lot" value="paper"><button aria-controls="summary">Ver</button>'
+    exact, structure, _ = bundle_shape({"pages/index.html": first})
+    for alternative in (first.replace('value="paper"', 'value="linen"'), first.replace('name="lot"', 'name="supply"'),
+                        first.replace('for="sample"', 'for="another"'), first.replace('aria-controls="summary"', 'aria-controls="details"')):
+        other_exact, other_structure, _ = bundle_shape({"pages/index.html": alternative})
+        assert other_exact != exact and other_structure != structure

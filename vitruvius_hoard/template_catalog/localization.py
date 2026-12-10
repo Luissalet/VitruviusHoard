@@ -44,6 +44,9 @@ FEATURES_EN = {
     "conversion de tamano de archivos": "file size conversion", "selector de doble lista": "dual list selector",
     "edicion en linea": "inline editing", "avisos agrupados": "grouped notifications",
     "cantidad con botones de incremento": "quantity stepper",
+    "tabla con detalles por fila": "expandable table rows", "arbol plegable de recursos": "collapsible resource tree",
+    "tarjetas de seleccion exclusiva": "single-choice tiles", "cambio de estado de revision": "review status change",
+    "filtros con recuento": "filters with counts", "tamano de pagina ajustable": "adjustable page size",
 }
 
 FEATURE_ALIASES_EN = {
@@ -93,6 +96,12 @@ FEATURE_ALIASES_EN = {
     "edicion en linea": ("edit a value in place", "save and cancel inline"),
     "avisos agrupados": ("notifications grouped by category", "mark all notifications as read"),
     "cantidad con botones de incremento": ("plus and minus buttons", "increment and decrement a quantity"),
+    "tabla con detalles por fila": ("open details below each row", "expand each row", "expandable data table"),
+    "arbol plegable de recursos": ("nested folders and file details", "collapsible folder tree", "expand folders in a tree"),
+    "tarjetas de seleccion exclusiva": ("choose one tile", "single choice cards", "radio cards"),
+    "cambio de estado de revision": ("approve or return to draft", "review and approve an order"),
+    "filtros con recuento": ("count for every filter", "item counts for each filter"),
+    "tamano de pagina ajustable": ("choose how many results per page", "change the number of results per page"),
 }
 
 PAGE_LABELS_EN = {

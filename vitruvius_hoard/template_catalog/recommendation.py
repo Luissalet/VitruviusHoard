@@ -1,5 +1,6 @@
 """Interpret a starter brief and diversify close results."""
 
+from collections import defaultdict
 from dataclasses import dataclass
 import re
 
@@ -31,12 +32,15 @@ DOMAINS = {
     "educacion": ("catalogo de cursos", "seguir lecciones", "aula de cursos", "avance de las lecciones"),
 }
 MODE = re.compile(r"\b(?:modo |tema |estilo )?(oscur[oa]s?|dark|clar[oa]s?|light)\b")
-EXCLUDES = re.compile(
-    r"\b(?:sin|without|evita|exclude)\s+([^,.;!?]+?)(?=\s+(?:"
+EXCLUSION_END = (
+    r"\s+(?:"
     r"(?:y\s+)?(?:con|en\s+(?:oscuro|claro|modo|estilo|tema))|"
-    r"(?:and\s+)?(?:with|in\s+(?:an?\s+)?(?:dark|light))|pero|but)\b|[,.;!?]|$)",
-    re.I,
+    r"(?:and\s+)?(?:with|in\s+(?:an?\s+)?(?:dark|light))|pero|but)\b|[,.;!?]|$"
 )
+EXCLUDES = re.compile(rf"\b(?:sin|without|evita|exclude)\s+([^,.;!?]+?)(?={EXCLUSION_END})", re.I)
+EXCLUSION_TAIL = re.compile(rf",\s*([^,.;!?]+?)(?={EXCLUSION_END})", re.I)
+EXCLUSION_LIST_SEPARATORS = re.compile(r"\b(?:y|ni|and|or|nor)\s+")
+ARTICLES = re.compile(r"^(?:un|una|el|la|los|las|a|an|the) ")
 BLOCK = re.compile(r"\b(?:(?:bloque|componente|seccion|fragmento)\s+(?:de|para|con|reutilizable)"
                    r"|(?:block|component|section)\s+(?:for|with|without|that|to)|reusable block)\b")
 PAGE = re.compile(r"\b(?:pagina completa|landing page|pagina de aterrizaje|sitio web|full page|a page (?:for|with|without|to)|una pagina (?:con|para|sin))\b")
@@ -146,6 +150,12 @@ FEATURE_INTENT = {
     "edicion en linea": ("edicion en linea", "editar un valor en su sitio", "editar y cancelar en el sitio"),
     "avisos agrupados": ("avisos agrupados", "notificaciones agrupadas", "marcar todos los avisos como leidos"),
     "cantidad con botones de incremento": ("cantidad con botones de incremento", "botones de mas y menos", "subir y bajar una cantidad"),
+    "tabla con detalles por fila": ("tabla con detalles por fila", "abrir el detalle bajo cada fila", "filas expandibles"),
+    "arbol plegable de recursos": ("arbol plegable de recursos", "carpetas anidadas y detalle de archivos", "desplegar carpetas en un arbol"),
+    "tarjetas de seleccion exclusiva": ("tarjetas de seleccion exclusiva", "elegir una sola tarjeta"),
+    "cambio de estado de revision": ("cambio de estado de revision", "aprobar y volver a borrador", "revisar y aprobar una orden"),
+    "filtros con recuento": ("filtros con recuento", "contador en cada filtro", "recuento de elementos por filtro"),
+    "tamano de pagina ajustable": ("tamano de pagina ajustable", "elegir cuantos resultados aparecen por pagina", "cambiar el numero de resultados por pagina"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {
@@ -191,15 +201,50 @@ def feature_signals(text):
     return tuple(dict.fromkeys((*english, *spanish))), english
 
 
-def interpret(description, requested_kind):
+def known_control_names():
+    names = defaultdict(set)
+    for key in FEATURES_EN.keys() | FEATURE_INTENT.keys():
+        aliases = (key, FEATURES_EN.get(key, key), *FEATURE_ALIASES_EN.get(key, ()), *FEATURE_INTENT.get(key, ()))
+        for alias in aliases:
+            names[alias].add(key)
+    return names
+
+
+CONTROL_NAMES = known_control_names()
+
+
+def trailing_controls(value):
+    value = ARTICLES.sub("", words(value))
+    if value in CONTROL_NAMES:
+        return CONTROL_NAMES[value]
+    parts = EXCLUSION_LIST_SEPARATORS.split(value)
+    matches = [CONTROL_NAMES.get(ARTICLES.sub("", part.strip())) for part in parts if part.strip()]
+    return set().union(*matches) if matches and all(matches) else set()
+
+
+def separate_exclusions(description):
     excluded = set()
+    positive = []
+    cursor = 0
+    for clause in EXCLUDES.finditer(description):
+        controls, _ = feature_signals(words(clause[1]))
+        if clause.start() < cursor or not controls:
+            continue
+        positive.append(description[cursor:clause.start()])
+        excluded.update(controls)
+        cursor = clause.end()
+        while tail := EXCLUSION_TAIL.match(description, cursor):
+            more = trailing_controls(tail[1])
+            if not more:
+                break
+            excluded.update(more)
+            cursor = tail.end()
+    positive.append(description[cursor:])
+    return " ".join(positive).strip(), excluded
 
-    def explicit_exclusion(match):
-        features, _ = feature_signals(words(match[1]))
-        excluded.update(features)
-        return " " if features else match[0]
 
-    positive = EXCLUDES.sub(explicit_exclusion, description).strip()
+def interpret(description, requested_kind):
+    positive, excluded = separate_exclusions(description)
     text = words(positive)
     shape = words(description)
     domains = tuple(name for name, phrases in DOMAINS.items()

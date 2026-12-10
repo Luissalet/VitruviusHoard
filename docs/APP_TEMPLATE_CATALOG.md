@@ -64,3 +64,9 @@ Las claves de `excluded_features` se acompañan de `excluded_labels` en castella
 La deduplicación equipara las grafías explícita y abreviada de atributos booleanos como `required` u `open`. La comparación conserva estados iniciales distintos, incluida una sección abierta o cerrada y el valor de `aria-pressed`.
 
 En inglés, «A page with a reading pane and unread message filter, without charts or dialogs» reconoce los dos controles de la bandeja y devuelve sus dos exclusiones.
+
+Carbon aporta un registro con detalles por fila, un explorador de carpetas anidadas y tarjetas de selección exclusiva. Primer CSS aporta una ficha de revisión con cambio de estado, filtros con recuento y una lista con tamaño de página ajustable. Cada colección tiene referencias fijadas por versión, su hoja de estilo local y los avisos de licencia correspondientes.
+
+Las exclusiones admiten listas separadas por comas. Por ejemplo, «sin gráficas, tablas ni diálogos, con panel de lectura» excluye los tres controles y conserva el panel de lectura como requisito. La comparación de duplicados conserva las diferencias de nombre y valor de los campos, la asociación de sus etiquetas y el destino de los controles que abren otra pieza.
+
+En la mesa de revisión de Shoelace, los valores de la ficha se colocan debajo de sus etiquetas cuando se estrecha el panel. El ajuste conserva los identificadores de los controles y se instala al reimportar la revisión de la adaptación.

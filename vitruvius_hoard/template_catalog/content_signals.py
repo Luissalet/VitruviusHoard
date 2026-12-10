@@ -39,6 +39,9 @@ ATTR_FEATURES = {
     "data-format-bytes": "conversión de tamaño de archivos", "data-transfer-list": "selector de doble lista",
     "data-inline-setting": "edición en línea", "data-grouped-notices": "avisos agrupados",
     "data-quantity-stepper": "cantidad con botones de incremento",
+    "data-expandable-rows": "tabla con detalles por fila", "data-resource-tree": "árbol plegable de recursos",
+    "data-choice-tiles": "tarjetas de selección exclusiva", "data-review-status": "cambio de estado de revisión",
+    "data-counted-filters": "filtros con recuento", "data-page-size-control": "tamaño de página ajustable",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",
