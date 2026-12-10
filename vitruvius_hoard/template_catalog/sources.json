@@ -310,6 +310,45 @@
         "foundation-sites-6.9.0.tgz",
         "dist/css/foundation.min.css"
       ]
+    },
+    {
+      "id": "tabler",
+      "title": "Tabler",
+      "author": "The Tabler Authors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/tabler/tabler",
+      "version": "2c73788cd11e33cb6355613887e4d44c9e7c0f5b",
+      "archive": "tabler.zip",
+      "download": "https://codeload.github.com/tabler/tabler/zip/refs/tags/@tabler/core@1.4.0",
+      "sha256": "25027239c917d40c2972d49f586053c473e70913f77e5743c6422382647da4b2",
+      "compiled_stylesheet": [
+        "tabler-1.4.0.tgz",
+        "dist/css/tabler.min.css"
+      ],
+      "standalone_css": true,
+      "dependency_notices": [
+        "bootstrap-5.3.7-LICENSE"
+      ]
+    },
+    {
+      "id": "beercss",
+      "title": "Beer CSS",
+      "author": "Beer CSS contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/beercss/beercss",
+      "version": "v5.0.3",
+      "archive": "beercss.zip",
+      "download": "https://codeload.github.com/beercss/beercss/zip/refs/tags/v5.0.3",
+      "sha256": "3d36090a6083c7d9f6f6c43d6fd300f8c29b69a8d46be378bbeb640d1e16e248",
+      "compiled_stylesheet": [
+        "beercss-5.0.3.tgz",
+        "dist/cdn/beer.min.css"
+      ],
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -376,6 +415,18 @@
     "foundation-sites-6.9.0.tgz": [
       "https://registry.npmjs.org/foundation-sites/-/foundation-sites-6.9.0.tgz",
       "947855ed0db6ee70ea7904d428a599fb1b010d9a2fbb8a981cc5bf762f53aad5"
+    ],
+    "tabler-1.4.0.tgz": [
+      "https://registry.npmjs.org/@tabler/core/-/core-1.4.0.tgz",
+      "12ad1d2a4a8bd254fcc2cc9481071d3408006a392ffb0dec5f84da1fa4622b09"
+    ],
+    "beercss-5.0.3.tgz": [
+      "https://registry.npmjs.org/beercss/-/beercss-5.0.3.tgz",
+      "a724e9ae21e94986bc11b93c4b4c839122e99a8f638d8f9c099e37cbdc41d251"
+    ],
+    "bootstrap-5.3.7-LICENSE": [
+      "https://raw.githubusercontent.com/twbs/bootstrap/v5.3.7/LICENSE",
+      "4620c84ad5ce8602ff65640ed6b7c8b78ebb9e036584f0eBC1ccc88206a4bb51"
     ]
   }
 }

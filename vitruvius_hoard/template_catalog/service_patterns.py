@@ -12,6 +12,7 @@ class Pattern:
     marker: str
     markup: str
     script: str = ""
+    kind: str = "block"
 
 
 GOVUK_PATH = "packages/govuk-frontend/src/govuk/components/{component}/template.njk"

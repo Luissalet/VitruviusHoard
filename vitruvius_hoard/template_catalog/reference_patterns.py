@@ -5,6 +5,7 @@ from html import escape
 import re
 
 from .service_patterns import FOUNDATION, GOVUK, Pattern
+from .workspace_patterns import BEER, TABLER, WORKSPACE_SCOPE
 
 
 EMAIL = """
@@ -240,10 +241,12 @@ USWDS = {
 PATTERNS = {
     "sumi-css": SUMI, "simple-css": SIMPLE, "uswds": USWDS,
     "govuk-frontend": GOVUK, "foundation-sites": FOUNDATION,
+    "tabler": TABLER, "beercss": BEER,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
     "govuk-frontend": "govuk-frontend.min.css", "foundation-sites": "foundation.min.css",
+    "tabler": "tabler.min.css", "beercss": "beer.min.css",
 }
 SCOPE = """
 <style>
@@ -352,7 +355,7 @@ background:var(--vt-primary,#2b624f);color:var(--vt-on-primary,#f5fcf9);border-r
 </style>
 """
 
-FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation-sites": FOUNDATION_SCOPE}
+FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation-sites": FOUNDATION_SCOPE, **WORKSPACE_SCOPE}
 
 
 def example_path(id):
@@ -375,6 +378,11 @@ def build(id, pattern, read):
             f"{pattern.markup}</main>{script}</body></html>")
 
 
-def css_only(source):
+def css_only(source, standalone=False):
     source = re.sub(r"@font-face\s*\{[^}]*\}", "", source, flags=re.I)
-    return re.sub(r"url\(\s*(?:[\"'])?[^)]*\.\.[^)]*\)", 'url("")', source)
+    if not standalone:
+        return re.sub(r"url\(\s*(?:[\"'])?[^)]*\.\.[^)]*\)", 'url("")', source)
+    source = re.sub(r"@import\s+[^;]+;", "", source, flags=re.I)
+    return re.sub(r"url\(\s*([^\"')]+|\"[^\"]*\"|'[^']*')\s*\)",
+                  lambda match: match[0] if match[1].lstrip("\"'").lower().startswith("data:") else "none",
+                  source, flags=re.I)

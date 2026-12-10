@@ -15,7 +15,7 @@ from .catalog import HERE, VERIFIED_LICENSES, content, document, record_path, re
 from .curated import adapt
 from .curated_more import adapt_more
 from .content_signals import describe_markup
-from .dedup import Duplicates, bundle_shape
+from .dedup import Duplicates, bundle_shape, scripts_digest
 from .markup import slug
 from .multisite import normalize_site
 from .normalize import TONE, infer_tokens, normalize
@@ -144,7 +144,9 @@ def collection(cache, source, extras):
             license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
             stylesheet = reference_patterns.STYLESHEET[id]
             compiled = source.get("compiled_stylesheet")
-            css = reference_patterns.css_only(npm(*compiled)) if compiled else read(stylesheet)
+            css = reference_patterns.css_only(npm(*compiled), source.get("standalone_css", False)) if compiled else read(stylesheet)
+            for notice in source.get("dependency_notices", []):
+                license_text += "\n\n" + dependency(notice).read_text(encoding="utf-8")
             if not css:
                 raise ValueError(f"No se encontró la hoja de estilo {stylesheet}.")
             dependencies[stylesheet] = css
@@ -364,6 +366,7 @@ def metadata(source, path):
         pattern = reference_patterns.example(collection_id, path)
         id = f"{collection_id}-{group}"
         collection_label, category, description = pattern.name, pattern.category, pattern.description
+        kind = pattern.kind
         provenance["path"] = pattern.upstream
         tags.extend([category, collection_label])
     if "content_license" in source:
@@ -489,9 +492,7 @@ def ingested(root, browser, cache, source_ids, *, minimum=QUALITY_MINIMUM, maxim
                                               default_css=default_css if "/component.css" not in html else None)
                     pages = [{"path": "/", "file": "pages/index.html"}]
                 page = {**files, **assets}
-                scripts = {key: sha256(value.encode("utf-8")).hexdigest()
-                           for key, value in assets.items() if key.endswith(".js")}
-                shape = bundle_shape(files, scripts)
+                shape = bundle_shape(files, scripts_digest(assets))
                 if row["kind"] == "page" and shape[2] <= {"start", "here", "hello", "world"}:
                     publish({"id": id, "status": "placeholder_only"})
                     continue
