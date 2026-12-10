@@ -424,6 +424,47 @@ def test_mobile_colour_selection_and_return_to_application(instance):
             browser.close()
 
 
+def test_choose_a_layer_destination_with_the_keyboard(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    route = url + "/design/api/app-projects"
+    project = call(route, method="POST", body={"name": "Sample layers", "template": "custom",
+        "files": {FILE: '<main><section id="from" aria-label="Inbox"><button id="sample">Piece</button></section>'
+                        '<section id="to" aria-label="Archive"><button id="other">Stored</button></section></main>'}})
+    call(f"{route}/{project['id']}/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Inspector", exact=True).click()
+            page.get_by_role("tab", name="Elements").click()
+            layers = page.locator(".canvas-layer-list")
+            source = layers.get_by_role("button", name="Piece", exact=True)
+            source.focus()
+            source.press("Enter")
+            expect(source).to_have_attribute("aria-pressed", "true")
+            expect(source).to_be_focused()
+            move = page.get_by_role("button", name="Move to another layer…")
+            move.click()
+            position = page.get_by_label("Place selection")
+            position.press("Escape")
+            expect(move).to_be_focused()
+            move.press("Enter")
+            expect(source).to_be_disabled()
+            target = layers.get_by_role("button", name="Stored", exact=True)
+            expect(target).to_be_disabled()
+            position.select_option("after")
+            target.press("Enter")
+            frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            expect(frame.locator("#to > #other + #sample")).to_have_count(1)
+            saved = call(f"{route}/{project['id']}")
+            assert [step["action"] for step in saved["history"]].count("edit") == 1
+        finally:
+            browser.close()
+
+
 def test_canvas_assistant_end_to_end(instance):
     from playwright.sync_api import expect, sync_playwright
 

@@ -5,16 +5,41 @@ import { chipText } from "../preview-selection.js";
 import PreviewTargetDetails from "../components/PreviewTargetDetails.jsx";
 import { CanvasMaterials } from "./CanvasActivity.jsx";
 
+const leafTags = new Set("area base br col embed hr img input link meta param source track wbr button a label select option textarea svg path h1 h2 h3 h4 h5 h6 p".split(" "));
+
 export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
   const drag = useRef(null);
   const [drop,setDrop] = useState(null);
   const touchDrag = useRef(null);
   const items = elements?.items || [];
   const locate=n=>({selector:n.selector,vsrc:n.vsrc,tag:n.tag,revision:elements.revision});
+  const [placementChoice, setPlacementChoice] = useState(null);
+  const moveButton = useRef(null);
+  const selected = items.filter(item => item.selected && item.vsrc && !item.vgen);
+  const choosing = Boolean(placementChoice && selected.length);
+  const excluded = new Set();
+  for (const item of items) {
+    if (item.selected || excluded.has(item.parentId)) excluded.add(item.id);
+  }
+  const validTarget = (item) => item.vsrc && !item.vgen && !excluded.has(item.id)
+    && (placementChoice !== "inside" || !leafTags.has(item.tag));
+  const destinations = choosing ? items.filter(validTarget) : items;
+  useEffect(() => { setPlacementChoice(null); }, [elements?.page]);
+  useEffect(() => { if (!selected.length) setPlacementChoice(null); }, [selected.length]);
+  function finishChoice() {
+    setPlacementChoice(null);
+    requestAnimationFrame(() => moveButton.current?.focus());
+  }
+  function activateLayer(item, event) {
+    if (!choosing) return onSelect(item.id, event.shiftKey);
+    if (!validTarget(item)) return;
+    operate([{ op: "relocate", to: locate(item), placement: placementChoice }]);
+    finishChoice();
+  }
   function placement(event,n,element=event.currentTarget) {
     const rect=element.getBoundingClientRect();
     const part=(event.clientY-rect.top)/Math.max(1,rect.height);
-    return /^(a|button|input|img|br|hr|label|svg|p|h[1-6])$/.test(n.tag) ? (part<.5?"before":"after")
+    return leafTags.has(n.tag) ? (part<.5?"before":"after")
       : part<.24?"before":part>.76?"after":"inside";
   }
   function touchDestination(event) {
@@ -34,9 +59,9 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
     }
   }
   const [focused, setFocused] = useState(null);
-  const tabStop = items.some((item) => item.id === focused) ? focused : items[0]?.id;
+  const tabStop = destinations.some((item) => item.id === focused) ? focused : destinations[0]?.id;
   const moveLayerFocus = (event) => {
-    const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+    const buttons = Array.from(event.currentTarget.querySelectorAll("button:enabled"));
     const current = buttons.indexOf(document.activeElement);
     let next;
     if (event.key === "ArrowDown") next = Math.min(current + 1, buttons.length - 1);
@@ -45,7 +70,10 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
     if (event.key === "End") next = buttons.length - 1;
     if (next !== undefined) { event.preventDefault(); buttons[next]?.focus(); }
   };
-  return <section className="canvas-inspector-section" aria-labelledby="canvas-elements-title">
+  return <section className="canvas-inspector-section" aria-labelledby="canvas-elements-title" data-choosing-layer={choosing || undefined}
+    onKeyDown={event => {
+      if (choosing && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finishChoice(); }
+    }}>
     <h2 className="canvas-inspector-heading" id="canvas-elements-title" tabIndex={-1}>
       {es ? "Elementos" : "Elements"}
       {!!elements?.total && <span className="canvas-count">{elements.total}</span>}
@@ -57,10 +85,26 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
         : !items.length
           ? <p className="canvas-empty">{es ? "Esta página no tiene elementos seleccionables." : "This page has no selectable elements."}</p>
           : <>
+            {!!selected.length && <div className="layer-placement">
+              {choosing ? <>
+                <label>{es ? "Colocar la selección" : "Place selection"}
+                  <select autoFocus value={placementChoice} onChange={event => setPlacementChoice(event.target.value)}>
+                    <option value="inside">{es ? "Dentro de" : "Inside"}</option>
+                    <option value="before">{es ? "Antes de" : "Before"}</option>
+                    <option value="after">{es ? "Después de" : "After"}</option>
+                  </select>
+                </label>
+                <button className="btn-link" type="button" onClick={finishChoice}>{es ? "Cancelar" : "Cancel"}</button>
+                <p role="status">{destinations.length ? (es ? "Elige la capa de destino." : "Choose the destination layer.")
+                  : (es ? "No hay capas disponibles en esta posición." : "No layers available in this position.")}</p>
+              </> : <button ref={moveButton} className="btn btn-sm" type="button" onClick={() => setPlacementChoice("inside")}>
+                {es ? "Mover a otra capa…" : "Move to another layer…"}
+              </button>}
+            </div>}
             <ul className="canvas-layer-list" onKeyDown={moveLayerFocus}>
               {items.map((item) => <li key={item.id}>
                 <button type="button" aria-pressed={item.selected} tabIndex={item.id === tabStop ? 0 : -1}
-                  data-layer-id={item.id} draggable={Boolean(item.vsrc&&!item.vgen)}
+                  data-layer-id={item.id} disabled={choosing && !validTarget(item)} draggable={Boolean(!choosing && item.vsrc && !item.vgen)}
                   data-drop={drop?.id===item.id?drop.place:undefined}
                   onDragStart={event=>{drag.current=item;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",item.text||item.tag);}}
                   onDragOver={event=>{if(!drag.current||item.id===drag.current.id||!item.vsrc||item.vgen)return;
@@ -72,8 +116,8 @@ export function CanvasElements({ elements, onSelect, onRetry, operate, es }) {
                   onFocus={() => setFocused(item.id)}
                   style={{ paddingInlineStart: 9 + Math.min(item.depth, 5) * 10 }}
                   title={item.text ? `${item.tag} · ${item.text}` : item.tag}
-                  onClick={(event) => onSelect(item.id, event.shiftKey)}>
-                  {item.vsrc && !item.vgen && <span className="layer-touch-grip" aria-hidden="true"
+                  onClick={(event) => activateLayer(item, event)}>
+                  {!choosing && item.vsrc && !item.vgen && <span className="layer-touch-grip" aria-hidden="true"
                     onPointerDown={event=>{
                       if (event.pointerType === "mouse") return;
                       event.currentTarget.setPointerCapture(event.pointerId);

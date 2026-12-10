@@ -1440,10 +1440,10 @@
     return hit && hit !== document.documentElement ? hit : null;
   }
 
-  function choose(element, additive) {
+  function choose(element, additive, fromLayerList = false) {
     if (!element) return;
     if (canvasHost) {
-      window.focus();
+      if (!fromLayerList) window.focus();
       post('dock/piece-chosen');
     }
     const at = selected.indexOf(element);
@@ -1636,7 +1636,7 @@
       if (element?.isConnected && element.getClientRects().length) {
         if (!exposesSelection()) { selected = []; expired = []; }
         if (!mode) setMode(true);
-        choose(element, data.additive === true);
+        choose(element, data.additive === true, true);
         if (selected.includes(element)) element.scrollIntoView?.({block: 'nearest', behavior: reduced() ? 'auto' : 'smooth'});
       } else scheduleElements();
     } else if (data.type === 'inspect/pins') {
