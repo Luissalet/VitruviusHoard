@@ -24,6 +24,12 @@ ATTR_FEATURES = {
     "data-incident-timeline": "cronología de incidencias", "data-removable-chips": "etiquetas de filtro extraíbles",
     "data-bottom-nav": "barra de navegación inferior", "data-bottom-sheet": "panel inferior modal",
     "data-undo-notice": "aviso con deshacer", "data-context-actions": "menú contextual",
+    "data-inventory-combobox": "autocompletado por teclado", "data-finish-comparison": "comparador visual",
+    "data-reset-empty": "recuperación de estado vacío", "data-day-availability": "turnos por día",
+    "data-inspection-drawer": "panel lateral desplazable", "data-cover-carousel": "carrusel de colecciones",
+    "data-collection-filter": "filtro de colecciones", "data-add-product": "cesta de productos",
+    "data-price-sort": "productos ordenables por precio", "data-contact-profile": "perfil público",
+    "data-contact-disclosure": "contacto desplegable",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

@@ -16,7 +16,7 @@ from ..hoard_link.agentkit import AppError
 from .localization import english_reason, localized_features
 from .markup import annotate, slug
 from .originals import ORIGINALS
-from .recommendation import PAGE_LABELS, interpret, matching_pages, prioritize, words
+from .recommendation import GENERAL_FEATURES, PAGE_LABELS, interpret, matching_pages, prioritize, words
 from .styles import css_for, options, preset_roles, styled_layout
 
 HERE = Path(__file__).parent
@@ -243,12 +243,14 @@ def recommend(services, description, kind=None):
     semantic_order = semantic(rows, description, getattr(services, "embedder", None))
     results = []
     terms = set(words(brief.lexical_query).split())
+    requested = set(brief.features) - GENERAL_FEATURES
     for id, domains, match, suggested in prioritize(rows, brief, text_order, exact, semantic_order, options):
         row = by_id[id]
         labels = [tag for tag in [row["category"], *row["tags"]] if terms & set(words(tag).split())][:3]
         reason = row["description"]
         related_pages = matching_pages(row, brief)
         features = [feature for feature in row.get("features", []) if words(feature) in brief.features]
+        covered = {"matched": len(requested.intersection(map(words, features))), "requested": len(requested)}
         if match == "fallback":
             reason = "Alternativa general. " + reason
         elif labels or domains:
@@ -260,11 +262,13 @@ def recommend(services, description, kind=None):
                     reason += " Páginas solicitadas: " + ", ".join(PAGE_LABELS[page] for page in related_pages) + "."
             if features:
                 reason += " Contiene " + ", ".join(features) + "."
+            if covered["requested"] > 1 and covered["matched"]:
+                reason += f" Abarca {covered['matched']} de los {covered['requested']} controles solicitados."
         if suggested:
             reason += f" Estilo sugerido: {suggested['name']}."
         reason_en = english_reason(match, row["kind"], len(row.get("pages", [])), related_pages,
-                                    localized_features(features or row.get("features", [])[:3]), suggested)
-        results.append({**tile(row), "reason": reason, "reason_en": reason_en, "match": match,
+                                    localized_features(features or row.get("features", [])[:3]), suggested, covered)
+        results.append({**tile(row), "reason": reason, "reason_en": reason_en, "match": match, "feature_coverage": covered,
                         "suggested_style": suggested["id"] if suggested else "original"})
     return {"recommendations": results, "search": "hybrid" if semantic_order else "text"}
 

@@ -113,6 +113,17 @@ FEATURE_INTENT = {
     "panel inferior modal": ("panel inferior modal", "dialogo que emerge desde abajo", "panel desde abajo"),
     "aviso con deshacer": ("aviso con deshacer", "deshacer despues de archivar", "deshacer el archivo"),
     "menu contextual": ("menu contextual", "menu con clic derecho", "acciones con clic derecho"),
+    "autocompletado por teclado": ("autocompletado por teclado", "sugerencias con flechas", "autocompletar con el teclado"),
+    "comparador visual": ("comparador visual", "comparador antes y despues", "deslizador antes y despues"),
+    "recuperacion de estado vacio": ("quitar filtros sin resultados", "estado vacio con reinicio", "recuperar fichas sin resultados"),
+    "turnos por dia": ("turnos por dia", "horas disponibles por dia", "elegir dia y hora"),
+    "panel lateral desplazable": ("panel lateral con scroll", "panel lateral desplazable", "inspector lateral con scroll"),
+    "carrusel de colecciones": ("carrusel de colecciones", "carrusel de escaparate"),
+    "filtro de colecciones": ("filtro de colecciones", "filtrar productos por coleccion"),
+    "cesta de productos": ("contador de cesta", "contador de carrito", "cesta de productos"),
+    "productos ordenables por precio": ("ordenar fichas por precio", "productos ordenables por precio"),
+    "perfil publico": ("perfil publico", "perfil publico con trabajo"),
+    "contacto desplegable": ("contacto desplegable", "desplegar los datos de contacto"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {
@@ -187,6 +198,7 @@ def prioritize(rows, brief, text_order, exact, semantic_order, style_options):
     by_id = {row["id"]: row for row in rows}
     text_positions = {id: index for index, id in enumerate(text_order)}
     semantic_positions = {id: index for index, id in enumerate(semantic_order)}
+    requested_controls = set(brief.features) - GENERAL_FEATURES
     scored = []
     for row in rows:
         id = row["id"]
@@ -213,6 +225,8 @@ def prioritize(rows, brief, text_order, exact, semantic_order, style_options):
                 score += .075 if len(pages) > 1 else -.03
                 score += .065 * len(matching_pages(row, brief))
             score += .018 * len(found & GENERAL_FEATURES) + .065 * len(structural)
+            if len(requested_controls) > 1 and requested_controls <= structural:
+                score += .05
             if brief.kind:
                 score += .055 if brief.kind == row["kind"] else -.055
             elif row["kind"] == "block":

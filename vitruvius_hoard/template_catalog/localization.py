@@ -26,6 +26,12 @@ FEATURES_EN = {
     "cronologia de incidencias": "incident timeline", "etiquetas de filtro extraibles": "removable filter chips",
     "barra de navegacion inferior": "bottom navigation bar", "panel inferior modal": "modal bottom sheet",
     "aviso con deshacer": "notice with undo", "menu contextual": "context menu",
+    "autocompletado por teclado": "keyboard autocomplete", "comparador visual": "visual comparison slider",
+    "recuperacion de estado vacio": "empty state with reset", "turnos por dia": "appointment slots by day",
+    "panel lateral desplazable": "scrollable side panel", "carrusel de colecciones": "collection carousel",
+    "filtro de colecciones": "collection filter", "cesta de productos": "product basket",
+    "productos ordenables por precio": "products sortable by price", "perfil publico": "public profile",
+    "contacto desplegable": "expandable contact details",
 }
 
 FEATURE_ALIASES_EN = {
@@ -45,6 +51,17 @@ FEATURE_ALIASES_EN = {
     "panel inferior modal": ("sheet that opens from the bottom", "bottom sheet"),
     "aviso con deshacer": ("undo button after archiving", "undo an archive", "undo snackbar"),
     "menu contextual": ("right click menu", "contextual actions"),
+    "autocompletado por teclado": ("autocomplete with arrow keys", "keyboard suggestions"),
+    "comparador visual": ("before and after slider", "before and after comparison"),
+    "recuperacion de estado vacio": ("reset a filter when nothing matches", "clear filters on empty results"),
+    "turnos por dia": ("available times by day", "available appointment slots"),
+    "panel lateral desplazable": ("side drawer with scrolling", "scrollable inspector"),
+    "carrusel de colecciones": ("carousel of collections",),
+    "filtro de colecciones": ("filter products by collection",),
+    "cesta de productos": ("cart item counter", "basket count"),
+    "productos ordenables por precio": ("sort product cards by price", "products by price"),
+    "perfil publico": ("public contact profile",),
+    "contacto desplegable": ("reveal the contact details", "expand contact details"),
 }
 
 PAGE_LABELS_EN = {
@@ -88,7 +105,7 @@ def localized_features(features):
     return [FEATURES_EN[key] for feature in features if (key := slug(feature).replace("-", " ")) in FEATURES_EN]
 
 
-def english_reason(match, kind, page_count, pages, features, suggested):
+def english_reason(match, kind, page_count, pages, features, suggested, covered):
     label = {"block": "block", "page": "page", "application": "application"}[kind]
     if match == "fallback":
         result = [f"An editable {label} offered as a general starting point."]
@@ -100,6 +117,8 @@ def english_reason(match, kind, page_count, pages, features, suggested):
             result.append("Requested pages: " + ", ".join(PAGE_LABELS_EN[page] for page in pages) + ".")
         if features:
             result.append("Includes " + ", ".join(features) + ".")
+        if covered["requested"] > 1 and covered["matched"]:
+            result.append(f"Matches {covered['matched']} of the {covered['requested']} requested controls.")
     if suggested:
         result.append(f"Suggested style: {suggested['name']}.")
     return " ".join(result)
