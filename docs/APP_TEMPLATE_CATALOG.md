@@ -70,3 +70,5 @@ Carbon aporta un registro con detalles por fila, un explorador de carpetas anida
 Las exclusiones admiten listas separadas por comas. Por ejemplo, «sin gráficas, tablas ni diálogos, con panel de lectura» excluye los tres controles y conserva el panel de lectura como requisito. La comparación de duplicados conserva las diferencias de nombre y valor de los campos, la asociación de sus etiquetas y el destino de los controles que abren otra pieza.
 
 En la mesa de revisión de Shoelace, los valores de la ficha se colocan debajo de sus etiquetas cuando se estrecha el panel. El ajuste conserva los identificadores de los controles y se instala al reimportar la revisión de la adaptación.
+
+La hoja de estilo adaptada de Carbon indica que se retiraron las reglas de fuentes y las referencias a recursos externos. El proyecto conserva ese aviso y la licencia Apache al exportarse.

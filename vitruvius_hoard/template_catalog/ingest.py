@@ -163,7 +163,10 @@ def collection(cache, source, extras):
             stylesheet = reference_patterns.STYLESHEET[id]
             compiled = source.get("compiled_stylesheet")
             if compiled:
-                css = reference_patterns.css_only(npm(*compiled), source.get("standalone_css", False))
+                upstream_css = npm(*compiled)
+                css = reference_patterns.css_only(upstream_css, source.get("standalone_css", False))
+                if source["license"] == "Apache-2.0" and css != upstream_css:
+                    css = "/* Modified for standalone previews: font rules and external resource references were removed. */\n" + css
                 if source.get("compiled_license"):
                     notice = npm(compiled[0], source["compiled_license"])
                     if notice.strip() != license_text.strip():
