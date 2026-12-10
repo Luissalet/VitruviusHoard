@@ -12,7 +12,7 @@ from vitruvius_hoard.template_catalog.dedup import Duplicates
 from vitruvius_hoard.template_catalog.ingest import metadata, save
 from vitruvius_hoard.template_catalog.markup import annotate, page_shape
 from vitruvius_hoard.template_catalog.multisite import normalize_site
-from vitruvius_hoard.template_catalog.normalize import infer_tokens, normalize
+from vitruvius_hoard.template_catalog.normalize import MEDIA, infer_tokens, normalize, vector_data
 from vitruvius_hoard.template_catalog.site_curation import adapt_site
 
 PATH = "/api/app-template-catalog"
@@ -220,3 +220,43 @@ def test_module_kit_requires_local_scripts_and_prefers_real_controls(services, c
     row = client.post(PATH + "/recommend", json={"description": "Un componente con un diálogo con scroll"}).json()
     assert row["recommendations"][0]["id"] == record["id"]
     assert "diálogo desplazable" in row["recommendations"][0]["reason"]
+
+
+def test_linked_open_site_keeps_only_registered_local_vectors():
+    entry = "camp/index.html"
+    style = "<head><link rel=\"stylesheet\" href=\"theme.css\"></head>"
+    source = (style + '<body><main><h1>Campamento</h1><img src="local.svg" alt="Pinar">'
+              '<img src="../other.svg"><img src="external.svg"></main></body>')
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><defs>'
+           '<rect id="tree" width="40" height="20"/></defs><use href="#tree"/></svg>')
+    unrelated = '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.test/a.png"/></svg>'
+    upstream = {entry: source, "camp/theme.css": ":root{--accent:#204d44}", "camp/local.svg": svg,
+                "other.svg": svg, "camp/external.svg": unrelated}
+    record = {"name": "Campamento", "mode": "light", "framework": "plain", "description": "Prueba de parcelas"}
+    files, _, _ = normalize_site([entry], record,
+                                  upstream.get, {}, allow_vectors=True)
+    html = files["pages/index.html"]
+    assert vector_data(svg) in html and "https://example.test" not in html
+    assert html.count(MEDIA) == 2
+    assert 'alt="Pinar" data-vid=' in html
+
+
+def test_page_duplicate_requires_both_viewports(tmp_path):
+    wide = tmp_path / "wide.png"
+    narrow = tmp_path / "narrow.png"
+    different = tmp_path / "different.png"
+    Image.new("RGB", (20, 20), "white").save(wide)
+    Image.new("RGB", (20, 20), "white").save(narrow)
+    shade = Image.new("L", (20, 20))
+    shade.putdata([255 - column * 12 for _ in range(20) for column in range(20)])
+    shade.save(different)
+    row = {"id": "site-one", "kind": "page"}
+    candidate = {"id": "site-two", "kind": "page"}
+    first = page_shape('<main class="first"><h1>Catálogo de muestras para un archivo de papel</h1></main>')
+    second = page_shape('<main class="second"><h1>Catálogo de muestras para un archivo de papel</h1></main>')
+    duplicate = Duplicates(tmp_path, {})
+    duplicate.add(row, first, wide, narrow)
+    assert duplicate.exact_match(candidate, second) is None
+    assert duplicate.visual_match(candidate, second, wide, narrow) == "site-one"
+    assert duplicate.visual_match(candidate, second, wide, different) is None
+    assert duplicate.visual_match(candidate, second, wide) is None

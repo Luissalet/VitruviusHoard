@@ -9,10 +9,11 @@ DOMAINS = {
     "banca": ("finanzas", "saldo", "extracto bancario", "movimientos de cuenta", "mis gastos", "ahorrar dinero", "gestionar mi dinero"),
     "kanban": ("tablero de tareas", "mover tareas", "pendiente a en curso", "pendiente en curso",
                "columnas pendiente", "por hacer a hecho", "flujo de tareas"),
-    "reserva": ("elegir fechas", "fechas de llegada", "habitaciones libres", "disponibilidad de alojamiento", "book a room"),
+    "reserva": ("elegir fechas", "fechas de llegada", "habitaciones libres", "disponibilidad de alojamiento",
+                "reservar estancia", "reservar una parcela", "book a room"),
     "restaurant": ("carta de restaurante", "menu de platos", "comedor", "carta y precios"),
     "landing": ("pagina de aterrizaje", "presentar un producto", "landing page", "pagina de lanzamiento"),
-    "documentacion": ("manual tecnico", "guia de referencia", "como usar la api"),
+    "documentacion": ("manual tecnico", "guia de referencia", "como usar la api", "documentar una api", "guia de instalacion"),
     "calendario": ("agenda mensual", "planificar citas", "calendario de equipo"),
     "reproductor": ("escuchar musica", "cambiar de pista", "reproducir audio", "escuchar una lista"),
     "mapa": ("lista de rutas", "buscar rutas", "ubicaciones cercanas", "marcar sitios"),
@@ -26,6 +27,7 @@ DOMAINS = {
     "blog": ("indice de articulos", "publicar articulos", "portada editorial", "cuaderno de notas"),
     "portfolio": ("portafolio", "muestra de proyectos", "galeria de trabajos"),
     "perfil": ("curriculum", "experiencia profesional", "trayectoria profesional"),
+    "educacion": ("catalogo de cursos", "seguir lecciones", "aula de cursos", "avance de las lecciones"),
 }
 MODE = re.compile(r"\b(?:modo |tema |estilo )?(oscur[oa]s?|dark|clar[oa]s?|light)\b")
 BLOCK = re.compile(r"\b(?:un |una )?(?:bloque|componente|seccion|fragmento)\s+(?:de|para|con|reutilizable)\b")
@@ -37,10 +39,24 @@ PAGE_INTENT = {
     "services": ("pagina de servicios", "paginas de servicios", "servicios y contacto"),
     "menu": ("pagina de la carta", "pagina para la carta", "carta de cocina", "carta y contacto"),
     "post": ("pagina de articulo", "articulo separado", "articulo en su propia pagina", "pagina enlazada para leer el articulo"),
+    "installation": ("pagina de instalacion", "pasos de instalacion", "guia de instalacion"),
+    "api": ("referencia de api", "referencia de la api", "documentacion de endpoints"),
+    "examples": ("pagina de ejemplos", "recetas de codigo", "ejemplos de uso"),
+    "courses": ("catalogo de cursos", "listado de cursos", "buscar cursos"),
+    "lesson": ("pagina de leccion", "seguir lecciones", "ver las lecciones"),
+    "booking": ("pagina de reserva", "reservar estancia", "reservar una parcela", "disponibilidad y reserva"),
+    "cart": ("pagina de cesta", "carrito de compra", "cesta y pago"),
+    "checkout": ("pagina de pago", "finalizar el pedido", "cesta y pago"),
 }
 LINK_NAMES = {"contact": {"contact", "contacto"}, "services": {"services", "servicios"},
-              "menu": {"menu", "carta"}, "post": {"post", "article", "articulo", "generic"}}
-PAGE_LABELS = {"contact": "contacto", "services": "servicios", "menu": "carta", "post": "artículo"}
+              "menu": {"menu", "carta"}, "post": {"post", "article", "articulo", "generic"},
+              "installation": {"installation", "install", "instalacion"}, "api": {"api", "referencia"},
+              "examples": {"examples", "ejemplos"}, "courses": {"courses", "cursos"},
+              "lesson": {"lesson", "lessons", "leccion", "lecciones"}, "booking": {"booking", "book", "reserva"},
+              "cart": {"cart", "basket", "cesta", "carrito"}, "checkout": {"checkout", "pago"}}
+PAGE_LABELS = {"contact": "contacto", "services": "servicios", "menu": "carta", "post": "artículo",
+               "installation": "instalación", "api": "referencia de la API", "examples": "ejemplos",
+               "courses": "catálogo de cursos", "lesson": "lección", "booking": "reserva", "cart": "cesta", "checkout": "pago"}
 FEATURE_INTENT = {
     "formulario": ("formulario", "dejar sus datos", "registro de asistentes", "seccion de contacto"),
     "tabla": ("tabla", "ordenar filas", "listado tabular"),
@@ -58,6 +74,7 @@ FEATURE_INTENT = {
     "codigo de un solo uso": ("codigo de un solo uso", "codigo de seis digitos", "codigo otp"),
     "pestanas": ("pestanas", "navegacion por pestanas"),
     "aviso temporal": ("aviso temporal", "notificacion fugaz"),
+    "progreso": ("medir el progreso", "seguir el avance", "marcar lecciones"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {

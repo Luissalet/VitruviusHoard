@@ -38,6 +38,10 @@ class ContentSignals(HTMLParser):
             self.features.add("diálogo desplazable")
         if attrs.get("role") == "tablist":
             self.features.add("pestañas")
+        if tag == "input" and attrs.get("type") == "date":
+            self.features.add("selector de fecha")
+        if attrs.get("role") == "progressbar":
+            self.features.add("progreso")
         if tag in HEADINGS:
             self.head = []
 
