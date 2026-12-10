@@ -395,6 +395,50 @@
       "archive": "toolbox-profile.zip",
       "download": "https://codeload.github.com/tailwindtoolbox/Profile-Card/zip/12b6c5a1a81b211b8c150ebe41aa09bf012159ef",
       "sha256": "0eef65af833287a01e41d132781695b6ad488d8123ece8e796e44f80443b0a69"
+    },
+    {
+      "id": "pure-layouts",
+      "title": "Pure CSS layouts",
+      "author": "Yahoo! Inc. and contributors",
+      "license": "BSD-3-Clause",
+      "license_path": "LICENSE.md",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/pure-css/pure-site",
+      "version": "8bd7b328cd77d1682cbc82c146c0fa5e94ac6a28",
+      "archive": "pure-site.zip",
+      "download": "https://codeload.github.com/pure-css/pure-site/zip/8bd7b328cd77d1682cbc82c146c0fa5e94ac6a28",
+      "sha256": "d0fec3b77cbef3b1a050f7b95309ec1fbfd4f49391d2c493ba873e2f8af4300d",
+      "compiled_stylesheet": [
+        "purecss-2.0.3.tgz",
+        "build/pure-min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "dependency_notices": [
+        "normalize-8.0.1-LICENSE"
+      ],
+      "standalone_css": true
+    },
+    {
+      "id": "materialize-css",
+      "title": "Materialize CSS",
+      "author": "Materialize contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/materializecss/materialize",
+      "version": "6e9be359930d36e4e3ca3c510895102315842dcd",
+      "archive": "materialize-css.zip",
+      "download": "https://codeload.github.com/materializecss/materialize/zip/refs/tags/v2.2.2",
+      "sha256": "a65267f7c78eb87c228727150690a46b05d76388684bc4b34ad016ab2646f4de",
+      "compiled_stylesheet": [
+        "materialize-2.2.2.tgz",
+        "dist/css/materialize.min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "dependency_notices": [
+        "normalize-8.0.1-LICENSE"
+      ],
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -476,6 +520,18 @@
     ],
     "normalize-5.0.0-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/5.0.0/LICENSE.md",
+      "89a9a9ace8be9e79bdc962823479bf980e4a14777ebe51b37e669f658e6f25ef"
+    ],
+    "purecss-2.0.3.tgz": [
+      "https://registry.npmjs.org/purecss/-/purecss-2.0.3.tgz",
+      "80700491f8a880edc022f5f5a43af0a8c8647692c902af19b72ddf6e0c714668"
+    ],
+    "materialize-2.2.2.tgz": [
+      "https://registry.npmjs.org/@materializecss/materialize/-/materialize-2.2.2.tgz",
+      "c47cebbc6837b8beeeef5b3f6ea928e3c5618779b4b06000133033e4ba2f762f"
+    ],
+    "normalize-8.0.1-LICENSE": [
+      "https://raw.githubusercontent.com/necolas/normalize.css/8.0.1/LICENSE.md",
       "89a9a9ace8be9e79bdc962823479bf980e4a14777ebe51b37e669f658e6f25ef"
     ]
   }

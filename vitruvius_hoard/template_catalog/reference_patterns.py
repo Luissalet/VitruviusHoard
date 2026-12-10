@@ -5,6 +5,7 @@ from html import escape
 import re
 
 from .gallery_patterns import AUTHORED_STYLES, GALLERY_SCOPE, NORDIC, PROFILE, SPECTRE
+from .reading_patterns import MATERIAL, PURE, READING_SCOPE
 from .service_patterns import FOUNDATION, GOVUK, Pattern
 from .workspace_patterns import BEER, TABLER, WORKSPACE_SCOPE
 
@@ -244,12 +245,14 @@ PATTERNS = {
     "govuk-frontend": GOVUK, "foundation-sites": FOUNDATION,
     "tabler": TABLER, "beercss": BEER,
     "spectre": SPECTRE, "nordic-store": NORDIC, "toolbox-profile": PROFILE,
+    "pure-layouts": PURE, "materialize-css": MATERIAL,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
     "govuk-frontend": "govuk-frontend.min.css", "foundation-sites": "foundation.min.css",
     "tabler": "tabler.min.css", "beercss": "beer.min.css",
     "spectre": "spectre.min.css", "nordic-store": "nordic.css", "toolbox-profile": "profile.css",
+    "pure-layouts": "pure.min.css", "materialize-css": "materialize.min.css",
 }
 SCOPE = """
 <style>
@@ -358,7 +361,7 @@ background:var(--vt-primary,#2b624f);color:var(--vt-on-primary,#f5fcf9);border-r
 </style>
 """
 
-FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation-sites": FOUNDATION_SCOPE, **WORKSPACE_SCOPE, **GALLERY_SCOPE}
+FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation-sites": FOUNDATION_SCOPE, **WORKSPACE_SCOPE, **GALLERY_SCOPE, **READING_SCOPE}
 
 
 def example_path(id):

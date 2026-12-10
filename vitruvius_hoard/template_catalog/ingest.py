@@ -117,7 +117,7 @@ def collection(cache, source, extras):
         members = {entry[len(prefix):] for entry in bundle.namelist() if entry.startswith(prefix)}
 
         def read(name):
-            if name in members and name.endswith((".css", ".js", ".html", ".md", ".svg", ".twig", ".njk")):
+            if name in members and name.endswith((".css", ".js", ".html", ".md", ".svg", ".twig", ".njk", ".ts", ".scss", ".handlebars")):
                 return bundle.read(prefix + name).decode("utf-8-sig")
             return None
 
@@ -159,6 +159,10 @@ def collection(cache, source, extras):
             compiled = source.get("compiled_stylesheet")
             if compiled:
                 css = reference_patterns.css_only(npm(*compiled), source.get("standalone_css", False))
+                if source.get("compiled_license"):
+                    notice = npm(compiled[0], source["compiled_license"])
+                    if notice.strip() != license_text.strip():
+                        license_text += "\n\n" + notice
             elif id in reference_patterns.AUTHORED_STYLES:
                 css = reference_patterns.AUTHORED_STYLES[id]
             else:
