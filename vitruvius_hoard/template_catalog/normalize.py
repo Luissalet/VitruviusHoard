@@ -8,6 +8,7 @@ import posixpath
 import re
 from urllib.parse import quote, unquote, urlsplit
 
+from ..rules.pagesrc import colors_in, to_hex
 from .catalog import CUSTOM_STYLE
 from .markup import annotate, slug
 
@@ -265,9 +266,9 @@ def infer_tokens(html, assets, layout=""):
         if ("font" in key or any(key.startswith("--color-" + family + "-") for family in families)
                 or key in {"--ink", "--muted", "--paper", "--card", "--accent", "--line", "--brand", "--brand-ink",
                            "--bg", "--surface", "--surface-2", "--text", "--radius", "--radius-lg"}
-                or re.match(r"--(?:bs|pico|bulma)-(?:primary(?:-[hsl])?|secondary|body-bg|body-color|background|color)$", key)):
+                or re.match(r"--(?:bs|pico|bulma)-(?:primary(?:-[hsl]|-base|-contrast)?|secondary|body-bg|body-color|background|color)$", key)):
             variables[key] = value.strip()
-    colors = Counter(re.findall(r"(?<!\w)#[a-fA-F0-9]{6}\b", html + stylesheet))
+    colors = Counter(to_hex(color) for color in colors_in(html + stylesheet) if color[3] >= 0.95)
     return {"variables": variables, "colors": [value for value, _ in colors.most_common(10)],
             "fonts": sorted({unescape(value).strip() for value in re.findall(r"font-family\s*:\s*([^;}]+)", stylesheet)})[:8],
             "accent_families": families}

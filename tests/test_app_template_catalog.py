@@ -206,6 +206,9 @@ def test_module_kit_requires_local_scripts_and_prefers_real_controls(services, c
     record = ingest.metadata(collection, path)
     record["features"], record["headings"] = describe_markup(files)
     assert "diálogo desplazable" in record["features"]
+    tokens = infer_tokens("", {"assets/theme.css": ":root {--bs-primary-base:oklch(55% .15 180); --line:#9cb}"})
+    assert tokens["variables"]["--bs-primary-base"] == "oklch(55% .15 180)"
+    assert len(tokens["colors"]) == 2 and "#99ccbb" in tokens["colors"]
     scripts = {"bs6-dialogs/assets/js/base.js": "import { Dialog } from 'bootstrap'",
                "bs6-dialogs/assets/js/main.js": "import './base.js'"}
     modules = bootstrap_kit.module_assets(path, scripts.get, {"bootstrap-kit-module": "export const Dialog = 1"})
