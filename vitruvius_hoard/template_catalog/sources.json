@@ -349,6 +349,52 @@
         "dist/cdn/beer.min.css"
       ],
       "standalone_css": true
+    },
+    {
+      "id": "spectre",
+      "title": "Spectre.css",
+      "author": "Yan Zhu and contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/picturepan2/spectre",
+      "version": "8847251d71b4dac27e8407cbdb71ae89ce156a43",
+      "archive": "spectre.zip",
+      "download": "https://codeload.github.com/picturepan2/spectre/zip/8847251d71b4dac27e8407cbdb71ae89ce156a43",
+      "sha256": "e0c06260739c807b6c43bdc0685e9c248d72285c1883ce3392b84d59b4676fb3",
+      "stylesheet_paths": [
+        "dist/spectre.min.css",
+        "dist/spectre-exp.min.css"
+      ],
+      "dependency_notices": [
+        "normalize-5.0.0-LICENSE"
+      ]
+    },
+    {
+      "id": "nordic-store",
+      "title": "Tailwind Toolbox Nordic Store",
+      "author": "Tailwind Toolbox",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/tailwindtoolbox/Nordic-Store",
+      "version": "b64edb872ec70d40297eb3aacb1fb4dfbb3a68c3",
+      "archive": "nordic-store.zip",
+      "download": "https://codeload.github.com/tailwindtoolbox/Nordic-Store/zip/b64edb872ec70d40297eb3aacb1fb4dfbb3a68c3",
+      "sha256": "ea9dc13909698636952fdc1e29a8b21d631924bcbadde424d41daa4449436d42"
+    },
+    {
+      "id": "toolbox-profile",
+      "title": "Tailwind Toolbox Profile Card",
+      "author": "Tailwind Toolbox",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/tailwindtoolbox/Profile-Card",
+      "version": "12b6c5a1a81b211b8c150ebe41aa09bf012159ef",
+      "archive": "toolbox-profile.zip",
+      "download": "https://codeload.github.com/tailwindtoolbox/Profile-Card/zip/12b6c5a1a81b211b8c150ebe41aa09bf012159ef",
+      "sha256": "0eef65af833287a01e41d132781695b6ad488d8123ece8e796e44f80443b0a69"
     }
   ],
   "assets": {
@@ -427,6 +473,10 @@
     "bootstrap-5.3.7-LICENSE": [
       "https://raw.githubusercontent.com/twbs/bootstrap/v5.3.7/LICENSE",
       "4620c84ad5ce8602ff65640ed6b7c8b78ebb9e036584f0eBC1ccc88206a4bb51"
+    ],
+    "normalize-5.0.0-LICENSE": [
+      "https://raw.githubusercontent.com/necolas/normalize.css/5.0.0/LICENSE.md",
+      "89a9a9ace8be9e79bdc962823479bf980e4a14777ebe51b37e669f658e6f25ef"
     ]
   }
 }

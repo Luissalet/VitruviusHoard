@@ -157,7 +157,16 @@ def collection(cache, source, extras):
             license_text = bundle.read(prefix + source["license_path"]).decode("utf-8")
             stylesheet = reference_patterns.STYLESHEET[id]
             compiled = source.get("compiled_stylesheet")
-            css = reference_patterns.css_only(npm(*compiled), source.get("standalone_css", False)) if compiled else read(stylesheet)
+            if compiled:
+                css = reference_patterns.css_only(npm(*compiled), source.get("standalone_css", False))
+            elif id in reference_patterns.AUTHORED_STYLES:
+                css = reference_patterns.AUTHORED_STYLES[id]
+            else:
+                sheets = source.get("stylesheet_paths", [stylesheet])
+                parts = [read(name) for name in sheets]
+                if not all(parts):
+                    raise ValueError(f"No se encontró la hoja de estilo {stylesheet}.")
+                css = "\n".join(parts)
             for notice in source.get("dependency_notices", []):
                 license_text += "\n\n" + dependency(notice).read_text(encoding="utf-8")
             if not css:
