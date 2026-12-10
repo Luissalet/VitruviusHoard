@@ -32,6 +32,7 @@ class NewProject(BaseModel):
     name: str | None = Field(None, max_length=160)
     style: str = "original"
     description: str | None = Field(None, max_length=2000)
+    lang: Literal["es", "en"] | None = Field(None, description="Language of the created document. Defaults to the template language.")
     include_files: bool = False
 
 

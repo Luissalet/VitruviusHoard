@@ -260,3 +260,23 @@ def test_page_duplicate_requires_both_viewports(tmp_path):
     assert duplicate.visual_match(candidate, second, wide, narrow) == "site-one"
     assert duplicate.visual_match(candidate, second, wide, different) is None
     assert duplicate.visual_match(candidate, second, wide) is None
+
+
+def test_catalogue_creation_respects_selected_document_language(client):
+    template = f"{PATH}/tablones"
+    original = client.get(template, params={"include_files": True}).json()["files"]
+    for locale in ("en", "es", None):
+        body = {"include_files": True}
+        if locale is not None:
+            body["lang"] = locale
+        response = client.post(template + "/projects", json=body)
+        assert response.status_code == 201
+        files = response.json()["files"]
+        assert json.loads(files["project.json"]).get("lang") == locale
+        assert f'<html lang="{locale or "es"}">' in files["layout.html"]
+        assert files["pages/index.html"] == original["pages/index.html"]
+        if locale == "en":
+            assert '<body lang="es">' in files["layout.html"]
+        else:
+            assert files["layout.html"] == original["layout.html"]
+    assert client.post(template + "/projects", json={"lang": "fr"}).status_code == 400

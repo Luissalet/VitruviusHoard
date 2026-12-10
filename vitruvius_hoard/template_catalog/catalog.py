@@ -136,7 +136,21 @@ def detail(root, id, include_files=False):
     return result
 
 
-def create(services, id, name=None, style="original", description=None, *, author=None, include_files=False):
+def document_language(layout, lang):
+    opening = re.search(r"<html\b[^>]*>", layout, re.I)
+    source = re.search(r'\slang="([^"]+)"', opening[0], re.I)
+    if source and source[1] == lang:
+        return layout
+    tag = re.sub(r'\slang="[^"]*"', "", opening[0], flags=re.I)
+    layout = layout[:opening.start()] + tag[:-1] + f' lang="{lang}">' + layout[opening.end():]
+    if source:
+        # Sample copy keeps its authored language for assistive technology.
+        layout = re.sub(r"<body\b([^>]*)>", lambda m: m[0] if re.search(r"\slang\s*=", m[1], re.I)
+                        else m[0][:-1] + f' lang="{escape(source[1], quote=True)}">', layout, count=1, flags=re.I)
+    return layout
+
+
+def create(services, id, name=None, style="original", description=None, *, author=None, include_files=False, lang=None):
     root = catalog_dir(services.config.data_dir)
     record = load_record(root, id)
     provenance = record["provenance"]
@@ -149,11 +163,16 @@ def create(services, id, name=None, style="original", description=None, *, autho
     spec = {"format": "vitruvius-app/v1", "name": name, "fields": [],
             "description": record["description"] if description is None else description,
             "template": id, "catalog_template": {"id": id, "style": style, "provenance": provenance}}
+    if lang is not None:
+        if lang not in {"es", "en"}:
+            raise ValueError("El idioma de la aplicación debe ser es o en.")
+        files["layout.html"] = document_language(files["layout.html"], lang)
+        spec["lang"] = lang
     files["project.json"] = json.dumps(spec, ensure_ascii=False, indent=2) + "\n"
     files["server.py"] = _standalone_runtime()
     if "LICENSE" not in files:
         files["LICENSE"] = (HERE.parent / "LICENSE").read_text(encoding="utf-8")
-    project = services.app_projects.create(name, id, files=files, author=author)
+    project = services.app_projects.create(name, id, files=files, author=author, lang=lang or "en")
     return project_source(project, include_files=include_files, include_all_files=include_files)
 
 
