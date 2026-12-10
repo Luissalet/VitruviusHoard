@@ -91,6 +91,8 @@ COMPONENT_ES = {"button": "un botón", "button-group": "un grupo de botones", "t
                 "table": "una tabla", "form": "un formulario", "field": "un campo", "image": "una imagen",
                 "icon": "un icono", "text": "un texto", "scroll": "una zona con scroll", "modal": "un diálogo",
                 "divider": "un separador"}
+TEXT_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "span", "a", "label", "strong", "em", "small", "b", "i",
+             "blockquote", "figcaption", "caption", "dt", "dd", "li"}
 CONTAINERS = {"div", "section", "header", "footer", "nav", "aside", "main", "article", "form", "ul", "ol", "fieldset",
               "dialog", "menu", "body"}
 NUMBERS = {"un": 1, "una": 1, "otro": 1, "otra": 1, "nuevo": 1, "nueva": 1, "dos": 2, "tres": 3, "cuatro": 4,
@@ -156,6 +158,8 @@ class _Text:
 
 
 def _edge(text, default="top"):
+    if re.search(r"\barriba\b|superior|\btop\b", text):
+        return "top"
     if re.search(r"\babajo\b|inferior|\bpie\b|bottom", text):
         return "bottom"
     if re.search(r"izquierd\w*|\bleft\b", text):
@@ -326,7 +330,7 @@ def parse(raw: str) -> Plan:
     steps.sort(key=lambda step: step[0])
     plan.operations = [step[1] for step in steps]
     plan.checks = [step[2] for step in steps]
-    plan.phrases += [step[3] for step in steps if step[3]]
+    plan.phrases += [step[3] for step in steps]   # one per operation ("" for helper steps)
     return plan
 
 
@@ -444,15 +448,19 @@ def _verify(checks, before: dict, after: dict | None, removed: bool):
                 problems.append(f"el desplazamiento interno no se aplica (overflow sigue en {value})")
             elif detail == "auto":
                 facts.append(f"alto visible {_px(new_box.get('h', 0))}; desplaza por dentro si el contenido no cabe")
+        elif kind == "font":
+            measured = re.match(r"([\d.]+)px", new.get("fontSize") or "")
+            if measured and abs(float(measured.group(1)) - detail) > 1:
+                problems.append(f"la letra mide {measured.group(1)} px y no {detail} px: una regla de la página la fija")
         elif kind == "position":
             if new.get("position") != detail:
                 problems.append(f"la posición sigue en {new.get('position')} y no en {detail}")
             else:
                 facts.append(f"posición {detail}")
-        elif kind in {"material", "shape"}:
-            keys = ("backgroundColor", "borderWidth", "color") if kind == "material" else ("borderRadius",)
-            if detail != "none" and all(old.get(key) == new.get(key) for key in keys) and old:
-                problems.append("se guardó, pero a la vista no cambia: una regla del estilo de la página lo tapa")
+        elif kind == "shape":
+            # Materials act on layers the card does not measure (blur, shadows, gradients); a shape shows in the radius.
+            if old and old.get("borderRadius") == new.get("borderRadius"):
+                problems.append(f"el radio de las esquinas sigue en {new.get('borderRadius')}: una regla de la página lo fija")
     return facts, problems
 
 
@@ -502,6 +510,16 @@ def _group(services, project_id, refs, group, lang):
         if not nodes:
             raise ValueError("Selecciona lo que quieres mover y, con Mayús, al final el sitio donde va.")
         nodes.sort(key=lambda node: (node.file, page.locate(node).start))
+        # Containers the canvas inserted (data-vid="v-…") that only held the moved pieces are removed afterwards.
+        emptied = []
+        for node in nodes:
+            inner = page.locate(node)
+            around = [tag for tag in page.parse(node.file).tags
+                      if tag.end and tag.start < inner.start < tag.end and tag is not inner]
+            parent = max(around, key=lambda tag: tag.start, default=None)
+            vid = dict(parent.attrs).get("data-vid", "") if parent else ""
+            if vid.startswith("v-") and len(page.matching("data-vid", vid, [node.file])) == 1:
+                emptied.append(Node(node.file, "data-vid", vid))
         placement = group["placement"]
         if group["mode"] == "move":
             if placement == "auto":
@@ -530,6 +548,15 @@ def _group(services, project_id, refs, group, lang):
             nodes = page.relocate(nodes, wrapper, "inside")
             phrase = ("puse en fila" if group["mode"] == "row" else "puse en columna") + \
                      f" {len(nodes)} {'pieza' if len(nodes) == 1 else 'piezas'}" + note
+        for parent in dict.fromkeys(emptied):
+            try:
+                tag = page.locate(parent)
+            except ValueError:
+                continue
+            source = page.files[parent.file]
+            body = source[tag.start + len(tag.raw):tag.end]
+            if tag.end and not re.sub(r"</[^>]+>\s*$", "", body).strip():
+                page.remove(parent)
         files = {path: value for path, value in page.files.items() if current["files"][path] != value}
         if not files:
             return {"changed": False, "revision": current["revision"], "targets": [n.selector for n in nodes]}, phrase
@@ -578,8 +605,15 @@ def apply_order(services, project_id, text, lang="es") -> dict:
         else:
             box = first.get("box") or {}
             operations = []
-            for op in plan.operations:
-                if "relative" in op:
+            font = re.match(r"([\d.]+)px", (first.get("computed") or {}).get("fontSize") or "")
+            for index, op in enumerate(plan.operations):
+                if "relative" in op and op["relative"][0] == "both" and first.get("tag") in TEXT_TAGS and font:
+                    # «Más grande / más pequeño» on a text means its lettering, not its box.
+                    size = max(8, round(float(font.group(1)) * op["relative"][1]))
+                    op = {"op": "style", "styles": {"font-size": f"{size}px"}}
+                    plan.checks[index] = ("font", size)
+                    plan.phrases[index] = f"la letra pasa de {round(float(font.group(1)))} px a {size} px"
+                elif "relative" in op:
                     axis, factor = op["relative"]
                     sized = {"op": "resize"}
                     if axis in {"width", "both"} and box.get("w"):
@@ -604,7 +638,7 @@ def apply_order(services, project_id, text, lang="es") -> dict:
     after = _measure(services, project_id, selectors, result["revision"])
     facts, problems = _verify(plan.checks, first, after, removed)
     seconds = time.monotonic() - started
-    sentence = "; ".join(phrases) or "apliqué el cambio"
+    sentence = "; ".join(phrase for phrase in phrases if phrase) or "apliqué el cambio"
     if problems:
         reply = (f"Lo apliqué a {target} ({sentence}), pero al medirlo en la vista previa {problems[0]}. "
                  "Queda como versión nueva: Ctrl+Z la deshace.")
@@ -653,7 +687,7 @@ def agent_verification(services, project_id, operations, result, before: list[di
             if kind == "resize" and prior_box:
                 for axis, key, name in (("width", "w", "ancho"), ("height", "h", "alto")):
                     wanted = getattr(op, axis, None)
-                    if wanted is None or wanted == "content":
+                    if wanted is None or wanted in {"content", "flexible"}:
                         continue
                     if abs((box.get(key) or 0) - (prior_box.get(key) or 0)) < 1:
                         notes.append(f"El {name} de {selector} no cambió ({round(box.get(key) or 0)} px): su contenedor "
@@ -663,9 +697,7 @@ def agent_verification(services, project_id, operations, result, before: list[di
                 notes.append(f"{selector} no tiene desplazamiento interno (overflow {computed.get('overflowY')}).")
             elif kind == "position" and op.value and computed.get("position") != op.value:
                 notes.append(f"{selector} sigue con position {computed.get('position')}.")
-            elif kind in {"material", "shape"} and prior_computed and op.value != "none":
-                keys = ("backgroundColor", "borderWidth", "color") if kind == "material" else ("borderRadius",)
-                if all(prior_computed.get(key) == computed.get(key) for key in keys):
-                    notes.append(f"{selector}: el {kind} se guardó pero no se nota; una regla de la página lo tapa.")
+            elif kind == "shape" and prior_computed and prior_computed.get("borderRadius") == computed.get("borderRadius"):
+                notes.append(f"{selector}: el radio sigue en {computed.get('borderRadius')}; una regla de la página lo fija.")
     return {"measured": True, "pieces": pieces, "changed_on_screen": not notes,
             "note": " ".join(notes) if notes else "Comprobado en la vista previa: el cambio se ve."}
