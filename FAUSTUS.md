@@ -16,6 +16,8 @@ La herramienta `app_project_canvas_operate` edita la fuente HTML del proyecto y 
 
 Para cambiar un campo de contenedor mientras se está rellenando, envía `{"op":"relocate","to":"#archivo","placement":"inside"}`. En una misma página, la vista previa reutiliza los controles identificables y conserva su valor y sus manejadores. El árbol de Elementos ofrece al usuario la misma operación con las posiciones dentro, antes y después. Las recomendaciones del catálogo entregan `reason` y `features` en castellano y `reason_en` y `features_en` en inglés.
 
+Para ajustar un solo lado del espaciado, aplica una operación `style` con `{"styles":{"padding-left":"24px"}}` o la propiedad de margen correspondiente. La selección expone las medidas de cada lado en `computed`, por ejemplo `paddingLeft` y `marginTop`. Los ajustes en lados diferentes se pueden deshacer por separado desde el historial.
+
 La persona puede cambiar los dos colores y el ángulo de un degradado lineal desde el inspector. Para aplicar ese mismo cambio con el agente, envía una operación `style` con `{"styles":{"background-image":"linear-gradient(90deg, #275298, #ffc97a)"}}`. Para quitarlo conserva el color de fondo y establece `background-image` en `none`. Cada cambio se puede deshacer desde el historial compartido.
 
 Los acabados de material conservan los colores y degradados del proyecto. Para confirmar un cambio de apariencia, compara el estilo calculado del borde, la sombra y el filtro de fondo de la pieza antes y después. El panel del lienzo avisa si los tres siguen iguales. Si cambias la altura o la anchura durante un arrastre sobre esa misma propiedad, la persona puede recuperar tu medida desde el aviso del lienzo. Las dos operaciones quedan en el historial.
