@@ -32,7 +32,11 @@ DOMAINS = {
     "perfil": ("curriculum", "experiencia profesional", "trayectoria profesional"),
     "educacion": ("catalogo de cursos", "seguir lecciones", "aula de cursos", "avance de las lecciones"),
 }
-MODE = re.compile(r"\b(?:modo |tema |estilo )?(oscur[oa]s?|dark|clar[oa]s?|light)\b")
+THEME_MODE = re.compile(
+    r"\b(?:modo|tema|estilo|en|interfaz|pantalla|lienzo|paleta)\s+(oscur[oa]s?|clar[oa]s?)\b"
+    r"|\b(dark|light)\s+(?:mode|theme|interface|palette|dashboard|page|block)\b"
+)
+DARK_TONE = re.compile(r"\b(?:oscur[oa]s?|dark)\b")
 EXCLUSION_END = (
     r"\s+(?:"
     r"(?:y\s+)?(?:con|en\s+(?:oscuro|claro|modo|estilo|tema))|"
@@ -174,17 +178,22 @@ FEATURE_INTENT = {
     "vista previa de imagen local": ("vista previa de imagen local", "previsualizar una imagen de un archivo", "soltar una imagen para verla"),
     "pestanas con teclado": ("pestanas con teclado", "cambiar de pestana con las flechas", "recorrer las pestanas con el teclado"),
     "pista en foco o al pasar": ("pista en foco o al pasar", "ayuda al enfocar un boton", "tooltip al enfocar"),
+    "total automatico de unidades": ("total automatico de unidades", "calcular el total de muestras", "calcular las unidades totales"),
+    "archivar al deslizar": ("archivar al deslizar", "deslizar una fila para archivarla", "archivar una fila al deslizar"),
+    "cronologia con filtros": ("cronologia con filtros", "filtrar hitos por fase", "filtrar eventos de una cronologia"),
+    "capas de mapa seleccionables": ("capas de mapa seleccionables", "mostrar y ocultar capas de un mapa"),
+    "mapa con lista enlazada": ("mapa con lista enlazada", "mapa y lista de paradas enlazados", "sincronizar marcadores con una lista"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {
-    "field-notes": ("estilo cuaderno", "cuaderno editorial", "aire editorial"),
-    "ledger-ink": ("estilo tinta", "aspecto de libro contable"),
-    "clinic-calm": ("estilo calmo", "estilo calma", "tono sereno"),
-    "workshop": ("estilo taller", "aspecto industrial"),
-    "nocturne": ("estilo nocturno", "estetica nocturna"),
-    "orchard": ("estilo huerto", "paleta otonal"),
-    "harbor": ("estilo puerto", "paleta portuaria"),
-    "civic": ("estilo civico", "estilo institucional"),
+    "field-notes": ("estilo cuaderno", "cuaderno editorial", "aire editorial", "editorial notebook style"),
+    "ledger-ink": ("estilo tinta", "aspecto de libro contable", "ledger style"),
+    "clinic-calm": ("estilo calmo", "estilo calma", "tono sereno", "calm clinical style"),
+    "workshop": ("estilo taller", "aspecto industrial", "workshop style", "industrial look"),
+    "nocturne": ("estilo nocturno", "estetica nocturna", "nocturnal style"),
+    "orchard": ("estilo huerto", "paleta otonal", "autumn palette"),
+    "harbor": ("estilo puerto", "paleta portuaria", "harbor style", "harbour style"),
+    "civic": ("estilo civico", "estilo institucional", "civic style"),
 }
 
 
@@ -267,9 +276,13 @@ def interpret(description, requested_kind):
     shape = words(description)
     domains = tuple(name for name, phrases in DOMAINS.items()
                     if any(contains(text, phrase) for phrase in phrases + DOMAINS_EN[name]))
-    found_mode = MODE.search(text)
-    mode = None if found_mode is None else (
-        "dark" if found_mode[1].startswith("oscur") or found_mode[1] == "dark" else "light")
+    theme = THEME_MODE.search(text)
+    if theme:
+        mode = "dark" if DARK_TONE.fullmatch(theme[1] or theme[2]) else "light"
+    elif DARK_TONE.search(text):
+        mode = "dark"
+    else:
+        mode = "light" if text in {"light", "claro", "clara"} else None
     kind = requested_kind
     if not kind:
         if APP.search(text):

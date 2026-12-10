@@ -48,6 +48,9 @@ ATTR_FEATURES = {
     "data-sortable-queue": "cola reordenable", "data-review-countdown": "temporizador de cuenta atrás",
     "data-sticky-toolbar": "barra de navegación fija", "data-local-image-preview": "vista previa de imagen local",
     "data-keyboard-tabs": "pestañas con teclado", "data-focus-tooltip": "pista en foco o al pasar",
+    "data-automatic-unit-total": "total automático de unidades", "data-swipe-archive": "archivar al deslizar",
+    "data-filtered-timeline": "cronología con filtros", "data-switchable-map-layers": "capas de mapa seleccionables",
+    "data-map-linked-list": "mapa con lista enlazada",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

@@ -53,6 +53,9 @@ FEATURES_EN = {
     "cola reordenable": "reorderable queue", "temporizador de cuenta atras": "countdown timer",
     "barra de navegacion fija": "sticky navigation bar", "vista previa de imagen local": "local image preview",
     "pestanas con teclado": "keyboard navigable tabs", "pista en foco o al pasar": "focus and hover tooltip",
+    "total automatico de unidades": "automatic unit total", "archivar al deslizar": "swipe to archive",
+    "cronologia con filtros": "filterable timeline", "capas de mapa seleccionables": "toggleable map layers",
+    "mapa con lista enlazada": "map and linked list",
 }
 
 FEATURE_ALIASES_EN = {
@@ -120,6 +123,11 @@ FEATURE_ALIASES_EN = {
     "vista previa de imagen local": ("preview an image from a local file", "drop an image to preview"),
     "pestanas con teclado": ("switch tabs with arrow keys", "choose tabs with the keyboard"),
     "pista en foco o al pasar": ("tooltip on focus", "hint on hover or focus"),
+    "total automatico de unidades": ("calculate total samples", "calculate total units"),
+    "archivar al deslizar": ("swipe a row to archive it", "archive a row by swiping"),
+    "cronologia con filtros": ("filter events on a timeline", "timeline with filters"),
+    "capas de mapa seleccionables": ("show and hide map layers", "toggle map layers"),
+    "mapa con lista enlazada": ("map with a linked list of stops", "sync map markers with a list"),
 }
 
 PAGE_LABELS_EN = {

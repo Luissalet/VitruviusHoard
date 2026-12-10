@@ -14,6 +14,7 @@ from vitruvius_hoard.template_catalog.ingest import metadata, save
 from vitruvius_hoard.template_catalog.markup import annotate, page_shape
 from vitruvius_hoard.template_catalog.multisite import normalize_site
 from vitruvius_hoard.template_catalog.normalize import MEDIA, infer_tokens, normalize, vector_data
+from vitruvius_hoard.template_catalog.recommendation import interpret
 from vitruvius_hoard.template_catalog.site_curation import adapt_site
 
 PATH = "/api/app-template-catalog"
@@ -503,3 +504,22 @@ def test_near_duplicate_shape_keeps_implicit_option_values():
     assert bundle_shape({"pages/index.html": first})[1] != bundle_shape({"pages/index.html": implicit})[1]
     explicit = first.replace("<option>", '<option value="medium">')
     assert bundle_shape({"pages/index.html": explicit})[1] == bundle_shape({"pages/index.html": explicit.replace("Mediana", "Medio")})[1]
+
+
+def test_recommendation_reads_explicit_theme_and_english_named_style():
+    assert interpret("Una lista clara de muebles para el taller", None).mode is None
+    assert interpret("A light lunch menu", None).mode is None
+    assert interpret("Una página en modo claro sobre el fondo oscuro de las fotos", None).mode == "light"
+    requested = interpret("A dark subject in light mode with an industrial look", None)
+    assert (requested.mode, requested.style) == ("light", "workshop")
+
+
+@pytest.mark.parametrize(("attribute", "before", "after"), [
+    ("min", "1", "3"), ("max", "12", "24"), ("step", "1", "2"),
+    ("pattern", "[A-Z]+", "[0-9]+"), ("accept", "image/png", "image/webp"),
+    ("maxlength", "20", "40"), ("list", "covers", "labels"),
+])
+def test_near_duplicate_shape_keeps_field_constraints(attribute, before, after):
+    source = f'<label>Cajas <input {attribute}="{before}"></label>'
+    changed = source.replace(f'="{before}"', f'="{after}"')
+    assert bundle_shape({"pages/index.html": source})[1] != bundle_shape({"pages/index.html": changed})[1]
