@@ -4,6 +4,7 @@ import json
 import re
 
 from PIL import Image
+import pytest
 
 from vitruvius_hoard.template_catalog import bootstrap_kit, ingest
 from vitruvius_hoard.template_catalog.catalog import catalog_dir, detail, document
@@ -357,3 +358,22 @@ def test_normalization_keeps_authored_names_ahead_of_placeholder_fallback():
     assert 'aria-label="Example notes"' not in page
     assert 'aria-label="Team example"' not in page
     assert 'aria-label="Filter items"' in page
+
+
+def test_download_reads_partial_chunks_and_publishes_only_verified_bytes(tmp_path, monkeypatch):
+    from hashlib import sha256
+    from io import BytesIO
+
+    data = b"pinned collection split across several chunks"
+    expected = sha256(data).hexdigest()
+
+    class ChunkedResponse(BytesIO):
+        def read(self, size=-1):
+            return super().read(min(size, 7))
+
+    monkeypatch.setattr(ingest, "urlopen", lambda *args, **kwargs: ChunkedResponse(data))
+    path = ingest.downloaded(tmp_path, "sample.zip", "https://example.test/collection", expected)
+    assert path.read_bytes() == data
+    with pytest.raises(ValueError, match="Archivo distinto"):
+        ingest.downloaded(tmp_path, "broken.zip", "https://example.test/collection", "0" * 64)
+    assert list(tmp_path.iterdir()) == [path]

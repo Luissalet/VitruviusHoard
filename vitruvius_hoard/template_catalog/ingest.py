@@ -1,14 +1,15 @@
 """Repeatable import from pinned open HTML collections."""
 
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from pathlib import Path, PurePosixPath
 import json
 import re
 import tarfile
+from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 from zipfile import BadZipFile, ZipFile
 
-from ..hoard_link.atomic import write_bytes_atomic, write_json_atomic, write_text_atomic
+from ..hoard_link.atomic import write_json_atomic, write_text_atomic
 from ..hoard_link.agentkit import AppError
 from . import bootstrap_kit, editorial_starters, open_curation, open_sites, reference_patterns
 from .catalog import HERE, VERIFIED_LICENSES, content, document, record_path, records
@@ -82,18 +83,30 @@ def source_ids():
 
 def downloaded(cache, filename, url, expected):
     path = cache / filename
-    if not path.exists():
-        cache.mkdir(parents=True, exist_ok=True)
+    expected = expected.lower()
+    if path.exists():
+        with path.open("rb") as cached:
+            if file_digest(cached, "sha256").hexdigest() != expected:
+                raise ValueError(f"Archivo distinto del registrado: {filename}")
+        return path
+
+    cache.mkdir(parents=True, exist_ok=True)
+    scratch = NamedTemporaryFile(dir=cache, prefix=f".{path.name}.", suffix=".part", delete=False)
+    partial = Path(scratch.name)
+    digest = sha256()
+    try:
         try:
-            with urlopen(url, timeout=60) as response:
-                data = response.read(64 * 1024 * 1024 + 1)
+            with scratch as output, urlopen(url, timeout=60) as response:
+                for chunk in iter(lambda: response.read(1024 * 1024), b""):
+                    output.write(chunk)
+                    digest.update(chunk)
         except OSError as error:
             raise OSError(f"No se pudo descargar {filename}: {error}") from error
-        if sha256(data).hexdigest() != expected.lower():
+        if digest.hexdigest() != expected:
             raise ValueError(f"Archivo distinto del registrado: {filename}")
-        write_bytes_atomic(path, data)
-    if sha256(path.read_bytes()).hexdigest() != expected.lower():
-        raise ValueError(f"Archivo distinto del registrado: {filename}")
+        partial.replace(path)
+    finally:
+        partial.unlink(missing_ok=True)
     return path
 
 
