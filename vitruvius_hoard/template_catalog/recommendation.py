@@ -45,8 +45,9 @@ EXCLUSION_END = (
     r"(?:and\s+)?(?:with|in\s+(?:an?\s+)?(?:dark|light))|pero|but)\b|[,.;!?]|$"
 )
 EXCLUDES = re.compile(
-    rf"\b(?:sin|without|evitar?|avoid|exclude|no\s+(?:quiero|uses|utilices)|que\s+no\s+(?:tenga|incluya|lleve)|"
-    rf"with\s+no|(?:do\s+not|don['’]t)\s+(?:include|use|want))\s+([^,.;!?]+?)(?={EXCLUSION_END})",
+    rf"\b(?:sin|without|evitar?|avoid|exclude|pero\s+no|no\s+(?:quiero|uses|utilices|necesito)|"
+    rf"que\s+no\s+(?:tenga|incluya|lleve)|(?:with|and|but)\s+no|"
+    rf"(?:do\s+not|don['’]t)\s+(?:include|use|want|need))\s+([^,.;!?]+?)(?={EXCLUSION_END})",
     re.I,
 )
 EXCLUSION_TAIL = re.compile(rf",\s*([^,.;!?]+?)(?={EXCLUSION_END})", re.I)
@@ -195,6 +196,10 @@ FEATURE_INTENT = {
     "notas enlazadas con vuelta al texto": ("notas enlazadas con vuelta al texto", "saltar a una nota y volver",
                                            "notas a pie con enlaces de vuelta"),
     "epigrafe con fuente desplegable": ("epigrafe con fuente desplegable", "desplegar la procedencia de una cita"),
+    "intervalo con dos tiradores": ("intervalo con dos tiradores", "deslizador con dos tiradores", "deslizador con limite inferior y superior"),
+    "deslizador con marcas": ("deslizador con marcas", "deslizador con pasos marcados"),
+    "carrusel con miniaturas sincronizadas": ("carrusel con miniaturas sincronizadas", "sincronizar miniaturas de un carrusel"),
+    "carrusel automatico con pausa": ("carrusel automatico con pausa", "reproducir y pausar un carrusel"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {

@@ -12,7 +12,8 @@ ATTRIBUTE = re.compile(r"""\s+(?P<name>[^\s=/>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^
 VALID_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 STATE_FLAGS = {"checked", "disabled", "formnovalidate", "hidden", "multiple", "novalidate", "open",
                "readonly", "required", "selected"}
-INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-controls", "aria-expanded", "aria-pressed", "aria-selected"}
+INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-controls", "aria-expanded", "aria-orientation", "aria-pressed",
+                                   "aria-selected", "aria-valuemax", "aria-valuemin", "aria-valuenow", "tabindex"}
 SUBMITTED_FIELDS = {"button", "input", "option", "select", "textarea"}
 FIELD_BEHAVIOR = {"accept", "autocomplete", "form", "list", "max", "maxlength", "min", "minlength",
                   "name", "pattern", "step", "value"}

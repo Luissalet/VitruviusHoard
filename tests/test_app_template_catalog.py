@@ -562,3 +562,19 @@ def test_duplicates_distinguish_link_and_form_actions():
     form = '<form enctype="multipart/form-data"><button formmethod="post">Guardar</button></form>'
     assert page_shape(form)[1] != page_shape(form.replace("multipart/form-data", "text/plain"))[1]
     assert page_shape(form)[1] != page_shape(form.replace("post", "get"))[1]
+
+
+def test_recommendation_reads_exclusions_after_conjunctions():
+    english = interpret("A page with a range slider with two handles and no charts, tabs, or tables and in dark mode", None)
+    assert english.excluded == ("grafica", "pestanas", "tabla")
+    assert "intervalo con dos tiradores" in english.features and english.mode == "dark"
+    spanish = interpret("Un bloque con deslizador con marcas pero no tablas, con estilo tinta", None)
+    assert spanish.excluded == ("tabla",)
+    assert "deslizador con marcas" in spanish.features and spanish.style == "ledger-ink"
+
+
+def test_near_duplicate_shape_keeps_slider_and_focus_semantics():
+    source = '<div role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0"></div>'
+    for changed in (source.replace("vertical", "horizontal"), source.replace("100", "80"),
+                    source.replace("50", "75"), source.replace('tabindex="0"', 'tabindex="-1"')):
+        assert page_shape(source)[1] != page_shape(changed)[1]

@@ -94,3 +94,7 @@ Charts.css aporta una gráfica con series seleccionables y otra con barras que a
 Flatpickr aporta un calendario con selección de inicio y fin mediante ratón o teclado y un selector de semanas numeradas. Tufte CSS aporta un artículo con notas enlazadas al texto y un epígrafe con procedencia desplegable. Las fichas conservan los avisos MIT y usan las hojas de estilos locales. La adaptación de Tufte CSS emplea tipografías del sistema.
 
 La búsqueda interpreta expresiones como «no quiero tablas» y «don’t use charts». «No quiero tablas ni gráficas y sí un selector de semana numerada» conserva el selector como requisito. La deduplicación distingue enlaces destinados a descargar, destinos de navegación y formularios con distintas opciones de envío.
+
+noUiSlider aporta un intervalo de dos tiradores que filtra muestras por gramaje y un deslizador con marcas que ajusta el espaciado. Splide aporta un carrusel con miniaturas sincronizadas y un recorrido que empieza en pausa y se puede reproducir o avanzar a mano. Los proyectos conservan las hojas de estilos locales y los avisos MIT.
+
+«A page with a range slider with two handles and no charts» propone el intervalo y excluye las gráficas. La comparación de fuentes distingue el orden de tabulación, la orientación y los límites accesibles del deslizador.

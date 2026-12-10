@@ -59,6 +59,10 @@ ATTR_FEATURES = {
     "data-numbered-week-picker": "selector de semana numerada",
     "data-linked-footnotes": "notas enlazadas con vuelta al texto",
     "data-epigraph-source": "epígrafe con fuente desplegable",
+    "data-two-thumb-range": "intervalo con dos tiradores",
+    "data-slider-tick-marks": "deslizador con marcas",
+    "data-synced-carousel-thumbs": "carrusel con miniaturas sincronizadas",
+    "data-pausable-carousel": "carrusel automático con pausa",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",

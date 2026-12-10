@@ -64,6 +64,10 @@ FEATURES_EN = {
     "selector de semana numerada": "numbered week picker",
     "notas enlazadas con vuelta al texto": "footnotes linked back to the text",
     "epigrafe con fuente desplegable": "epigraph with expandable attribution",
+    "intervalo con dos tiradores": "range slider with two handles",
+    "deslizador con marcas": "slider with tick marks",
+    "carrusel con miniaturas sincronizadas": "carousel with synchronized thumbnails",
+    "carrusel automatico con pausa": "carousel with autoplay and pause",
 }
 
 FEATURE_ALIASES_EN = {
@@ -144,6 +148,10 @@ FEATURE_ALIASES_EN = {
     "selector de semana numerada": ("pick a week by its number", "choose a numbered week"),
     "notas enlazadas con vuelta al texto": ("jump to a footnote and back", "footnotes with return links"),
     "epigrafe con fuente desplegable": ("expand the source of a quotation", "epigraph with a source disclosure"),
+    "intervalo con dos tiradores": ("slider with two thumbs", "adjust lower and upper slider bounds"),
+    "deslizador con marcas": ("slider with labelled steps", "slider with labeled steps"),
+    "carrusel con miniaturas sincronizadas": ("sync carousel thumbnails", "sync a carousel with thumbnails"),
+    "carrusel automatico con pausa": ("pause an autoplay carousel", "start and pause a carousel"),
 }
 
 PAGE_LABELS_EN = {
