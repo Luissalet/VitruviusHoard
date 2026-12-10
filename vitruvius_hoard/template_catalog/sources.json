@@ -743,6 +743,47 @@
       ],
       "compiled_license": "LICENSE",
       "standalone_css": true
+    },
+    {
+      "id": "nouislider",
+      "title": "noUiSlider",
+      "author": "Léon Gersen and noUiSlider contributors",
+      "license": "MIT",
+      "license_path": "LICENSE.md",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/leongersen/noUiSlider",
+      "version": "d53446cb7e2bc35c0e6a49f259321a423120b0ae",
+      "reference_files": {
+        "LICENSE.md": "nouislider-LICENSE",
+        "src/nouislider.ts": "nouislider-source.ts"
+      },
+      "compiled_stylesheet": [
+        "nouislider-15.8.1.tgz",
+        "dist/nouislider.min.css"
+      ],
+      "compiled_license": "LICENSE.md",
+      "standalone_css": true
+    },
+    {
+      "id": "splide",
+      "title": "Splide",
+      "author": "Naotoshi Fujita and Splide contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/Splidejs/splide",
+      "version": "192a5b0cea16c815f038e669e2025eb332e697f9",
+      "reference_files": {
+        "LICENSE": "splide-LICENSE",
+        "src/js/components/Sync/Sync.ts": "splide-sync.ts",
+        "src/js/components/Autoplay/Autoplay.ts": "splide-autoplay.ts"
+      },
+      "compiled_stylesheet": [
+        "splide-4.1.4.tgz",
+        "dist/css/splide.min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -1081,6 +1122,34 @@
     "tufte-css-index.html": [
       "https://raw.githubusercontent.com/edwardtufte/tufte-css/b5d7b7bbe5ce9c4c50fcfad4f19ee3646cfd7ae1/index.html",
       "5096d0c54d572f157c25643a7bc8ab4bbe7ce1479184d11348b221f3fa3f1764"
+    ],
+    "nouislider-15.8.1.tgz": [
+      "https://registry.npmjs.org/nouislider/-/nouislider-15.8.1.tgz",
+      "1d51198034f4df9f9496cd5a0a04c74efba281f6b365b105a1a5f6c2922913b6"
+    ],
+    "nouislider-LICENSE": [
+      "https://raw.githubusercontent.com/leongersen/noUiSlider/d53446cb7e2bc35c0e6a49f259321a423120b0ae/LICENSE.md",
+      "0d1fc6e9892bfb1946c780f040578a4d17060182f7721df77b8e068ac19d1ce4"
+    ],
+    "nouislider-source.ts": [
+      "https://raw.githubusercontent.com/leongersen/noUiSlider/d53446cb7e2bc35c0e6a49f259321a423120b0ae/src/nouislider.ts",
+      "3ef5ff2c0ac160ea3c684aa57748176b0c02f34e67dfe086345c8ca239f946bd"
+    ],
+    "splide-4.1.4.tgz": [
+      "https://registry.npmjs.org/@splidejs/splide/-/splide-4.1.4.tgz",
+      "4e695299113dfc77cb09c9dbda034ef25f3e539aefe39c04c89a298fcf7e798c"
+    ],
+    "splide-LICENSE": [
+      "https://raw.githubusercontent.com/Splidejs/splide/192a5b0cea16c815f038e669e2025eb332e697f9/LICENSE",
+      "0ebc4cd9114647da9febbe8a2c17e847eca42631e9fcf8b273bc9306d0735f96"
+    ],
+    "splide-sync.ts": [
+      "https://raw.githubusercontent.com/Splidejs/splide/192a5b0cea16c815f038e669e2025eb332e697f9/src/js/components/Sync/Sync.ts",
+      "c6ba223c4485a3541c530415a55d292266c9db8386b3d9aece3ea1ad49f19826"
+    ],
+    "splide-autoplay.ts": [
+      "https://raw.githubusercontent.com/Splidejs/splide/192a5b0cea16c815f038e669e2025eb332e697f9/src/js/components/Autoplay/Autoplay.ts",
+      "8942bbc48e69884732ef3a2aa4371770eec3bdf10deedea3be25e524fb75b201"
     ],
     "normalize-3.0.3-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/3.0.3/LICENSE.md",

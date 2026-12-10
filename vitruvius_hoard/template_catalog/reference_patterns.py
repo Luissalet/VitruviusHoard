@@ -8,6 +8,7 @@ from .analysis_patterns import ANALYSIS_SCOPE, CHARTS, TABULATOR
 from .audit_patterns import AUDIT_SCOPE, CARBON, PRIMER
 from .control_patterns import CONTROL_SCOPE, PATTERNFLY, SHOELACE
 from .field_patterns import FIELD_SCOPE, FRAMEWORK7, LEAFLET
+from .gallery_control_patterns import GALLERY_CONTROL_SCOPE, NOUI, SPLIDE
 from .gallery_patterns import AUTHORED_STYLES, GALLERY_SCOPE, NORDIC, PROFILE, SPECTRE
 from .interaction_patterns import BLUEPRINT, CLARITY, INTERACTION_SCOPE
 from .reading_patterns import MATERIAL, PURE, READING_SCOPE
@@ -260,6 +261,7 @@ PATTERNS = {
     "framework7": FRAMEWORK7, "leaflet": LEAFLET,
     "charts-css": CHARTS, "tabulator": TABULATOR,
     "flatpickr": FLATPICKR, "tufte-css": TUFTE,
+    "nouislider": NOUI, "splide": SPLIDE,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
@@ -274,6 +276,7 @@ STYLESHEET = {
     "framework7": "framework7.min.css", "leaflet": "leaflet.css",
     "charts-css": "charts.min.css", "tabulator": "tabulator.min.css",
     "flatpickr": "flatpickr.min.css", "tufte-css": "tufte.min.css",
+    "nouislider": "nouislider.min.css", "splide": "splide.min.css",
 }
 SCOPE = """
 <style>
@@ -388,6 +391,7 @@ FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation
                 "framework7": FIELD_SCOPE, "leaflet": FIELD_SCOPE,
                 "charts-css": ANALYSIS_SCOPE, "tabulator": ANALYSIS_SCOPE,
                 "flatpickr": TIMETABLE_SCOPE, "tufte-css": TIMETABLE_SCOPE,
+                "nouislider": GALLERY_CONTROL_SCOPE, "splide": GALLERY_CONTROL_SCOPE,
                 **WORKSPACE_SCOPE, **GALLERY_SCOPE, **READING_SCOPE}
 
 
