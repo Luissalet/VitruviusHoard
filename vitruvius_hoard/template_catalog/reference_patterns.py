@@ -4,6 +4,7 @@
 from html import escape
 import re
 
+from .analysis_patterns import ANALYSIS_SCOPE, CHARTS, TABULATOR
 from .audit_patterns import AUDIT_SCOPE, CARBON, PRIMER
 from .control_patterns import CONTROL_SCOPE, PATTERNFLY, SHOELACE
 from .field_patterns import FIELD_SCOPE, FRAMEWORK7, LEAFLET
@@ -256,6 +257,7 @@ PATTERNS = {
     "clarity": CLARITY, "blueprint": BLUEPRINT,
     "uikit": UIKIT, "picnic": PICNIC,
     "framework7": FRAMEWORK7, "leaflet": LEAFLET,
+    "charts-css": CHARTS, "tabulator": TABULATOR,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
@@ -268,6 +270,7 @@ STYLESHEET = {
     "clarity": "clr-ui.min.css", "blueprint": "blueprint.css",
     "uikit": "uikit.min.css", "picnic": "picnic.min.css",
     "framework7": "framework7.min.css", "leaflet": "leaflet.css",
+    "charts-css": "charts.min.css", "tabulator": "tabulator.min.css",
 }
 SCOPE = """
 <style>
@@ -380,6 +383,7 @@ FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation
                 "shoelace": CONTROL_SCOPE, "patternfly": CONTROL_SCOPE, "carbon": AUDIT_SCOPE, "primer": AUDIT_SCOPE,
                 "clarity": INTERACTION_SCOPE, "blueprint": INTERACTION_SCOPE, "uikit": STARTER_SCOPE, "picnic": STARTER_SCOPE,
                 "framework7": FIELD_SCOPE, "leaflet": FIELD_SCOPE,
+                "charts-css": ANALYSIS_SCOPE, "tabulator": ANALYSIS_SCOPE,
                 **WORKSPACE_SCOPE, **GALLERY_SCOPE, **READING_SCOPE}
 
 

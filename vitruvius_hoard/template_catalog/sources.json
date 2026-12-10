@@ -660,6 +660,48 @@
       ],
       "compiled_license": "LICENSE",
       "standalone_css": true
+    },
+    {
+      "id": "charts-css",
+      "title": "Charts.css",
+      "author": "Rami Yushuvaev and Charts.css contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/ChartsCSS/charts.css",
+      "version": "6162bc8415d1361470bbcf390d25d106c3ed80f7",
+      "reference_files": {
+        "LICENSE": "charts-css-LICENSE",
+        "src/charts/_column.scss": "charts-css-column.scss",
+        "src/charts/_bar.scss": "charts-css-bar.scss"
+      },
+      "compiled_stylesheet": [
+        "charts-css-1.2.0.tgz",
+        "dist/charts.min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
+    },
+    {
+      "id": "tabulator",
+      "title": "Tabulator",
+      "author": "Oli Folkerd and Tabulator contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/tabulator-tables/tabulator",
+      "version": "b3adf5c07e640c9b303c4739020a1bbeb83aff77",
+      "reference_files": {
+        "LICENSE": "tabulator-LICENSE",
+        "src/js/modules/ColumnCalcs/ColumnCalcs.js": "tabulator-calcs.js",
+        "src/js/modules/GroupRows/GroupRows.js": "tabulator-groups.js"
+      },
+      "compiled_stylesheet": [
+        "tabulator-6.7.1.tgz",
+        "dist/css/tabulator.min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -938,6 +980,38 @@
     "leaflet-markers.md": [
       "https://raw.githubusercontent.com/Leaflet/Leaflet/d15112c9e8ac339f0f74f563959d0423d291308d/docs/examples/quick-start/index.md",
       "7901eb2bb87763c20ac888a9464bc073895cce70ad7103250b3f56d7e5ba48f1"
+    ],
+    "charts-css-1.2.0.tgz": [
+      "https://registry.npmjs.org/charts.css/-/charts.css-1.2.0.tgz",
+      "9cf918e95f70590923c51d9c17d91d4de771d111ca7d36418c1e0d15fb9aadf2"
+    ],
+    "charts-css-LICENSE": [
+      "https://raw.githubusercontent.com/ChartsCSS/charts.css/6162bc8415d1361470bbcf390d25d106c3ed80f7/LICENSE",
+      "9fb5b4c3525591873b594a923ebe0e85f54715b6880d5fb5230a1b1d719f5521"
+    ],
+    "charts-css-column.scss": [
+      "https://raw.githubusercontent.com/ChartsCSS/charts.css/6162bc8415d1361470bbcf390d25d106c3ed80f7/src/charts/_column.scss",
+      "0d1783bbc9ceb525e07f1c4c33923dcb8d8ba46d31807e979304d3f338f3f04e"
+    ],
+    "charts-css-bar.scss": [
+      "https://raw.githubusercontent.com/ChartsCSS/charts.css/6162bc8415d1361470bbcf390d25d106c3ed80f7/src/charts/_bar.scss",
+      "57f38330deea07ef57bdfa265e25edcfc6e0bfba369b2996734b85a34efa4a01"
+    ],
+    "tabulator-6.7.1.tgz": [
+      "https://registry.npmjs.org/tabulator-tables/-/tabulator-tables-6.7.1.tgz",
+      "e962fb9df2d3e77fe515e583081088b3d1e8e16b89cd1d23e2301052e4df96d8"
+    ],
+    "tabulator-LICENSE": [
+      "https://raw.githubusercontent.com/tabulator-tables/tabulator/b3adf5c07e640c9b303c4739020a1bbeb83aff77/LICENSE",
+      "191a2ee554684e1064c897b432f0e1bc6dfa714ca045d3f6ea2cf692cbd398b7"
+    ],
+    "tabulator-calcs.js": [
+      "https://raw.githubusercontent.com/tabulator-tables/tabulator/b3adf5c07e640c9b303c4739020a1bbeb83aff77/src/js/modules/ColumnCalcs/ColumnCalcs.js",
+      "5dfbd3ff1a2ae3a628474f861dd431802b31522da47f91cd127606b705b3cac2"
+    ],
+    "tabulator-groups.js": [
+      "https://raw.githubusercontent.com/tabulator-tables/tabulator/b3adf5c07e640c9b303c4739020a1bbeb83aff77/src/js/modules/GroupRows/GroupRows.js",
+      "57a6bbbd3fed055ebeeb1a839ffd2d5a37516d4db65495b304107547a5080012"
     ],
     "normalize-3.0.3-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/3.0.3/LICENSE.md",
