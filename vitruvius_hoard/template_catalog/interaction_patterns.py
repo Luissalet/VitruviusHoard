@@ -234,7 +234,7 @@ html body.reference-blueprint {color:var(--vt-fg,#292640);background:var(--vt-bg
 .reference-pattern main :is(h1,h2,h3) {font-family:var(--vt-heading,"Trebuchet MS","Segoe UI",sans-serif);color:inherit;}
 .reference-pattern main h2 {font-size:clamp(1.3rem,3vw,1.65rem);margin:0 0 .45rem;}
 .reference-pattern main h3 {font-size:1.15rem;margin:0 0 .45rem;}
-.reference-pattern main p {margin:.3rem 0 1rem;}
+.reference-pattern main p {color:inherit;margin:.3rem 0 1rem;}
 .reference-pattern main [hidden] {display:none!important;}
 .reference-pattern .interactive-sheet {
   min-inline-size:0;background:var(--interactive-surface);padding:clamp(.875rem,2.4vw,1.5rem);
