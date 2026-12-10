@@ -11,6 +11,7 @@ from .field_patterns import FIELD_SCOPE, FRAMEWORK7, LEAFLET
 from .gallery_control_patterns import GALLERY_CONTROL_SCOPE, NOUI, SPLIDE
 from .gallery_patterns import AUTHORED_STYLES, GALLERY_SCOPE, NORDIC, PROFILE, SPECTRE
 from .interaction_patterns import BLUEPRINT, CLARITY, INTERACTION_SCOPE
+from .input_workbench_patterns import INPUT_WORKBENCH_SCOPE, KEYBOARD, PICKR
 from .reading_patterns import MATERIAL, PURE, READING_SCOPE
 from .service_patterns import FOUNDATION, GOVUK, Pattern
 from .starter_controls import PICNIC, STARTER_SCOPE, UIKIT
@@ -262,6 +263,7 @@ PATTERNS = {
     "charts-css": CHARTS, "tabulator": TABULATOR,
     "flatpickr": FLATPICKR, "tufte-css": TUFTE,
     "nouislider": NOUI, "splide": SPLIDE,
+    "pickr": PICKR, "simple-keyboard": KEYBOARD,
 }
 STYLESHEET = {
     "sumi-css": "sumi.min.css", "simple-css": "simple.min.css", "uswds": "uswds.min.css",
@@ -277,6 +279,7 @@ STYLESHEET = {
     "charts-css": "charts.min.css", "tabulator": "tabulator.min.css",
     "flatpickr": "flatpickr.min.css", "tufte-css": "tufte.min.css",
     "nouislider": "nouislider.min.css", "splide": "splide.min.css",
+    "pickr": "classic.min.css", "simple-keyboard": "index.css",
 }
 SCOPE = """
 <style>
@@ -392,6 +395,7 @@ FAMILY_SCOPE = {"uswds": USWDS_SCOPE, "govuk-frontend": GOVUK_SCOPE, "foundation
                 "charts-css": ANALYSIS_SCOPE, "tabulator": ANALYSIS_SCOPE,
                 "flatpickr": TIMETABLE_SCOPE, "tufte-css": TIMETABLE_SCOPE,
                 "nouislider": GALLERY_CONTROL_SCOPE, "splide": GALLERY_CONTROL_SCOPE,
+                "pickr": INPUT_WORKBENCH_SCOPE, "simple-keyboard": INPUT_WORKBENCH_SCOPE,
                 **WORKSPACE_SCOPE, **GALLERY_SCOPE, **READING_SCOPE}
 
 

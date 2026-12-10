@@ -784,6 +784,47 @@
       ],
       "compiled_license": "LICENSE",
       "standalone_css": true
+    },
+    {
+      "id": "pickr",
+      "title": "Pickr",
+      "author": "Simon Reinisch and Pickr contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/simonwep/pickr",
+      "version": "51b87b1e09d8c0cdb4bfaa8373afc8a3983febfd",
+      "reference_files": {
+        "LICENSE": "pickr-LICENSE",
+        "src/js/pickr.js": "pickr-source.js",
+        "README.md": "pickr-readme.md"
+      },
+      "compiled_stylesheet": [
+        "pickr-1.10.3.tgz",
+        "dist/themes/classic.min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
+    },
+    {
+      "id": "simple-keyboard",
+      "title": "Simple Keyboard",
+      "author": "Francisco Hodge and Simple Keyboard contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/hodgef/simple-keyboard",
+      "version": "da156153dcd26957da006fae58256d0e2cdb78e5",
+      "reference_files": {
+        "LICENSE": "simple-keyboard-LICENSE",
+        "src/lib/components/Keyboard.ts": "simple-keyboard-source.ts"
+      },
+      "compiled_stylesheet": [
+        "simple-keyboard-3.8.211.tgz",
+        "build/css/index.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -1150,6 +1191,34 @@
     "splide-autoplay.ts": [
       "https://raw.githubusercontent.com/Splidejs/splide/192a5b0cea16c815f038e669e2025eb332e697f9/src/js/components/Autoplay/Autoplay.ts",
       "8942bbc48e69884732ef3a2aa4371770eec3bdf10deedea3be25e524fb75b201"
+    ],
+    "pickr-1.10.3.tgz": [
+      "https://registry.npmjs.org/@simonwep/pickr/-/pickr-1.10.3.tgz",
+      "4c99fa5ff5643e809805309fe9707aacbc8548adcb83750208d46dfdfbc3a385"
+    ],
+    "pickr-LICENSE": [
+      "https://raw.githubusercontent.com/simonwep/pickr/51b87b1e09d8c0cdb4bfaa8373afc8a3983febfd/LICENSE",
+      "7129bc74b781d3db2979d4617940b00e75885914b8d636a3155a64e57481e5e5"
+    ],
+    "pickr-source.js": [
+      "https://raw.githubusercontent.com/simonwep/pickr/51b87b1e09d8c0cdb4bfaa8373afc8a3983febfd/src/js/pickr.js",
+      "c0d2a232db89a01b5d6c65aa2b19805b0c347b909296cb5af4fab44944f2dbc5"
+    ],
+    "pickr-readme.md": [
+      "https://raw.githubusercontent.com/simonwep/pickr/51b87b1e09d8c0cdb4bfaa8373afc8a3983febfd/README.md",
+      "c835ad2ed209a4533f33bf67fa227dda086904307ecae04d57d4eceaa9f447d3"
+    ],
+    "simple-keyboard-3.8.211.tgz": [
+      "https://registry.npmjs.org/simple-keyboard/-/simple-keyboard-3.8.211.tgz",
+      "d8432175dab7b8456fc97701a62e3a80b6b8f592344113eaba9dc8f393ca1683"
+    ],
+    "simple-keyboard-LICENSE": [
+      "https://raw.githubusercontent.com/hodgef/simple-keyboard/da156153dcd26957da006fae58256d0e2cdb78e5/LICENSE",
+      "3e7a6ffdd52a77818028265c26af726192ef3b2c111da933c5614b6068edd86f"
+    ],
+    "simple-keyboard-source.ts": [
+      "https://raw.githubusercontent.com/hodgef/simple-keyboard/da156153dcd26957da006fae58256d0e2cdb78e5/src/lib/components/Keyboard.ts",
+      "3ec9adbbfb0b9b6cffc2ff881cff5f7f79f20b52cbb45975840d3a770765f284"
     ],
     "normalize-3.0.3-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/3.0.3/LICENSE.md",
