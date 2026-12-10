@@ -26,8 +26,8 @@ def page():
             browser.close()
 
 
-def preview_frame(page, *, tail=""):
-    view = {"revision": "before", "template": "Antes", "extra": "", "tail": tail}
+def preview_frame(page, *, tail="", extra=""):
+    view = {"revision": "before", "template": "Antes", "extra": extra, "tail": tail}
     script = SCRIPT.read_text(encoding="utf-8")
 
     def route(request):
@@ -117,6 +117,43 @@ def test_styling_a_live_control_preserves_its_listener_value_and_runtime_style(p
     assert refresh("painted", "cleared", draft_attrs='style="padding:8px"')["applied"]
     assert field.get_attribute("data-vid") is None
     assert field.evaluate("el => [el.style.background, el.style.padding, el.style.getPropertyValue('--runtime')]") == ["", "8px", "2"]
+
+
+@pytest.mark.parametrize(("initially_keyed", "native_move"), [(True, True), (False, True), (True, False)])
+def test_reparent_and_reorder_keep_the_live_field_and_its_focus(page, initially_keyed, native_move):
+    def panels(left, right):
+        return (f'<section id="left" data-vsrc="pages/index.html:8:1">{left}</section>'
+                f'<section id="right" data-vsrc="pages/index.html:10:1">{right}</section>')
+
+    def field(line, keyed=True):
+        identity = ' data-vid="note"' if keyed else ""
+        return f'<input aria-label="Note"{identity} data-vsrc="pages/index.html:{line}:2">'
+
+    button = '<button id="save" data-vsrc="pages/index.html:11:2">Save</button>'
+    frame, refresh = preview_frame(page, extra=panels("A " + field(9, initially_keyed) + " B", button))
+    if not native_move:
+        frame.evaluate("() => { Element.prototype.moveBefore = undefined }")
+    control = frame.get_by_role("textbox", name="Note")
+    control.fill("Work in progress")
+    control.evaluate("""el => {
+      window.original = el;
+      el.setSelectionRange(2, 7, 'backward');
+      el.addEventListener('input', () => el.dataset.seen = el.value);
+    }""")
+    for previous, revision, markup, index in [
+        ("before", "nested", panels("A  B", button + field(12)), 1),
+        ("nested", "reordered", panels("A  B", field(13) + button), 0),
+        ("reordered", "returned", panels("A " + field(9, initially_keyed) + " B", button), 0),
+    ]:
+        assert refresh(previous, revision, extra=markup)["applied"]
+        parent = "#left" if revision == "returned" else "#right"
+        assert frame.locator(parent).locator(":scope > *").nth(index).get_attribute("aria-label") == "Note"
+        assert control.evaluate("""el => [el === window.original, el === document.activeElement,
+          el.value, el.selectionStart, el.selectionEnd, el.selectionDirection]""") == [
+            True, True, "Work in progress", 2, 7, "backward"]
+        assert frame.locator("#left").text_content() == "A  B"
+    control.fill("Edited")
+    assert control.get_attribute("data-seen") == "Edited"
 
 
 def test_template_contents_are_refreshed_and_stay_inert(page):

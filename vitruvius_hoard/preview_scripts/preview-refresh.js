@@ -55,6 +55,104 @@
     return [...previous].every((template, index) => template.innerHTML === next[index]?.innerHTML);
   }
 
+  function relocationLayouts(beforeRoots, afterRoots, liveNode) {
+    // A changed source offset cannot identify an element that crossed a parent boundary.
+    // Pair persistent identities across the page, then pair the remaining siblings in order.
+    const index = (roots) => {
+      const entries = new Map();
+      for (const root of roots) {
+        for (const el of [root, ...root.querySelectorAll("[id], [data-vid]")]) {
+          const vid = el.getAttribute("data-vid");
+          const key = el.id ? "#" + el.id : vid && "@" + vid;
+          if (key) entries.set(key, entries.has(key) ? null : el);
+        }
+      }
+      return entries;
+    };
+    const previous = index(beforeRoots), next = index(afterRoots);
+    const pairs = new Map();
+    for (const [key, after] of next) {
+      const before = previous.get(key);
+      if (before && after && before.localName === after.localName) pairs.set(after, before);
+    }
+    // The first visual edit on imported HTML can assign an identity as part of the move.
+    // On undo that identity disappears again. Only infer a match when its shape is unique.
+    function pairNewIdentities(oldIndex, newIndex, roots, undo) {
+      const assigned = [...newIndex].filter(([key, el]) => key.startsWith("@") && el && !oldIndex.has(key));
+      if (!assigned.length) return;
+      const shape = el => JSON.stringify([el.tagName, sourceFile(el), attributes(el, true), el.textContent]);
+      const unique = new Map(), claims = new Map();
+      const tags = new Set(assigned.map(([, el]) => el.tagName));
+      for (const root of roots) {
+        for (const el of [root, ...sourced(root)]) {
+          if (el.id || el.hasAttribute("data-vid") || !tags.has(el.tagName)) continue;
+          const key = shape(el);
+          unique.set(key, unique.has(key) ? null : el);
+        }
+      }
+      for (const [, el] of assigned) {
+        const key = shape(el);
+        claims.set(key, claims.has(key) ? null : el);
+      }
+      for (const [key, el] of claims) {
+        const anonymous = unique.get(key);
+        if (el && anonymous) pairs.set(undo ? anonymous : el, undo ? el : anonymous);
+      }
+    }
+    pairNewIdentities(previous, next, beforeRoots, false);
+    pairNewIdentities(next, previous, afterRoots, true);
+    const identified = new Set(pairs.values());
+    const layouts = new Map();
+    const visited = new Set();
+    function visit(before, after) {
+      if (visited.has(before) || (pairs.has(after) && pairs.get(after) !== before)) return false;
+      visited.add(before);
+      const original = [...before.children];
+      const local = original.filter(el => !identified.has(el));
+      let offset = 0;
+      const children = [...after.children].map(el => pairs.get(el) || local[offset++]);
+      if (local.length !== offset || children.some(el => !el)) return false;
+      if (children.length !== original.length || children.some((el, i) => el !== original[i])) {
+        const node = liveNode(before);
+        const direct = [...before.childNodes];
+        if (!node || before.matches(unsafe) || after.matches(unsafe) ||
+            direct.length !== node.childNodes.length || direct.some((child, i) =>
+              child.nodeType === Node.ELEMENT_NODE ? liveNode(child) !== node.childNodes[i] :
+                !child.isEqualNode(node.childNodes[i]))) return false;
+        const order = [];
+        let nextChild = 0;
+        for (const child of after.childNodes) {
+          if (child.nodeType !== Node.ELEMENT_NODE) {
+            order.push(child.cloneNode());
+            continue;
+          }
+          const el = children[nextChild++];
+          const live = liveNode(el);
+          if (!live || live.contains(node) || el.matches(unsafe) || el.querySelector(unsafe)) return false;
+          order.push(live);
+        }
+        layouts.set(before, { node, children, order });
+      }
+      return children.every((child, i) => visit(child, after.children[i]));
+    }
+    return beforeRoots.every((root, i) => visit(root, afterRoots[i])) && layouts.size ? layouts : null;
+  }
+
+  function applyLayout({ node, order }) {
+    // Move the existing controls while both parents are connected. This retains handlers,
+    // values, focus and selection. Rebuild only the authored text between siblings.
+    for (const child of [...node.childNodes]) if (child.nodeType !== Node.ELEMENT_NODE) child.remove();
+    let anchor = null;
+    for (let i = order.length - 1; i >= 0; i--) {
+      const child = order[i];
+      if (child.parentNode !== node || child.nextSibling !== anchor) {
+        if (node.moveBefore && child.isConnected) node.moveBefore(child, anchor);
+        else node.insertBefore(child, anchor);
+      }
+      anchor = child;
+    }
+  }
+
   function planHtml(next, files) {
     if (!rendered?.querySelector("[data-vsrc]") || !next.querySelector("[data-vsrc]")) return null;
     const beforeRoots = authoredRoots(rendered, files);
@@ -75,7 +173,7 @@
           before.matches(unsafe) || after.matches(unsafe) || before.querySelector(unsafe) || after.querySelector(unsafe)) return null;
       return [{ node, after, replace: true }];
     };
-    const plan = (before, after) => {
+    const plan = (before, after, layouts) => {
       if (before.isEqualNode(after) && sameTemplateContents(before, after)) return [];
       if (before.localName === "template" || after.localName === "template") return replace(before, after);
       const beforeKey = before.getAttribute("data-vsrc");
@@ -87,9 +185,11 @@
         return reanchor;
       }
       const identityAssigned = before.hasAttribute("data-vid") !== after.hasAttribute("data-vid");
-      if (before.tagName !== after.tagName || before.children.length !== after.children.length ||
+      const layout = layouts?.get(before);
+      const children = layout?.children || before.children;
+      if (before.tagName !== after.tagName || children.length !== after.children.length ||
           JSON.stringify(attributes(before, identityAssigned)) !== JSON.stringify(attributes(after, identityAssigned)) ||
-          JSON.stringify(text(before)) !== JSON.stringify(text(after))) return replace(before, after);
+          (!layout && JSON.stringify(text(before)) !== JSON.stringify(text(after)))) return replace(before, after);
       if (before.matches(unsafe) || after.matches(unsafe)) {
         const file = sourceFile(before);
         if (!node || !before.matches(sourceAssets) || !files.has(file) || sourceFile(after) !== file) return null;
@@ -103,21 +203,30 @@
         if (!target?.style || !before.style || !after.style) return null;
         reanchor.push({ node: target, before, after, style: true, identityAssigned });
       }
-      for (let i = 0; i < before.children.length; i++) {
-        const child = plan(before.children[i], after.children[i]);
+      for (let i = 0; i < children.length; i++) {
+        const child = plan(children[i], after.children[i], layouts);
         if (!child) return replace(before, after);
         reanchor.push(...child);
       }
       return reanchor;
     };
 
-    const actions = [];
-    for (let i = 0; i < beforeRoots.length; i++) {
-      const action = plan(beforeRoots[i], afterRoots[i]);
-      if (!action) return null;
-      actions.push(...action);
-    }
-    return actions;
+    const planRoots = (layouts) => {
+      const actions = [];
+      for (let i = 0; i < beforeRoots.length; i++) {
+        const action = plan(beforeRoots[i], afterRoots[i], layouts);
+        if (!action) return null;
+        actions.push(...action);
+      }
+      return actions;
+    };
+    const actions = planRoots();
+    if (actions && !actions.some(action => action.replace)) return actions;
+    const layouts = relocationLayouts(beforeRoots, afterRoots, liveNode);
+    if (!layouts) return actions;
+    const relocated = planRoots(layouts);
+    return relocated && !relocated.some(action => action.replace)
+      ? [...layouts.values(), ...relocated] : actions;
   }
 
   async function readDocument(route, expectedRevision) {
@@ -174,8 +283,13 @@
   function applyHtml({ documentAfter, actions }) {
     const touched = [];
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    for (const { node, before, after, style, identityAssigned, replace } of actions) {
-      if (style) {
+    const focused = actions.some(action => action.order && !action.node.moveBefore) && document.activeElement;
+    for (const action of actions) {
+      const { node, before, after, style, identityAssigned, replace } = action;
+      if (action.order) {
+        applyLayout(action);
+        touched.push(node);
+      } else if (style) {
         if (identityAssigned) {
           if (after.hasAttribute("data-vid")) node.setAttribute("data-vid", after.getAttribute("data-vid"));
           else node.removeAttribute("data-vid");
@@ -193,6 +307,9 @@
       } else {
         node.setAttribute("data-vsrc", after.getAttribute("data-vsrc"));
       }
+    }
+    if (focused?.isConnected && document.activeElement === document.body && focused !== document.body) {
+      focused.focus({ preventScroll: true });
     }
     const proof = revisionMeta(documentAfter)?.getAttribute("data-vtext-edits");
     if (proof) revisionMeta()?.setAttribute("data-vtext-edits", proof);
