@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { CanvasDesigner } from "../canvas/CanvasDesigner.jsx";
+import CanvasStart from "../canvas/CanvasStart.jsx";
 import { PieceMenu, useCanvasOperations, useCanvasViewport } from "../canvas/canvasOperations.jsx";
 import "../canvas/builder.css";
 import { api } from "../api.js";
@@ -113,7 +114,8 @@ export default function Canvas({ param }) {
     }
   };
   useEffect(() => { void loadProjects(); }, []);
-  const recent = !param && projectsState === "ready" ? recentProjectId(projects) : null;
+  const starting = new URLSearchParams(window.location.hash.split("?")[1]).has("new");
+  const recent = !param && !starting && projectsState === "ready" ? recentProjectId(projects) : null;
   useEffect(() => {
     if (!recent) return;
     const [page, id] = window.location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
@@ -421,7 +423,7 @@ export default function Canvas({ param }) {
   return <div className="flex flex-col gap-3">
     <div className="flex items-center gap-3 flex-wrap">
       <h1 className="text-[20px] font-semibold">{es ? "Lienzo" : "Canvas"}</h1>
-      <label className="label flex-row items-center gap-2">{es ? "Aplicación" : "Application"}
+      {(projects.length > 0 || param) && <label className="label flex-row items-center gap-2">{es ? "Aplicación" : "Application"}
         <select aria-label={es ? "Aplicación" : "Application"} className="field" value={param || ""} onChange={(event) => {
           const id = event.target.value;
           if (!id) rememberProject(null);
@@ -430,8 +432,8 @@ export default function Canvas({ param }) {
           <option value="">{es ? "Elige una aplicación" : "Choose an application"}</option>
           {projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-      </label>
-      <a className="btn btn-sm" href="#/projects?new=1">{es ? "Nueva aplicación" : "New application"}</a>
+      </label>}
+      {param && <a className="btn btn-sm" href="#/canvas?new=1">{es ? "Nueva aplicación" : "New application"}</a>}
       {project && <>
         {running
           ? <button className="btn" disabled={!!busy} onClick={() => run("stop")}>{es ? "Detener vista previa" : "Stop preview"}</button>
@@ -447,7 +449,7 @@ export default function Canvas({ param }) {
     </div>
     {!param && (projectsState === "loading" || recent) ? <p className="help" role="status">{es ? "Cargando aplicaciones…" : "Loading applications…"}</p>
       : !param && projectsState === "error" ? <Empty><p role="alert">{es ? "No se pudieron cargar las aplicaciones." : "Could not load applications."}</p><button type="button" className="btn" onClick={loadProjects}>{es ? "Reintentar" : "Retry"}</button></Empty>
-      : !param ? <Empty>{projects.length ? (es ? "Elige una aplicación para verla en el lienzo." : "Choose an application to see it on the canvas.") : (es ? "Crea una aplicación en Aplicaciones para empezar." : "Create an application in Applications to begin.")}</Empty>
+      : !param ? <CanvasStart lang={lang} notify={notify}/>
       : !project ? (projectError
         ? <Empty><p role="alert">{es ? "No se pudo cargar la aplicación." : "Could not load the application."}</p><button type="button" className="btn" onClick={() => loadProject(param)}>{es ? "Reintentar" : "Retry"}</button></Empty>
         : <p className="help" role="status">{es ? "Cargando…" : "Loading…"}</p>)
@@ -509,7 +511,7 @@ export default function Canvas({ param }) {
               </div>
               <div id="canvas-pane-design" role="tabpanel" aria-labelledby="canvas-tab-design" hidden={rail!=="design"}>
                 {running ? <CanvasDesigner es={es} selection={selection} operate={builder.operate} send={send}
-                  section={section} onSection={setSection} layers={elements}/> : <p className="canvas-empty">{es?"Abre la vista previa para editar.":"Open the preview to edit."}</p>}
+                  section={section} onSection={setSection} layers={elements} frameRef={frameRef}/> : <p className="canvas-empty">{es?"Abre la vista previa para editar.":"Open the preview to edit."}</p>}
                 <p className="piece-status" role="status">{builder.status}</p>
               </div>
               <div id="canvas-pane-elements" role="tabpanel" aria-labelledby="canvas-tab-elements" hidden={rail !== "elements"}>

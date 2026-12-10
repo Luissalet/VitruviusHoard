@@ -7,7 +7,7 @@ function thumbnail(path, style) {
   return url.pathname + url.search;
 }
 
-export default function CanvasTemplateGallery({ mode, es, description, chosen, onChoose }) {
+export default function CanvasTemplateGallery({ mode, es, description, onDescriptionChange, chosen, onChoose }) {
   const [query, setQuery] = useState(""),
     [kind, setKind] = useState(""),
     [offset, setOffset] = useState(0);
@@ -21,6 +21,8 @@ export default function CanvasTemplateGallery({ mode, es, description, chosen, o
   const tr = (spanish, english) => (es ? spanish : english);
   const pages = chosen?.pages || [];
   const page = pages.find((item) => item.path === pagePath) || pages[0];
+  const swatches = chosen?.style === "original" && Array.isArray(chosen.tokens?.colors)
+    ? chosen.tokens.colors.filter((color) => /^#[0-9a-f]{6}$/i.test(color)).slice(0, 6) : [];
   const choose = async (row) => {
     const seq = ++detailId.current;
     setPagePath("/");
@@ -75,6 +77,10 @@ export default function CanvasTemplateGallery({ mode, es, description, chosen, o
   );
   const recommend = async () => {
     const seq = ++requestId.current;
+    detailId.current++;
+    onChoose(null);
+    setRows([]);
+    setTotal(0);
     setState("loading");
     setError("");
     try {
@@ -98,14 +104,31 @@ export default function CanvasTemplateGallery({ mode, es, description, chosen, o
   return (
     <section className="template-gallery" aria-label={tr("Galería de plantillas", "Template gallery")}>
       {mode === "recommend" ? (
-        <button
+        <div className="template-brief">
+          <label className="label">
+            {tr("¿Qué quieres crear?", "What would you like to build?")}
+            <textarea className="field" rows={3} value={description}
+              aria-label={tr("Descripción", "Description")}
+              placeholder={tr("Un tablero de biblioteca con columnas para las tareas pendientes, en curso y terminadas…", "A library board with columns for planned, active and completed tasks…")}
+              onChange={(event) => {
+                onDescriptionChange(event.target.value);
+                requestId.current++;
+                detailId.current++;
+                onChoose(null);
+                setRows([]);
+                setState("idle");
+                setError("");
+              }} />
+          </label>
+          <button
           type="button"
-          className="btn"
+          className="btn btn-primary"
           disabled={!description.trim() || state === "loading"}
           onClick={recommend}
         >
           {tr("Elegir según la descripción", "Choose from the description")}
-        </button>
+          </button>
+        </div>
       ) : (
         <div className="template-filters">
           <label className="label">
@@ -191,6 +214,11 @@ export default function CanvasTemplateGallery({ mode, es, description, chosen, o
       {chosen && (
         <div className="template-style">
           <strong>{chosen.name}</strong>
+          {swatches.length > 0 && <ul className="template-swatches" aria-label={tr("Colores de la plantilla", "Template colours")}>
+            {swatches.map((color) => <li key={color} title={color} style={{backgroundColor: color}}>
+              <span className="sr-only">{color}</span>
+            </li>)}
+          </ul>}
           <label className="label">
             {tr("Estilo de la plantilla", "Template style")}
             <select

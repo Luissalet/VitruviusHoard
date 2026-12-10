@@ -24,6 +24,7 @@ export function projectDescription(project) {
 import { prepareProjectCreation, projectCreationError } from "./projectCreation.js";
 import { PreviewFrames, previewAllow, useProjectPreviewCanvas } from "../canvas/projectPreview.jsx";
 import { rememberProject } from "../canvas/recentProject.js";
+import { createCanvasProject, openCreatedCanvas } from "../canvas/createCanvasProject.js";
 
 const blankBookingOption = (key) => ({ key, title: "", category: "", description: "" });
 
@@ -170,11 +171,8 @@ export default function Projects({ param }) {
     setCreateError("");
     const submittedRoute = window.location.hash;
     try {
-      if (startMode === "blank") {
-        const label = createLanguage === "es" ? "Lienzo" : "Canvas";
-        input.body.files = {"pages/index.html": '<section data-vid="canvas" aria-label="'+label+'" style="min-height:60vh"></section>'};
-      }
-      const data = catalogue ? await api.templateCreate(catalogChoice.id,input.body) : await api.appProjectCreate(input.body, lang);
+      const data = startMode === "classic" ? await api.appProjectCreate(input.body, lang)
+        : await createCanvasProject({ choice: catalogue ? catalogChoice : null, name: name.trim(), description, lang: createLanguage, uiLang: lang });
       rememberProject(data.id);
       if (createDraft.current.name === name) setName("");
       if (createDraft.current.description === description) setDescription("");
@@ -186,11 +184,7 @@ export default function Projects({ param }) {
       if (window.location.hash === submittedRoute) {
         setShowArchived(false);
         if(startMode==="classic") window.location.hash = "#/projects/" + data.id;
-        else {
-          try { await api.appProjectPreview(data.id,{operation:"start"}); }
-          catch(error){notify(error.message);}
-          if(window.location.hash===submittedRoute)window.location.hash="#/canvas/"+data.id;
-        }
+        else await openCreatedCanvas(data.id, submittedRoute, notify);
       }
     } catch (error) {
       if (createDraft.current.template === template && createDraft.current.lang === lang) {
@@ -313,8 +307,17 @@ export default function Projects({ param }) {
           </select>
         </label>
       </div>
-      <label className="label">{es ? "Descripción" : "Description"}<input className="field mt-1" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-      {catalogue && <CanvasTemplateGallery key={startMode} mode={startMode} es={es} description={description} chosen={catalogChoice} onChoose={setCatalogChoice}/>}
+      {!catalogue && <label className="label">{es ? "Descripción" : "Description"}<input className="field mt-1" value={description} onChange={(event) => setDescription(event.target.value)} /></label>}
+      {startMode !== "recommend" && <button type="button" className="btn self-start" onClick={()=>{
+        setStartMode("recommend"); setCatalogChoice(null); setCreateError("");
+      }}>{es ? "Elegir plantilla con el agente" : "Choose a template with the assistant"}</button>}
+      {catalogue && <CanvasTemplateGallery key={startMode} mode={startMode} es={es} description={description} onDescriptionChange={setDescription} chosen={catalogChoice} onChoose={setCatalogChoice}/>}
+      {startMode === "gallery" && <details>
+        <summary>{es ? "Descripción del proyecto (opcional)" : "Project description (optional)"}</summary>
+        <label className="label">{es ? "Descripción" : "Description"}
+          <input className="field mt-1" value={description} onChange={(event) => setDescription(event.target.value)} />
+        </label>
+      </details>}
       {!catalogue && itemLimits && <fieldset className="min-w-0 flex flex-col gap-3" aria-describedby="booking-creation-help">
         <legend className="font-semibold mb-1">{es ? "Opciones de reserva" : "Booking options"}</legend>
         <p id="booking-creation-help" className="help">{es

@@ -51,7 +51,7 @@ La herramienta `render_preview` abre URL públicas o de bucle local y archivos H
 
 ### Proyectos de aplicación e instrumentos
 
-En **Lienzo → Nueva aplicación** puedes elegir una plantilla y su estilo, describir la aplicación para obtener tres propuestas o empezar en blanco. Si la plantilla contiene varias páginas, **Página de vista previa** permite inspeccionar cada una con el estilo elegido. La aplicación creada se abre por su portada en el lienzo. Los iniciadores clásicos siguen disponibles en Aplicaciones.
+Al abrir un **Lienzo** vacío puedes elegir una plantilla en la galería, describir la aplicación para comparar tres propuestas con sus motivos o empezar en blanco con un clic. **Nueva aplicación** vuelve a este inicio desde un proyecto abierto. Si la plantilla contiene varias páginas, **Página de vista previa** permite inspeccionar cada una con el estilo elegido. La aplicación creada se abre por su portada. Desde **Aplicaciones** también puedes pulsar **Elegir plantilla con el agente** o utilizar los iniciadores clásicos.
 
 El agente usa `app_project_canvas_operate` para modificar la selección de la persona o piezas identificadas por selector. Para elegir una plantilla dispone de `app_template_catalog_search`, `app_template_catalog_get`, `app_template_catalog_recommend` y `app_template_catalog_create`.
 
