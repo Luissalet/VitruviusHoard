@@ -48,7 +48,7 @@ def preview_frame(page, *, tail=""):
               <script>window.inertScriptRan = true;</script>
             </template>
             <section id="first" data-vsrc="pages/index.html:5:1">Programa</section>
-            <input id="draft" aria-label="Borrador" data-vsrc="pages/index.html:7:1">
+            <input id="draft" aria-label="Borrador" data-vsrc="pages/index.html:7:1" {view.get('draft_attrs', '')}>
             {view['extra']}
           </main>{view['tail']}<script>{script}</script>"""
         return request.fulfill(content_type="text/html", body=body, headers={"X-Vitruvius-Revision": view["revision"]})
@@ -93,6 +93,30 @@ def test_section_appended_beside_template_preserves_the_document(page):
     assert frame.evaluate("window.documentStamp") == "original"
     assert frame.evaluate("Boolean(window.inertScriptRan)") is False
     assert frame.locator('meta[name="vitruvius-preview-revision"]').get_attribute("content") == "after"
+
+
+def test_styling_a_live_control_preserves_its_listener_value_and_runtime_style(page):
+    frame, refresh = preview_frame(page, tail="<script>document.getElementById('draft').setAttribute('aria-invalid', 'false')</script>")
+    field = frame.locator("#draft")
+    field.fill("Working copy")
+    field.evaluate("""el => {
+      window.originalField = el;
+      el.style.setProperty('--runtime', '2');
+      el.addEventListener('input', () => el.dataset.valid = String(el.value === 'Updated'));
+    }""")
+    result = refresh("before", "painted", draft_attrs='data-vid="field" style="background:var(--tint, teal);padding:4px"')
+    assert result["applied"]
+    assert field.evaluate("el => el === window.originalField && el === document.activeElement")
+    assert field.input_value() == "Working copy"
+    assert field.get_attribute("aria-invalid") == "false"
+    assert field.get_attribute("data-vid") == "field"
+    assert field.evaluate("el => el.style.getPropertyValue('--runtime')") == "2"
+    assert field.evaluate("el => el.style.background") == "var(--tint, teal)"
+    field.fill("Updated")
+    assert field.get_attribute("data-valid") == "true"
+    assert refresh("painted", "cleared", draft_attrs='style="padding:8px"')["applied"]
+    assert field.get_attribute("data-vid") is None
+    assert field.evaluate("el => [el.style.background, el.style.padding, el.style.getPropertyValue('--runtime')]") == ["", "8px", "2"]
 
 
 def test_template_contents_are_refreshed_and_stay_inert(page):

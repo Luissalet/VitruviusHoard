@@ -6,8 +6,11 @@
   const sourceFile = (node) => provenance(node)?.[1];
   const sourced = (root) => [...root.querySelectorAll("[data-vsrc]")];
   const revisionMeta = (root = document) => root.querySelector('meta[name="vitruvius-preview-revision"]');
-  // In the preview response this script runs before deferred project code and dock overlays.
-  let rendered = document.documentElement.cloneNode(true);
+  // Inline project scripts may already have populated controls by the time this bridge starts.
+  // Compare authored documents, then apply their differences to the live nodes.
+  let rendered = null;
+  const initialDocument = readDocument(location.href, revisionMeta()?.content)
+    .then(source => { rendered = source?.documentElement || null; }, () => {});
   let hostOrigin;
   let layer;
 
@@ -37,8 +40,8 @@
 
   const sourceAssets = "script, style, link";
   const unsafe = sourceAssets + ", template[shadowrootmode], [data-vgen]";
-  const attributes = (node) => [...node.attributes]
-    .filter(({ name }) => name !== "data-vsrc")
+  const attributes = (node, identityAssigned) => [...node.attributes]
+    .filter(({ name }) => name !== "data-vsrc" && name !== "style" && !(identityAssigned && name === "data-vid"))
     .map(({ name, value }) => [name, value]).sort();
   const text = (node) => [...node.childNodes].filter(({ nodeType }) => nodeType === Node.TEXT_NODE)
     .map(({ nodeValue }) => nodeValue);
@@ -53,7 +56,7 @@
   }
 
   function planHtml(next, files) {
-    if (!rendered.querySelector("[data-vsrc]") || !next.querySelector("[data-vsrc]")) return null;
+    if (!rendered?.querySelector("[data-vsrc]") || !next.querySelector("[data-vsrc]")) return null;
     const beforeRoots = authoredRoots(rendered, files);
     const afterRoots = authoredRoots(next, files);
     if (beforeRoots.length !== afterRoots.length) return null;
@@ -83,8 +86,9 @@
       if (before.hasAttribute("data-vgen") && before.getAttribute("data-vgen") === after.getAttribute("data-vgen")) {
         return reanchor;
       }
+      const identityAssigned = before.hasAttribute("data-vid") !== after.hasAttribute("data-vid");
       if (before.tagName !== after.tagName || before.children.length !== after.children.length ||
-          JSON.stringify(attributes(before)) !== JSON.stringify(attributes(after)) ||
+          JSON.stringify(attributes(before, identityAssigned)) !== JSON.stringify(attributes(after, identityAssigned)) ||
           JSON.stringify(text(before)) !== JSON.stringify(text(after))) return replace(before, after);
       if (before.matches(unsafe) || after.matches(unsafe)) {
         const file = sourceFile(before);
@@ -93,6 +97,11 @@
         const moved = before.cloneNode(true);
         moved.setAttribute("data-vsrc", afterKey);
         return moved.isEqualNode(after) ? reanchor : null;
+      }
+      if (identityAssigned || before.getAttribute("style") !== after.getAttribute("style")) {
+        const target = node || liveNode(before);
+        if (!target?.style || !before.style || !after.style) return null;
+        reanchor.push({ node: target, before, after, style: true, identityAssigned });
       }
       for (let i = 0; i < before.children.length; i++) {
         const child = plan(before.children[i], after.children[i]);
@@ -111,23 +120,69 @@
     return actions;
   }
 
-  async function prepareHtml(change, files) {
-    const route = location.href;
+  async function readDocument(route, expectedRevision) {
     const response = await fetch(route, { cache: "no-store", signal: AbortSignal.timeout(3500) });
     const revision = response.headers.get("X-Vitruvius-Revision");
     if (!response.ok || !response.headers.get("content-type")?.includes("text/html") ||
-        (revision && revision !== change.revision)) return null;
-    const documentAfter = new DOMParser().parseFromString(await response.text(), "text/html");
-    if (location.href !== route) return null;
+        (revision && expectedRevision && revision !== expectedRevision)) return null;
+    const source = new DOMParser().parseFromString(await response.text(), "text/html");
+    const servedRevision = revisionMeta(source)?.content;
+    if (expectedRevision && servedRevision && servedRevision !== expectedRevision) return null;
+    return source;
+  }
+
+  async function prepareHtml(change, files) {
+    const route = location.href;
+    const [documentAfter] = await Promise.all([readDocument(route, change.revision), initialDocument]);
+    if (!documentAfter || location.href !== route) return null;
     const actions = planHtml(documentAfter, new Set(files));
     return actions && { documentAfter, actions };
+  }
+
+  function declarations(style) {
+    // Let CSSOM parse the values, including custom properties, priority and shorthands containing var().
+    // Shorthands with pending substitution expose empty values when enumerated as individual longhands.
+    const remaining = document.createElement("span").style;
+    remaining.cssText = style.cssText;
+    const result = new Map();
+    while (remaining.length) {
+      const first = remaining.cssText.slice(0, remaining.cssText.indexOf(": "));
+      const name = remaining.getPropertyValue(first) ? first : remaining.item(0);
+      result.set(name, { value: remaining.getPropertyValue(name), priority: remaining.getPropertyPriority(name) });
+      remaining.removeProperty(name);
+    }
+    return result;
+  }
+
+  function patchStyle(node, before, after) {
+    if (node.style.cssText === before.style.cssText) {
+      if (after.hasAttribute("style")) node.setAttribute("style", after.getAttribute("style"));
+      else node.removeAttribute("style");
+      return;
+    }
+    // Project scripts and live gestures can have added inline styles of their own.
+    const previous = declarations(before.style);
+    const next = declarations(after.style);
+    for (const name of previous.keys()) if (!next.has(name)) node.style.removeProperty(name);
+    for (const [name, { value, priority }] of next) {
+      const prior = previous.get(name);
+      if (prior?.value !== value || prior?.priority !== priority) node.style.setProperty(name, value, priority);
+    }
+    if (!node.style.length && !after.hasAttribute("style")) node.removeAttribute("style");
   }
 
   function applyHtml({ documentAfter, actions }) {
     const touched = [];
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    for (const { node, after, replace } of actions) {
-      if (replace) {
+    for (const { node, before, after, style, identityAssigned, replace } of actions) {
+      if (style) {
+        if (identityAssigned) {
+          if (after.hasAttribute("data-vid")) node.setAttribute("data-vid", after.getAttribute("data-vid"));
+          else node.removeAttribute("data-vid");
+        }
+        patchStyle(node, before, after);
+        touched.push(node);
+      } else if (replace) {
         const copy = document.importNode(after, true);
         node.replaceWith(copy);
         touched.push(copy);
