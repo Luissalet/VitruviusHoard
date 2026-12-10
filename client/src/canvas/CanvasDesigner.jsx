@@ -4,16 +4,7 @@ import { usePaletteDrag } from "./paletteDrag.js";
 import { colorName } from "./projectColors.js";
 import { spacingValue } from "./spacing.js";
 import { canContainPiece } from "./canvasPanel.js";
-
-const MATERIALS = [
-  ["glass", "Cristal", "Glass"],
-  ["matte", "Mate", "Matte"],
-  ["metal", "Metal", "Metal"],
-  ["paper", "Papel", "Paper"],
-  ["neon", "Neón", "Neon"],
-  ["soft", "Relieve", "Soft relief"],
-  ["outline", "Contorno", "Outline"],
-];
+import { MaterialPicker } from "./MaterialPicker.jsx";
 const PIECES = [
   ["button", "Botón", "Button"],
   ["button-group", "Grupo de botones", "Button group"],
@@ -445,22 +436,7 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
                 {live.some(piece => piece.material) && <button type="button" className="btn-link"
                   onClick={() => operate([{ op: "material", value: "none" }])}>{tr("Quitar material", "Remove material")}</button>}
               </div>
-              <div className="material-grid" role="group" aria-label={tr("Material de la selección", "Selection material")}>
-                {MATERIALS.map((row) => (
-                  <button
-                    key={row[0]}
-                    className="material-choice"
-                    type="button"
-                    aria-pressed={materials.has(row[0]) ? (materials.size === 1 ? true : "mixed") : false}
-                    onClick={() => operate([{ op: "material", value: row[0] }])}
-                  >
-                    <span className={"material-sample material-" + row[0]} aria-hidden="true">
-                      {materials.has(row[0]) && <span className="material-mark">{materials.size === 1 ? "✓" : "−"}</span>}
-                    </span>
-                    {row[ix]}
-                  </button>
-                ))}
-              </div>
+              <MaterialPicker es={es} live={live} operate={operate} preview={preview} endPreview={endPreview} Range={Range} />
               <ProjectColors es={es} selection={live} onApply={style} />
               <div className="piece-options">
                 {SHAPES.map((row) =>

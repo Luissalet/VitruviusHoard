@@ -452,7 +452,7 @@ def test_material_inspector_shows_mixed_selection_and_restores_each_surface(inst
             else:
                 first.click()
             presets = page.get_by_role("group", name="Selection material")
-            glass, paper = presets.get_by_role("button", name="Glass"), presets.get_by_role("button", name="Paper")
+            glass, paper = presets.get_by_role("button", name="Frosted"), presets.get_by_role("button", name="Paper")
             glass.click()
             expect(glass).to_have_attribute("aria-pressed", "true")
             if touch:

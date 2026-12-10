@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { canvasHistoryEntries, latestUndoableEdit } from "./canvasPanel.js";
 
-const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired }) => ({
+const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired, computed }) => ({
   selector,
   vsrc,
   tag,
@@ -10,6 +10,9 @@ const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired }) => ({
   box,
   vgen,
   expired,
+  // Glass starts from the colour the piece shows and a lens follows its corners.
+  ...(computed?.backgroundColor ? { fill: computed.backgroundColor } : {}),
+  ...(computed?.borderRadius ? { radius: computed.borderRadius } : {}),
 });
 
 export function useCanvasViewport(frameRef, running, frameKey, sheetOpen, navigating) {
