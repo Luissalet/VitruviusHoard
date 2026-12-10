@@ -13,7 +13,7 @@ from .. import library
 from ..app_project_results import project_source
 from ..app_projects import _standalone_runtime
 from ..hoard_link.agentkit import AppError
-from .localization import english_reason, localized_features
+from .localization import FEATURES_EN, FEATURES_ES, english_reason, localized_features
 from .markup import annotate, slug
 from .originals import ORIGINALS
 from .recommendation import GENERAL_FEATURES, PAGE_LABELS, interpret, matching_pages, prioritize, words
@@ -273,7 +273,9 @@ def recommend(services, description, kind=None):
         results.append({**tile(row), "reason": reason, "reason_en": reason_en, "match": match, "feature_coverage": covered,
                         "suggested_style": suggested["id"] if suggested else "original"})
     return {"recommendations": results, "search": "hybrid" if semantic_order else "text",
-            "excluded_features": list(brief.excluded)}
+            "excluded_features": list(brief.excluded),
+            "excluded_labels": [FEATURES_ES.get(key, key) for key in brief.excluded],
+            "excluded_labels_en": [FEATURES_EN.get(key, key) for key in brief.excluded]}
 
 
 def thumbnail_key(html):

@@ -10,6 +10,8 @@ import unicodedata
 
 ATTRIBUTE = re.compile(r"""\s+(?P<name>[^\s=/>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?""")
 VALID_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+STATE_FLAGS = {"checked", "disabled", "hidden", "multiple", "open", "readonly", "required", "selected"}
+INTERACTION_STATE = STATE_FLAGS | {"aria-checked", "aria-expanded", "aria-pressed", "aria-selected"}
 
 
 def slug(value):
@@ -81,9 +83,10 @@ class PageShape(HTMLParser):
             self.skip = tag
         if self.skip:
             return
-        behavior = [(name, value or "") for name, value in attrs if name.startswith("on")
+        behavior = [(name, self.attribute_value(name, value)) for name, value in attrs if name.startswith("on")
+                    or name in INTERACTION_STATE
                     or tag in {"a", "button", "input", "select", "form"}
-                    and name in {"href", "type", "method", "action", "multiple", "required", "formaction"}]
+                    and name in {"href", "type", "method", "action", "formaction"}]
         self.tags.append(repr((tag, sorted(behavior))) if behavior else tag)
         stable = []
         for name, value in attrs:
@@ -91,8 +94,13 @@ class PageShape(HTMLParser):
                 continue
             if name == "class":
                 value = " ".join(sorted((value or "").split()))
-            stable.append((name, value or ""))
+            stable.append((name, self.attribute_value(name, value)))
         self.canonical.append(repr((tag, sorted(stable))))
+
+    @staticmethod
+    def attribute_value(name, value):
+        value = value or ""
+        return "" if name in STATE_FLAGS and value.lower() == name else value
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)

@@ -32,7 +32,9 @@ DOMAINS = {
 }
 MODE = re.compile(r"\b(?:modo |tema |estilo )?(oscur[oa]s?|dark|clar[oa]s?|light)\b")
 EXCLUDES = re.compile(
-    r"\b(?:sin|without|evita|exclude)\s+([^,.;!?]+?)(?=\s+(?:(?:y\s+)?con|(?:and\s+)?with|pero|but)\b|[,.;!?]|$)",
+    r"\b(?:sin|without|evita|exclude)\s+([^,.;!?]+?)(?=\s+(?:"
+    r"(?:y\s+)?(?:con|en\s+(?:oscuro|claro|modo|estilo|tema))|"
+    r"(?:and\s+)?(?:with|in\s+(?:an?\s+)?(?:dark|light))|pero|but)\b|[,.;!?]|$)",
     re.I,
 )
 BLOCK = re.compile(r"\b(?:(?:bloque|componente|seccion|fragmento)\s+(?:de|para|con|reutilizable)"
@@ -66,7 +68,7 @@ PAGE_LABELS = {"contact": "contacto", "services": "servicios", "menu": "carta", 
 FEATURE_INTENT = {
     "formulario": ("formulario", "dejar sus datos", "registro de asistentes", "seccion de contacto"),
     "tabla": ("tabla", "tablas", "ordenar filas", "listado tabular"),
-    "grafica": ("grafica", "graficas", "curva", "serie de datos", "serie temporal"),
+    "grafica": ("grafica", "graficas", "grafico", "graficos", "curva", "serie de datos", "serie temporal"),
     "contenido desplegable": ("desplegable", "preguntas frecuentes"),
     "ejemplo de codigo": ("ejemplo de codigo", "fragmentos de codigo"),
     "reproductor de audio": ("reproductor", "escuchar pistas", "cambiar de pista"),
@@ -137,6 +139,13 @@ FEATURE_INTENT = {
     "ampliacion de muestra": ("ampliar una muestra", "ampliacion de muestra", "ampliar una imagen con un clic"),
     "navegacion segun desplazamiento": ("indice que sigue el desplazamiento", "resaltar la seccion al hacer scroll", "navegacion segun desplazamiento"),
     "visibilidad de contrasena": ("mostrar la contrasena", "mostrar y ocultar la contrasena", "visibilidad de contrasena"),
+    "panel dividido ajustable": ("panel dividido ajustable", "ajustar el reparto entre dos paneles", "paneles ajustables"),
+    "valoracion con medios puntos": ("valoracion con medios puntos", "puntuar de medio en medio"),
+    "conversion de tamano de archivos": ("conversion de tamano de archivos", "convertir bytes a megabytes", "convertir bytes a gigabytes"),
+    "selector de doble lista": ("selector de doble lista", "mover opciones entre dos listas", "pasar elementos entre listas"),
+    "edicion en linea": ("edicion en linea", "editar un valor en su sitio", "editar y cancelar en el sitio"),
+    "avisos agrupados": ("avisos agrupados", "notificaciones agrupadas", "marcar todos los avisos como leidos"),
+    "cantidad con botones de incremento": ("cantidad con botones de incremento", "botones de mas y menos", "subir y bajar una cantidad"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {

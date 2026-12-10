@@ -35,6 +35,10 @@ ATTR_FEATURES = {
     "data-floating-actions": "botón flotante de acciones", "data-time-window": "hora y duración",
     "data-enlarge-sample": "ampliación de muestra", "data-section-tracker": "navegación según desplazamiento",
     "data-visible-password": "visibilidad de contraseña",
+    "data-split-workspace": "panel dividido ajustable", "data-precision-rating": "valoración con medios puntos",
+    "data-format-bytes": "conversión de tamaño de archivos", "data-transfer-list": "selector de doble lista",
+    "data-inline-setting": "edición en línea", "data-grouped-notices": "avisos agrupados",
+    "data-quantity-stepper": "cantidad con botones de incremento",
 }
 CLASS_FEATURES = {
     "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",
@@ -44,6 +48,15 @@ CLASS_FEATURES = {
 }
 TOGGLE_FEATURES = {"tab": "pestañas", "drawer": "panel lateral", "datepicker": "selector de fecha",
                    "menu": "menú desplegable", "combobox": "selector con búsqueda"}
+INPUT_FEATURES = {"date": "selector de fecha", "range": "control deslizante", "file": "carga de archivo"}
+SCROLL_DIALOG = "diálogo desplazable"
+MULTIPLE_FILES = "varios archivos"
+FIELD_VALIDATION = "validación del campo"
+SETTINGS_SWITCH = "interruptor de ajustes"
+MARGIN_NOTE = "nota lateral"
+FEATURE_LABELS = (*FEATURES.values(), *ATTR_FEATURES.values(), *CLASS_FEATURES.values(),
+                  *TOGGLE_FEATURES.values(), *INPUT_FEATURES.values(), SCROLL_DIALOG, MULTIPLE_FILES,
+                  FIELD_VALIDATION, SETTINGS_SWITCH, MARGIN_NOTE)
 HEADINGS = {"h1", "h2", "h3"}
 
 
@@ -64,19 +77,19 @@ class ContentSignals(HTMLParser):
         if toggle in TOGGLE_FEATURES:
             self.features.add(TOGGLE_FEATURES[toggle])
         if "dialog-scrollable" in classes:
-            self.features.add("diálogo desplazable")
+            self.features.add(SCROLL_DIALOG)
         self.features.update(CLASS_FEATURES[css] for css in classes if css in CLASS_FEATURES)
         if attrs.get("role") == "tablist":
             self.features.add("pestañas")
-        if tag == "input" and attrs.get("type") in {"date", "range", "file"}:
-            self.features.add({"date": "selector de fecha", "range": "control deslizante",
-                               "file": "varios archivos" if "multiple" in attrs else "carga de archivo"}[attrs["type"]])
+        if tag == "input" and attrs.get("type") in INPUT_FEATURES:
+            label = MULTIPLE_FILES if attrs["type"] == "file" and "multiple" in attrs else INPUT_FEATURES[attrs["type"]]
+            self.features.add(label)
         if tag in {"input", "select", "textarea"} and "aria-invalid" in attrs:
-            self.features.add("validación del campo")
+            self.features.add(FIELD_VALIDATION)
         if tag == "input" and attrs.get("role") == "switch":
-            self.features.add("interruptor de ajustes")
+            self.features.add(SETTINGS_SWITCH)
         if tag == "aside" and (attrs.get("aria-label") or "").startswith("Nota"):
-            self.features.add("nota lateral")
+            self.features.add(MARGIN_NOTE)
         if attrs.get("role") == "progressbar":
             self.features.add("progreso")
         if tag in HEADINGS:

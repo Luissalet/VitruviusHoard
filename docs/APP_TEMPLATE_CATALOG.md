@@ -56,3 +56,9 @@ Pure CSS layouts aporta una bandeja con panel de lectura, un manual con índice 
 Una petición puede excluir controles reconocidos con expresiones como «sin gráficas ni diálogos» o «without charts or dialogs». La respuesta devuelve las claves detectadas en `excluded_features` y filtra las fichas que contienen esos controles. `feature_coverage` cuenta los controles solicitados en positivo. El motivo sigue disponible en los dos idiomas.
 
 La huella exacta trata como equivalentes las declaraciones de tipo que designan un script clásico y las distintas grafías de un atributo booleano presente. Conserva la distinción entre scripts clásicos y módulos.
+
+Shoelace aporta una mesa de revisión con espacio repartible entre dos paneles, una valoración de medio en medio y un conversor de tamaño de archivos. PatternFly aporta un selector de doble lista, edición en línea, avisos agrupados y un campo de cantidad con botones de incremento. Las adaptaciones usan controles HTML editables, datos ficticios y hojas de estilo locales. El importador admite ejemplos independientes fijados por versión y SHA-256, como los archivos de referencia de PatternFly, junto al paquete de estilos y la licencia.
+
+Las claves de `excluded_features` se acompañan de `excluded_labels` en castellano y `excluded_labels_en` en inglés. Las tres listas tienen el mismo orden y longitud. Por ejemplo, «sin gráficos ni diálogos y en oscuro» devuelve las etiquetas «diálogo» y «gráfica» y conserva la petición de una variante oscura.
+
+La deduplicación equipara las grafías explícita y abreviada de atributos booleanos como `required` u `open`. La comparación conserva estados iniciales distintos, incluida una sección abierta o cerrada y el valor de `aria-pressed`.

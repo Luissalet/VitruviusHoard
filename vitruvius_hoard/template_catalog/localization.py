@@ -1,6 +1,9 @@
 """English labels for the same structural evidence used in Spanish recommendations."""
 
+from .content_signals import FEATURE_LABELS
 from .markup import slug
+
+FEATURES_ES = {slug(label).replace("-", " "): label for label in FEATURE_LABELS}
 
 FEATURES_EN = {
     "formulario": "form", "tabla": "table", "grafica": "chart", "navegacion": "navigation",
@@ -37,6 +40,10 @@ FEATURES_EN = {
     "boton flotante de acciones": "floating action button", "hora y duracion": "time and duration picker",
     "ampliacion de muestra": "image zoom", "navegacion segun desplazamiento": "scroll-linked navigation",
     "visibilidad de contrasena": "password visibility toggle",
+    "panel dividido ajustable": "resizable split panel", "valoracion con medios puntos": "half-point rating",
+    "conversion de tamano de archivos": "file size conversion", "selector de doble lista": "dual list selector",
+    "edicion en linea": "inline editing", "avisos agrupados": "grouped notifications",
+    "cantidad con botones de incremento": "quantity stepper",
 }
 
 FEATURE_ALIASES_EN = {
@@ -79,6 +86,13 @@ FEATURE_ALIASES_EN = {
     "ampliacion de muestra": ("enlarge a sample", "click to enlarge a graphic"),
     "navegacion segun desplazamiento": ("highlight the current section on scroll", "navigation that follows scrolling"),
     "visibilidad de contrasena": ("show and hide a password", "show password button"),
+    "panel dividido ajustable": ("adjust the split between two panels", "resizable panes"),
+    "valoracion con medios puntos": ("rating in half points", "half star rating"),
+    "conversion de tamano de archivos": ("convert bytes to megabytes", "convert bytes to gigabytes"),
+    "selector de doble lista": ("move options between two lists", "transfer items between lists"),
+    "edicion en linea": ("edit a value in place", "save and cancel inline"),
+    "avisos agrupados": ("notifications grouped by category", "mark all notifications as read"),
+    "cantidad con botones de incremento": ("plus and minus buttons", "increment and decrement a quantity"),
 }
 
 PAGE_LABELS_EN = {

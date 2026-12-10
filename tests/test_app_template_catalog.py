@@ -409,11 +409,25 @@ def test_recommendation_respects_excluded_controls_in_both_languages(client, ser
 
     for id, features in [("sample-ledger-chart", ["tabla", "gráfica"]), ("sample-ledger-list", ["tabla"])]:
         row = copy.deepcopy(ingest.ORIGINALS["intervalo"][0])
-        row.update(id=id, kind="block", origin="imported", features=features, name="Registro de muestras")
+        row.update(id=id, kind="block", origin="imported", features=features, name="Registro de muestras", style_modes=True)
         ingest.save(catalog_dir(services.config.data_dir), row, {"pages/index.html": "<table></table>"}, {})
-    for description in ("Un bloque de registro con tabla y sin gráficas",
-                        "A block with a table, without charts"):
+    for description in ("Un bloque de registro con tabla sin gráficos y en oscuro",
+                        "A block with a table without charts and in dark mode"):
         result = client.post(PATH + "/recommend", json={"description": description, "kind": "block"}).json()
         assert result["excluded_features"] == ["grafica"]
+        assert result["excluded_labels"] == ["gráfica"]
+        assert result["excluded_labels_en"] == ["chart"]
         assert result["recommendations"][0]["id"] == "sample-ledger-list"
+        assert result["recommendations"][0]["suggested_style"] == "nocturne"
         assert all("gráfica" not in row["features"] for row in result["recommendations"])
+
+
+def test_equivalent_html_flags_deduplicate_without_merging_distinct_control_states():
+    default = {"pages/index.html": '<details open><summary>Ficha</summary><input required></details>'}
+    explicit = {"pages/index.html": '<details open="open"><summary>Ficha</summary><input required="required"></details>'}
+    collapsed = {"pages/index.html": '<details><summary>Ficha</summary><input required></details>'}
+    assert bundle_shape(default) == bundle_shape(explicit)
+    assert bundle_shape(default)[:2] != bundle_shape(collapsed)[:2]
+    active = {"pages/index.html": '<button aria-pressed="true">Filtrar muestras</button>'}
+    inactive = {"pages/index.html": '<button aria-pressed="false">Filtrar muestras</button>'}
+    assert bundle_shape(active)[1] != bundle_shape(inactive)[1]
