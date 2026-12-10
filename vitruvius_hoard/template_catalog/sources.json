@@ -617,6 +617,49 @@
         "normalize-3.0.3-LICENSE"
       ],
       "standalone_css": true
+    },
+    {
+      "id": "framework7",
+      "title": "Framework7",
+      "author": "Vladimir Kharlampidi and Framework7 contributors",
+      "license": "MIT",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/framework7io/framework7",
+      "version": "6b165cb3deeda4ce28ed6ea66a6fc4d789a6e739",
+      "reference_files": {
+        "LICENSE": "framework7-LICENSE",
+        "kitchen-sink/core/pages/stepper.html": "framework7-stepper.html",
+        "kitchen-sink/core/pages/swipeout.html": "framework7-swipeout.html",
+        "kitchen-sink/core/pages/timeline.html": "framework7-timeline.html"
+      },
+      "compiled_stylesheet": [
+        "framework7-9.4.0.tgz",
+        "framework7.min.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
+    },
+    {
+      "id": "leaflet",
+      "title": "Leaflet",
+      "author": "Volodymyr Agafonkin and Leaflet contributors",
+      "license": "BSD-2-Clause",
+      "license_path": "LICENSE",
+      "adapter": "reference-patterns",
+      "url": "https://github.com/Leaflet/Leaflet",
+      "version": "d15112c9e8ac339f0f74f563959d0423d291308d",
+      "reference_files": {
+        "LICENSE": "leaflet-LICENSE",
+        "docs/examples/layers-control/index.md": "leaflet-layers.md",
+        "docs/examples/quick-start/index.md": "leaflet-markers.md"
+      },
+      "compiled_stylesheet": [
+        "leaflet-1.9.4.tgz",
+        "dist/leaflet.css"
+      ],
+      "compiled_license": "LICENSE",
+      "standalone_css": true
     }
   ],
   "assets": {
@@ -859,6 +902,42 @@
     "picnic-tooltip.md": [
       "https://raw.githubusercontent.com/franciscop/picnic/c05e916427a12fa46f830820bee18393e2e6a4e1/src/plugins/tooltip/readme.md",
       "6a5f5220bfbc7ef09898e56555efc4b768f06a23ab2e729e0b1ed8812ddf082f"
+    ],
+    "framework7-9.4.0.tgz": [
+      "https://registry.npmjs.org/framework7/-/framework7-9.4.0.tgz",
+      "67e33822aeba140ecd891ab8c9e566eeb61e9c7242e49078d74987419e91a8aa"
+    ],
+    "framework7-LICENSE": [
+      "https://raw.githubusercontent.com/framework7io/framework7/6b165cb3deeda4ce28ed6ea66a6fc4d789a6e739/LICENSE",
+      "1c115994b4470862e1fa6d694a326f5d745dd8e77027a5ab18e7c285b05fa59e"
+    ],
+    "framework7-stepper.html": [
+      "https://raw.githubusercontent.com/framework7io/framework7/6b165cb3deeda4ce28ed6ea66a6fc4d789a6e739/kitchen-sink/core/pages/stepper.html",
+      "242817784abc909eeaf23bf1d8a0e467ed85b39fd20618b62153390e20128d54"
+    ],
+    "framework7-swipeout.html": [
+      "https://raw.githubusercontent.com/framework7io/framework7/6b165cb3deeda4ce28ed6ea66a6fc4d789a6e739/kitchen-sink/core/pages/swipeout.html",
+      "9a171b43d4998f5bf8976d1011312c376246bfd2e0708af81fc4bb49baff6857"
+    ],
+    "framework7-timeline.html": [
+      "https://raw.githubusercontent.com/framework7io/framework7/6b165cb3deeda4ce28ed6ea66a6fc4d789a6e739/kitchen-sink/core/pages/timeline.html",
+      "fdd41ee030ac34f61fa3d8513849280477dee6b30a902a1581fe66ccc53b6992"
+    ],
+    "leaflet-1.9.4.tgz": [
+      "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+      "84c65a256e50657896f54c33bd857b6849ebe94c817803be818bf32a3dde0b77"
+    ],
+    "leaflet-LICENSE": [
+      "https://raw.githubusercontent.com/Leaflet/Leaflet/d15112c9e8ac339f0f74f563959d0423d291308d/LICENSE",
+      "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb"
+    ],
+    "leaflet-layers.md": [
+      "https://raw.githubusercontent.com/Leaflet/Leaflet/d15112c9e8ac339f0f74f563959d0423d291308d/docs/examples/layers-control/index.md",
+      "270df8744a59ccf0fdea56c982dbf18b78b886c4e4a039f2842230cb0d8cff98"
+    ],
+    "leaflet-markers.md": [
+      "https://raw.githubusercontent.com/Leaflet/Leaflet/d15112c9e8ac339f0f74f563959d0423d291308d/docs/examples/quick-start/index.md",
+      "7901eb2bb87763c20ac888a9464bc073895cce70ad7103250b3f56d7e5ba48f1"
     ],
     "normalize-3.0.3-LICENSE": [
       "https://raw.githubusercontent.com/necolas/normalize.css/3.0.3/LICENSE.md",
