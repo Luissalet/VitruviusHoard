@@ -27,7 +27,11 @@ MATERIALS = {
     },
     "metal": {
         "border": "1px solid #8997a4",
-        "box-shadow": "inset 0 2px 1px #ffffffe0, inset 0 .65em .4em -.3em #fff9, inset 0 -.5em .4em -.2em #15232f73, 0 1px 2px #12203240",
+        "box-shadow": (
+            "inset 0 2px 1px #ffffffe0, inset 0 1.5em .7em -1em #ffffffc2, "
+            "inset 0 3.8em 1.5em -2em #535f726e, inset 0 -2em 1em -1em #1d314d70, "
+            "inset 0 0 0 100vmax #8798a52e, 0 1px 2px #12203240"
+        ),
     },
     "paper": {
         "border": "1px solid color-mix(in srgb, currentColor 34%, #b5916240)",
@@ -39,7 +43,10 @@ MATERIALS = {
     },
     "soft": {
         "border": "1px solid #8885",
-        "box-shadow": "inset 1px 1px 3px #ffffff80, inset -2px -2px 4px #14182045, 4px 5px 8px #10141b55, -3px -3px 7px #ffffff63",
+        "box-shadow": (
+            "inset .35em .4em .8em -.3em #ffffffe0, inset -.45em -.55em 1.1em -.4em #4536466b, "
+            "inset 0 0 0 100vmax #a9a0a61c, 4px 5px 8px #10141b55, -3px -3px 7px #ffffff63"
+        ),
     },
     "outline": {"border": "3px double currentColor", "box-shadow": "none"},
 }
