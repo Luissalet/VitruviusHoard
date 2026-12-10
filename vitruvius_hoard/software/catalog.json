@@ -3825,6 +3825,23 @@
           "default": null,
           "title": "Description"
         },
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "en",
+                "es"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Language of the created document. Defaults to the template language.",
+          "title": "Lang"
+        },
         "include_files": {
           "default": false,
           "title": "Include Files",
