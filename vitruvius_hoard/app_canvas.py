@@ -164,6 +164,10 @@ class CanvasSessions:
             sessions = [s for s in self._sessions.values() if s.project == project]
             if len(sessions) == 1 and sessions[0].snapshot is not None:
                 return {"ok": True, "result": sessions[0].snapshot}
+            # Two open canvases (a second tab, a reload still closing): the latest report is what the person sees.
+            reported = [s.snapshot for s in sessions if s.snapshot is not None]
+            if len(sessions) > 1 and reported:
+                return {"ok": True, "result": max(reported, key=lambda snapshot: snapshot.get("updated_ts", 0))}
         return self._request(project, {"type": "inspect/read-selection"}, 3)
 
     def report_selection(self, project: str, session_id: str, sequence: int, snapshot: dict):

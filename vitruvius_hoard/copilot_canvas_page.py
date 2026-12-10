@@ -81,6 +81,24 @@ PAGE_JS = r"""
     instruction += lang() === 'es'
       ? ' Para «mete un scroll», envía {op:"scroll"}. Para «fija esto arriba», usa {op:"position",value:"fixed",edge:"top"}; usa sticky para que se pegue al desplazar. Para ancho flexible, envía {op:"resize",width:"flexible"}.'
       : ' For internal scrolling send {op:"scroll"}. To pin to the top use {op:"position",value:"fixed",edge:"top"}; use sticky to pin when scrolling. For flexible width send {op:"resize",width:"flexible"}.';
+    // The pieces the person selected travel with the turn: «esto», «aquí», «estos botones» are these.
+    let selection = [];
+    try {
+      const response = await fetch('/design/api/app-projects/' + id + '/canvas/turn-context', {
+        headers: APP_HEADERS, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(700),
+      });
+      if (response.ok) selection = (await response.json()).selection || [];
+    } catch { /* the tool still reads the live selection itself */ }
+    instruction = (lang() === 'es'
+      ? (selection.length
+        ? 'La persona tiene seleccionadas en el lienzo las piezas de `selection` (selector, etiqueta, caja, estilo, HTML). «Esto», «aquí», «estos», «este panel» son esas piezas. '
+        : 'No hay nada seleccionado en el lienzo: si la orden habla de «esto» o «aquí», pide que seleccione la pieza. ')
+        + 'Para cambiar aspecto, tamaño, posición, scroll, material, forma, orden o anidado de piezas usa SOLO app_project_canvas_operate (sin targets actúa sobre la selección; para un destino usa to con un selector de `selection` o del HTML y placement inside, before o after). No edites el HTML con app_project_patch ni app_project_update para esos cambios. «Mete un scroll» significa {op:"scroll"} en la pieza, nunca desplazar la vista. Para ocupar todo el ancho envía [{op:"resize",width:"fill"},{op:"style",styles:{"grid-column":"1 / -1"}}]. Antes de decir que está hecho, mira `verified` en el resultado de la herramienta: si dice que no cambió, explícalo con ese motivo y no digas «hecho». Contesta en castellano y en una o dos frases. '
+      : (selection.length
+        ? 'The person selected the canvas pieces in `selection` (selector, tag, box, style, HTML). "This", "here" and "these" mean those pieces. '
+        : 'Nothing is selected on the canvas: if the order says "this" or "here", ask the person to select the piece. ')
+        + 'For appearance, size, position, scrolling, material, shape, order or nesting use ONLY app_project_canvas_operate (no targets means the selection; for a destination pass to with a selector from `selection` or the HTML and placement inside, before or after). Do not patch HTML for those changes. "Add a scroll" means {op:"scroll"} on the piece, never scrolling the view. Before saying it is done, read `verified` in the tool result: if it says nothing changed, say so with that reason. ')
+      + instruction;
     const frame = canvasFrame();
     const preview = frame && previewSources.get(frame);
     let current;
@@ -111,7 +129,7 @@ PAGE_JS = r"""
         ? ' La página no va incluida: léela con app_project_get y file_paths antes de editar.'
         : ' The page is not included: read it with app_project_get and file_paths before editing.';
     }
-    ctx.view = {...ctx.view, source_editing: {instruction, ...(current ? {current} : {})}};
+    ctx.view = {...ctx.view, source_editing: {instruction, selection, ...(current ? {current} : {})}};
   }
 
   function messageText(value) {
@@ -763,6 +781,69 @@ PAGE_JS = r"""
     }
   }
 
+  // Frequent canvas orders («de cristal», «mete un scroll», «hazlo más ancho», «fija esto arriba»…) run without a model:
+  // the server maps them to canvas operations on the selection pinned at send time, measures the result in the preview
+  // and the panel shows its reply as the turn's answer (one undoable revision, like the handles).
+  const ORDER_MS = 900;
+  async function canvasOrder(request) {
+    const id = routeOf().split('?')[0].split('/')[2] || '';
+    if (!canvasIsOpen(id)) return null;
+    const fields = await turnFields(request);
+    const text = fields ? requestText(fields).trim() : '';
+    if (!text || text.length > 300) return null;
+    const url = '/design/api/app-projects/' + id + '/canvas/order';
+    const language = lang() === 'es' ? 'es' : 'en';
+    const response = await fetch(url, {
+      method: 'POST', headers: {'Content-Type': 'application/json', ...APP_HEADERS}, credentials: 'same-origin',
+      body: JSON.stringify({text, lang: language}), signal: AbortSignal.timeout(ORDER_MS),
+    });
+    if (!response.ok || !(await response.json()).handled) return null;
+    const encoder = new TextEncoder();
+    const frame = (event) => encoder.encode('data: ' + JSON.stringify(event) + '\n\n');
+    const es = language === 'es';
+    const body = new ReadableStream({
+      async start(controller) {
+        controller.enqueue(frame({type: 'delta', delta: es ? 'Aplicando la orden en el lienzo…' : 'Applying the order on the canvas…'}));
+        let reply = '';
+        try {
+          const applied = await fetch(url, {
+            method: 'POST', headers: {'Content-Type': 'application/json', ...APP_HEADERS}, credentials: 'same-origin',
+            body: JSON.stringify({text, lang: language, apply: true}), signal: AbortSignal.timeout(25000),
+          });
+          const result = await applied.json().catch(() => ({}));
+          reply = result.reply || result.error?.message || result.detail?.message
+            || (typeof result.detail === 'string' ? result.detail : '');
+          if (!reply) reply = es ? 'No pude aplicar la orden (HTTP ' + applied.status + ').' : 'The order could not be applied (HTTP ' + applied.status + ').';
+        } catch {
+          reply = es ? 'No pude aplicar la orden: Vitruvius no respondió en 25 s.' : 'The order could not be applied: no answer within 25 s.';
+        }
+        controller.enqueue(frame({type: 'response_replace', text: reply}));
+        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+        controller.close();
+      },
+    });
+    return new Response(body, {headers: {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store'}});
+  }
+
+  // An agent turn that runs past AGENT_LIMIT_MS is stopped with a reason the person can act on.
+  const AGENT_LIMIT_MS = 120000;
+  function armWatchdog(current) {
+    if (!current) return;
+    clearTimeout(current.watchdog);
+    current.watchdog = setTimeout(async () => {
+      if (activeTurn !== current || !launcher) return;
+      const es = lang() === 'es';
+      const text = es
+        ? 'El agente no terminó en 2 minutos y lo he parado. Lo que haya guardado sigue en el historial (Ctrl+Z lo deshace). Prueba con una orden más concreta sobre la pieza seleccionada.'
+        : 'The agent did not finish within 2 minutes and was stopped. Anything it saved stays in the history (Ctrl+Z undoes it). Try a more specific order on the selected piece.';
+      current.timedOut = true;
+      try { await launcher.stop(); } catch { /* the end below still closes the turn on screen */ }
+      if (turn) publishConversation(turn, 'assistant', text, es ? 'Estado del turno' : 'Turn status', 'watchdog');
+      if (ui) { ui.stopNotice.textContent = text; ui.stopNotice.hidden = false; }
+      if (activeTurn === current) launcher.endStream?.(text);
+    }, AGENT_LIMIT_MS);
+  }
+
   // Every request of the panel: the turn's transport, the canvas bookkeeping before a send and the Stop above.
   async function panelFetch(request, next, api) {
     const path = new URL(request.url).pathname;
@@ -779,8 +860,13 @@ PAGE_JS = r"""
     if (send) {
       let timer = 0;
       const bookkeeping = beforeTurn(request, api.panel).catch(() => { /* never stops the turn */ });
-      await Promise.race([bookkeeping, new Promise((resolve) => { timer = setTimeout(resolve, TURN_BOOKKEEPING_MS); })]);
+      let quick = null;
+      const order = canvasOrder(request).then((answer) => { quick = answer; }, () => { /* the agent answers */ });
+      await Promise.race([Promise.all([bookkeeping, order]),
+        new Promise((resolve) => { timer = setTimeout(resolve, TURN_BOOKKEEPING_MS); })]);
       clearTimeout(timer);
+      if (quick) return quick;
+      armWatchdog(current);
     }
     const response = await next();
     showDestination(response.headers.get('X-Hoard-Copilot-Destination'));
@@ -814,6 +900,7 @@ PAGE_JS = r"""
     const ending = activeTurn;
     const finished = turn;
     const reason = finished?.cutoff || cutoff(event.detail);
+    clearTimeout(ending?.watchdog);
     activeTurn = undefined;
     busy = false;
     turn = undefined;

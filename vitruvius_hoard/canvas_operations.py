@@ -617,6 +617,14 @@ def operate(services, project_id, body, *, actor=None, author=None):
     targets = body.targets
     if not targets and not (body.operations[0].op == "insert" and body.operations[0].to):
         snapshot = read_selection(services, project_id)
+        if (author or {}).get("kind") != "person" and not any(
+            not item.get("expired") for item in snapshot.get("selection", [])
+        ):
+            # Out of Select mode the preview hides its selection; the agent's turn still means what was selected
+            # when the person sent the order (pinned by the Conversation tab).
+            from .canvas_intents import pinned
+
+            snapshot = pinned(project_id) or snapshot
         targets = [
             ElementRef.model_validate({**item, "revision": item.get("revision") or snapshot.get("revision")})
             for item in snapshot["selection"]

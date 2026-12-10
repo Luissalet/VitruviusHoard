@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from .deps import services
 from .app_projects import execute
+from ..canvas_intents import apply_order, plan_order, turn_context
 from ..canvas_operations import OperationsBody, operate
 from ..preview_inspector import normalise
 
@@ -52,6 +53,30 @@ def report_selection(request: Request, id: str, body: CanvasSelection):
 @router.post("/operations")
 def canvas_operations(request: Request, id: str, body: OperationsBody):
     return execute(lambda: operate(services(request), id, body, author={"kind": "person"}))
+
+
+class CanvasOrder(BaseModel):
+    text: str = Field(max_length=2000)
+    lang: str = "es"
+    apply: bool = False
+
+
+@router.post("/order")
+def canvas_order(request: Request, id: str, body: CanvasOrder):
+    """An order typed in the canvas Conversation: `apply=false` says whether it runs without a model (and pins the
+    selection for the turn); `apply=true` runs it, measures it in the preview and returns the reply to show."""
+    _require_same_origin_page(request)
+    lang = "es" if body.lang != "en" else "en"
+    if not body.apply:
+        return execute(lambda: plan_order(services(request), id, body.text))
+    return execute(lambda: apply_order(services(request), id, body.text, lang))
+
+
+@router.get("/turn-context")
+def canvas_turn_context(request: Request, id: str):
+    """The selected pieces (compact cards) the agent receives with each canvas turn."""
+    _require_same_origin_page(request)
+    return execute(lambda: turn_context(services(request), id))
 
 
 @router.get("/events")

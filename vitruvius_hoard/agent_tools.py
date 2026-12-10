@@ -1078,9 +1078,13 @@ def run_app_copilot_space_get(services: Services, _args: Empty) -> dict:
 
 
 def run_app_project_canvas_operate(services: Services, args: CanvasOperationArgs) -> dict:
-    return operate(services, args.id, args,
-                   actor=(args.actor or CanvasActor()).model_dump(exclude_none=True),
-                   author=project_tool_author(args.actor))
+    from .canvas_intents import agent_verification, pieces_before
+
+    before = pieces_before(services, args.id, args.targets)
+    result = operate(services, args.id, args,
+                     actor=(args.actor or CanvasActor()).model_dump(exclude_none=True),
+                     author=project_tool_author(args.actor))
+    return {**result, "verified": agent_verification(services, args.id, args.operations, result, before)}
 
 
 def run_app_project_canvas_edit(services: Services, args: AppCanvasEditToolArgs) -> dict:
@@ -1259,7 +1263,12 @@ TOOLS: list[Tool] = [
          "Example: operations=[{op:'material',value:'glass'},{op:'resize',width:'flexible'}]. "
          "Insert or relocate with to and placement=inside, before or after. Anchor to an edge or another element. "
          "Use {op:'scroll'} for internal scrolling, {op:'position',value:'sticky',edge:'top'} to pin while scrolling, "
-         "or value:'fixed' to pin to the viewport. Use style for custom radii, colour and typography.",
+         "or value:'fixed' to pin to the viewport. Use style for custom radii, colour and typography. "
+         "Full width in a grid: [{op:'resize',width:'fill'},{op:'style',styles:{'grid-column':'1 / -1'}}]. "
+         "Prefer this tool over HTML patches for any layout or appearance change on the canvas. "
+         "The result's `verified` is measured in the open preview: if it says nothing changed on screen, report that "
+         "reason instead of saying it is done. Usa esta herramienta y no parches de HTML; lee `verified` antes de "
+         "decir «hecho».",
          CanvasOperationArgs, ann(False, False, False), run_app_project_canvas_operate),
     Tool("app_project_canvas_edit", "Edit preview size, spacing or text with undo. Editar tamaño, espaciado o texto.",
         AppCanvasEditToolArgs, ann(False, False, True), run_app_project_canvas_edit),
