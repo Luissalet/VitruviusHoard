@@ -301,3 +301,20 @@ def test_detects_the_validation_and_progress_controls_used_for_matching():
     features, _ = describe_markup({"pages/index.html": '<input aria-invalid="true"><ol><li data-rule></li></ol>'
                                    '<section data-step-panel="review"><button data-copy>Copiar</button></section>'})
     assert {"validación del campo", "lista de validación", "indicador de pasos", "copia de código"} <= set(features)
+
+
+def test_duplicate_comparison_ignores_script_tag_formatting():
+    first = {"pages/index.html": """<h1>Muestras</h1><script defer type="module">
+start();
+</script>"""}
+    second = {"pages/index.html": """<h1>Muestras</h1><!-- <script>ignore()</script> -->
+<script data-vid="module" type='module' defer=''>start();</script>"""}
+    assert bundle_shape(first) == bundle_shape(second)
+
+
+def test_native_control_configuration_distinguishes_visual_duplicates():
+    first = '<p>Escoge el archivo del catálogo de colores.</p><input type="file">'
+    second = '<p>Escoge el archivo del catálogo de colores.</p><input type="file" multiple>'
+    assert page_shape(first)[1] != page_shape(second)[1]
+    features, _ = describe_markup({"pages/index.html": second + '<ul class="govuk-error-summary__list"></ul>'})
+    assert {"varios archivos", "resumen de errores"} <= set(features)

@@ -88,6 +88,19 @@ FEATURE_INTENT = {
     "copia de codigo": ("copiar el comando", "copiar codigo", "boton de copiar", "copiar el ejemplo"),
     "medidor": ("medidor", "mostrar el nivel de consumo", "indicador con zona optima"),
     "nota lateral": ("nota lateral", "nota al margen", "recuadro lateral de lectura"),
+    "contador de caracteres": ("contador de caracteres", "con cuantos caracteres", "limite de caracteres",
+                               "caracteres quedan", "letras lleva escritas"),
+    "varios archivos": ("varios archivos", "varios documentos adjuntos", "ver los adjuntos", "nombres de los archivos"),
+    "fecha por partes": ("dia mes y ano", "dia mes ano", "fecha en tres campos", "fecha separada"),
+    "resumen de errores": ("resumen de errores", "errores arriba", "enlace al campo con error", "enlazar cada error"),
+    "estado por tarea": ("estado por tarea", "estado en cada fila", "tareas con estado", "marcar cada tarea"),
+    "respuestas editables": ("cambiar cada respuesta", "respuestas editables", "corregir respuestas",
+                             "revisar las respuestas y cambiar", "cambiar desde el resumen"),
+    "paginacion": ("resultados paginados", "paginas numeradas", "lista paginada", "paginacion de resultados"),
+    "control deslizante": ("deslizador", "control deslizante", "regular la intensidad", "valor en porcentaje"),
+    "filtro segmentado": ("botones segmentados", "filtrar por estado", "filtro de estado", "filtro segmentado"),
+    "aviso descartable": ("aviso que pueda cerrar", "aviso que se puede cerrar", "cerrar el aviso", "aviso descartable"),
+    "migas de pan": ("migas de pan", "ruta de migas", "niveles enlazados", "ruta con la seccion actual"),
 }
 GENERAL_FEATURES = {"formulario", "tabla", "grafica", "contenido desplegable", "ejemplo de codigo", "reproductor de audio"}
 STYLE_PHRASES = {

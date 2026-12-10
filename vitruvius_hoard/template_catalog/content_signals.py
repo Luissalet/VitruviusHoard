@@ -16,6 +16,15 @@ ATTR_FEATURES = {
     "data-lesson": "progreso de lecciones", "data-toast-show": "aviso temporal",
     "data-rule": "lista de validación", "data-step-panel": "indicador de pasos",
     "data-filter-list": "lista filtrable", "data-copy": "copia de código",
+    "data-summary-edit": "respuestas editables", "data-show-page": "paginación",
+    "data-segment": "filtro segmentado", "data-dismissable": "aviso descartable",
+    "data-breadcrumb-trail": "migas de pan",
+}
+CLASS_FEATURES = {
+    "usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",
+    "usa-input-prefix": "importe con unidad", "govuk-character-count": "contador de caracteres",
+    "govuk-date-input": "fecha por partes", "govuk-error-summary__list": "resumen de errores",
+    "govuk-task-list__status": "estado por tarea", "breadcrumbs": "migas de pan",
 }
 TOGGLE_FEATURES = {"tab": "pestañas", "drawer": "panel lateral", "datepicker": "selector de fecha",
                    "menu": "menú desplegable", "combobox": "selector con búsqueda"}
@@ -40,14 +49,12 @@ class ContentSignals(HTMLParser):
             self.features.add(TOGGLE_FEATURES[toggle])
         if "dialog-scrollable" in classes:
             self.features.add("diálogo desplazable")
-        for css, feature in {"usa-process-list": "procedimiento ordenado", "usa-summary-box": "recuadro de requisitos",
-                             "usa-input-prefix": "importe con unidad"}.items():
-            if css in classes:
-                self.features.add(feature)
+        self.features.update(CLASS_FEATURES[css] for css in classes if css in CLASS_FEATURES)
         if attrs.get("role") == "tablist":
             self.features.add("pestañas")
-        if tag == "input" and attrs.get("type") == "date":
-            self.features.add("selector de fecha")
+        if tag == "input" and attrs.get("type") in {"date", "range", "file"}:
+            self.features.add({"date": "selector de fecha", "range": "control deslizante",
+                               "file": "varios archivos" if "multiple" in attrs else "carga de archivo"}[attrs["type"]])
         if tag in {"input", "select", "textarea"} and "aria-invalid" in attrs:
             self.features.add("validación del campo")
         if tag == "input" and attrs.get("role") == "switch":
