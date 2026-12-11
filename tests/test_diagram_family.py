@@ -97,3 +97,61 @@ def test_atlas_project_picker_and_failed_link(client, saved, monkeypatch):
     assert client.get("/api/open", params={"uri": "hoard://vitruvius/diagram/0123456789ab"}).status_code == 404
     monkeypatch.setattr(tools.family, "call", lambda *a, **k: {"ok": False})
     assert client.get("/api/diagrams/atlas-projects").json() == {"ok": False, "projects": []}
+
+
+def test_linked_shape_is_visible_before_any_interaction(tmp_path, monkeypatch):
+    import os
+    import socket
+    import threading
+    import time
+    from pathlib import Path
+
+    if os.environ.get("VITRUVIUS_BROWSER_TESTS") != "1":
+        pytest.skip("Set VITRUVIUS_BROWSER_TESTS=1 and build the web client")
+    import uvicorn
+    from playwright.sync_api import sync_playwright
+    from vitruvius_hoard.software.host import create_app
+
+    assert (Path(__file__).resolve().parents[1] / "vitruvius_hoard/static/index.html").is_file()
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+    monkeypatch.setenv("VITRUVIUS_PORT", str(port))
+    monkeypatch.setenv("VITRUVIUS_PROFILE_DIR", str(tmp_path))
+    monkeypatch.setenv("HOARD_EVENTS", "0")
+    monkeypatch.setenv("HOARD_HUB_URL", "http://127.0.0.1:1")
+    (tmp_path / "software-modules.json").write_text(
+        '{"version":1,"modules":{"design":{"enabled":true,"automatic":false}}}', encoding="utf-8")
+    row = tools.DocumentStore(tmp_path / "design").save({
+        "diagram": {"type": "flowchart", "nodes": [{"id": NODE, "label": "Trasplante"}]},
+        "view": {"nodes": {NODE: {"x": 1450, "y": 1100}}},
+    })
+    address = f"hoard://vitruvius/diagram/{row['id']}#node:{quote(NODE, safe='')}"
+    url = f"http://127.0.0.1:{port}/design/#/open?uri={quote(address, safe='')}"
+    server = uvicorn.Server(uvicorn.Config(create_app(), log_level="error"))
+    thread = threading.Thread(target=lambda: server.run(sockets=[listener]), daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 20
+        while not server.started and thread.is_alive() and time.monotonic() < deadline:
+            time.sleep(.02)
+        assert server.started
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            for width in (1440, 390):
+                page = browser.new_page(viewport={"width": width, "height": 920}, reduced_motion="reduce")
+                page.goto(url)
+                page.wait_for_function("""id => {
+                  const node = document.querySelector('[data-editor-node][aria-pressed=true]');
+                  if (!node || node.dataset.editorNode !== id) return false;
+                  const r = node.getBoundingClientRect();
+                  const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+                  return hit?.closest('[data-editor-node]') === node;
+                }""", arg=NODE, timeout=6000)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                page.close()
+            browser.close()
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
+        listener.close()

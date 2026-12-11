@@ -2,7 +2,7 @@ export function isModuleHash(path) {
   return typeof path === "string" && /^#\/[a-z][a-z/-]*(?:\/[\w.%~-]+)*(?:\?[^\r\n]*)?$/i.test(path);
 }
 
-export function markFamilyArrival(target, title, lang) {
+export function markFamilyArrival(target, title, lang, scrollTarget = target) {
   if (!target || !title) return;
   const status = document.createElement("span");
   status.className = "family-arrival-status";
@@ -11,7 +11,7 @@ export function markFamilyArrival(target, title, lang) {
   const oldTabIndex = target.getAttribute("tabindex");
   target.tabIndex = -1;
   target.setAttribute("data-hoard-arrived", "");
-  target.scrollIntoView({
+  scrollTarget.scrollIntoView({
     block: "center",
     behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
   });

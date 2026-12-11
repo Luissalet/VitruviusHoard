@@ -165,7 +165,10 @@ export default function DiagramEditor() {
         setPan({ x: box.x + box.width / 2 - rect.width / (2 * scale), y: box.y + box.height / 2 - rect.height / (2 * scale) });
       }
     }
-    return markFamilyArrival(target || document.querySelector(".de-title"), node?.label || draft.diagram.title || row.id, lang);
+    // The node is still at its old coordinates until the next render. Scroll
+    // the stationary canvas into view while the new viewBox centres the node.
+    return markFamilyArrival(target || document.querySelector(".de-title"), node?.label || draft.diagram.title || row.id,
+      lang, target ? svgRef.current : undefined);
   }, [arrival]);
   const fit = () => { setZoom(Math.min(width / (page?.width || Math.max(400, ...Object.values(boxes).map(b => b.x + b.width + 40))), height / (page?.height || Math.max(300, ...Object.values(boxes).map(b => b.y + b.height + 40))))); setPan({ x: 0, y: 0 }); };
   const dirty = row && !equal(draft, row.content), editableGraph = !draft || ["flowchart", "architecture", "state", "er", "swimlane"].includes(draft.diagram.type);
