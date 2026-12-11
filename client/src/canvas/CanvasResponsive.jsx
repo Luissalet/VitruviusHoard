@@ -67,7 +67,8 @@ function Comparison({ before, report, width, es }) {
     <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => ref.current.showModal()}>
       {title} · {summary}
     </button>
-    <dialog className="size-compare" ref={ref} aria-label={title} onClose={() => {setCut(50); setZoom(false);}}>
+    <dialog className="size-compare" ref={ref} aria-label={title} style={{"--capture-width": width + "px"}}
+      onClose={() => {setCut(50); setZoom(false);}}>
       <div className="size-controls">
         <strong>{width} px · {summary}</strong>
         <button type="button" className="btn btn-sm" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>

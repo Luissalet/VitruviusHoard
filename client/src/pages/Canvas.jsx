@@ -389,6 +389,7 @@ export default function Canvas({ param }) {
   useEffect(() => {
     // Route the host's mode shortcuts through the same handoff as the toolbar.
     const onKey = (event) => {
+      if (event.target.closest?.("dialog[open], [aria-modal=true]")) return;
       if (event.altKey && event.shiftKey && (event.code === "KeyS" || event.code === "KeyC")) {
         const next = event.code === "KeyS" ? "select" : "comment";
         if (hasFrame && (!capabilities.current || capabilities.current.includes(next))) {

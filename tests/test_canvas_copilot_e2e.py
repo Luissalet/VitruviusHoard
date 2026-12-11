@@ -430,6 +430,8 @@ def test_check_sizes_preview_cancel_apply_and_compare(instance):
             expect(dialog.get_by_role("slider")).to_have_value("0")
             page.keyboard.press("Escape")
             expect(dialog).not_to_be_visible()
+            expect(page.locator(".size-target")).to_contain_text("Field notes")
+            expect(page.get_by_role("button", name="Select", exact=True)).to_have_attribute("aria-pressed", "true")
             for width in (320, 390, 480, 768, 1024, 1440):
                 page.get_by_label("Preview width", exact=True).select_option(str(width))
                 assert cover.evaluate("e => innerWidth") == width
