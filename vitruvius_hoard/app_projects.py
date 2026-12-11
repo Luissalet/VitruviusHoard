@@ -15,7 +15,6 @@ import tempfile
 import threading
 import time
 import uuid
-import zipfile
 from collections import Counter, defaultdict
 from difflib import SequenceMatcher
 from contextlib import closing, contextmanager
@@ -1799,25 +1798,10 @@ class AppProjects:
             finally:
                 self._close_process(runtime)
 
-    def export(self, id, revision=None, include_data=False):
+    def export(self, id, revision=None, include_data=False, *, compare_sha256=None):
+        from .app_export import export_bundle
         with self.lock:
-            project = self.get(id, revision)
-            root = self._directory(id)
-            out = root / "exports" / (uuid.uuid4().hex + ".zip")
-            out.parent.mkdir(exist_ok=True)
-            database = root / "data" / "app.db"
-            actual_data = include_data and database.is_file()
-            with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
-                for name, content in project["files"].items():
-                    bundle.writestr(name, content.encode("utf-8"))
-                bundle.writestr("vitruvius-export.json", json.dumps({"format": "vitruvius-app-export/v1", "project_id": id, "revision": project["selected_revision"], "source_sha256": project["source_sha256"], "includes_data": actual_data}, indent=2))
-                if actual_data:
-                    snapshot = out.with_suffix(".db")
-                    with closing(sqlite3.connect(database)) as live, closing(sqlite3.connect(snapshot)) as copied:
-                        live.backup(copied)
-                    bundle.write(snapshot, "data/app.db")
-                    snapshot.unlink()
-            return {"id": id, "revision": project["selected_revision"], "source_sha256": project["source_sha256"], "path": str(out), "sha256": hashlib.sha256(out.read_bytes()).hexdigest(), "includes_data": actual_data}
+            return export_bundle(self._directory(id), self.get(id, revision), include_data, compare_sha256)
 
     def close(self):
         self.revision_events.close()

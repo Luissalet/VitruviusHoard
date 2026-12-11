@@ -352,10 +352,12 @@ def project_preview_open(request: Request, id: str, path: str = "/", lang: str =
 
 @router.post("/{id}/export")
 def project_export(request: Request, id: str, body: AppExportArgs):
-    result = execute(lambda: services(request).app_projects.export(id, body.revision, body.include_data))
-    from pathlib import Path
-    result["download_url"] = f'/api/app-projects/{id}/exports/{Path(result["path"]).name}'
-    return result
+    def export():
+        from pathlib import Path
+        result = services(request).app_projects.export(id, body.revision, body.include_data, compare_sha256=body.compare_sha256)
+        result["download_url"] = f'/api/app-projects/{id}/exports/{Path(result["path"]).name}'
+        return result
+    return execute(export)
 
 
 @router.get("/{id}/exports/{filename}")
@@ -363,11 +365,12 @@ def project_bundle(request: Request, id: str, filename: str):
     import re
     if not re.fullmatch(r"[a-f0-9]{32}\.zip", filename):
         raise HTTPException(404, "Bundle not found")
-    root = execute(lambda: services(request).app_projects._directory(id))
-    path = root / "exports" / filename
-    if not path.is_file():
-        raise HTTPException(404, "Bundle not found")
-    return FileResponse(path, media_type="application/zip", filename="application.zip")
+    def download():
+        path = services(request).app_projects._directory(id) / "exports" / filename
+        if not path.is_file():
+            raise HTTPException(404, "Bundle not found")
+        return FileResponse(path, media_type="application/zip", filename="application.zip")
+    return execute(download)
 
 
 @router.get("/{id}/critique-loop")

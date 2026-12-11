@@ -534,6 +534,8 @@ class AppPreviewArgs(AppIdArgs):
 
 class AppExportArgs(AppIdArgs):
     include_data: bool = False
+    compare_sha256: Optional[str] = Field(None, pattern=r"^[a-fA-F0-9]{64}$",
+        description="Compare the ZIP bytes to this previous SHA-256 digest and return matches_sha256.")
 
 
 class AppRenderArgs(AppIdArgs):
@@ -1339,8 +1341,10 @@ TOOLS: list[Tool] = [
     Tool("app_project_comment_undo",
         "Undo the last step of a comment. Deshacer el último paso de un comentario de la vista previa.",
         AppCommentUndoArgs, ann(False, False, False), lambda services, args: undo_comment(services, args.id, args.comment_id), capped=False),
-    Tool("app_project_export", "Export a standalone source ZIP, optionally with SQLite data. Exportar aplicación autónoma.",
-        AppExportArgs, ann(False, False, True), lambda services, args: services.app_projects.export(args.id, args.revision, args.include_data)),
+    Tool("app_project_export", "Export a verified, reproducible standalone ZIP, optionally with SQLite data. Exportar aplicación autónoma.\n"
+        "Check includes_data and verified. For the same project and revision, compare_sha256 checks the exact ZIP bytes. "
+        "A changed data snapshot can change the ZIP without changing source_sha256.",
+        AppExportArgs, ann(False, False, True), lambda services, args: services.app_projects.export(**args.model_dump())),
     Tool("app_project_critique_loop", "Read the application critique rounds, best revision and reasons. Consultar el bucle de crítica.",
         AppCritiqueLoopArgs, ann(True), lambda services, args: services.app_projects.critique_loop(args.id, args.lang), capped=False),
     Tool("app_project_critique_round", "Assess an application revision. Evaluar una revisión de la aplicación.\n"

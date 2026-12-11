@@ -4773,7 +4773,7 @@
   },
   {
     "name": "app_project_export",
-    "description": "Export a standalone source ZIP, optionally with SQLite data. Exportar aplicación autónoma.",
+    "description": "Export a verified, reproducible standalone ZIP, optionally with SQLite data. Exportar aplicación autónoma.\nCheck includes_data and verified. For the same project and revision, compare_sha256 checks the exact ZIP bytes. A changed data snapshot can change the ZIP without changing source_sha256.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4803,6 +4803,20 @@
           "default": false,
           "title": "Include Data",
           "type": "boolean"
+        },
+        "compare_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-fA-F0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Compare the ZIP bytes to this previous SHA-256 digest and return matches_sha256.",
+          "title": "Compare Sha256"
         }
       },
       "title": "AppExportArgs",
