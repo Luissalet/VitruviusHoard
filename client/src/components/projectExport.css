@@ -1,0 +1,24 @@
+.export-dialog {
+  width: min(94vw, 36rem); margin: auto; padding: 1.15rem; max-height: 92dvh; overflow: auto;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
+}
+.export-dialog::backdrop { background: rgb(0 0 0 / .6); }
+.export-heading, .export-options, .export-check {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem;
+}
+.export-heading { padding-bottom: .85rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.export-heading h2 { font-size: 1.1rem; font-weight: 600; }
+.project-export { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; overflow-wrap: anywhere; }
+.project-export .btn, .export-options label, .export-heading .btn { min-height: 36px; }
+.export-options label { display: flex; gap: .55rem; align-items: center; cursor: pointer; }
+.export-options input { accent-color: var(--accent); }
+.export-receipt { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.export-receipt p { font-size: .82rem; margin-block: .2rem; }
+.export-hash {
+  display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; border-radius: 6px; padding: .65rem;
+  background: var(--surface-2);
+}
+.export-hash code { flex: 1 1 13rem; min-width: 0; font-size: .78rem; user-select: all; }
+.export-check .btn { cursor: pointer; }
+.export-check .btn:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.export-check p { flex: 1 1 11rem; }

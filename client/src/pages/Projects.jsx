@@ -5,6 +5,7 @@ import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from "../copilot-hooks.js";
 import { Empty } from "../components/ui.jsx";
+import { ProjectExport } from "../components/ProjectExport.jsx";
 import PreviewSelection from "../components/PreviewSelection.jsx";
 import CaptureWarning from "../components/CaptureWarning.jsx";
 import FamilyRelated, { relatedEndpoint } from "../components/FamilyRelated.jsx";
@@ -63,8 +64,6 @@ export default function Projects({ param }) {
   const [drafts, setDrafts] = useState({});
   const [newFile, setNewFile] = useState("");
   const [preview, setPreview] = useState(null);
-  const [bundle, setBundle] = useState(null);
-  const [includeData, setIncludeData] = useState(false);
   const [busy, setBusy] = useState("");
   const [render, setRender] = useState(null);
   const loadSequence = useRef(0);
@@ -139,7 +138,7 @@ export default function Projects({ param }) {
   }, []);
   useEffect(() => {
     loadSequence.current++;
-    setProject(null); setPreview(null); setBundle(null); setRender(null); setFile(null);
+    setProject(null); setPreview(null); setRender(null); setFile(null);
     setArchivePending(null);
     setDeletePending(null);
     if (param) loadProject(param, new URLSearchParams(window.location.search).get("source_revision") || undefined);
@@ -225,12 +224,6 @@ export default function Projects({ param }) {
       const result = await api.appProjectPreview(id, { operation, revision: project.selected_revision });
       if (currentId.current === id) { loadSequence.current++; setPreview(result); }
     } catch (error) { notify(error.message); }
-    finally { setBusy(""); }
-  };
-  const exportProject = async () => {
-    const id = project.id; setBusy("export");
-    try { const result = await api.appProjectExport(id, { revision: project.selected_revision, include_data: includeData }); if (currentId.current === id) setBundle(result); }
-    catch (error) { notify(error.message); }
     finally { setBusy(""); }
   };
   const capture = async () => {
@@ -464,7 +457,10 @@ export default function Projects({ param }) {
           <div className="flex gap-2 items-center flex-wrap mt-3"><button className="btn btn-primary" disabled={!!busy || drafts[draftKey] === undefined} onClick={save}>{busy === "save" ? (es ? "Guardando…" : "Saving…") : (es ? "Guardar archivo" : "Save file")}</button><span className="help">{es ? "Guardar conserva las versiones anteriores y los datos." : "Saving retains earlier revisions and data."}</span></div>
           <details className="mt-3"><summary className="cursor-pointer help">{es ? "Añadir archivo" : "Add file"}</summary><div className="flex gap-2 flex-wrap mt-2"><input className="field flex-1 min-w-0" aria-label={es ? "Ruta del archivo nuevo" : "New file path"} placeholder="pages/about.html" value={newFile} onChange={(event) => setNewFile(event.target.value)} /><button className="btn" type="button" disabled={!newFile.trim()} onClick={() => { if (!Object.hasOwn(project.files, newFile)) setDrafts((current) => ({ ...current, [draftPrefix + newFile]: current[draftPrefix + newFile] ?? "" })); setFile(newFile); setNewFile(""); }}>{es ? "Añadir" : "Add"}</button></div></details>
         </div>
-        <div className="panel flex gap-3 flex-wrap items-center"><label className="flex gap-2 items-center"><input type="checkbox" checked={includeData} onChange={(event) => setIncludeData(event.target.checked)} />{es ? "Incluir copia de los datos" : "Include a data copy"}</label><button className="btn" disabled={!!busy} onClick={exportProject}>{busy === "export" ? (es ? "Exportando…" : "Exporting…") : (es ? "Exportar aplicación" : "Export application")}</button>{bundle && <a className="btn btn-primary" href={bundle.download_url} download>{`${es ? "Descargar ZIP · versión" : "Download ZIP · revision"} ${project.revisions.indexOf(bundle.revision) + 1}`}</a>}</div>
+        <div className="panel">
+          <ProjectExport key={draftPrefix} project={project} revision={project.selected_revision} es={es}
+            notify={notify} dirty={!!draftPaths.length} disabled={!!busy} />
+        </div>
         {render && (
           <div className="panel">
             <p className="help">{es ? "Captura guardada en el historial de Crítica." : "Capture saved in Critique history."}</p>

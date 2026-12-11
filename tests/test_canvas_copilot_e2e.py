@@ -391,6 +391,46 @@ def instance(tmp_path):
         spark.close()
 
 
+def test_export_from_canvas_and_check_a_download_without_upload(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-projects", method="POST",
+                   body={"name": "Field notes", "template": "static-page"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 320, "height": 740}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Project", exact=True).click()
+            page.get_by_role("button", name="Export", exact=True).click()
+            dialog = page.get_by_role("dialog", name="Export application")
+            dialog.get_by_role("button", name="Export application").click()
+            with page.expect_download() as grab:
+                dialog.get_by_role("link", name="Download ZIP").click()
+            path = instance["base"] / "delivery.zip"
+            grab.value.save_as(path)
+            dialog.get_by_role("button", name="Export again").click()
+            expect(dialog).to_contain_text("Identical to the previous ZIP")
+            local = dialog.locator("input[type=file]")
+            local.set_input_files(path)
+            expect(dialog).to_contain_text("matches byte for byte")
+            damaged = bytearray(path.read_bytes())
+            damaged[20] ^= 1
+            local.set_input_files({"name": "damaged.zip", "mimeType": "application/zip", "buffer": bytes(damaged)})
+            expect(dialog).to_contain_text("digest differs")
+            assert dialog.evaluate("e => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth")
+            dialog.get_by_role("checkbox").check()
+            expect(dialog.get_by_role("link", name="Download ZIP")).to_have_count(0)
+            dialog.get_by_role("button", name="Close", exact=True).click()
+            page.goto(url + "/design/#/projects/" + project["id"])
+            expect(page.locator(".project-export input[type=checkbox]")).not_to_be_checked()
+            page.get_by_label("Editable source", exact=True).fill("<h1>Draft</h1>")
+            expect(page.locator(".project-export")).to_contain_text("Unsaved edits")
+        finally:
+            browser.close()
+
+
 def test_check_sizes_preview_cancel_apply_and_compare(instance):
     from playwright.sync_api import expect, sync_playwright
 

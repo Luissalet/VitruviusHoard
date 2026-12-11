@@ -285,6 +285,14 @@ Export the booking revision with `app_project_export`. The publishable site is u
 
 ## Standalone output
 
+In **Canvas → Export** or **Applications → Export application**, check the version shown before creating a ZIP. Canvas uses the revision visible in the preview when it is open. The file editor uses the selected saved revision. Drafts are excluded. The optional data copy is a fresh SQLite snapshot, even when exporting older code. The receipt says whether the database was actually included. Changing revision, project or data options resets the receipt.
+
+The exporter sorts source files and fixes ZIP timestamps and file permissions. Each source file keeps its original UTF-8 bytes and line endings. On the same installation, the same project and saved revision produce identical ZIP bytes without a database. With data, the snapshot must also be identical. Paths can differ between downloads. The reserved paths `vitruvius-export.json` and `data/app.db` belong to the manifest and optional database.
+
+Each `vitruvius-export.json` lists the size and SHA-256 digest of every payload file. The exporter checks those files and the manifest by reading the closed ZIP before publishing it. The receipt gives the SHA-256 of the entire ZIP. Choose **Export again** to compare successive receipts or **Check a local ZIP** to compare a file in your browser without uploading it. The check establishes equality with the receipt. It cannot establish authorship.
+
+The API endpoint `POST /design/api/app-projects/{id}/export` and MCP tool `app_project_export` accept an optional `compare_sha256` with the 64 hexadecimal digits from a previous receipt. A successful export returns `verified`, `file_count` (excluding the manifest), `size_bytes`, `manifest`, `includes_data` and, when requested, `matches_sha256`. Compare `source_sha256` separately to distinguish changes in source from changes in records.
+
 `app_project_export` returns a ZIP path/hash and its source revision/hash. The UI supplies a native download link. Export uses the same captured file contents as preview, with exact UTF-8 source bytes. Optional data export makes an online SQLite backup and includes it only when a database actually exists. A code-only export starts with the initial records declared by its collections. A single-record-type export starts with an empty database.
 
 Extract the ZIP and run `python server.py --port 3000` from that directory. Python 3.10+ and its standard library are sufficient. The supplied Dockerfile describes a Python container; cloud deployment/authentication/billing/provider adapters are not configured or certified by this feature. The worker is an editable local application server. No parity with RSC, streaming SSR, experimental compilers or every framework renderer is implied.

@@ -16,6 +16,8 @@ Read the current `id`, `revision`, `uri` and shape IDs with `diagram_document_ge
 
 ## App project canvas
 
+For a standalone delivery, use `app_project_export` with the selected revision. Check `verified` and `includes_data`. Use the previous ZIP's `sha256` as `compare_sha256` to test repeatability, then read `matches_sha256`. The current SQLite snapshot can change independently of `source_sha256`. [Delivery checks](docs/APP_PROJECTS.md#standalone-output).
+
 For responsive work, call `app_project_render` with `isolated=true` to check the saved home page at 320, 390, 768 and 1440 px without changing the open preview. For a unique source target, use `app_project_canvas_operate` with that target, the measured `expected_revision` and a responsive operation such as `{"op":"responsive","value":"fit","max_width":480}`. Use fit, wrap, grow, stack or flow at 480, 768 or 1024 px. Recheck the new revision at affected widths and desktop before reporting visual success. A missing measurement or a saved change alone cannot establish that the issue is resolved. [Examples](docs/APP_CANVAS.md#check-layout-at-different-widths).
 
 La herramienta `app_project_canvas_operate` edita la fuente HTML del proyecto y devuelve la revisión guardada, los selectores resultantes e instrucciones para deshacer. Omite `targets` para usar la selección actual. Una llamada con varias operaciones genera un paso de historial. Usa un selector persistente como `#barra` o `[data-vid="acciones"]` para indicar otra pieza. El cursor identifica al autor durante la edición. Al aplicar un gesto, el servidor parte de la fuente más reciente y escribe las propiedades indicadas.

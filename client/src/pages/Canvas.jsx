@@ -8,6 +8,7 @@ import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { useCopilotObjects, useCopilotRefresh } from "../copilot-hooks.js";
 import { Empty } from "../components/ui.jsx";
+import { CanvasExport } from "../components/ProjectExport.jsx";
 import PreviewSelection from "../components/PreviewSelection.jsx";
 import { CanvasElements, CanvasHistory } from "../canvas/CanvasInspector.jsx";
 import { CanvasConversation, CanvasTimeline } from "../canvas/CanvasActivity.jsx";
@@ -470,6 +471,8 @@ export default function Canvas({ param }) {
       {project && <>
         {running && <button className="btn" disabled={!!busy} onClick={() => run("stop")}>{es ? "Detener vista previa" : "Stop preview"}</button>}
         <a className="btn" href={`#/projects/${project.id}`}>{es ? "Editar archivos" : "Edit files"}</a>
+        <CanvasExport key={project.id} project={project} revision={visibleRevision || project.revision}
+          es={es} notify={notify} disabled={!!busy} />
         <button className="btn canvas-focus-toggle" type="button" aria-pressed={focusMode} onClick={() => setFocusMode((held) => !held)}>
           {es ? "Modo enfoque" : "Focus mode"}
         </button>
