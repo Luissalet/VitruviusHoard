@@ -116,6 +116,26 @@ def test_reserved_path_cannot_shadow_the_manifest(tmp_path):
         store.export(pid)
 
 
+@pytest.mark.parametrize("with_data", [True, False])
+def test_inconsistent_project_index_cannot_mislabel_an_export(tmp_path, with_data):
+    store = AppProjects(tmp_path)
+    first, other = (store.create("Same source") for _ in range(2))
+    assert first["revision"] == other["revision"] and first["id"] != other["id"]
+    root = store._directory(first["id"])
+    path = root / "project-index.json"
+    index = json.loads(path.read_bytes())
+    index["id"] = other["id"]
+    path.write_text(json.dumps(index), encoding="utf-8")
+    (root / "data").mkdir(exist_ok=True)
+    with closing(sqlite3.connect(root / "data" / "app.db")) as conn:
+        conn.execute("create table notes(text)")
+        conn.commit()
+    with pytest.raises(ValueError, match="project identity"):
+        store.export(first["id"], include_data=with_data)
+    assert not list((root / "exports").glob("*.zip"))
+    assert not list((store._directory(other["id"]) / "exports").glob("*.zip"))
+
+
 def test_changed_snapshot_is_not_reported_as_verified(tmp_path):
     store = AppProjects(tmp_path)
     project = store.create("Notes")

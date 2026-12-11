@@ -48,6 +48,9 @@ def _write_snapshot(archive, database, snapshot):
 
 
 def export_bundle(root: Path, project: dict, include_data: bool, compare_sha256: str | None) -> dict:
+    # Equal source revisions can belong to different projects with independent records.
+    if project.get("id") != root.name:
+        raise ValueError("The saved project identity does not match the requested export.")
     files = project["files"]
     database = root / DATABASE
     actual_data = bool(include_data and database.is_file())
