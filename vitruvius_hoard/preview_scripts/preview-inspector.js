@@ -426,6 +426,7 @@
   const describe = element => {
     const item = {...describeElement(element, env), revision: revision()};
     if (canvasHost && mode) {
+      item.adapt = (element.getAttribute('data-canvas-adapt') || '').split(/\s+/).filter(Boolean).slice(0, 20);
       item.color_tokens = colorTokens(element);
       item.material = element.style?.getPropertyValue('--canvas-material').trim() || null;
       if (item.material === 'glass') {
@@ -1710,8 +1711,22 @@
       if (!mode) setMode(true);
       builder?.nextDrop(data);
     }
+    if (data.type === 'inspect/layout-target' && canvasHost) {
+      // A repeated template, a different page or a newer revision must not redirect an edit.
+      const matches = data.revision === revision() && data.page === pageId() && data.vsrc
+        ? [...document.querySelectorAll('[data-vsrc]')].filter(el => el.getAttribute('data-vsrc') === data.vsrc) : [];
+      const el = matches.length === 1 && matches[0];
+      selected = []; expired = [];
+      if (el && tagOf(el) === data.tag && !el.closest('[data-vgen]') && el.getClientRects().length) {
+        if (!mode) setMode(true);
+        choose(el, false, true);
+        el.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+      } else {
+        schedule(); report(); post('dock/layout-missing');
+      }
+    }
     if (data.type === 'inspect/style-preview' && mode) {
-      builder?.preview(data.styles, data.phase);
+      builder?.preview(data.styles, data.phase, data.maxWidth);
       if (data.phase === 'cancel') { schedule(); report(); }
     }
     if (data.type === 'inspect/palette') {

@@ -16,6 +16,8 @@ Read the current `id`, `revision`, `uri` and shape IDs with `diagram_document_ge
 
 ## App project canvas
 
+For responsive work, call `app_project_render` with `isolated=true` to check the saved home page at 320, 390, 768 and 1440 px without changing the open preview. For a unique source target, use `app_project_canvas_operate` with that target, the measured `expected_revision` and a responsive operation such as `{"op":"responsive","value":"fit","max_width":480}`. Use fit, wrap, grow, stack or flow at 480, 768 or 1024 px. Recheck the new revision at affected widths and desktop before reporting visual success. A missing measurement or a saved change alone cannot establish that the issue is resolved. [Examples](docs/APP_CANVAS.md#check-layout-at-different-widths).
+
 La herramienta `app_project_canvas_operate` edita la fuente HTML del proyecto y devuelve la revisión guardada, los selectores resultantes e instrucciones para deshacer. Omite `targets` para usar la selección actual. Una llamada con varias operaciones genera un paso de historial. Usa un selector persistente como `#barra` o `[data-vid="acciones"]` para indicar otra pieza. El cursor identifica al autor durante la edición. Al aplicar un gesto, el servidor parte de la fuente más reciente y escribe las propiedades indicadas.
 
 Para cambiar un campo de contenedor mientras se está rellenando, envía `{"op":"relocate","to":"#archivo","placement":"inside"}`. En una misma página, la vista previa reutiliza los controles identificables y conserva su valor y sus manejadores. El árbol de Elementos ofrece al usuario la misma operación con las posiciones dentro, antes y después. Las recomendaciones del catálogo entregan `reason` y `features` en castellano y `reason_en` y `features_en` en inglés.

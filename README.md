@@ -51,6 +51,8 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 
 ### Application projects and instruments
 
+Use **Canvas → Check sizes** to inspect the saved home page at 320, 390, 768 and 1440 px. Locate an affected element, try a change up to 480, 768 or 1024 px and apply it with undo. Check again to compare screenshots with a draggable divider. The exported ZIP keeps the responsive styles. [Workflow, API and MCP](docs/APP_CANVAS.md#check-layout-at-different-widths).
+
 Para elegir varias piezas a la vez, pulsa **Seleccionar → Selección rectangular** y rodéalas con el dedo o el ratón. Puedes alinearlas en Diseño o pedir al agente que edite esa selección.
 
 En un proyecto en blanco, pulsa **Añadir primera pieza** para insertar una barra superior de ancho completo o una zona con scroll y filas de ejemplo. Los materiales respetan el color de fondo y del texto. Si compartes una pieza con el agente y ambos cambiáis la misma medida durante el arrastre, el lienzo te permite recuperar la suya al soltar.

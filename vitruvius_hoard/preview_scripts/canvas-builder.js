@@ -95,7 +95,7 @@
       previewTargets = [];
       previewHeld = false;
     }
-    function preview(styles, phase) {
+    function preview(styles, phase, maxWidth) {
       if (phase === "release") {
         previewHeld = false;
         return;
@@ -112,7 +112,8 @@
       previewHeld = phase === "hold";
       const selectors = previewTargets.map(el => describe(el).selector);
       previewSheet = new CSSStyleSheet();
-      previewSheet.replaceSync(selectors.join(",") + "{" + declarations.cssText + "}");
+      const rule = selectors.join(",") + "{" + declarations.cssText + "}";
+      previewSheet.replaceSync(Number.isInteger(maxWidth) ? "@media (max-width:" + maxWidth + "px){" + rule + "}" : rule);
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, previewSheet];
     }
     window.addEventListener("vitruvius:preview-updated", () => { if (!previewHeld) clearPreview(); });

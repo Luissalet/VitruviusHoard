@@ -391,6 +391,55 @@ def instance(tmp_path):
         spark.close()
 
 
+def test_check_sizes_preview_cancel_apply_and_compare(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    route = url + "/design/api/app-projects"
+    project = call(route, method="POST", body={"name": "Field notes", "template": "static-page",
+        "files": {FILE: '<h1 id="cover" style="width:620px;min-width:620px">Field notes</h1>'}})
+    call(f"{route}/{project['id']}/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1366, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Check sizes").click()
+            page.get_by_role("button", name="Check 4 widths").click()
+            issue = page.get_by_role("button", name="Locate h1#cover", exact=False)
+            issue.click(timeout=65000)
+            cover = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator("#cover")
+            expect(page.locator(".size-target")).to_contain_text("Field notes")
+            assert cover.evaluate("e => innerWidth") == 320
+            fit = page.get_by_role("button", name="Fit width")
+            fit.click()
+            expect(cover).to_have_css("max-width", "100%")
+            page.get_by_role("button", name="Cancel", exact=True).click()
+            expect(cover).to_have_css("max-width", "none")
+            fit.click()
+            page.get_by_role("button", name="Apply ≤ 480 px").click()
+            expect(cover).to_have_attribute("data-canvas-adapt", "fit-480", timeout=15000)
+            expect(issue).to_be_disabled()
+            page.get_by_role("button", name="Check again", exact=True).click()
+            expect(page.locator(".size-shot")).to_have_count(2, timeout=65000)
+            expect(page.locator(".size-issues")).to_have_count(0)
+            page.get_by_role("button", name="Compare screenshots").click()
+            dialog = page.get_by_role("dialog", name="Compare screenshots")
+            expect(dialog).to_be_visible()
+            dialog.get_by_role("slider").press("Home")
+            expect(dialog.get_by_role("slider")).to_have_value("0")
+            page.keyboard.press("Escape")
+            expect(dialog).not_to_be_visible()
+            for width in (320, 390, 480, 768, 1024, 1440):
+                page.get_by_label("Preview width", exact=True).select_option(str(width))
+                assert cover.evaluate("e => innerWidth") == width
+                assert cover.evaluate("e => document.documentElement.scrollWidth") == width
+                if width > 480:
+                    expect(cover).to_have_css("width", "620px")
+        finally:
+            browser.close()
+
+
 def test_mobile_colour_selection_and_return_to_application(instance):
     from playwright.sync_api import expect, sync_playwright
 

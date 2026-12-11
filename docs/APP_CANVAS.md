@@ -4,6 +4,38 @@ In **Applications**, choose **Open in Canvas** to select the project on the Canv
 selects the last active project created or opened in this browser. Use the project picker to switch or clear the selection.
 Choose **Open preview** to start the preview in either view. The preview runs on its own loopback origin and keeps the same address when the project switches revisions. Links, stylesheets and record actions use the project's own routes. Opening the preview in another tab is still available.
 
+## Check layout at different widths
+
+**Canvas → Check sizes** opens the **Sizes** tab. Set the preview width in the toolbar to work at the actual CSS width, or pick **Auto width** to follow the workspace. A wider preview scrolls inside the canvas. Widths simulate viewport sizes, not touch hardware.
+
+1. Choose **Check 4 widths**. Chromium loads the saved home page at 320, 390, 768 and 1440 px, using a temporary copy of the project database. The live preview stays on its page. Reloads include scripts that only run at startup.
+2. Select a width to see its screenshot and findings. The checks look for horizontal scrolling, clipped text, overlapping text and uncaught script errors. Ellipsis and line clamping count as intentional. A failed measurement has a question mark. The checks sample the initial state, so try menus, dialogs and form states manually as well.
+3. Choose **Locate** for a unique source position on the same page. For a fixed-width parent, check the container as well. If the revision changed, repeat the check. Generated and repeated items may lack an individual source target.
+4. Choose a maximum width and a preset. Try fitting a fixed box, wrapping text, letting height grow, stacking children or wrapping them into rows. **Apply** writes a versioned change. **Cancel** clears the trial. Select a checked preset to remove it. Only these controls create width-specific rules. Other inspector edits still affect the base styles.
+5. Choose **Check again** after saving. **Compare screenshots** shows the last two measurements at the selected width. Drag the divider or use the arrow keys to inspect both captures. A partial screenshot is marked. Select a thumbnail for the original PNG.
+
+The exported HTML uses a scoped `data-canvas-adapt` attribute and CSS media queries. Narrower rules take priority over broader ones. Inline `!important` declarations can still override the adaptation.
+
+### API and MCP
+
+Use `POST /design/api/app-projects/{id}/render` or `app_project_render` with `isolated: true` and an optional `revision`. Isolated checks accept up to eight distinct widths from 240 to 3840 px. Each `layout` row carries either an error or the measured issues. The optional `target` on an issue includes the literal source location, tag and revision. The isolated capture has no live URL.
+
+Use `POST /design/api/app-projects/{id}/canvas/operations` or `app_project_canvas_operate` with the project ID. The following example uses a stable selector. For a measured issue, pass its target object in `targets` and the measured revision in `expected_revision`. The latter rejects a stale batch before applying any edits.
+
+```json
+{
+  "targets": ["#headline"],
+  "operations": [
+    {"op": "responsive", "value": "fit", "max_width": 768},
+    {"op": "responsive", "value": "wrap", "max_width": 480}
+  ]
+}
+```
+
+The values are `fit`, `wrap`, `grow`, `stack` and `flow`. Use `max_width` of 480, 768 or 1024 and `enabled: false` to remove one setting. `GET /design/api/app-projects/{id}/canvas/breakpoints` lists the matching CSS properties. Verify the saved result with another isolated capture and use `app_project_undo` with the returned undo arguments to restore the previous revision.
+
+## Work with the live preview
+
 - `app_project_canvas_view(id, scope?, max_chars?, actor?)` reads the displayed page or current viewport and returns control references.
 - `app_project_canvas_act(id, action, args, actor?, target?)` supports `click`, `fill`, `select`, `navigate`, `scroll`, `highlight` and `wait`. It uses the App Dock arguments for that action. Send `actor: {id, name, color}` to identify the cursor. To point out part of a page, call `highlight` with a `ref` or `text` and an optional `note`.
 - For `click`, `fill` and `select`, the cursor travels to the control and pulses before the action. The control is outlined after the action. Each actor's cursor starts from its last position in the preview. Agent scrolling and highlighting carry the cursor to the destination. The label and note move outside the target wherever there is space. Use `args.ref`, `args.text` or `args.label` to locate it. You can also supply `target` with a CSS `selector` or a `vsrc` from the current preview. A document-relative `box` with `x`, `y`, `w` and `h` can distinguish repeated source positions. Reduced motion places the cursor directly at its destination and retains the outline. The edit cue fades after four seconds of inactivity and keeps its position for the next action.

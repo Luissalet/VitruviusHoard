@@ -161,7 +161,9 @@ export function useCanvasOperations({
     );
     const task = async () => {
       try {
-        const result = await api.canvasOperations(id, { operations, targets: refs, lang: ctx.lang });
+        const guarded = operations.some(op => op.op === "responsive");
+        const result = await api.canvasOperations(id, { operations, targets: refs, lang: ctx.lang,
+          ...(guarded ? { expected_revision: ctx.project.revision } : {}) });
         if (getId() !== id) return;
         if (result.changed) setOverlap(concurrentSize ? {...concurrentSize, targets: result.targets} : null);
         setStatus(result.changed ? (ctx.lang === "es" ? "Cambio guardado" : "Change saved") : "");
