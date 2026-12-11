@@ -29,7 +29,7 @@ from .app_canvas_edits import canvas_token_scale, plan_canvas_edit
 from .app_creation import ProjectCreationError
 from .app_markup import validate_attribute_quotes, validate_revision_markup
 from .app_materials import describe_materials
-from .app_preview import PreviewProxy
+from .app_preview import PreviewProxy, wait_for_ready_file
 from . import app_critique_loop
 from .app_revision_events import RevisionEvents, revision_change
 from .app_runtime import validate_spec
@@ -1742,11 +1742,10 @@ class AppProjects:
             ready_by = time.monotonic() + 15
             if deadline is not None:
                 ready_by = min(ready_by, deadline)
-            while not ready.exists() and process.poll() is None and time.monotonic() < ready_by:
-                time.sleep(.02)
-            if not ready.exists() or process.poll() is not None:
+            receipt_text = wait_for_ready_file(ready, process, ready_by)
+            if receipt_text is None or process.poll() is not None:
                 raise ValueError("Application did not start: " + output.read_text(encoding="utf-8", errors="replace"))
-            payload = json.loads(ready.read_text(encoding="utf-8"))
+            payload = json.loads(receipt_text)
             if not isinstance(payload, dict) or not isinstance(payload.get("url"), str):
                 raise ValueError("Invalid preview process address")
             receipt = urlsplit(payload["url"])

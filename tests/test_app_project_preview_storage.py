@@ -1,4 +1,5 @@
 import shutil
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -71,3 +72,37 @@ def test_runtime_source_removal_retries_a_windows_sharing_violation(tmp_path, mo
     AppProjects._discard_runtime_source(source)
     assert attempts == [source, source]
     assert not source.exists()
+
+
+def test_preview_retries_a_transient_lock_on_the_ready_file(projects, monkeypatch):
+    project = projects.create("Transient lock", template="static-page")
+    read_text = Path.read_text
+    attempts = []
+
+    def read(path, *args, **kwargs):
+        if path.name == "ready.json" and path.exists():
+            attempts.append(path)
+            if len(attempts) == 1:
+                raise PermissionError("Temporary sharing violation")
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read)
+    assert projects.preview(project["id"])["state"] == "running"
+    assert len(attempts) == 2 and attempts[0] == attempts[1]
+
+
+def test_ready_file_wait_respects_deadline_and_process_exit(tmp_path, monkeypatch):
+    from vitruvius_hoard.app_preview import wait_for_ready_file
+
+    ready = tmp_path / "ready.json"
+    running = SimpleNamespace(poll=lambda: None)
+    assert wait_for_ready_file(ready, running, 0) is None
+    ready.write_text("{}", encoding="utf-8")
+    assert wait_for_ready_file(ready, SimpleNamespace(poll=lambda: 1), 0) is None
+
+    def locked(*args, **kwargs):
+        raise PermissionError("Still locked")
+
+    monkeypatch.setattr(Path, "read_text", locked)
+    with pytest.raises(PermissionError, match="Still locked"):
+        wait_for_ready_file(ready, running, 0)

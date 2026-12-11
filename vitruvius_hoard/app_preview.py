@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 import uuid
 from contextlib import closing, suppress
 from html import escape
@@ -25,6 +26,21 @@ SCRIPT_ROOT = "/__vitruvius_preview__/"
 INSPECTOR_SCRIPT = "preview-inspector.js"
 PREVIEW_SCRIPTS = (INSPECTOR_SCRIPT, "canvas-builder.js", "preview-refresh.js")
 SCRIPT_DIR = Path(__file__).with_name("preview_scripts")
+
+
+def wait_for_ready_file(path: Path, process, deadline: float) -> str | None:
+    """On Windows the runtime's atomic rename can precede permission to read the file."""
+    while process.poll() is None:
+        try:
+            return path.read_text(encoding="utf-8")
+        except (FileNotFoundError, PermissionError) as error:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                if isinstance(error, PermissionError):
+                    raise
+                break
+            time.sleep(min(.02, remaining))
+    return None
 
 
 class _DocumentBoundaries(HTMLParser):

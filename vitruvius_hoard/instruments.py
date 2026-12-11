@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from . import instrument_runtime as runtime
+from .app_preview import wait_for_ready_file
 from .instrument_page import PAGE
 
 TEMPLATE = "instrument"
@@ -220,11 +221,10 @@ class Instruments:
             process = subprocess.Popen([sys.executable, "-I", "server.py", "--port", "0", "--ready-file", str(ready)], cwd=root, stdout=log, stderr=log, creationflags=flags)
             try:
                 deadline = time.monotonic() + timeout_s
-                while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
-                    time.sleep(.02)
-                if not ready.exists():
+                receipt_text = wait_for_ready_file(ready, process, deadline)
+                if receipt_text is None:
                     raise ValueError("The exported instrument did not start: " + (root / "server.log").read_text(encoding="utf-8", errors="replace")[-800:])
-                base = json.loads(ready.read_text(encoding="utf-8"))["url"]
+                base = json.loads(receipt_text)["url"]
 
                 def call(path, body=None):
                     request = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
