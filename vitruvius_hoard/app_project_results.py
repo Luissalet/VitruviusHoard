@@ -60,8 +60,50 @@ def turn_source(project, path):
             **({"source": content} if size <= PREVIEW_INLINE_LIMIT_BYTES else {})}
 
 
+def layout_report(render):
+    """Keep the geometry and actionable targets, without sending the DOM snapshot to the canvas."""
+    revision = render["app_project"]["revision"]
+    layouts = render.get("_probe", {}).get("layout", {})
+    rows = []
+    for width in render.get("widths", []):
+        data = layouts.get(str(width), {})
+        if data.get("error") or data.get("width") != width or "overflow_px" not in data:
+            rows.append({"width": width, "error": data.get("error") or "measurement_unavailable"})
+            continue
+        issues = []
+
+        def issue(kind, label, text, target, **evidence):
+            item = {"kind": kind, "element": label[:100], "text": text[:60], **evidence}
+            if target:
+                item["target"] = {**target, "revision": revision}
+            issues.append(item)
+
+        for message in data.get("script_errors", []):
+            issue("script", "JavaScript", message, None)
+        if data["overflow_px"] > 2:
+            for entry in data["overflowing"]:
+                issue("overflow", entry["el"], entry["text"], entry.get("target"), px=entry["by"])
+                parent = entry.get("container")
+                if parent:
+                    issues[-1]["container"] = {"element": parent["el"][:100],
+                                                "target": {**parent["target"], "revision": revision}}
+            if not data["overflowing"]:
+                issue("overflow", "document", "", None, px=data["overflow_px"])
+        for entry in data["clipped"]:
+            if not entry["intended"]:
+                issue("clip", entry["el"], entry["text"], entry.get("target"),
+                      px=max(0, entry["hidden_px"]), axis=entry["axis"])
+        for entry in data["overlaps"]:
+            other = {"element": entry["b"][:100], "text": entry["b_text"]}
+            if entry.get("b_target"):
+                other["target"] = {**entry["b_target"], "revision": revision}
+            issue("overlap", entry["a"], entry["a_text"], entry.get("a_target"), other=other, share=entry["share"])
+        rows.append({"width": width, "page": data.get("page"), "overflow_px": data["overflow_px"], "issues": issues})
+    return rows
+
+
 def render_summary(render):
-    keys = ("id", "url", "widths", "files", "app_project", "capture_truncation")
+    keys = ("id", "url", "widths", "files", "app_project", "capture_truncation", "layout")
     summary = {key: render[key] for key in keys if key in render}
     lint = render["lint"]
     findings = lint["findings"]

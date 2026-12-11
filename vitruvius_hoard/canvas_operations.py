@@ -17,6 +17,8 @@ from typing import Literal
 from .app_source_map import _HTML, _VOID, _attribute_edit, source_position, source_tag
 from .canvas_components import component_markup, material_plan, shape_style
 from .canvas_glass import effects_head, lens_markup
+from .canvas_responsive import adapt
+from .hoard_link.agentkit import AppError
 
 
 class ElementRef(BaseModel):
@@ -37,6 +39,7 @@ Reference = str | ElementRef
 class Operation(BaseModel):
     op: Literal[
         "style",
+        "responsive",
         "material",
         "light",
         "shape",
@@ -52,6 +55,8 @@ class Operation(BaseModel):
         "align",
         "distribute",
     ]
+    max_width: Literal[480, 768, 1024] | None = Field(None, description="Inclusive breakpoint in px for responsive.")
+    enabled: bool = Field(True, strict=True, description="Set false to remove a responsive preset at this width.")
     styles: dict[str, str | None] = Field(default_factory=dict)
     value: str | None = None
     variant: str | None = None
@@ -69,6 +74,7 @@ class Operation(BaseModel):
 
 
 class OperationsBody(BaseModel):
+    expected_revision: str | None = Field(None, description="Reject the whole batch when the saved source has changed.")
     targets: list[Reference] = Field(default_factory=list)
     operations: list[Operation] = Field(min_length=1)
     lang: Literal["es", "en"] = "en"
@@ -477,6 +483,12 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
     """Plan a batch against the current files, then use the normal revision writer exactly once."""
     with projects.lock:
         current = projects.get(project_id)
+        expected = [body.expected_revision]
+        if any(op.op == "responsive" for op in body.operations):
+            expected.extend(ref.revision for ref in body.targets if isinstance(ref, ElementRef))
+        if any(rev is not None and rev != current["revision"] for rev in expected):
+            raise AppError("conflict", "La versión cambió. Revisa la pieza actual." if body.lang == "es"
+                           else "The revision changed. Check the current element.", status=409)
         revisions = {current["revision"]: current["files"]}
 
         def baseline(revision):
@@ -520,6 +532,9 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                 nodes = [page.duplicate(node) for node in nodes]
             elif op.op in {"align", "distribute"}:
                 _arrange(page, nodes, boxes, op)
+            elif op.op == "responsive":
+                for node in nodes:
+                    adapt(page, node, op)
             elif op.op == "scroll":
                 for node in nodes:
                     page.scroll(node, op.value or "auto")

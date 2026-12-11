@@ -50,6 +50,12 @@ def report_selection(request: Request, id: str, body: CanvasSelection):
     })
 
 
+@router.get("/breakpoints")
+def breakpoints():
+    from ..canvas_responsive import LIMITS, PRESETS
+    return {"limits": LIMITS, "presets": PRESETS}
+
+
 @router.post("/operations")
 def canvas_operations(request: Request, id: str, body: OperationsBody):
     return execute(lambda: operate(services(request), id, body, author={"kind": "person"}))

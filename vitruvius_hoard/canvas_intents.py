@@ -713,6 +713,8 @@ def agent_verification(services, project_id, operations, result, before: list[di
     """What the open preview shows after an agent's batch, so the agent does not say «done» on faith."""
     if not result.get("changed"):
         return {"measured": False, "note": "Nada cambió en la fuente: la pieza ya estaba así."}
+    if any(getattr(op, "op", None) == "responsive" for op in operations):
+        return {"measured": False, "note": "Guardado. Comprueba los anchos afectados y escritorio con app_project_render (isolated=true)."}
     removed = any(getattr(op, "op", None) == "delete" for op in operations)
     selectors = [item.get("selector") for item in before if item.get("selector")] if removed else result.get("targets", [])[:4]
     after = _measure(services, project_id, selectors, result["revision"], wait=6.0)

@@ -3270,7 +3270,7 @@
   },
   {
     "name": "app_project_canvas_operate",
-    "description": "Edit selected elements or stable selectors. Cambia las piezas del lienzo con deshacer.\nOmit targets for the current selection. Each operation uses the preceding result in one undoable change. Shapes: square, rounded, pill, circle (op:shape, value). Materials: glass, matte, metal, paper, neon, soft, outline. Use value:'none' to remove the preset. Example: operations=[{op:'material',value:'glass'},{op:'resize',width:'flexible'}]. Insert or relocate with to and placement=inside, before or after. Anchor to an edge or another element. Use {op:'scroll'} for internal scrolling, {op:'position',value:'sticky',edge:'top'} to pin while scrolling, or value:'fixed' to pin to the viewport. Use style for custom radii, colour and typography.",
+    "description": "Edit selected elements or stable selectors. Cambia las piezas del lienzo con deshacer.\nOmit targets for the current selection. Each operation uses the preceding result in one undoable change. Responsive: {op:'responsive',value:'fit',max_width:480}. Use fit, wrap (text), grow (height), stack or flow (wrapping row), up to 480, 768 or 1024 px. enabled:false removes that preset. Set expected_revision from app_project_render and render again with isolated:true to check. Shapes: square, rounded, pill, circle (op:shape, value). Materials: glass, matte, metal, paper, neon, soft, outline, aurora (animated background). Use value:'none' to remove the preset. Glass takes variant: frosted, clear, lens, glare or tinted, and params: blur 0-40, opacity 0-95, refraction 0-100, glare 0-100, angle, tint (colour); a string like '+8' moves the current value. Glass keeps the piece's own colour and 'none' restores it exactly. {op:'light',value:'pointer'|'none'} toggles a highlight that follows the pointer. Example: operations=[{op:'material',value:'glass'},{op:'resize',width:'flexible'}]. Insert or relocate with to and placement=inside, before or after. Anchor to an edge or another element. Use {op:'scroll'} for internal scrolling, {op:'position',value:'sticky',edge:'top'} to pin while scrolling, or value:'fixed' to pin to the viewport. Use style for custom radii, colour and typography. Full width in a grid: [{op:'resize',width:'fill'},{op:'style',styles:{'grid-column':'1 / -1'}}]. Prefer this tool over HTML patches for any layout or appearance change on the canvas. The result's `verified` is measured in the open preview: if it says nothing changed on screen, report that reason instead of saying it is done. Usa esta herramienta y no parches de HTML; lee `verified` antes de decir «hecho».",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3385,6 +3385,30 @@
               "default": false,
               "title": "Expired",
               "type": "boolean"
+            },
+            "fill": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Fill"
+            },
+            "radius": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Radius"
             }
           },
           "title": "ElementRef",
@@ -3395,7 +3419,9 @@
             "op": {
               "enum": [
                 "style",
+                "responsive",
                 "material",
+                "light",
                 "shape",
                 "scroll",
                 "position",
@@ -3411,6 +3437,30 @@
               ],
               "title": "Op",
               "type": "string"
+            },
+            "max_width": {
+              "anyOf": [
+                {
+                  "enum": [
+                    480,
+                    768,
+                    1024
+                  ],
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Inclusive breakpoint in px for responsive.",
+              "title": "Max Width"
+            },
+            "enabled": {
+              "default": true,
+              "description": "Set false to remove a responsive preset at this width.",
+              "title": "Enabled",
+              "type": "boolean"
             },
             "styles": {
               "additionalProperties": {
@@ -3437,6 +3487,32 @@
               ],
               "default": null,
               "title": "Value"
+            },
+            "variant": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Variant"
+            },
+            "params": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "title": "Params",
+              "type": "object"
             },
             "x": {
               "default": 0,
@@ -3568,6 +3644,19 @@
         }
       },
       "properties": {
+        "expected_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reject the whole batch when the saved source has changed.",
+          "title": "Expected Revision"
+        },
         "targets": {
           "items": {
             "anyOf": [
@@ -4857,7 +4946,7 @@
   },
   {
     "name": "app_project_render",
-    "description": "Capture an application preview for critique. Capturar la vista previa de una aplicación.\nReturns screenshots and a lint summary. Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
+    "description": "Capture an application preview for critique. Capturar la vista previa de una aplicación.\nReturns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. Pass an issue target to app_project_canvas_operate with expected_revision, then remeasure. Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4882,6 +4971,12 @@
           ],
           "default": null,
           "title": "Revision"
+        },
+        "isolated": {
+          "default": false,
+          "description": "Measure the saved home page on a temporary database copy without switching the editor. Loads each width separately.",
+          "title": "Isolated",
+          "type": "boolean"
         },
         "widths": {
           "anyOf": [

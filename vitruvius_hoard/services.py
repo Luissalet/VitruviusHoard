@@ -340,6 +340,8 @@ class Services:
             preview_options["page_path"] = page_path
         if local_preview:
             preview_options["local_preview"] = True
+            if (_app_project or {}).get("isolated"):
+                preview_options["load_each_width"] = True
         capture = (_browser or self.browser).capture(html=html, url=url, widths=widths, full_page=full_page, dark=dark,
                                        wait_ms=wait_ms, record=record, out_dir=out_dir, **preview_options)
         ms = (time.monotonic() - t0) * 1000
@@ -368,8 +370,10 @@ class Services:
         if _app_project is not None:
             metrics["app_project"] = _app_project
 
+        # The isolated server goes away when this render returns. Keep its revision, never its reused port.
+        stored_url = "" if (_app_project or {}).get("isolated") else (url or "")
         row = {
-            "id": render_id, "created_ts": time.time(), "kind": kind, "input_hash": input_hash, "url": url or "",
+            "id": render_id, "created_ts": time.time(), "kind": kind, "input_hash": input_hash, "url": stored_url,
             "title": title, "widths": widths or [390, 1024, 1440], "dark": dark, "files": files, "metrics": metrics,
             "lint": lint_result, "ms": ms, **capture_coverage(files),
         }
@@ -950,17 +954,29 @@ class Services:
         return render
 
     # ---------------- application projects ----------------
-    def app_project_render(self, id, revision=None, widths=None, *, _expected_updated_ts=None, _lang="en"):
+    def app_project_render(self, id, revision=None, widths=None, *, isolated=False, _expected_updated_ts=None, _lang="en"):
         with self.app_projects.lock:
             project = self.app_projects.get(id, revision)
             if (_expected_updated_ts is not None
                     and (project["revision"] != revision or project["updated_ts"] != _expected_updated_ts)):
                 raise AppError("conflict", "La versión de la aplicación cambió antes de tomar la captura." if _lang == "es"
                                else "The application revision changed before capture.", status=409)
-            preview, url = self.app_projects.preview_runtime(id, project["selected_revision"])
-        context = {"id": id, "revision": preview["revision"], "source_sha256": project["source_sha256"]}
-        result = self.render(url=url, widths=widths or [390, 1440], title=project["name"], _browser=self.app_browser, _app_project=context)
+            selected = project["selected_revision"]
+            if not isolated:
+                _, url = self.app_projects.preview_runtime(id, selected)
+        context = {"id": id, "revision": selected, "source_sha256": project["source_sha256"]}
+        with ExitStack() as cleanup:
+            if isolated:
+                widths = widths or [320, 390, 768, 1440]
+                if len(widths) > 8 or len(set(widths)) != len(widths) or not all(240 <= w <= 3840 for w in widths):
+                    raise ValueError("Choose up to eight distinct widths between 240 and 3840 px.")
+                context["isolated"] = True
+                url = cleanup.enter_context(self.app_projects.assay_preview(id, selected, deadline=time.monotonic() + 20))
+            result = self.render(url=url, widths=widths or [390, 1440], title=project["name"],
+                                 _browser=self.app_browser, _app_project=context, local_preview=isolated)
         result["app_project"] = context
+        from .app_project_results import layout_report
+        result["layout"] = layout_report(result)
         return result
 
     def app_project_critique_round(self, id, expected_revision, tokens_id=None, lang="en"):

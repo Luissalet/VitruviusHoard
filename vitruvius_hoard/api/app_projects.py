@@ -387,7 +387,13 @@ def project_critique_undo(request: Request, id: str, body: AppCritiqueUndoBody):
 
 @router.post("/{id}/render")
 def project_render(request: Request, id: str, body: AppRenderArgs):
-    return execute(lambda: services(request).app_project_render(id, body.revision, body.widths))
+    def capture():
+        result = services(request).app_project_render(id, body.revision, body.widths, isolated=body.isolated)
+        if body.isolated:
+            from ..app_project_results import render_summary
+            return render_summary(result)
+        return result
+    return execute(capture)
 
 
 @router.post("/{id}/call")

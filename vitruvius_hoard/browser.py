@@ -446,6 +446,18 @@ LAYOUT_JS = r"""
     if (c.length) s += '.' + c.join('.');
     return s;
   };
+  // Bind evidence to a literal, unique source position. A label alone is not an edit target.
+  const sourceCounts = new Map();
+  for (const el of document.querySelectorAll('[data-vsrc]')) {
+    const key = el.getAttribute('data-vsrc');
+    sourceCounts.set(key, (sourceCounts.get(key) || 0) + 1);
+  }
+  const target = el => {
+    const vsrc = el.getAttribute('data-vsrc');
+    return vsrc && vsrc.length <= 512 && sourceCounts.get(vsrc) === 1 && !el.closest('[data-vgen]')
+      ? {vsrc, tag: el.localName} : null;
+  };
+  out.page = location.pathname + location.search;
   const words = (el) => (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60);
   const shown = (cs) => cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.05;
   const all = document.body ? Array.from(document.body.querySelectorAll('*')).slice(0, 5000) : [];
@@ -471,16 +483,28 @@ LAYOUT_JS = r"""
     const off = [];
     for (const el of all) {
       const cs = st(el);
-      if (!shown(cs) || cs.position === 'fixed') continue;
+      if (!shown(cs) || cs.position === 'fixed' || hiddenByAncestor(el)) continue;
       const r = el.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1 || r.right <= W + 2) continue;
-      if (clippedX(el)) continue;
-      off.push({el, r});
+      if (r.width < 1 || r.height < 1 || clippedX(el)) continue;
+      // A nowrap heading or an unbroken URL can scroll beyond an otherwise well-fitting box.
+      let right = r.right;
+      if (cs.overflowX === 'visible' && el.scrollWidth > el.clientWidth + 2) {
+        for (const q of textRects(el, false)) right = Math.max(right, q.right);
+      }
+      if (right + sx > W + 2) off.push({el, r, right: right + sx});
     }
     const inner = off.filter(a => !off.some(b => b !== a && a.el.contains(b.el)));
-    inner.sort((a, b) => b.r.right - a.r.right);
-    out.overflowing = inner.slice(0, 6).map(({el, r}) => ({el: label(el), text: words(el), width: Math.round(r.width),
-      right: Math.round(r.right + sx), by: Math.round(r.right - W)}));
+    inner.sort((a, b) => b.right - a.right);
+    const protruding = new Set(off.map(({el}) => el));
+    out.overflowing = inner.slice(0, 6).map(({el, r, right}) => {
+      // Offer the container too when a fixed-width ancestor is carrying its children outside the viewport.
+      let container;
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (protruding.has(p) && target(p)) container = {el: label(p), target: target(p)};
+      }
+      return {el: label(el), target: target(el), text: words(el), width: Math.round(r.width), container,
+              right: Math.round(right), by: Math.round(right - W)};
+    });
   }
 
   // 2. Text cut by its own box: a line crossing the clipping edge, or whole lines hidden right below it.
@@ -503,7 +527,7 @@ LAYOUT_JS = r"""
     }
     if (!crossX && !crossY && !below) continue;
     const intended = cs.textOverflow === 'ellipsis' || (cs.webkitLineClamp && cs.webkitLineClamp !== 'none');
-    out.clipped.push({el: label(el), text: words(el), axis: crossX ? (crossY || below ? 'both' : 'x') : 'y',
+    out.clipped.push({el: label(el), target: target(el), text: words(el), axis: crossX ? (crossY || below ? 'both' : 'x') : 'y',
       lines_cut: crossX + crossY, lines_hidden: below, hidden_px: Math.round(crossX ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight),
       intended: !!intended});
   }
@@ -556,7 +580,7 @@ LAYOUT_JS = r"""
       const shared = inkOverlap(A, B);
       const share = shared / Math.max(1, Math.min(inkArea(A), inkArea(B)));
       if (share < 0.2) continue;
-      out.overlaps.push({a: label(A.el), a_text: words(A.el), b: label(B.el), b_text: words(B.el), share: Math.round(share * 100),
+      out.overlaps.push({a_target: target(A.el), b_target: target(B.el), a: label(A.el), a_text: words(A.el), b: label(B.el), b_text: words(B.el), share: Math.round(share * 100),
         at: [Math.round(Math.max(A.l, B.l) + sx), Math.round(Math.max(A.t, B.t) + sy)]});
     }
   }
@@ -1349,6 +1373,7 @@ class BrowserWorker:
             local_origin = "https://preview.invalid"
             self._mount(context, {"origin": local_origin, "root": str(page_path.parent)}, [])
         page = context.new_page()
+        fresh = bool(payload.get("load_each_width") and preview_url)
         script_errors: list[str] = []
         page.on("pageerror", lambda error: script_errors.append(str(error)[:300]) if len(script_errors) < 10 else None)
         try:
@@ -1356,14 +1381,15 @@ class BrowserWorker:
                 page.goto(local_origin + "/" + quote(page_path.name), wait_until="load")
             elif html is not None:
                 page.set_content(html, wait_until="load")
-            elif url:
+            elif url and not fresh:
                 try:
                     page.goto(url, wait_until="networkidle", timeout=15000)
                 except Exception:  # noqa: BLE001
                     page.goto(url, wait_until="load", timeout=20000)
-            else:
+            elif not url:
                 return {"error": "no html or url given"}
-            page.wait_for_timeout(wait_ms)
+            if not fresh:
+                page.wait_for_timeout(wait_ms)
 
             files = []
             layout: dict[str, Any] = {}
@@ -1371,10 +1397,22 @@ class BrowserWorker:
             platform_fonts = []
             forms: dict[str, Any] = {}
             for w in widths:
+                errors_before = len(script_errors)
+                if fresh:
+                    # Do not let a resize handler on the previous page affect the next measurement.
+                    page.goto("about:blank")
                 page.set_viewport_size({"width": w, "height": 900})
+                if fresh:
+                    response = page.goto(url, wait_until="load", timeout=15000)
+                    if not response or not response.ok:
+                        return {"error": f"Preview failed at {w}px (HTTP {response.status if response else '?'})"}
+                    page.wait_for_timeout(wait_ms)
+                    page.evaluate("Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(() => true)")
                 try:
                     page.wait_for_timeout(120)
                     layout[str(w)] = page.evaluate(LAYOUT_JS)
+                    if fresh and len(script_errors) > errors_before:
+                        layout[str(w)]["script_errors"] = script_errors[errors_before:]
                 except Exception as error:  # noqa: BLE001 - a page that breaks the probe still gets its screenshots
                     layout[str(w)] = {"error": str(error)[:200]}
                 try:
@@ -1491,12 +1529,13 @@ class BrowserWorker:
     def capture(self, *, html: Optional[str] = None, url: Optional[str] = None, widths: Optional[list[int]] = None,
                 full_page: bool = True, dark: bool = False, wait_ms: int = 800, record: bool = False,
                 out_dir: Optional[Path] = None, page_path: Optional[Path] = None,
-                local_preview: bool = False) -> dict[str, Any]:
+                local_preview: bool = False, load_each_width: bool = False) -> dict[str, Any]:
         out_dir = out_dir or (self.data_dir / "renders" / uuid.uuid4().hex)
         return self._submit("capture", {
             "html": html, "url": url, "widths": widths or [390, 1024, 1440], "full_page": full_page,
             "dark": dark, "wait_ms": wait_ms, "record": record, "out_dir": str(out_dir),
             "page_path": str(page_path) if page_path else None, "local_preview": local_preview,
+            "load_each_width": load_each_width,
         })
 
     def parity_capture(self, *, html: Optional[str] = None, url: Optional[str] = None, widths: list[int], loads: int = 1,

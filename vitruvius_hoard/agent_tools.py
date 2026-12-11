@@ -537,6 +537,7 @@ class AppExportArgs(AppIdArgs):
 
 
 class AppRenderArgs(AppIdArgs):
+    isolated: StrictBool = Field(False, description="Measure the saved home page on a temporary database copy without switching the editor. Loads each width separately.")
     widths: Optional[list[int]] = None
 
 
@@ -1063,7 +1064,7 @@ def run_app_project_edit_template_data(services: Services, args: AppTemplateData
 
 
 def run_app_project_render(services: Services, args: AppProjectRenderToolArgs) -> dict:
-    render = services.app_project_render(args.id, args.revision, args.widths)
+    render = services.app_project_render(args.id, args.revision, args.widths, **({"isolated": True} if args.isolated else {}))
     return render if args.detail else render_summary(render)
 
 
@@ -1258,6 +1259,9 @@ TOOLS: list[Tool] = [
         AppTemplateDataArgs, ann(False, False, True), run_app_project_edit_template_data, capped=False),
     Tool("app_project_canvas_operate", "Edit selected elements or stable selectors. Cambia las piezas del lienzo con deshacer.\n"
          "Omit targets for the current selection. Each operation uses the preceding result in one undoable change. "
+         "Responsive: {op:'responsive',value:'fit',max_width:480}. Use fit, wrap (text), grow (height), "
+         "stack or flow (wrapping row), up to 480, 768 or 1024 px. enabled:false removes that preset. "
+         "Set expected_revision from app_project_render and render again with isolated:true to check. "
          "Shapes: square, rounded, pill, circle (op:shape, value). "
          "Materials: glass, matte, metal, paper, neon, soft, outline, aurora (animated background). "
          "Use value:'none' to remove the preset. Glass takes variant: frosted, clear, lens, glare or tinted, and "
@@ -1348,7 +1352,9 @@ TOOLS: list[Tool] = [
         AppCritiqueUndoArgs, ann(False, False, False), lambda services, args: services.app_projects.undo_critique_round(**args.model_dump()),
         capped=False),
     Tool("app_project_render", "Capture an application preview for critique. Capturar la vista previa de una aplicación.\n"
-        "Returns screenshots and a lint summary. Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
+        "Returns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. "
+        "Pass an issue target to app_project_canvas_operate with expected_revision, then remeasure. "
+        "Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
         AppProjectRenderToolArgs, ann(False, False, True), run_app_project_render, capped=False),
     Tool("app_project_call", "Read project records or run a typed action. Leer registros o ejecutar una acción tipada.",
         AppCallArgs, ann(False, True, False), lambda services, args: services.app_project_call(**args.model_dump())),

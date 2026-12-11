@@ -1763,14 +1763,31 @@ class AppProjects:
             status = self.preview(id, revision)
             return status, self.processes[id]["runtime_url"]
 
+    @staticmethod
+    @contextmanager
+    def _assay_directory():
+        directory = tempfile.TemporaryDirectory(prefix="vitruvius-assay-")
+        try:
+            yield Path(directory.name)
+        finally:
+            # A Windows venv launcher can exit before its child releases output.log or app.db.
+            deadline = time.monotonic() + 2.0
+            while True:
+                try:
+                    directory.cleanup()
+                    break
+                except PermissionError as error:
+                    if getattr(error, "winerror", None) not in (5, 32) or time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.05)
+
     @contextmanager
     def assay_preview(self, id, revision, *, deadline):
         """Give a page check its own runtime without switching the editor preview or writing project data."""
         with self.lock:
             project = self.get(id, revision)
             live_database = self._directory(id) / "data" / "app.db"
-        with tempfile.TemporaryDirectory(prefix="vitruvius-assay-") as directory:
-            run = Path(directory)
+        with self._assay_directory() as run:
             database = run / "app.db"
             if live_database.is_file():
                 with (closing(sqlite3.connect(live_database.resolve().as_uri() + "?mode=ro", uri=True)) as live,
