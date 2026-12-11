@@ -63,6 +63,25 @@ def document_import(request: Request, body: documents.DocumentImport):
     return documents.import_document(services(request), body)
 
 
+@router.get("/diagrams/atlas-projects")
+def diagram_atlas_projects(request: Request):
+    return documents.atlas_projects(services(request), None)
+
+
+@router.post("/diagrams/documents/{did}/link")
+def document_link(request: Request, did: str, body: documents.DocumentLink):
+    if did != body.id:
+        raise HTTPException(400, "Document IDs differ.")
+    return _found(documents.link, services(request), body)
+
+
+@router.post("/diagrams/documents/{did}/publish")
+def document_publish(request: Request, did: str, body: documents.DocumentPublish):
+    if did != body.id:
+        raise HTTPException(400, "Document IDs differ.")
+    return _found(documents.publish, services(request), body)
+
+
 @router.get("/diagrams/documents")
 def documents_list(request: Request):
     return documents.list_documents(services(request), None)

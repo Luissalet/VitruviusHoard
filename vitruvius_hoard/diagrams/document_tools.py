@@ -3,9 +3,12 @@ from __future__ import annotations
 
 from copy import deepcopy
 from typing import Any, Literal
+from urllib.parse import quote
 from pydantic import BaseModel, Field
 
-from ..hoard_link.agentkit import Tool, ann
+from .. import family_memory
+from ..hoard_link import family
+from ..hoard_link.agentkit import AppError, Tool, ann
 from .documents import DocumentStore
 
 
@@ -16,6 +19,16 @@ class DocumentGet(BaseModel):
     include_figure: bool = Field(False, description="Include a portable vitruvius.figure/1 source revision and PNG for another Hoard.")
     page_id: str | None = Field(None, description="Select one infographic page for the figure preview; full source is retained.")
     state_id: str | None = Field(None, description="Select an authored isometric state; the complete source remains unchanged.")
+
+
+class DocumentPublish(BaseModel):
+    id: str = Field(..., pattern=r"^[0-9a-f]{12}$")
+    revision: int | None = Field(None, ge=1, description="Expected current revision. A stale revision is not shared.")
+
+
+class DocumentLink(DocumentPublish):
+    project_id: str = Field(..., min_length=1, description="Existing Atlas project ID from diagram_atlas_projects.")
+    node_id: str | None = Field(None, min_length=1, max_length=60, description="Optional stable shape ID.")
 
 
 class DocumentSave(BaseModel):
@@ -95,6 +108,7 @@ def public(row, include_svg=False):
     result["viewer_url"] = f"/design/api/diagrams/documents/{row['id']}/viewer?revision={row['revision']}"
     result["exports"] = {kind: f"/design/api/diagrams/documents/{row['id']}/export.{kind}?revision={row['revision']}" for kind in ("svg", "png", "pdf", "drawio", "mmd", "html", "vfigure")}
     result["source_url"] = f"/design/api/diagrams/documents/{row['id']}/source.json?revision={row['revision']}"
+    result["uri"] = f"hoard://vitruvius/diagram/{row['id']}"
     result["editor_url"] = f"/design/#/diagrams?document={row['id']}"
     return result
 
@@ -104,7 +118,6 @@ def get(services, args):
     from .mechanism import selected
     result = public(selected(row, args.state_id), args.include_svg)
     if args.state_id:
-        from urllib.parse import quote
         suffix = "&state_id=" + quote(args.state_id, safe="")
         result["state_id"] = args.state_id
         for collection in ("files", "exports"):
@@ -114,6 +127,48 @@ def get(services, args):
         from .exchange import figure
         result["figure"] = figure(row, page_id=args.page_id, state_id=args.state_id, origin_url=f"http://127.0.0.1:{services.config.port}")
     return result
+
+
+def atlas_projects(services, args):
+    response = family.call("atlas", "atlas_projects", {"state": "active"}, timeout=8)
+    data = response.get("result") or {}
+    if not response.get("ok") or not data.get("ok"):
+        return {"ok": False, "projects": []}
+    return {"ok": True, "projects": [{"id": p["id"], "name": p["name"]} for p in data["projects"]]}
+
+
+def _share_target(services, args):
+    row = store(services).get(args.id)
+    if args.revision is not None and row["revision"] != args.revision:
+        raise AppError("conflict", "The diagram changed. Reopen it before sharing.")
+    diagram = row["content"]["diagram"]
+    title = diagram["title"].strip() or f"{diagram['type']} · {args.id}"
+    return diagram, title, f"hoard://vitruvius/diagram/{args.id}", row["revision"]
+
+
+def link(services, args):
+    diagram, title, uri, _ = _share_target(services, args)
+    if args.node_id is not None:
+        node = next((n for n in diagram["nodes"] if n["id"] == args.node_id), None)
+        if node is None:
+            raise LookupError("Unknown diagram node")
+        uri += "#node:" + quote(node["id"], safe="")
+        title = title[:96] + " · " + (node["label"].strip() or node["id"])
+    response = family.call("atlas", "atlas_family_reference_save", {
+        "project_id": args.project_id, "uri": uri, "title": title[:200],
+    }, timeout=8)
+    if not response.get("ok") or not (response.get("result") or {}).get("ok"):
+        return {"ok": False, "uri": uri}
+    return {"ok": True, "uri": uri, "project_uri": f"hoard://atlas/project/{args.project_id}"}
+
+
+def publish(services, args):
+    diagram, title, uri, revision = _share_target(services, args)
+    labels = [node["label"].strip() for node in diagram["nodes"]]
+    return family_memory.publish_card({
+        "uri": uri, "kind": "diagram", "title": title, "by_app": "vitruvius",
+        "text": "\n".join(dict.fromkeys([diagram["type"], *filter(None, labels)])),
+    }, revision)
 
 
 def save(services, args):
@@ -213,6 +268,12 @@ def tools(empty):
         Tool("diagram_style_save","Create or revise a named shape style. Guardar estilo.\nSupply complete appearance values, excluding geometry, content, images and page.",StyleSave,ann(False),style_save),
         Tool("diagram_style_remove","Remove a style from the library. Retirar estilo.\nRetains its revisions and all styled documents.",StyleRemove,ann(False),lambda s,a:style_store(s).remove(a.id,a.base_revision)),
         Tool("diagram_style_apply","Copy a style onto selected shapes. Aplicar estilo.\nOne undoable document change; preserves geometry, text, resources and independent later edits.",StyleApply,ann(False),style_apply),
+        Tool("diagram_atlas_projects", "List active Atlas projects available for linking a diagram. Proyectos compartidos.",
+             empty, ann(True, open_world=True), atlas_projects),
+        Tool("diagram_document_link", "Save an editable diagram or one shape as a live Atlas reference. Enlazar en Atlas.",
+             DocumentLink, ann(idempotent=True, open_world=True), link),
+        Tool("diagram_document_publish", "Publish title, type and shape labels in central memory. Publicar ficha de diagrama.",
+             DocumentPublish, ann(idempotent=True, open_world=True), publish),
         Tool("diagram_document_list", "List editable diagram documents without starting models. Lista de diagramas editables.", empty, ann(True), list_documents),
         Tool("diagram_document_get", "Read source, manual layout and revision of an editable diagram. Leer diagrama editable.", DocumentGet, ann(True), get, capped=False),
         Tool("diagram_document_save", "Create or save an editable diagram; unrelated edits merge from base_revision. Guardar diagrama.", DocumentSave, ann(False), save),

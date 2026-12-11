@@ -127,8 +127,8 @@ class DesignResolver:
     """``hoard://vitruvius/...`` -> the item in the design module. ``db`` answers ``query(sql, params)``; ``projects``
     (optional) answers ``get(id)`` and raises ``LookupError`` for an unknown project."""
 
-    def __init__(self, db: Any, projects: Any = None, **map_options: Any):
-        self.db, self.projects = db, projects
+    def __init__(self, db: Any, projects: Any = None, diagrams: Any = None, **map_options: Any):
+        self.db, self.projects, self.diagrams = db, projects, diagrams
         self.index = _DigestMap(self._rows, **map_options)
 
     def _rows(self) -> Iterable[tuple[str, Any, str]]:
@@ -174,8 +174,22 @@ class DesignResolver:
         return None
 
     def resolve(self, uri: Any, locator: Any = None) -> dict[str, Any]:
-        kind, ident, loc = parse(uri, DESIGN_APP, (*DESIGN_KINDS, "project"), locator)
+        kind, ident, loc = parse(uri, DESIGN_APP, (*DESIGN_KINDS, "project", "diagram"), locator)
         out: dict[str, Any] = {"ok": True, "uri": str(uri).strip(), "app": DESIGN_APP, "kind": kind, "locator": loc}
+        if kind == "diagram":
+            if self.diagrams is None or not re.fullmatch(r"[0-9a-f]{12}", ident):
+                raise OpenError(404, "not_found", "unknown diagram")
+            try:
+                row = self.diagrams.get(ident)
+            except LookupError as error:
+                raise OpenError(404, "not_found", "unknown diagram") from error
+            path = f"#/diagrams?document={ident}&from=hoard"
+            found = False
+            if loc.startswith("node:"):
+                node = loc[5:]
+                found = any(n["id"] == node for n in row["content"]["diagram"]["nodes"])
+                path += "&node=" + quote(node, safe="")
+            return {**out, "id": ident, "path": path, "locator_found": found}
         if kind == "project":
             if self.projects is not None:
                 try:

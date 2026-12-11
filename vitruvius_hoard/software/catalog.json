@@ -7357,6 +7357,123 @@
     "module": "design"
   },
   {
+    "name": "diagram_atlas_projects",
+    "description": "List active Atlas projects available for linking a diagram. Proyectos compartidos.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "description": "A tool without arguments.",
+      "properties": {},
+      "title": "Empty",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "diagram_document_link",
+    "description": "Save an editable diagram or one shape as a live Atlas reference. Enlazar en Atlas.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "pattern": "^[0-9a-f]{12}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Expected current revision. A stale revision is not shared.",
+          "title": "Revision"
+        },
+        "project_id": {
+          "description": "Existing Atlas project ID from diagram_atlas_projects.",
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "node_id": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional stable shape ID.",
+          "title": "Node Id"
+        }
+      },
+      "required": [
+        "id",
+        "project_id"
+      ],
+      "title": "DocumentLink",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "diagram_document_publish",
+    "description": "Publish title, type and shape labels in central memory. Publicar ficha de diagrama.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "pattern": "^[0-9a-f]{12}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Expected current revision. A stale revision is not shared.",
+          "title": "Revision"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "DocumentPublish",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "diagram_document_list",
     "description": "List editable diagram documents without starting models. Lista de diagramas editables.",
     "annotations": {

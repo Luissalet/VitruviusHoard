@@ -17,10 +17,15 @@ def publish_project(projects, id: str) -> dict:
         "text": "\n".join(dict.fromkeys(filter(None, (spec.get("description"), spec.get("description_es"))))),
         "by_app": "vitruvius",
     }
-    encoded = json.dumps(item, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return publish_card(item, project["revision"])
+
+
+def publish_card(item: dict, revision: int | str) -> dict:
+    # Reverting text in a later revision must replace an intervening publication.
+    encoded = json.dumps([revision, item], sort_keys=True, ensure_ascii=False).encode("utf-8")
     key = hashlib.sha256(encoded).hexdigest()
-    result = fam_know.remember(item, idempotency_key="vitruvius-project-" + key, timeout_s=5)
-    return {"ok": bool(result.get("ok")), "queued": bool(result.get("queued")), "uri": uri}
+    result = fam_know.remember(item, idempotency_key=f"vitruvius-{item['kind']}-" + key, timeout_s=5)
+    return {"ok": bool(result.get("ok")), "queued": bool(result.get("queued")), "uri": item["uri"]}
 
 
 def search(query: str) -> dict:

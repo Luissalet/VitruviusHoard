@@ -10,6 +10,10 @@ Call `design_critique` with your project's `render_id`. The default model budget
 
 Llama a `design_critique` con el `render_id` de tu proyecto. Para corregir entre rondas, puedes usar `use_vision: false` con `clean_review: false`. Si el informe devuelve `partial: true`, consulta `missing` y sigue con los hallazgos deterministas disponibles. Para pedir una valoración visual centrada en una anchura, crea una captura con `app_project_render(widths=[834])` y pasa su `render_id`.
 
+## Editable diagram links
+
+Read the current `id`, `revision`, `uri` and shape IDs with `diagram_document_get`. List active shared projects with `diagram_atlas_projects`, then use `diagram_document_link` with `id`, `revision`, `project_id` and optionally `node_id` to save a live reference. The returned URI opens the latest saved diagram and selects the shape when present. To publish the title, type and shape labels in central memory, call `diagram_document_publish` separately. A queued card is pending delivery. See [Editable diagrams](docs/DIAGRAM_EDITOR.md).
+
 ## App project canvas
 
 La herramienta `app_project_canvas_operate` edita la fuente HTML del proyecto y devuelve la revisión guardada, los selectores resultantes e instrucciones para deshacer. Omite `targets` para usar la selección actual. Una llamada con varias operaciones genera un paso de historial. Usa un selector persistente como `#barra` o `[data-vid="acciones"]` para indicar otra pieza. El cursor identifica al autor durante la edición. Al aplicar un gesto, el servidor parte de la fuente más reciente y escribe las propiedades indicadas.

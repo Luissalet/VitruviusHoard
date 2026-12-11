@@ -7,6 +7,8 @@ import { editorialNames, editorialTemplate, selectedPage } from './editorial.js'
 import { PageControls, TextControls } from './EditorialControls.jsx';
 import { StyleControls } from './StyleControls.jsx';
 import { IsometricControls, selectedState } from './IsometricControls.jsx';
+import DiagramShare from "./DiagramShare.jsx";
+import { markFamilyArrival } from "../../familyArrival.js";
 import "./diagram-editor.css";
 
 const labels = {
@@ -28,6 +30,8 @@ export default function DiagramEditor() {
   const [template, setTemplate] = useState("flow"), [history, setHistory] = useState([]), [comparison, setComparison] = useState(null);
   const [undoStack, setUndoStack] = useState([]), [redoStack, setRedoStack] = useState([]);
   const svgRef = useRef(null), drag = useRef(null), draftRef = useRef(draft), rowRef = useRef(row), selectionRef = useRef(selection);
+  const opening = useRef(0);
+  const [arrival, setArrival] = useState(null);
   const localUndo = useRef([]), localRedo = useRef([]);
   useEffect(() => { const query = matchMedia("(max-width:650px)"), changed = event => setPaletteOpen(!event.matches); query.addEventListener("change", changed); return () => query.removeEventListener("change", changed); }, []);
   draftRef.current = draft; rowRef.current = row; selectionRef.current = selection;
@@ -58,31 +62,58 @@ export default function DiagramEditor() {
     } catch (e) { setError(e.message); }
   }, [reloadList]);
   useCopilotRefresh(refresh);
-  const adopt = (next) => { localUndo.current = []; localRedo.current = []; setRow(next); setDraft(clone(next.content)); setSelection([]); setEdgeId(null); setComparison(null); setHistory([]); setUndoStack([]); setRedoStack([]); setPan({ x: 0, y: 0 }); setZoom(1); setError(""); };
-  const open = async id => {
+  const adopt = (next, content = clone(next.content), viaLink = false) => {
+    opening.current++;
+    if (!viaLink && location.hash.startsWith("#/diagrams")) {
+      window.history.replaceState(window.history.state, "", next.editor_url.slice(next.editor_url.indexOf("#")));
+    }
+    setArrival(null); setPageId(""); setTool("select");
+    localUndo.current = []; localRedo.current = [];
+    setRow(next); setDraft(content); setSelection([]); setEdgeId(null);
+    setComparison(null); setHistory([]); setUndoStack([]); setRedoStack([]);
+    setPan({ x: 0, y: 0 }); setZoom(1); setError("");
+  };
+  const open = async (id, destination = null) => {
     if (!id) return;
+    const request = ++opening.current;
+    const show = (next, content) => {
+      adopt(next, content, !!destination);
+      if (!destination) return;
+      const node = content.diagram.nodes.find(n => n.id === destination.node);
+      if (node) {
+        setSelection([node.id]);
+        setPageId(content.view.nodes[node.id]?.page_id || "");
+      }
+      setArrival({ node, missing: destination.node !== null && !node });
+    };
     try {
       const next = await api.diagramDocument(id), retained = JSON.parse(sessionStorage.getItem(`diagram-draft:${id}`) || "null");
+      if (request !== opening.current) return;
       if (retained && retained.revision <= next.revision) {
         const base = retained.revision === next.revision ? next : await api.diagramDocument(id, retained.revision);
+        if (request !== opening.current) return;
         let merged;
         try { merged = mergeDraft(base.content, retained.content, next.content); }
         catch (e) {
           // Keep both the local source and the revision it was based on. Saving
           // remains conflict-aware and session storage stays recoverable.
-          adopt(base); setDraft(clone(retained.content)); setError(e.message); return;
+          show(base, clone(retained.content)); setError(e.message); return;
         }
-        adopt(next); setDraft(merged);
+        show(next, merged);
       } else if (retained) { throw new Error("El borrador pertenece a una revisión posterior; se ha conservado en esta sesión."); }
-      else adopt(next);
-    } catch (e) { setError(e.message); }
+      else show(next, clone(next.content));
+    } catch (e) { if (request === opening.current) setError(e.message); }
   };
   useEffect(() => {
-    const follow = () => { const id = new URLSearchParams(location.hash.split("?")[1]).get("document"); if (id && /^[0-9a-f]{12}$/.test(id)) open(id); };
+    const follow = () => {
+      const query = new URLSearchParams(location.hash.split("?")[1]);
+      const id = query.get("document");
+      if (id && /^[0-9a-f]{12}$/.test(id)) open(id, query.get("from") === "hoard" ? { node: query.get("node") } : null);
+    };
     follow(); window.addEventListener("hashchange", follow);
-    return () => window.removeEventListener("hashchange", follow);
+    return () => { opening.current++; window.removeEventListener("hashchange", follow); };
   }, []);
-  const create = async kind => { setPending(true); try { const content = kind?.startsWith('editorial') ? editorialTemplate(kind) : { diagram: kind ? clone(templates[kind]) : { type: "flowchart", title: "", nodes: [] } }; const next = await api.diagramDocumentSave({ content }); adopt(next); setPageId(''); reloadList(); } catch (e) { setError(e.message); } finally { setPending(false); } };
+  const create = async kind => { setPending(true); try { const content = kind?.startsWith('editorial') ? editorialTemplate(kind) : { diagram: kind ? clone(templates[kind]) : { type: "flowchart", title: "", nodes: [] } }; const next = await api.diagramDocumentSave({ content }); adopt(next); reloadList(); } catch (e) { setError(e.message); } finally { setPending(false); } };
   const change = (fn, record = true) => { if (record) { localUndo.current.push(clone(draftRef.current)); localRedo.current = []; } setDraft(current => { const next = clone(current); fn(next); return next; }); };
   const save = async () => {
     const previous = rowRef.current, submitted = clone(draftRef.current);
@@ -119,6 +150,23 @@ export default function DiagramEditor() {
   const chosen = draft?.diagram.nodes.find(n => selection.includes(n.id)), edge = draft?.diagram.edges.find(e => e.id === edgeId);
   const colours = draft?.profile?.[mode] || { paper: "#ffffff", ink: "#1d2433", border: "#8a94a6", surface: "#f3f5f9", accent: "#2f5bd3", muted: "#5b6474" };
   const width = canvasSize.width, height = canvasSize.height;
+  useEffect(() => {
+    if (!arrival) return;
+    const { node, missing } = arrival;
+    if (missing) notify(lang === "es" ? "La forma ya no está en este diagrama." : "This shape is no longer in the diagram.");
+    const target = node && Array.from(svgRef.current?.querySelectorAll("[data-editor-node]") || [])
+      .find(element => element.dataset.editorNode === node.id);
+    if (target) {
+      const box = boxes[node.id];
+      const rect = svgRef.current.getBoundingClientRect();
+      const scale = Math.min(1, rect.width / (box.width + 48), rect.height / (box.height + 48));
+      if (scale > 0) {
+        setZoom(scale);
+        setPan({ x: box.x + box.width / 2 - rect.width / (2 * scale), y: box.y + box.height / 2 - rect.height / (2 * scale) });
+      }
+    }
+    return markFamilyArrival(target || document.querySelector(".de-title"), node?.label || draft.diagram.title || row.id, lang);
+  }, [arrival]);
   const fit = () => { setZoom(Math.min(width / (page?.width || Math.max(400, ...Object.values(boxes).map(b => b.x + b.width + 40))), height / (page?.height || Math.max(300, ...Object.values(boxes).map(b => b.y + b.height + 40))))); setPan({ x: 0, y: 0 }); };
   const dirty = row && !equal(draft, row.content), editableGraph = !draft || ["flowchart", "architecture", "state", "er", "swimlane"].includes(draft.diagram.type);
   const point = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svgRef.current.getScreenCTM().inverse()); return { x: p.x, y: p.y }; };
@@ -175,10 +223,12 @@ export default function DiagramEditor() {
     {error && <p className="de-error" role="alert">{error}</p>}
     {!row ? <div className="de-empty"><p>{l.empty}</p><button className="btn btn-primary" onClick={() => create("flow")}>{l.flow}</button></div> : <>
       <div className="de-actions de-toolbar"><input className="field de-title" aria-label={l.name} value={draft.diagram.title} onChange={e => change(next => { next.diagram.title = e.target.value; })}/><button className="btn btn-primary" disabled={pending || !dirty} onClick={save}>{pending ? l.saving : l.save}</button><span className="de-status" role="status">{dirty ? l.dirty : `${l.saved} · ${l.revision} ${row.revision}`}</span><button className="btn" disabled={pending || !(localUndo.current.length || (!dirty && undoStack.length))} onClick={() => undo(false)}>{l.undo}</button><button className="btn" disabled={pending || !(localRedo.current.length || (!dirty && redoStack.length))} onClick={() => undo(true)}>{l.redo}</button><button className="btn de-tools-toggle" aria-expanded={paletteOpen} onClick={() => setPaletteOpen(v => !v)}>{l.nodes}</button><button className="btn" aria-expanded={inspector} onClick={() => setInspector(v => !v)}>{l.views}</button></div>
+      <DiagramShare key={row.id} row={row}
+        node={selection.length === 1 ? chosen : null} dirty={dirty} pending={pending} />
       {page && <PageControls draft={draft} page={page} change={change} select={selectPage} lang={lang}/>}
       <div className={`de-workspace ${isometric ? "de-isometric" : ""} ${inspector ? "" : "de-no-inspector"} ${paletteOpen ? "" : "de-no-palette"}`}>
         {!isometric && <div className={`de-palette ${paletteOpen ? "" : "de-collapsed"}`}><h3>{l.nodes}</h3>{["box", "round", "diamond", "pill", "cylinder"].map(shape => <button className="btn" key={shape} disabled={!editableGraph} onClick={() => add(shape)}>{l[shape]}</button>)}<hr/>{["select", "connect", "pan"].map(value => <button className={`btn ${tool === value ? "btn-active" : ""}`} key={value} aria-pressed={tool === value} onClick={() => { setTool(value); if (value === "connect") setSelection([]); }}>{l[value]}</button>)}<button className="btn" disabled={!editableGraph || pending || editorial} onClick={arrange}>{l.arrange}</button></div>}
-        <div className="de-canvas-area">{!isometric && <div className="de-actions de-canvasbar"><button className="btn" aria-label="Zoom −" onClick={() => setZoom(v => Math.max(.2, v / 1.2))}>−</button><button className="btn" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}>{Math.round(zoom * 100)}%</button><button className="btn" aria-label="Zoom +" onClick={() => setZoom(v => Math.min(5, v * 1.2))}>+</button><button className="btn" onClick={fit}>{lang === "en" ? "Fit" : "Ajustar"}</button><select className="field" aria-label={l.mode} value={mode} onChange={e => setMode(e.target.value)}><option value="light">{l.light}</option><option value="dark">{l.dark}</option></select><span>{selection.length ? `${selection.length} ${l.selected}` : ""}</span></div>}
+        <div className="de-canvas-area">{!isometric && <div className="de-actions de-canvasbar"><button className="btn" aria-label="Zoom −" onClick={() => setZoom(v => Math.max(.2, v / 1.2))}>−</button><button className="btn" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}>{Math.round(zoom * 100)}%</button><button className="btn" aria-label="Zoom +" onClick={() => setZoom(v => Math.min(5, v * 1.2))}>+</button><button className="btn" onClick={fit}>{lang === "en" ? "Fit" : "Ajustar"}</button><select className="field" aria-label={l.mode} value={mode} onChange={e => setMode(e.target.value)}><option value="light">{l.light}</option><option value="dark">{l.dark}</option></select><span>{selection.length ? `${selection.length} ${lang === "es" && selection.length === 1 ? "seleccionada" : l.selected}` : ""}</span></div>}
         {isometric ? <IsometricControls key={row.id} draft={draft} change={change} stateId={stateId} setStateId={setStateId} partId={partId} setPartId={setPartId} mode={mode} setMode={setMode} lang={lang} inspector={inspector} error={setError}/> : editableGraph ? <svg ref={svgRef} className="de-canvas" style={{ background: colours.paper }} viewBox={`${pan.x} ${pan.y} ${width / zoom} ${height / zoom}`} tabIndex="0" role="application" aria-label={l.title} onPointerMove={pointerMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onPointerDown={e => { if (tool === "pan" || e.button === 1) { drag.current = { pan, client: { x: e.clientX, y: e.clientY } }; e.currentTarget.setPointerCapture(e.pointerId); } else { setSelection([]); setEdgeId(null); } }} onKeyDown={e => { if (e.key === "Escape") { setTool("select"); setSelection([]); setEdgeId(null); } const step = e.shiftKey ? 10 : 1; if (e.key.startsWith("Arrow")) { e.preventDefault(); moveSelection(e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0, e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0); } if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(); } }}>
           <defs><marker id="de-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill={colours.accent}/></marker></defs>
           {page && <rect x="0" y="0" width={page.width} height={page.height} fill={colours.paper} stroke={colours.border}/>}

@@ -6,6 +6,17 @@ Design → Diagrams contains a visual graph editor alongside the existing struct
 
 `diagram_document_list/get/save/edit/undo/history/compare/import` are native MCP tools, also exposed through the owner catalog. REST lives under `/design/api/diagrams/documents` in the combined application. The design module must be explicitly enabled; discovering its tools never starts it.
 
+### Share a diagram
+
+Save changes, then open **Share diagram**. Copy the document address or select a single shape to copy its address. Choose an active project shared with Vitruvius to save either reference in Atlas. Repeating the operation updates the reference title. Publishing to central memory is a separate action that sends the title, diagram type and shape labels. Source files, node explanations, images and layout stay in the document.
+
+- `hoard://vitruvius/diagram/{id}` opens the latest editable revision. Append `#node:` and the URL-encoded node ID to select the shape on its page. A missing shape opens the document with a notice. Viewer and export URLs still name a specific revision.
+- `diagram_atlas_projects` maps to `GET /design/api/diagrams/atlas-projects`. Use a returned project ID with `diagram_document_link` at `POST /design/api/diagrams/documents/{id}/link`. Send `id`, `project_id` and optionally `node_id`.
+- `diagram_document_publish` maps to `POST /design/api/diagrams/documents/{id}/publish` with `id`. A response with `queued: true` means the card is waiting for delivery.
+- Both writes accept the expected `revision`. A mismatch returns a conflict. Read the current document before retrying.
+
+### Source format
+
 The native source export has `format: "vitruvius.diagram/1"`, a captured revision, and `content`:
 
 - `diagram`: existing semantic structure, persistent node/edge/group IDs, labels and authored node explanations.

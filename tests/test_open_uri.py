@@ -162,11 +162,12 @@ def test_the_manifest_is_valid_and_resolves_under_the_hubs_own_rules():
     entry = name("document", "e1", app="babel")
     cases = [[doc, "section:1:2:Contraste"], [doc, None], [name("rule", "x", "color", None, "t", 1), None], ["hoard://vitruvius/project/p1", None],
              [entry, "symbol:pkg.mod.func:line:12"], [name("library", "lib1", app="babel"), None], ["hoard://vitruvius/chart/1", None],
-             ["hoard://vitruvius/library/lib1", None], ["hoard://vitruvius/docset/set1", None]]
+             ["hoard://vitruvius/library/lib1", None], ["hoard://vitruvius/docset/set1", None],
+             ["hoard://vitruvius/diagram/0123456789ab", "node:revisar #1"], ["hoard://vitruvius/diagram/0123456789ab", None]]
     out = subprocess.run([str(python), "-I", "-c", HUB_CHECK, str(HUB)], input=json.dumps([{"open": manifest_open()}, cases]),
                          capture_output=True, text=True, encoding="utf-8", timeout=60, check=True)
     result = json.loads(out.stdout)
-    assert result["check"]["errors"] == [] and len(result["check"]["patterns"]) == len(manifest_open()) == 14
+    assert result["check"]["errors"] == [] and len(result["check"]["patterns"]) == len(manifest_open()) == 16
     r = result["resolved"]
     base = "http://127.0.0.1:5191"
     assert r[0]["url"] == f"{base}/design/#/open?uri={quote(doc, safe='')}&locator={quote('section:1:2:Contraste', safe='')}" and r[0]["locator_used"]
@@ -176,7 +177,10 @@ def test_the_manifest_is_valid_and_resolves_under_the_hubs_own_rules():
     assert r[4]["url"].startswith(f"{base}/babel/#/open?uri=") and r[4]["app"] == "vitruvius" and r[4]["hosted_in"] == "vitruvius"
     assert r[5]["url"] == f"{base}/babel/#/open?uri={quote(name('library', 'lib1', app='babel'), safe='')}"
     assert r[6]["exact"] is False and r[6]["reason"] == "no_match"
-    for resolved, uri in zip(r[7:], ("hoard://vitruvius/library/lib1", "hoard://vitruvius/docset/set1")):
+    diagram = quote(cases[9][0], safe="")
+    assert r[9]["locator_used"] and r[9]["url"] == f"{base}/design/#/open?uri={diagram}&locator=node%3Arevisar%20%231"
+    assert r[10]["exact"] and r[10]["url"] == f"{base}/design/#/open?uri={diagram}"
+    for resolved, uri in zip(r[7:9], ("hoard://vitruvius/library/lib1", "hoard://vitruvius/docset/set1")):
         assert resolved["exact"] and resolved["url"] == f"{base}/babel/#/open?uri={quote(uri, safe='')}"
 
 

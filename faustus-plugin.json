@@ -140,6 +140,8 @@
   "x-family": {
     "status_path": {"design": "/design/api/health", "docs": "/babel/api/health"},
     "open": [
+      {"uri": "hoard://vitruvius/diagram/{id}", "locator": "node:{node}", "path": "/design/#/open?uri={uri}&locator={locator}"},
+      {"uri": "hoard://vitruvius/diagram/{id}", "path": "/design/#/open?uri={uri}"},
       {"uri": "hoard://vitruvius/project/{id}", "path": "/design/#/projects/{id}?from=hoard"},
       {"uri": "hoard://vitruvius/document/{id}", "locator": "section:{section}", "path": "/design/#/open?uri={uri}&locator={locator}"},
       {"uri": "hoard://vitruvius/source/{id}", "path": "/design/#/open?uri={uri}"},

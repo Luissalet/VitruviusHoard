@@ -45,7 +45,7 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 
 ### Motion, diagrams and marks
 - Motion compositions with a timeline and templates export to MP4 or HTML. MP4 can include sound events mixed to a target of -14 LUFS.
-- Diagram editor with templates, connectors, groups, undo/redo and revisions; isometric diagrams, brand profiles, a reusable shape-style library, import of Mermaid, Excalidraw and draw.io subsets, and export to JSON, SVG, PNG, PDF or an interactive HTML reader. See [docs/DIAGRAM_EDITOR.md](docs/DIAGRAM_EDITOR.md).
+- Diagram editor with templates, connectors, groups, undo/redo and revisions; isometric diagrams, brand profiles, a reusable shape-style library, import of Mermaid, Excalidraw and draw.io subsets, and export to JSON, SVG, PNG, PDF or an interactive HTML reader. **Share diagram** lets you copy a document or shape link, save it in an Atlas project and publish a card to central memory. See [docs/DIAGRAM_EDITOR.md](docs/DIAGRAM_EDITOR.md).
 - Logo audit and test sheet: single-colour behaviour, contrast, small-size legibility and more, scored out of 100.
 - SEO and GEO site audit with indexability, security headers, web vitals, AI-crawler access and a phased action plan. See [docs/SITE-AUDIT.md](docs/SITE-AUDIT.md).
 

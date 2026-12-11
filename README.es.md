@@ -45,7 +45,7 @@ La herramienta `render_preview` abre URL públicas o de bucle local y archivos H
 
 ### Movimiento, diagramas y marcas
 - Las composiciones de movimiento con línea de tiempo y plantillas se exportan como MP4 o HTML. El MP4 puede incluir eventos de sonido mezclados con un objetivo de -14 LUFS.
-- Editor de diagramas con plantillas, conectores, grupos, deshacer/rehacer y revisiones; diagramas isométricos, perfiles de marca, biblioteca reutilizable de estilos de forma, importación de subconjuntos de Mermaid, Excalidraw y draw.io, y exportación a JSON, SVG, PNG, PDF o un lector HTML interactivo. Véase [docs/DIAGRAM_EDITOR.md](docs/DIAGRAM_EDITOR.md).
+- Editor de diagramas con plantillas, conectores, grupos, deshacer/rehacer y revisiones; diagramas isométricos, perfiles de marca, biblioteca reutilizable de estilos de forma, importación de subconjuntos de Mermaid, Excalidraw y draw.io, y exportación a JSON, SVG, PNG, PDF o un lector HTML interactivo. Desde **Compartir diagrama** se puede copiar un enlace al documento o a una forma, guardarlo en un proyecto de Atlas y publicar una ficha en la memoria central. Véase [docs/DIAGRAM_EDITOR.md](docs/DIAGRAM_EDITOR.md).
 - Auditoría de logotipos y hoja de pruebas: comportamiento en un color, contraste, legibilidad en tamaño pequeño y más, puntuado sobre 100.
 - Auditoría SEO y GEO de sitios con indexabilidad, cabeceras de seguridad, web vitals, acceso de rastreadores de IA y plan de acción por fases. Véase [docs/SITE-AUDIT.md](docs/SITE-AUDIT.md).
 

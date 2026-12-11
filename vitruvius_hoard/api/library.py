@@ -114,7 +114,9 @@ def _resolver(request: Request) -> DesignResolver:
 def design_resolver(svc: Any) -> DesignResolver:
     resolver = getattr(svc, "_open_resolver", None)
     if resolver is None:
-        resolver = svc._open_resolver = DesignResolver(svc.db, getattr(svc, "app_projects", None))
+        from ..diagrams.documents import DocumentStore
+        resolver = svc._open_resolver = DesignResolver(svc.db, getattr(svc, "app_projects", None),
+                                                       diagrams=DocumentStore(svc.config.data_dir))
     return resolver
 
 
