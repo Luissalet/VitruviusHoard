@@ -138,6 +138,12 @@
   },
   "notes": "Three independent modules and automatic work start OFF. Cold110-tool discovery never instantiates factories/stores or workers. Global LLM uses exact Sparks selection through Faustus938. Theseus development is incomplete and in progress, resumed on 20 October 2026; this incorporation does not complete its pending reverse-engineering scope.",
   "x-family": {
+    "compiled_ui": {
+      "output": "vitruvius_hoard/static",
+      "route": "/design/",
+      "asset_base": "/design/",
+      "sources": ["client", "vite.config.js", "package.json", "package-lock.json", "vitruvius_hoard/software/web/language.js"]
+    },
     "status_path": {"design": "/design/api/health", "docs": "/babel/api/health"},
     "open": [
       {"uri": "hoard://vitruvius/diagram/{id}", "locator": "node:{node}", "path": "/design/#/open?uri={uri}&locator={locator}"},

@@ -140,7 +140,10 @@ def test_linked_shape_is_visible_before_any_interaction(tmp_path, monkeypatch):
             browser = pw.chromium.launch(headless=True)
             for width in (1440, 390):
                 page = browser.new_page(viewport={"width": width, "height": 920}, reduced_motion="reduce")
-                page.goto(url)
+                response = page.goto(url)
+                entry = Path(__file__).resolve().parents[1] / "vitruvius_hoard/static/index.html"
+                assert response.body() == entry.read_bytes()
+                page.locator('button[aria-label="Faustus"]').first.wait_for(state="visible", timeout=6000)
                 page.wait_for_function("""id => {
                   const node = document.querySelector('[data-editor-node][aria-pressed=true]');
                   if (!node || node.dataset.editorNode !== id) return false;

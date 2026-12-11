@@ -1,5 +1,5 @@
 // Hooks the shared Faustus copilot launcher into this app: it merges context() into every turn and calls
-// onTurnEnd() when an agent turn finishes. Domain knowledge only; the panel itself is injected by the server.
+// onTurnEnd() when an agent turn finishes. Domain knowledge only; the server supplies the panel module.
 import { api } from "./api.js";
 import { CONTEXT_REQUEST, REFRESH_EVENT, buildContext } from "./copilot-core.js";
 import { captureViewFields } from "./copilot-view.js";
@@ -28,3 +28,8 @@ window.hoardCopilot = {
     window.dispatchEvent(new Event(REFRESH_EVENT));
   },
 };
+
+// Declare the shared launcher in the built page so the mounted module can
+// serve its HTML unchanged. The relay is optional when copilot is disabled.
+const launcher = document.documentElement.dataset.copilotLauncher;
+if (launcher) import(/* @vite-ignore */ launcher).catch(() => {});

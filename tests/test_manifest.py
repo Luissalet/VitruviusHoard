@@ -21,6 +21,14 @@ def test_manifest_matches_code():
         assert f"`{tool.name}`" in readme
 
 
+def test_compiled_client_is_mounted_under_design():
+    manifest = json.loads((ROOT / "faustus-plugin.json").read_text(encoding="utf-8"))
+    ui = manifest["x-family"]["compiled_ui"]
+    assert ui["route"] == ui["asset_base"] == "/design/"
+    assert ui["output"] == "vitruvius_hoard/static"
+    assert {"client", "vite.config.js", "package-lock.json"} <= set(ui["sources"])
+
+
 def test_manifest_has_only_allowed_top_level_keys():
     manifest = json.loads((ROOT / "faustus-plugin.json").read_text(encoding="utf-8"))
     allowed = {"schema", "id", "name", "purpose", "capabilities", "placeholders", "defaults", "app", "mcp", "notes", "x-family", "skills"}
