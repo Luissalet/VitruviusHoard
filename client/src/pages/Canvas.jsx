@@ -588,7 +588,7 @@ export default function Canvas({ param }) {
                     </div>}
               </div>
               <div id="canvas-pane-responsive" role="tabpanel" aria-labelledby="canvas-tab-responsive" hidden={rail !== "responsive"}>
-                {running ? <CanvasResponsive key={project.id} project={project} revision={visibleRevision}
+                {running ? <CanvasResponsive key={project.id} frameRef={frameRef} project={project} revision={visibleRevision}
                   active={panelOpen && rail === "responsive"} es={es} selection={mode === "select" ? selection : []}
                   width={canvasWidth} setWidth={setCanvasWidth} send={send} operate={builder.operate}
                   startSelecting={() => queueMode("select")} selecting={mode === "select"} />

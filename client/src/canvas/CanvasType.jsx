@@ -35,7 +35,44 @@ export function HeadingList({ headings, es, stale, locate }) {
 
 const bounded = size => Math.min(320, Math.max(12, Math.round(size || 32)));
 
-export function TypeEditor({ es, item, samples, width, setWidth, send, operate, saving, setSaving, cancel }) {
+let trialId = 0;
+
+// Only preview and save a size the running document says it can apply normally.
+function useTypeTrial(item, frameRef, send, size, width) {
+  const [check, setCheck] = useState(null);
+  const channel = useRef(send);
+  channel.current = send;
+  useEffect(() => {
+    setCheck(null);
+    if (!size) return;
+    const frame = frameRef.current;
+    const request = ++trialId;
+    const timer = setTimeout(() => {
+      window.removeEventListener("message", receive);
+      channel.current({type: "inspect/style-preview", styles: {}, phase: "cancel"});
+      setCheck({size, width, status: "unavailable"});
+    }, 5000);
+    function receive(event) {
+      if (!frame || frameRef.current !== frame || event.source !== frame.contentWindow ||
+          event.origin !== new URL(frame.src).origin || event.data?.hoardDock !== 1 ||
+          event.data.type !== "dock/type-check" || event.data.request !== request) return;
+      clearTimeout(timer);
+      window.removeEventListener("message", receive);
+      setCheck({size, width, status: event.data.allowed === true ? "ready" : "blocked"});
+    }
+    window.addEventListener("message", receive);
+    channel.current({type: "inspect/style-preview", styles: {"font-size": size},
+      phase: {kind: "type", request, revision: item.revision, vsrc: item.vsrc, tag: item.tag}});
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("message", receive);
+      channel.current({type: "inspect/style-preview", styles: {}, phase: "cancel"});
+    };
+  }, [frameRef, item.revision, item.vsrc, item.tag, size, width]);
+  return check?.size === size && check?.width === width ? check?.status : "checking";
+}
+
+export function TypeEditor({ es, item, frameRef, samples, width, setWidth, send, operate, saving, setSaving, cancel }) {
   const first = samples.find(x => x.width === 320);
   const last = samples.find(x => x.width === 1440);
   const fit = first?.fit;
@@ -44,19 +81,15 @@ export function TypeEditor({ es, item, samples, width, setWidth, send, operate, 
   const [start, setStart] = useState(() => String(initial?.from_px ?? bounded(first?.font_px ?? measured)));
   const [end, setEnd] = useState(() => String(initial?.to_px ?? bounded(last?.font_px ?? measured)));
   const [original, setOriginal] = useState(false);
-  const channel = useRef(send);
-  channel.current = send;
   const suggested = fit && Number(start) === fit.from_px && Number(end) === fit.to_px;
   const size = suggested ? fit.styles["font-size"] : fluidSize(start, end);
 
-  useEffect(() => {
-    if (!size || original) return;
-    channel.current({type: "inspect/style-preview", styles: {"font-size": size}});
-    return () => channel.current({type: "inspect/style-preview", styles: {}, phase: "cancel"});
-  }, [size, original]);
+  const status = useTypeTrial(item, frameRef, send, original ? null : size, width);
+  const ready = !!size && !original && status === "ready";
+  const blocked = status === "blocked" || status === "unavailable";
 
   async function save() {
-    if (!size || original || saving) return;
+    if (!ready || saving) return;
     setSaving(true);
     try {
       const result = await operate([{op: "style", styles: {"font-size": size}}], [item], null, item.revision);
@@ -92,13 +125,19 @@ export function TypeEditor({ es, item, samples, width, setWidth, send, operate, 
         </button>;
       })}
     </div>
-    <p className="canvas-empty" role="status">{original || !size ? (es ? "Tamaño original" : "Original size") :
-      (es ? "Vista previa sin guardar" : "Unsaved preview")}</p>
+    {blocked ? <p role="alert">{status === "blocked"
+      ? (es ? "No se puede confirmar el tamaño. Revisa la selección y las reglas CSS con !important."
+        : "Cannot confirm the size. Check the selection and CSS rules with !important.")
+      : (es ? "No se pudo verificar el tamaño. Vuelve a abrir la vista previa."
+        : "Could not verify the size. Reopen the preview.")}</p> :
+      <p className="canvas-empty" role="status">{original || !size ? (es ? "Tamaño original" : "Original size") :
+        ready ? (es ? "Vista previa sin guardar" : "Unsaved preview") :
+          (es ? "Comprobando tamaño…" : "Checking size…")}</p>}
     <div className="size-presets">
-      <button type="button" className="btn btn-sm" aria-pressed={original} disabled={saving || !size}
+      <button type="button" className="btn btn-sm" aria-pressed={original} disabled={saving || !size || blocked}
         onClick={() => setOriginal(!original)}>{original ? (es ? "Ver propuesta" : "Show preview")
         : (es ? "Ver original" : "Show original")}</button>
-      <button type="button" className="btn btn-sm" disabled={saving || !size || original} onClick={save}>
+      <button type="button" className="btn btn-sm" disabled={saving || !ready} onClick={save}>
         {es ? "Aplicar tamaño" : "Apply size"}
       </button>
       <button type="button" className="btn btn-sm" disabled={saving} onClick={cancel}>

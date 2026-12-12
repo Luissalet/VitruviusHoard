@@ -612,6 +612,51 @@ def test_export_from_canvas_and_check_a_download_without_upload(instance):
             browser.close()
 
 
+def test_fluid_type_direct_pick_checks_priority_before_preview_and_save(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    source = ('<h2 id="lock">Panel fijo</h2><p id="mobile">Only on mobile</p>'
+              '<p id="inline" style="font-size:36px!important">Inline lock</p>'
+              '<p id="plain">Plain text</p>')
+    css = ('#lock{font-size:54px!important}p{font-size:20px}'
+           '@media(max-width:540px){#mobile{font:42px Arial!important}}')
+    project = call(api, method="POST", body={"name": "Labels", "template": "static-page",
+        "files": {FILE: source, "assets/style.css": css}})
+    path = f"{api}/{project['id']}"
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1400, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Check sizes").click()
+            page.get_by_role("button", name="Pick on canvas").click()
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            panel = page.locator(".type-editor")
+            apply = panel.get_by_role("button", name="Apply size")
+            for selector in ("#lock", "#mobile", "#inline", "#plain"):
+                text = frame.locator(selector)
+                previous = text.evaluate("el => getComputedStyle(el).fontSize")
+                text.click()
+                page.get_by_role("button", name="Fluid type").click()
+                panel.get_by_label("At 320 px").fill("26")
+                panel.get_by_label("At 1440 px").fill("26")
+                if selector != "#plain":
+                    expect(panel.get_by_role("alert")).to_contain_text("CSS")
+                    expect(apply).to_be_disabled()
+                    expect(text).to_have_css("font-size", previous)
+                else:
+                    expect(apply).to_be_enabled()
+                    expect(text).to_have_css("font-size", "26px")
+                panel.get_by_role("button", name="Cancel", exact=True).click()
+                expect(text).to_have_css("font-size", previous)
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
 def test_fluid_heading_try_original_cancel_save_and_undo(instance):
     from playwright.sync_api import expect, sync_playwright
 

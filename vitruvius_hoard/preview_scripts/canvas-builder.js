@@ -95,6 +95,27 @@
       previewTargets = [];
       previewHeld = false;
     }
+    // A trial uses an important sheet, but the saved font-size is a normal inline
+    // declaration. Inspect all breakpoints before showing a direct-pick preview.
+    function acceptsSize(element) {
+      const protectedSize = style => style.getPropertyPriority("font-size") ||
+        style.getPropertyPriority("font") || style.getPropertyPriority("all");
+      let budget = 5000;
+      function check(rules) {
+        for (const rule of rules) {
+          if (--budget < 0) return false;
+          if (rule.selectorText && rule.style && protectedSize(rule.style) &&
+              (rule.selectorText.includes("&") || element.matches(rule.selectorText))) return false;
+          if (rule.cssRules && !check(rule.cssRules)) return false;
+          if (rule.styleSheet && !check(rule.styleSheet.cssRules)) return false;
+        }
+        return true;
+      }
+      try {
+        return !protectedSize(element.style) && [...document.styleSheets, ...document.adoptedStyleSheets]
+          .every(sheet => sheet.disabled || check(sheet.cssRules));
+      } catch { return false; }
+    }
     function preview(styles, phase, maxWidth) {
       if (phase === "release") {
         previewHeld = false;
@@ -105,6 +126,17 @@
         return;
       }
       clearPreview();
+      if (phase?.kind === "type") {
+        const nodes = selected();
+        const item = nodes.length === 1 && describe(nodes[0]);
+        const matches = item && item.vsrc === phase.vsrc && item.tag === phase.tag &&
+          item.revision === phase.revision && item.same_vsrc_count === 1 && !item.vgen;
+        const allowed = !!matches && CSS.supports("font-size", styles["font-size"]) && acceptsSize(nodes[0]);
+        if (!allowed) {
+          post("dock/type-check", {request: phase.request, allowed: false});
+          return;
+        }
+      }
       const declarations = document.createElement("span").style;
       for (const [k, v] of Object.entries(styles)) declarations.setProperty(k, v, "important");
       previewTargets = selected();
@@ -115,6 +147,7 @@
       const rule = selectors.join(",") + "{" + declarations.cssText + "}";
       previewSheet.replaceSync(Number.isInteger(maxWidth) ? "@media (max-width:" + maxWidth + "px){" + rule + "}" : rule);
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, previewSheet];
+      if (phase?.kind === "type") post("dock/type-check", {request: phase.request, allowed: true});
     }
     window.addEventListener("vitruvius:preview-updated", () => { if (!previewHeld) clearPreview(); });
     const name = (spanish, english) => (es() ? spanish : english);

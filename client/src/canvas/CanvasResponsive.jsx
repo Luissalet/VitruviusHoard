@@ -167,7 +167,7 @@ function Audit({ project, revision, es, width, setWidth, locate, report, setRepo
   </section>;
 }
 
-function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLimit, contrast, samples }) {
+function Adapt({ item, config, frameRef, es, width, setWidth, send, operate, limit, setLimit, contrast, samples }) {
   const [trial, setTrial] = useState("");
   const [saving, setSaving] = useState(false);
   const channel = useRef(send);
@@ -198,7 +198,7 @@ function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLim
   }).filter(Boolean);
   return <>
     <p className="size-target">{item.tag} · {item.text || item.selector}</p>
-    {typing ? <TypeEditor {...{es, item, samples, width, setWidth, send, operate, saving, setSaving}}
+    {typing ? <TypeEditor {...{es, item, frameRef, samples, width, setWidth, send, operate, saving, setSaving}}
       cancel={() => setTrial("")}/> : /^(h[1-6]|p|blockquote|li|span|a|strong|label|button)$/.test(item.tag) && item.text &&
       <button className="btn btn-sm" type="button" disabled={saving} onClick={() => setTrial("type")}>
         {es ? "Tipografía fluida" : "Fluid type"}
@@ -236,7 +236,7 @@ function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLim
   </>;
 }
 
-export function CanvasResponsive({ project, revision, active, es, selection, width, setWidth, send, operate, selecting, startSelecting }) {
+export function CanvasResponsive({ project, frameRef, revision, active, es, selection, width, setWidth, send, operate, selecting, startSelecting }) {
   const [config, setConfig] = useState(null);
   const [failed, setFailed] = useState(false);
   const [limit, setLimit] = useState(480);
@@ -281,7 +281,7 @@ export function CanvasResponsive({ project, revision, active, es, selection, wid
       </p> : failed ? <button type="button" className="btn btn-sm" onClick={() => setFailed(false)}>
         {es ? "Reintentar" : "Retry"}
       </button> : active && config && <Adapt key={revision + item.vsrc + (report?.id || "")}
-        {...{item, config, es, width, setWidth, send, operate, limit, setLimit, contrast, samples}} />}
+        {...{item, config, frameRef, es, width, setWidth, send, operate, limit, setLimit, contrast, samples}} />}
     </section>
     <Audit {...{project, revision, es, width, setWidth, locate, report, setReport}} />
   </div>;
