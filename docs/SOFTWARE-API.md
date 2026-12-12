@@ -6,6 +6,8 @@ Native schemas/annotations are retained in vitruvius_hoard/software/catalog.json
 
 `app_project_create` accepts a partial UTF-8 `files` map, such as `pages/index.html` and `assets/style.css`. If the map lacks `project.json`, `layout.html` or `pages/index.html`, missing files are filled in from the selected starter. With `template: "custom"`, the work-board starter fills those gaps. Explicit files take precedence, and omitting `server.py` uses the built-in standalone runtime.
 
+The workspace tool `app_palette_sample` makes [light and dark palettes](APP_PROJECTS.md#colours-from-an-image-a-reference-or-a-brand) from a hex colour, a stored reference swatch or a local raster image. Give its selected patch to `app_project_patch` to apply the colours and obtain an undo action.
+
 The workspace tools `app_typefaces` and `app_typefaces_apply` list and apply [font pairs](APP_PROJECTS.md#try-a-font-pair-on-a-saved-project) on a compatible Design project. They use the project source and the usual revision-checked patch. The MCP client exchanges the choice ID and revision only. The generated stylesheet carries the selected bundled fonts and their licences into the ZIP.
 
 `page_check` accepts the `render_id` returned by `app_project_render`. It checks the source revision recorded in the capture through an internal preview, with a snapshot of the current project data and the usual browser checks and time budget. The editor's live preview keeps serving its current revision. If the captured revision is unavailable, the tool reports the render and revision in a `not_found` error. A render made from HTML still uses its saved HTML.

@@ -167,6 +167,15 @@ The contrast numbers compare text and accent colours with the background token. 
 
 For custom projects use a simple initial `:root` rule in `assets/style.css` with six-digit hex values for `--surface`, `--ink`, `--accent` or `--bg`, `--fg`, `--primary`. The catalogue’s `assets/starter-tokens.css` takes precedence and uses the `--vt-` roles. Keep these declarations unique. Complex or ambiguous rules need manual editing.
 
+#### Colours from an image, a reference or a brand
+
+Choose **Custom** in the palette. Type a three or six digit hex value or use the colour picker. **From image** reads a still PNG, JPEG or WebP of up to 2 MiB and 24 megapixels. It offers up to six distinct swatches, ignoring transparent padding. **Gallery** lets you search saved references and pick a colour from a result. Switch between **Light** and **Dark** and compare the preview with the saved page before applying it.
+
+The palette derives tinted surfaces and text from the chosen hue in OKLCH. It keeps the original accent when it reaches 4.5∶1 on the background, panel and soft surface and against its button text. Otherwise the panel shows the adjusted accent. Only the resulting project variables are saved. The sample image stays out of project files and the ZIP.
+
+- HTTP accepts `{"color":"#285966"}` or `{"data_url":"data:image/png;base64,…"}` at `POST /design/api/app-projects/{id}/palette/sample`. Use a returned option ID and revision to save through the palette route above.
+- On the workspace MCP, call `app_palette_sample` with the project `id` and either `color` or `data_url`. For a gallery colour, use a hex entry from the `palette` returned by `reference_get`. Each option has its source `seed`, resulting `values`, `adjusted` flag, contrast ratios and a ready-to-use `patch` for `app_project_patch`.
+
 ### Size a heading across screens
 
 In **Canvas → Check sizes → Check 4 widths**, choose a width to read the font size and line count under **Headings**. A title can wrap intentionally. It does not count towards the findings. Select **Adjust heading → Fluid type** to try an estimated single line when available. You can also select a text element directly on the canvas and enter your own sizes. Set whole pixels at 320 and 1440 px, between 12 and 320, with the second size equal to or larger than the first. The four width buttons show the interpolation. **Show original** and **Show preview** switch between versions. **Reset to suggestion** restores the proposed endpoints and **Cancel** clears the trial.

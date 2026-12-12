@@ -76,25 +76,56 @@ def _sample(roles, values):
             "swatches": [colors[key] for key in ("bg", "fg", "primary")]}
 
 
-def palette_options(project, source, *, patches=False):
-    path, old, roles, saved, declarations = source
-    revision = project["selected_revision"]
+def _option(project, source, scheme, key, label, colors, patches):
+    path, old, roles, _, declarations = source
+    values = {name: scheme if role == "scheme" else colors[role] for name, role in roles.items()}
+    choice = {"id": f"{key}-{scheme}", "scheme": scheme, "name": label, **_sample(roles, values)}
+    if patches:
+        def replace(match):
+            return match[0][:match.start(2) - match.start()] + values[match[1]]
+
+        choice["patch"] = {"id": project["id"], "expected_revision": project["selected_revision"],
+                           "file": path, "old": old, "new": declarations.sub(replace, old)}
+    return choice
+
+
+def palette_options(project, source, *, patches=False, seeds=None):
+    path, _, roles, saved, _ = source
     options = []
     for scheme in ("light", "dark"):
-        for preset, (label, _) in VARIANTS.items():
-            colors = _colors(preset, scheme)
-            values = {name: scheme if role == "scheme" else colors[role] for name, role in roles.items()}
-            choice = {"id": f"{preset}-{scheme}", "scheme": scheme, "name": label,
-                      **_sample(roles, values)}
-            if patches:
-                def replace(match):
-                    return match[0][:match.start(2) - match.start()] + values[match[1]]
+        if seeds:
+            from .canvas_colors import colors_for
+            for seed in seeds:
+                colors = colors_for(seed, scheme)
+                choice = _option(project, source, scheme, "color-" + seed[1:], seed, colors, patches)
+                options.append({**choice, "seed": seed, "adjusted": colors["primary"] != seed})
+        else:
+            for preset, (label, _) in VARIANTS.items():
+                options.append(_option(project, source, scheme, preset, label, _colors(preset, scheme), patches))
+    return {"file": path, "revision": project["selected_revision"],
+            "current": _sample(roles, saved), "options": options}
 
-                new = declarations.sub(replace, old)
-                choice["patch"] = {"id": project["id"], "expected_revision": revision,
-                                   "file": path, "old": old, "new": new}
-            options.append(choice)
-    return {"file": path, "revision": revision, "current": _sample(roles, saved), "options": options}
+
+def sample_palette(project, *, color=None, data_url=None, lang="en", patches=False):
+    from .canvas_colors import seed_colors
+
+    source = palette_source(project["files"])
+    if not source:
+        raise LookupError("No compatible palette")
+    seeds = seed_colors(color, data_url, lang)
+    return {"seeds": seeds, **palette_options(project, source, seeds=seeds, patches=patches)}
+
+
+async def host_sample_palette(runtime, args):
+    import asyncio
+
+    project = await runtime.call("app_project_get", {"id": args["id"]})
+    if not project.get("palette_file"):
+        raise ValueError("No compatible palette")
+    selected = await runtime.call("app_project_get", {"id": args["id"], "revision": project["revision"],
+                                                       "file_paths": [project["palette_file"]]})
+    return await asyncio.to_thread(sample_palette, selected, color=args.get("color"),
+                                   data_url=args.get("data_url"), patches=True)
 
 
 def apply_palette(projects, project_id, expected_revision, choice_id, lang):
@@ -107,7 +138,9 @@ def apply_palette(projects, project_id, expected_revision, choice_id, lang):
     source = palette_source(project["files"])
     if not source:
         raise ValueError("No compatible palette")
-    options = palette_options(project, source, patches=True)["options"]
+    match = re.fullmatch(r"color-([0-9a-f]{6})-(?:light|dark)", choice_id)
+    seeds = ["#" + match[1]] if match else None
+    options = palette_options(project, source, patches=True, seeds=seeds)["options"]
     patch = next((row["patch"] for row in options if row["id"] == choice_id), None)
     if not patch:
         raise ValueError("Unknown palette")

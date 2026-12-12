@@ -166,6 +166,7 @@ export const api = {
   appCoverPreview: body => request("POST", "/design/api/app-projects/cover-preview", { body }),
   appTypefaces: id => request("GET", `/design/api/app-projects/${encodeURIComponent(id)}/typefaces`),
   applyTypefaces: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/typefaces`, { body }),
+  samplePalette: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/palette/sample`, { body }),
   appPalette: id => request("GET", `/design/api/app-projects/${encodeURIComponent(id)}/palette`),
   applyPalette: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/palette`, { body }),
   appProjectCreate: (body, uiLang) => request("POST", "/design/api/app-projects", { body, params: { ui_lang: uiLang } }),

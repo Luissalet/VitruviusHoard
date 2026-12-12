@@ -200,6 +200,19 @@ def project_palette(request: Request, id: str):
     return execute(options)
 
 
+class PaletteSample(BaseModel):
+    color: str | None = Field(None, max_length=16)
+    data_url: str | None = None
+    lang: Literal["es", "en"] = "en"
+
+
+@router.post("/{id}/palette/sample")
+def project_palette_sample(request: Request, id: str, body: PaletteSample):
+    from ..canvas_palette import sample_palette
+
+    return execute(lambda: sample_palette(services(request).app_projects.get(id), **body.model_dump()))
+
+
 @router.post("/{id}/palette")
 def project_palette_save(request: Request, id: str, body: PaletteBody):
     from ..canvas_palette import apply_palette

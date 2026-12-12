@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { frameRequest } from "../pages/projectLivePreview.js";
 import { TypefaceLabel, TypefaceSamples, TypefaceStatus } from "./CanvasTypefaces.jsx";
+import PaletteSource from "./PaletteSource.jsx";
 import "./palette.css";
 
 const english = { Tinta: "Ink", Cuaderno: "Notebook", Calma: "Calm", Nocturno: "Nocturne",
@@ -54,14 +55,19 @@ function Swatch({ colors }) {
   </span>;
 }
 
-function Options({ data, frameRef, es, save, close, saving }) {
+function Options({ id, data, frameRef, es, save, close, saving }) {
   const type = Boolean(data.fonts);
   const current = type ? {values: data.current} : data.current;
   const same = row => Object.keys(current.values).every(key => current.values[key] === row.values[key]);
   const saved = data.options.find(same);
-  const [scheme, setScheme] = useState(saved?.scheme || current.values["color-scheme"] || "light");
+  const initialScheme = saved?.scheme || current.values["color-scheme"] || "light";
+  const [scheme, setScheme] = useState(initialScheme);
   const strip = useRef(null);
-  const [picked, setPicked] = useState(null);
+  const [preset, setPreset] = useState(null);
+  const [custom, setCustom] = useState(false);
+  const [sample, setSample] = useState(null);
+  const proposed = custom ? sample?.find(row => row.scheme === scheme) : preset;
+  const picked = proposed && !same(proposed) ? proposed : null;
   const [original, setOriginal] = useState(false);
   const options = type ? data.options : data.options.filter(row => row.scheme === scheme);
   const choice = picked && !original ? picked : null;
@@ -70,6 +76,7 @@ function Options({ data, frameRef, es, save, close, saving }) {
   const shown = choice || current;
   useEffect(() => {
     const list = strip.current;
+    if (!list) return;
     const reveal = () => {
       const selected = list.querySelector('[aria-pressed="true"]');
       if (!selected) return;
@@ -80,16 +87,18 @@ function Options({ data, frameRef, es, save, close, saving }) {
     observer.observe(list);
     reveal();
     return () => observer.disconnect();
-  }, [choice, scheme]);
+  }, [choice, scheme, custom]);
   const choose = row => {
-    setPicked(same(row) ? null : row);
+    setPreset(same(row) ? null : row);
     setOriginal(false);
   };
   function changeScheme(mode) {
     if (mode === scheme) return;
+    setOriginal(false);
+    setScheme(mode);
+    if (custom) return;
     const next = data.options.filter(row => row.scheme === mode);
     const index = options.indexOf(picked || saved);
-    setScheme(mode);
     choose(next[Math.max(0, index)]);
   }
 
@@ -99,14 +108,22 @@ function Options({ data, frameRef, es, save, close, saving }) {
         disabled={saving} onClick={() => changeScheme(mode)}>
         {mode === "light" ? (es ? "Clara" : "Light") : (es ? "Oscura" : "Dark")}
       </button>)}
+      <button type="button" disabled={saving} aria-pressed={custom} onClick={() => {
+        setOriginal(false);
+        setSample(null);
+        if (custom) setScheme(preset?.scheme || initialScheme);
+        setCustom(!custom);
+      }}>{es ? "Mi color" : "Custom"}</button>
     </div>}
+    {custom ? <PaletteSource {...{id, data, es, saving}}
+      onSample={pair => { setOriginal(false); setSample(pair); }} /> :
     <div className="palette-options" ref={strip} role="group"
       aria-label={type ? (es ? "Combinaciones de fuentes" : "Font pairs") : es ? "Paletas de color" : "Colour palettes"}>
       {options.map(row => <button type="button" key={row.id} disabled={saving}
         aria-pressed={choice ? choice === row : same(row)} onClick={() => choose(row)}>
         {type ? <TypefaceLabel {...{row, es}}/> : <><Swatch colors={row.swatches}/>{es ? row.name : english[row.name] || row.name}</>}
       </button>)}
-    </div>
+    </div>}
     <div className="palette-actions">
       <button className="btn btn-sm" type="button" disabled={saving || !picked} aria-pressed={original}
         onClick={() => setOriginal(!original)}>{original ? (es ? "Ver propuesta" : "Show preview")
@@ -124,6 +141,10 @@ function Options({ data, frameRef, es, save, close, saving }) {
           ? (es ? "Vista previa sin guardar" : "Unsaved preview") : (es ? "Probando…" : "Trying…")}</strong>
           <span>{es ? "Contraste con el fondo" : "Contrast on background"} · {es ? "Texto" : "Text"} {shown.ratios.text}∶1
             {" · "}{es ? "Acento" : "Accent"} {shown.ratios.accent}∶1</span></>}
+      {choice?.seed && <span className="palette-result">
+        {choice.adjusted ? (es ? "Acento ajustado por contraste" : "Accent adjusted for contrast") :
+          (es ? "Acento original" : "Original accent")} <b>{choice.swatches[2]}</b>
+      </span>}
       <span>{es ? "Se conservan las imágenes y los colores locales." : "Images and local colours stay as they are."}</span>
     </div>}
   </>;
@@ -194,7 +215,7 @@ export default function CanvasPalette({ project, frameRef, es, notify, onSaved }
       onKeyDown={event => {
         if (event.key === "Escape" && !saving) { event.stopPropagation(); close(); }
       }}>
-      {data && <Options {...{data, frameRef, es, save, close, saving}} />}
+      {data && data.revision === revision && <Options key={id + revision} {...{id, data, frameRef, es, save, close, saving}} />}
       {!data && !error && <span role="status">{es ? "Cargando…" : "Loading…"}</span>}
       {error && <span role="alert">{error}</span>}
     </section>}

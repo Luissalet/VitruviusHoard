@@ -796,6 +796,72 @@ def test_typeface_preview_switch_cancel_apply_and_undo(instance):
             browser.close()
 
 
+def test_palette_from_colour_and_image_survives_switches_and_undo(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    reference = call(url + "/design/api/references", method="POST",
+                     body={"html": "<title>Islet</title><style>body{background:#087667}</style>",
+                           "video": False, "analyze": False})
+    project = call(url + "/design/api/app-template-catalog/veredas/projects", method="POST",
+                   body={"name": "Coast", "style": "original"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            title = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator("h1")
+            expect(title).to_have_text("Senderos del valle", timeout=35000)
+            button = lambda name: page.get_by_role("button", name=name, exact=True)
+            panel = page.locator("#canvas-palette")
+            button("Palette").click()
+            button("Light").click()
+            button("Orchard").click()
+            button("Custom").click()
+            button("Dark").click()
+            button("Custom").click()
+            expect(button("Light")).to_have_attribute("aria-pressed", "true")
+            expect(button("Orchard")).to_have_attribute("aria-pressed", "true")
+            button("Custom").click()
+            field = panel.get_by_label("Hex colour")
+            panel.get_by_role("button", name="Gallery", exact=True).click()
+            panel.get_by_label("Find references").fill("Islet")
+            panel.get_by_role("button", name="Islet", exact=True).click()
+            expect(field).to_have_value(reference["palette"][0].lower())
+            expect(panel.locator(".palette-result b")).to_have_text("#087667")
+            field.fill("#abc")
+            field.fill("#123456")
+            expect(panel.locator(".palette-result b")).to_have_text("#123456")
+            apply = button("Apply palette")
+            expect(apply).to_be_enabled(timeout=15000)
+            field.fill("#qw")
+            expect(apply).to_be_disabled()
+            panel.locator("input[type=file]").set_input_files(ROOT / "vitruvius_hoard/showcase/assets/coast.jpg")
+            swatch = panel.locator(".palette-picks button").nth(1)
+            swatch.click()
+            seed = swatch.get_attribute("aria-label")
+            expect(field).to_have_value(seed)
+            button("Dark").click()
+            expect(apply).to_be_enabled(timeout=15000)
+            assert panel.evaluate("e => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth")
+            expected = call(path + "/palette/sample", method="POST", body={"color": seed})["options"][1]
+            expect(panel.locator(".palette-result b")).to_have_text(expected["values"]["--vt-primary"])
+            button("Show saved").click()
+            expect(apply).to_be_disabled()
+            button("Show preview").click()
+            apply.click()
+            expect(panel).to_have_count(0)
+            expect(button("Undo")).to_be_enabled(timeout=30000)
+            assert call(path + "/palette")["current"]["values"] == expected["values"]
+            button("Undo").click()
+            expect(button("Undo")).to_be_disabled(timeout=30000)
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
 def test_palette_preview_cancel_compare_apply_and_undo(instance):
     from playwright.sync_api import expect, sync_playwright
 

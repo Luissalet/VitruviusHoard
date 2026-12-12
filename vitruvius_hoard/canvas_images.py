@@ -26,7 +26,7 @@ class ImageEdit(BaseModel):
         None, description="Set the frame's aspect-ratio and height:auto while retaining its width.")
 
 
-def _inspect(data_url, es):
+def _inspect(data_url, es, *, sample=None):
     header, _, payload = data_url.partition(",")
     mime = header.removeprefix("data:").removesuffix(";base64")
     if len(payload) > 4 * ((MAX_BYTES + 2) // 3):
@@ -42,6 +42,8 @@ def _inspect(data_url, es):
             if image.width * image.height > MAX_PIXELS or getattr(image, "is_animated", False):
                 raise ValueError
             image.load()
+            if sample:
+                return sample(image)
             return {"mime": mime, "bytes": len(data), "sha256": sha256(data).hexdigest(),
                     "width": image.width, "height": image.height}
     except (ValueError, OSError, SyntaxError, Image.DecompressionBombError) as error:

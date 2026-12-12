@@ -23,6 +23,7 @@ def control(name,description,props,required=(),read=False,*,idempotent=False):
 
 
 CONTROLS=[
+ control('app_palette_sample','Build light and dark palettes for an edited project. Paleta desde HEX o imagen. Supply color (hex, including any reference_get palette entry) or data_url (still PNG, JPEG or WebP up to 2 MiB). Each option includes a patch for app_project_patch. Sample images stay out of the project.',{'id':S,'color':S,'data_url':S},('id',),True),
  control('app_typefaces','List heading and body font pairs for an edited catalogue project. Tipografía de títulos y texto. Use the revision and one option id with app_typefaces_apply.',{'id':S},('id',),True),
  control('app_typefaces_apply','Apply a typeface pair to a saved project. Cambiar tipografía. Preserves colour and local overrides. Includes any bundled fonts and licences in the ZIP. Use the returned undo action to restore.',{'id':S,'choice':S,'expected_revision':S},('id','choice','expected_revision')),
  control('software_modules','Read independent module states and Theseus incomplete/in-progress status without loading engines.',{},read=True),
@@ -85,6 +86,9 @@ def create_app(runtime=None):
             return await webguide_execute(runtime,name,args)
         if name in CRAFT_NAMES:
             return await craft_execute(runtime,name,args)
+        if name == 'app_palette_sample':
+            from ..canvas_palette import host_sample_palette
+            return await host_sample_palette(runtime, args)
         if name in ('app_typefaces', 'app_typefaces_apply'):
             from ..canvas_typefaces import host_typefaces
             return await host_typefaces(runtime, name, args, agent)
