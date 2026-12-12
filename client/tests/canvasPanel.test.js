@@ -214,6 +214,8 @@ test("palette pieces land where a simple screen needs them", () => {
   assert.deepEqual(autoPlacement("scroll", inBar), { placement: "after", to: { ...bar, revision: "r2" } });
   assert.deepEqual(autoPlacement("topbar", inBar), { placement: "before", to: { ...start, revision: "r2" } });
   assert.deepEqual(autoPlacement("card", { tag: "article", revision: "r2" }), { placement: "after" });
-  assert.deepEqual(autoPlacement("card", { tag: "section", revision: "r2" }), { placement: "inside" });
+  assert.deepEqual(autoPlacement("card", { tag: "section", revision: "r2" }), { placement: "after" });
+  assert.deepEqual(autoPlacement("card", { tag: "section", revision: "r2", computed: { overflowY: "auto" } }), { placement: "inside" });
+  assert.deepEqual(autoPlacement("list", { tag: "main", revision: "r2" }), { placement: "inside" });
   assert.deepEqual(autoPlacement("text", { tag: "button", revision: "r2" }), { placement: "after" });
 });
