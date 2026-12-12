@@ -441,36 +441,8 @@ class Services:
         if b is None:
             raise LookupError(f"Unknown render '{render_b}'.")
 
-        def pick(render, w):
-            files = render["files"]
-            if w:
-                for f in files:
-                    if f["width"] == w:
-                        return f["path"]
-            return files[0]["path"] if files else None
-
-        path_a, path_b = pick(a, width), pick(b, width)
-        if not path_a or not path_b:
-            return {"diff_pct": None, "diff_image": None, "error": "no screenshot to compare"}
-        try:
-            from PIL import Image, ImageChops
-        except Exception:  # noqa: BLE001
-            return {"diff_pct": None, "diff_image": None, "error": "Pillow not available"}
-        img_a = Image.open(path_a).convert("RGB")
-        img_b = Image.open(path_b).convert("RGB")
-        w = min(img_a.width, img_b.width)
-        h = min(img_a.height, img_b.height)
-        img_a = img_a.crop((0, 0, w, h))
-        img_b = img_b.crop((0, 0, w, h))
-        diff = ImageChops.difference(img_a, img_b)
-        bbox = diff.getbbox()
-        histogram = diff.convert("L").histogram()
-        total = w * h
-        differing = sum(histogram[16:])  # pixels with any channel difference > ~threshold
-        pct = round(100.0 * differing / total, 2) if total else 0.0
-        out_path = self.config.renders_dir / f"diff-{render_a}-{render_b}.png"
-        diff.save(out_path)
-        return {"diff_pct": pct, "diff_image": str(out_path), "width": w, "height": h, "changed_bbox": bbox}
+        from .render_changes import compare_captures
+        return compare_captures(self.config.renders_dir, a, b, width)
 
     # ---------------- visual parity ----------------
     def _parity_source(self, spec: Any, role: str) -> dict[str, Any]:

@@ -921,6 +921,66 @@ def test_check_text_contrast_preview_cancel_apply_compare_and_undo(instance):
             browser.close()
 
 
+def test_compare_capture_regions_and_return_to_slider(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    route = url + "/design/api/app-projects"
+    project = call(route, method="POST", body={"name": "Editions", "template": "static-page",
+        "files": {"layout.html": """<!doctype html><html lang="en"><head><title>Editions</title>
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <style>body{margin:0;padding:16px} h1,footer{font: bold 24px/36px Arial;margin:0}
+            footer{margin-top:1600px}</style></head>
+            <body>{{content}}<footer></footer>
+            <script>document.querySelector("footer").textContent = document.querySelector("h1").textContent</script>
+            </body></html>""", FILE: "<main><h1>Edition 01</h1></main>"}})
+    path = f"{route}/{project['id']}"
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1366, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Check sizes").click()
+            page.get_by_role("button", name="Check 4 widths").click()
+            expect(page.locator(".size-shot")).to_have_count(1, timeout=65000)
+            page.get_by_role("button", name="Select", exact=True).click()
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            title = frame.locator("h1")
+            title.dblclick(position={"x": 40, "y": 17})
+            expect(frame.locator("input:visible, textarea:visible")).to_have_value("Edition 01")
+            page.keyboard.press("Control+a")
+            page.keyboard.insert_text("Edition 88")
+            page.keyboard.press("Enter")
+            expect(title).to_have_text("Edition 88", timeout=25000)
+            page.get_by_role("button", name="Check sizes").click()
+            page.get_by_role("button", name="Check again", exact=True).click()
+            expect(page.locator(".size-shot")).to_have_count(2, timeout=65000)
+            page.get_by_role("button", name="Compare screenshots").click()
+            dialog = page.get_by_role("dialog", name="Compare screenshots")
+            toggle = dialog.get_by_role("button", name="Highlight changes")
+            toggle.click()
+            expect(dialog.locator(".size-regions")).to_contain_text("Region 1/2")
+            expect(dialog.locator(".size-detail svg")).to_have_count(2)
+            expect(dialog.locator(".size-mask")).to_be_visible()
+            assert dialog.locator(".size-mask").evaluate("async img => {await img.decode(); return img.naturalWidth === 390}")
+            dialog.get_by_role("button", name="Next region").click()
+            expect(dialog.locator(".size-regions")).to_contain_text("Region 2/2")
+            page.wait_for_function("document.querySelector('.size-comparison-scroll').scrollTop > 600")
+            page.set_viewport_size({"width": 320, "height": 640})
+            dialog.get_by_role("button", name="100%").click()
+            assert dialog.evaluate("e => e.scrollWidth <= e.clientWidth")
+            dialog.get_by_role("button", name="Previous region").click()
+            page.wait_for_function("document.querySelector('.size-comparison-scroll').scrollTop === 0")
+            toggle.click()
+            expect(dialog.get_by_role("slider")).to_have_value("50")
+            page.keyboard.press("Escape")
+            expect(dialog).not_to_be_visible()
+            assert len(call(path)["revisions"]) == 2
+        finally:
+            browser.close()
+
+
 def test_check_sizes_preview_cancel_apply_and_compare(instance):
     from playwright.sync_api import expect, sync_playwright
 

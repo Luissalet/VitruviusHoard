@@ -169,6 +169,14 @@ For MCP, call `app_project_render` with the project ID, `isolated: true` and `wi
 
 To apply a measured fit, call `app_project_canvas_operate` or `POST /design/api/app-projects/{id}/canvas/operations` with `targets: [heading.target]`, `expected_revision: heading.target.revision` and `operations: [{op: "style", styles: heading.fit.styles}]`. Render again to verify the result.
 
+### Find visual changes between two captures
+
+In **Canvas → Check sizes**, run **Check 4 widths** on the saved home page. Edit a piece, save and use **Check again**. Select a width and open **Compare screenshots**. Drag the divider to compare both versions or use **Previous** and **Latest**. **Highlight changes** marks affected pixels in pink over a muted view of the latest capture. Small regions also show the same crop in both versions side by side when there is enough screen height. Use the arrows to move between regions, click the region number to return to its location, or choose **100%** for a closer look. Toggle the highlight off to return to the divider. Comparison leaves the project and its history unchanged.
+
+The measurement includes rows added or removed at the bottom. Partial captures only describe the visible area. Repeating the check without edits can reveal variable content or small rendering differences. The comparison distinguishes identical pixels from differences below the threshold. It measures the screenshots, without judging which design looks better.
+
+For the same comparison via MCP, run `app_project_render` twice with `isolated: true` and the same widths. Pass the two render IDs to `render_compare` as `render_a` and `render_b`, plus a shared `width`. The HTTP equivalent is `POST /design/api/renders/compare`. See [the response fields](API.md#post-apirenderscompare) for region coordinates, coverage and exact pixel counts.
+
 ### Check text contrast on the saved home page
 
 In **Canvas → Check sizes → Check 4 widths**, select a width and look under **Text contrast**. The report shows examples of low contrast, their text and background colours, the measured ratio and the minimum. **Locate** selects a unique source element. When there is one colour that meets the measured thresholds across 320, 390, 768 and 1440 px, use **Preview colour** to try it on the canvas. **Cancel** clears the preview. **Apply colour** saves an inline colour at all widths. **Check again** measures the result and lets you compare the two captures. **Undo** restores the previous revision. Recheck after changes to the page or stylesheet, including any rules that override inline styles.

@@ -272,12 +272,15 @@ Response (a "lint result" object):
 
 ### `POST /api/renders/compare`
 
-Request: `{"render_a": "id1", "render_b": "id2", "width": 1024}` (`width` optional; defaults to each render's
-first captured width).
+Send `{"render_a":"id1","render_b":"id2","width":1024}` here or to MCP `render_compare`. Omit `width` to use the first width in A that B also captured. An unavailable width gives an `error` with `common_widths` and a null percentage.
 
-```json
-{"diff_pct": 3.42, "diff_image": "/abs/path/diff-id1-id2.png", "width": 1024, "height": 900, "changed_bbox": [10, 20, 400, 300]}
-```
+The result includes the following measurements.
+
+- `viewport_width` identifies the requested CSS width. `size_a` and `size_b` give the actual PNG dimensions as width and height in pixels. `width` and `height` cover both images aligned at the top left. `partial` flags a truncated or viewport-only capture.
+- `exact_match` requires identical dimensions and RGB pixels. `raw_changed_pixels` counts all differences. `max_channel_delta` is the largest absolute channel difference in the shared area, on a scale of 0 to 255.
+- `changed_pixels` counts pixels differing by at least `threshold` (16) in any RGB channel, plus all `unpaired_pixels` found in only one image. `diff_pct` is their percentage of `total_pixels` in the union, rounded to four decimal places. Use the counts for very small changes.
+- `changed_bbox` encloses those marked pixels or is null. `regions` groups them vertically into at most twelve bands separated by the largest blank gaps. Each band has a `pixels` count and a `bbox`. Boxes use left, top, right and bottom coordinates with exclusive right and bottom edges.
+- `diff_image` is a local PNG of absolute channel differences with unpaired pixels in white. Fetch the transparent highlight using `GET /api/renders/{render_b}/files/{mask_file}`. Each viewport gets separate files.
 
 ## Design tokens
 

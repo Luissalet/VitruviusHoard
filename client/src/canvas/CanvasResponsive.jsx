@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { ContrastChoice, ContrastFindings, findingCount } from "./CanvasContrast.jsx";
-import { headingChange, HeadingList, TypeEditor } from "./CanvasType.jsx";
+import { Comparison } from "./CaptureComparison.jsx";
+import { HeadingList, TypeEditor } from "./CanvasType.jsx";
 import "./responsive.css";
 
 const WIDTHS = [320, 390, 768, 1440];
@@ -51,50 +52,6 @@ function Shot({ report, width, label, es }) {
     <img alt={label + " · " + width + " px"} src={src} loading="lazy" />
     {label} ↗ {file.truncated && (es ? "(parcial)" : "(partial)")}
   </a>;
-}
-
-function Comparison({ before, report, width, es }) {
-  const ref = useRef(null);
-  const [cut, setCut] = useState(50);
-  const [zoom, setZoom] = useState(false);
-  const previous = before?.layout.find(item => item.width === width);
-  const latest = report.layout.find(item => item.width === width);
-  if (!previous?.issues || !latest?.issues) return null;
-  const left = es ? "Anterior" : "Previous";
-  const right = es ? "Última" : "Latest";
-  const title = es ? "Comparar capturas" : "Compare screenshots";
-  const findings = findingCount(previous) + " → " + findingCount(latest) + (es ? " avisos" : " findings");
-  const change = headingChange(previous, latest, es);
-  const summary = change && !findingCount(previous) && !findingCount(latest) ? change : findings;
-  const source = capture => api.renderFileUrl(capture.id, width + ".png");
-  return <>
-    <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => ref.current.showModal()}>
-      {change && summary === change ? <>{title}<span>{summary}</span></> : title + " · " + summary}
-    </button>
-    <dialog className="size-compare" ref={ref} aria-label={title} style={{"--capture-width": width + "px"}}
-      onClose={() => {setCut(50); setZoom(false);}}>
-      <div className="size-controls">
-        <strong>{width} px · {summary}{change && summary !== change && ' · ' + change}</strong>
-        <button type="button" className="btn btn-sm" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
-          {zoom ? (es ? "Encajar" : "Fit") : "100%"}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={() => ref.current.close()}>{es ? "Cerrar" : "Close"}</button>
-      </div>
-      <div className="size-controls">
-        <button type="button" onClick={() => setCut(100)}>{left}</button>
-        <input type="range" min="0" max="100" value={cut} aria-label={es ? "División entre capturas" : "Screenshot divider"}
-          aria-valuetext={left + " " + cut + "% · " + right + " " + (100 - cut) + "%"}
-          onChange={event => setCut(Number(event.target.value))} />
-        <button type="button" onClick={() => setCut(0)}>{right}</button>
-      </div>
-      <div className="size-comparison-scroll">
-        <div className="size-comparison-pair" style={{width, maxWidth: zoom ? "none" : "100%", "--split": cut + "%"}}>
-          <img alt={left} src={source(before)} loading="lazy" />
-          <img alt={right} src={source(report)} loading="lazy" />
-        </div>
-      </div>
-    </dialog>
-  </>;
 }
 
 function Audit({ project, revision, es, width, setWidth, locate, report, setReport }) {
