@@ -744,6 +744,18 @@ def agent_verification(services, project_id, operations, result, before: list[di
     after = _measure(services, project_id, selectors, result["revision"], wait=6.0)
     if after is None:
         return {"measured": False, "note": "No hay vista previa abierta que medir; el cambio está guardado."}
+    texture = next((op for op in reversed(operations) if op.op == "texture"), None)
+    if texture and not removed:
+        from .canvas_textures import texture_settings
+
+        expected = None if texture.value == "none" else {
+            **texture_settings(texture.value, texture.variant, texture.params), "active": True}
+        matches = bool(selectors) and len(selectors) == len(result.get("targets", [])) and all(
+            selector in after and after[selector].get("texture") == expected for selector in selectors)
+        return {"measured": True, "matches": matches,
+                "textures": {key: item.get("texture") for key, item in after.items()},
+                "note": "La textura calculada coincide. Comprueba el contraste con app_project_render."
+                        if matches else "No se ha podido confirmar la textura en todas las piezas."}
     if not removed and operations and operations[-1].op == "image":
         return _image_measurement(after, operations[-1].image)
     if removed:

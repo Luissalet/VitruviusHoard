@@ -46,6 +46,8 @@ En modo Seleccionar, `app_project_selection` devuelve en `color_tokens` los nomb
 
 La selección rectangular del lienzo está disponible en `app_project_selection`. Una tarjeta completamente rodeada figura como una sola pieza. Para alinear por arriba el grupo seleccionado, envía `{"operations":[{"op":"align","edge":"top"}]}` junto con el identificador del proyecto a `app_project_canvas_operate`. La operación se guarda en un paso de historial.
 
+Para texturas en fondos lisos, usa `app_project_canvas_operate` con `{"op":"texture","value":"blueprint","variant":"light","params":{"opacity":12}}` en `operations`. También admite `waves`, `contour`, `graphite` y `none`. La tinta puede ser clara (`light`) u oscura (`dark`). La intensidad acepta enteros de 1 a 25. Evita las piezas con imagen o degradado de fondo. `app_project_selection` informa de `texture.active` cuando el patrón está en el estilo calculado. Comprueba el contraste en la captura antes de exportar.
+
 `app_project_selection` identifica el material aplicado en `material` de cada pieza. Para quitarlo, envía `{"op":"material","value":"none"}`. Se recuperan los estilos de la pieza y se conservan ajustes posteriores como el radio o el color. Los estilos de proyectos guardados antes de que el inspector identificase los materiales sirven como base.
 
 En las recomendaciones de plantillas, `excluded_features` recoge los tipos de control excluidos. Sus nombres están en `excluded_labels` y `excluded_labels_en`. El indicador `feature_coverage` cuenta los controles pedidos en positivo.

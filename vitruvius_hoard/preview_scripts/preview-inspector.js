@@ -204,7 +204,16 @@
       computed.objectPosition = styles.objectPosition;
       computed.aspectRatio = styles.aspectRatio;
     }
+    const name = element.style?.getPropertyValue?.('--canvas-texture')?.trim();
+    let texture;
+    if (name) {
+      const ink = element.style.getPropertyValue('--canvas-texture-ink').trim();
+      const opacity = Number(element.style.getPropertyValue('--canvas-texture-opacity'));
+      const active = !!image?.includes('vt-' + name + '-' + ink + '-' + opacity + '%22');
+      texture = {name, ink, opacity, active};
+    }
     return {
+      ...(texture ? {texture} : {}),
       ...(tag === 'img' ? {image: {
         alt: attrOf(element, 'alt'), width: element.naturalWidth, height: element.naturalHeight,
         responsive: attrOf(element, 'srcset') !== null || tagOf(element.parentElement || {}) === 'picture',

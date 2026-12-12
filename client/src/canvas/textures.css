@@ -1,0 +1,19 @@
+.canvas-textures { display: grid; gap: .4rem; margin-block: .2rem; }
+.canvas-textures .material-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.texture-heading { display: flex; justify-content: space-between; align-items: center; gap: .25rem; }
+.texture-heading button { background: none; border: 0; color: var(--accent); font-size: .8rem; cursor: pointer; }
+.texture-heading button:hover { text-decoration: underline; }
+.canvas-textures .material-sample { background-color: #28465c; }
+.canvas-textures .texture-blueprint {
+  background-image: linear-gradient(#ffffff69 1px, transparent 1px), linear-gradient(90deg, #ffffff69 1px, transparent 1px);
+  background-size: 9px 9px;
+}
+.canvas-textures .texture-waves {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='9'%3E%3Cpath d='M0 4 Q5 0 10 4 T20 4 T30 4 T40 4' fill='none' stroke='white' opacity='.6'/%3E%3C/svg%3E");
+}
+.canvas-textures .texture-contour {
+  background-image: repeating-radial-gradient(ellipse at 30% 90%, transparent 0 6px, #ffffff80 7px, transparent 8px);
+}
+.canvas-textures .texture-graphite {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cfilter id='s'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 9 0 0 0 -5.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+}

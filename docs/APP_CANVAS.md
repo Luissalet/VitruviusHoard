@@ -4,6 +4,20 @@ In **Applications**, choose **Open in Canvas** to select the project on the Canv
 selects the last active project created or opened in this browser. Use the project picker to switch or clear the selection.
 Choose **Open preview** to start the preview in either view. The preview runs on its own loopback origin and keeps the same address when the project switches revisions. Links, stylesheets and record actions use the project's own routes. Opening the preview in another tab is still available.
 
+## Background textures
+
+In the Canvas inspector, open Design and select a flat surface. Under Texture, choose Blueprint, Waves, Contours or Graphite. Light ink suits dark backgrounds. Start at the default 12% intensity and check the smallest type at narrow and wide sizes. Remove texture keeps the fill, text and borders. Undo restores the previous revision.
+
+The panel adapts four patterns from the ten recipes in the [craft library](CRAFT-LIBRARY.md). A transparent SVG tile in the saved style travels with the ZIP. It does not change the box, add children or require a network request. Use it on plain fills, including compatible materials such as Paper. An existing image, gradient or another material can compete for the same background layer. Check the preview after changing the fill or material.
+
+Send the same operation to `POST /design/api/app-projects/{id}/canvas/operations` or to `app_project_canvas_operate` with the project `id` added. Omit targets for the current selection.
+
+```json
+{"targets":["#cover"],"operations":[{"op":"texture","value":"contour","variant":"light","params":{"opacity":14}}]}
+```
+
+Use `blueprint`, `waves`, `contour`, `graphite` or `none`. The ink is `dark` by default in the API. Opacity is an integer from 1 to 25. The selection reports `texture` with the name, ink, opacity and whether the computed background includes that tile. This checks the CSS applied in the open preview. Verify actual contrast in the rendered output before publishing.
+
 ## Images and framing
 
 Select a single image in the preview and open **Design → Image and framing**. To start from an empty page, insert the **Image** component first. Choose a local PNG, JPEG or WebP (still images up to 2 MiB and 24 megapixels). Describe the new image or mark it decorative. The original bytes, including any file metadata, are embedded in the HTML and travel with the project and exported ZIP. The page needs no access to the original file.

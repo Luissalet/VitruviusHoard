@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import "./materials.css";
+import { TexturePicker } from "./TexturePicker.jsx";
 
 const GLASS = [
   ["frosted", "Esmerilado", "Frosted"],
@@ -124,6 +125,7 @@ export function MaterialPicker({ es, live, operate, preview, endPreview, Range }
             <span className={"material-sample material-" + row[0]} aria-hidden="true">{mark(row[0])}</span>),
         )}
       </div>
+      <TexturePicker es={es} live={live} operate={operate} Range={Range} />
       <label className="material-light">
         <input type="checkbox" checked={lit} onChange={(event) => operate([{ op: "light", value: event.target.checked ? "pointer" : "none" }])} />
         {tr("Brillo que sigue al puntero", "Light that follows the pointer")}

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .canvas_components import MATERIAL_NAMES as MATERIALS
 from .canvas_glass import PARAMS, VARIANTS
+from .canvas_textures import texture_settings
 
 MAX_SELECTION = 24
 MAX_TEXT = 200
@@ -69,6 +70,14 @@ def _item(raw):
         item["image"] = {"alt": _text(image.get("alt"), 2000), "responsive": image.get("responsive") is True,
                          "width": _number(image.get("width")), "height": _number(image.get("height"))}
     clip = raw.get("clip")
+    texture = raw.get("texture")
+    if isinstance(texture, dict) and isinstance(texture.get("name"), str) and isinstance(texture.get("ink"), str):
+        try:
+            settings = texture_settings(texture["name"], texture["ink"], {"opacity": texture.get("opacity")})
+        except ValueError:
+            pass
+        else:
+            item["texture"] = {**settings, "active": texture.get("active") is True}
     material = raw.get("material")
     if isinstance(material, str) and material in MATERIALS:
         item["material"] = material

@@ -18,6 +18,7 @@ from .app_source_map import _HTML, _VOID, _attribute_edit, source_position, sour
 from .canvas_components import component_markup, material_plan, shape_style
 from .canvas_glass import effects_head, lens_markup
 from .canvas_responsive import adapt
+from .canvas_textures import texture_style
 from .canvas_images import ImageEdit, apply_image
 from .hoard_link.agentkit import AppError
 
@@ -43,6 +44,7 @@ class Operation(BaseModel):
         "responsive",
         "image",
         "material",
+        "texture",
         "light",
         "shape",
         "scroll",
@@ -583,6 +585,15 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                     page.attribute(node, "data-canvas-light", "pointer" if op.value == "pointer" else None)
                     if op.value == "pointer":
                         page.ensure_effects(node)
+            elif op.op == "texture":
+                for node in nodes:
+                    tag = page.locate(node)
+                    if op.value != "none" and tag.name in {"img", "video", "canvas", "svg", "iframe", "picture"}:
+                        raise ValueError("Elige el contenedor de la imagen / Select the image container")
+                    before = dict(tag.attrs).get("style") or ""
+                    after = texture_style(before, op.value, op.variant, op.params)
+                    if after != before:
+                        page.attribute(node, "style", after or None)
             elif op.op == "material":
                 for node in nodes:
                     tag = page.locate(node)
