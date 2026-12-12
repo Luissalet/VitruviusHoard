@@ -13,7 +13,7 @@ from .. import library
 from ..app_project_results import project_source
 from ..app_projects import _standalone_runtime
 from ..hoard_link.agentkit import AppError
-from . import festival
+from . import festival, oficio
 from .localization import FEATURES_EN, FEATURES_ES, english_reason, localized_features
 from .markup import annotate, slug
 from .originals import ORIGINALS
@@ -53,6 +53,11 @@ def load_record(root, id):
         record = cached_record(path, version.st_mtime_ns, version.st_size)
         if id in ORIGINALS:
             authored = ORIGINALS[id][0]
+            # Pre-rendered thumbnails, scores and metadata belong to a specific edition.
+            provenance = record["provenance"]
+            if (record["origin"] == "original" and provenance["license_status"] == "verified"
+                    and provenance.get("version") != authored["provenance"]["version"]):
+                return authored
             return {**record, "features": authored["features"], "headings": authored["headings"]}
         return record
     except FileNotFoundError:
@@ -81,6 +86,8 @@ def content(root, record, style):
     style_css = css_for(record, style)
     if id == festival.ID:
         files = festival.files(record, style, ORIGINALS[id][1])
+    elif id == oficio.ID:
+        files = oficio.files(ORIGINALS[id][1])
     elif id in ORIGINALS:
         _, body, custom = ORIGINALS[id]
         title = escape(record["name"])

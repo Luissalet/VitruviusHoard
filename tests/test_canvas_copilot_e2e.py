@@ -451,6 +451,75 @@ def test_local_image_frame_cancel_save_and_undo(instance, width, lang):
             browser.close()
 
 
+def test_gallery_oficio_edit_price_basket_and_download(instance, tmp_path):
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1366, "height": 900}, locale="en-GB")
+            page.goto(instance["url"] + "/design/#/canvas?new=1")
+            page.get_by_label("Find templates").fill("oficio")
+            page.locator(".template-choice").filter(has_text="Oficio").first.click()
+            page.get_by_role("button", name="Create and open canvas").click()
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            cup = frame.locator('[data-piece="cal"]')
+            price = cup.locator(".price")
+            expect(price).to_have_text("22 €", timeout=35000)
+            assert frame.locator("img").evaluate_all("imgs => imgs.length === 4 && imgs.every(img => img.naturalWidth)")
+
+            def edit_price(old, new):
+                page.get_by_role("button", name="Select", exact=True).click()
+                # A retained selection can put an editor handle over this short span.
+                price.scroll_into_view_if_needed()
+                box = price.bounding_box()
+                page.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                expect(frame.locator("input:visible, textarea:visible")).to_have_value(old)
+                page.keyboard.press("Control+a")
+                page.keyboard.insert_text(new)
+                page.keyboard.press("Enter")
+                expect(price).to_have_text(new, timeout=25000)
+                page.get_by_role("button", name="Navigate", exact=True).click()
+
+            edit_price("22 €", "21,35 €")
+            frame.locator("#order").select_option("high")
+            expect(frame.locator("article h3").first).to_have_text("Plato Arcilla")
+            cup.locator(".view").click()
+            expect(frame.locator("#detail .cost")).to_have_text("21,35 €")
+            frame.locator("#detail .add").click()
+            frame.locator(".plus").click()
+            expect(frame.locator("#total")).to_have_text("42,70 €")
+            frame.locator(".more").click()
+            frame.locator('[data-piece="arcilla"] .add').click()
+            expect(frame.locator("#total")).to_have_text("80,70 €")
+            frame.locator('[data-line="cal"] .remove').click()
+            expect(frame.locator("#total")).to_have_text("38,00 €")
+            frame.locator("#recover").click()
+            expect(frame.locator("#cart")).to_have_text("Cesta (3)")
+            expect(frame.locator("#items strong")).to_have_text(["Taza Cal", "Plato Arcilla"])
+            with page.expect_download() as save:
+                frame.locator("#download").click()
+            save.value.save_as(tmp_path / "cesta.txt")
+            summary = (tmp_path / "cesta.txt").read_text(encoding="utf-8")
+            assert "2 × Taza Cal · 21,35 € = 42,70 €" in summary and "Total 80,70 €" in summary
+            frame.locator(".more").click()
+            page.get_by_role("button", name="Undo", exact=True).click()
+            expect(price).to_have_text("22 €", timeout=25000)
+            frame.locator("#basket").click()
+            expect(frame.locator("#total")).to_have_text("82,00 €")
+            frame.locator(".more").click()
+            edit_price("22 €", "Por confirmar")
+            expect(cup.locator(".add")).to_be_disabled()
+            frame.locator("#basket").click()
+            expect(frame.locator("#total")).to_have_text("—")
+            expect(frame.locator("#download")).to_be_disabled()
+            frame.locator('[data-line="cal"] .remove').click()
+            expect(frame.locator("#total")).to_have_text("38,00 €")
+            expect(frame.locator("#download")).to_be_enabled()
+        finally:
+            browser.close()
+
+
 def test_gallery_compare_festival_create_and_plan(instance, tmp_path):
     from playwright.sync_api import expect, sync_playwright
 

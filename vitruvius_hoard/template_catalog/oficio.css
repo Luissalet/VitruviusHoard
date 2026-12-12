@@ -1,0 +1,105 @@
+* { box-sizing: border-box }
+body {
+  margin: 0; background: var(--vt-bg); color: var(--vt-fg); font: 1rem/1.5 var(--vt-body);
+  overflow-wrap: anywhere; --edge: clamp(16px,5vw,78px); --gap: clamp(1rem,2.1vw,2.25rem);
+}
+body:has(dialog[open]) { overflow: hidden }
+header, main { width: min(100%, 1580px); margin: 0 auto; padding-inline: var(--edge) }
+section, article, .intro { min-width: 0 }
+h1, h2, h3, p, ul { margin: 0 }
+h1, h2, h3, .wordmark { font-family: var(--vt-heading); font-weight: 400; line-height: 1.04; letter-spacing: -.045em }
+h1 { font-size: clamp(3.2rem,7.15vw,7.8rem); max-width: 9ch; margin: .22em 0; text-wrap: balance }
+h2 { font-size: clamp(1.85rem,3.3vw,3.8rem) }
+h3 { font-size: clamp(1.45rem,2vw,2.15rem) }
+a, button, select, summary { color: inherit; font: inherit; cursor: pointer; min-height: 44px }
+a { display: inline-flex; align-items: center; text-decoration: none }
+button, select { background: transparent; padding: 0; border: 0 }
+button:disabled { cursor: default; opacity: .58 }
+a:hover, summary:hover, button:not(:disabled):hover { text-decoration: underline; text-underline-offset: .25em }
+:focus-visible { outline: 3px solid var(--vt-primary); outline-offset: 3px }
+img { display: block; width: 100%; height: auto }
+header, .caption, nav, #basket, .add { display: flex; align-items: center }
+header, .caption, .add { justify-content: space-between; gap: .75rem }
+header { padding-block: clamp(12px,1.4vw,25px); font-size: .94rem }
+.wordmark { font-size: 2rem; font-weight: 600; gap: .35em }
+.wordmark span { width: .86em; height: .88em; position: relative; color: var(--vt-primary) }
+.wordmark span::before, .wordmark span::after {
+  content: ""; position: absolute; inset: .15em 0 auto; height: .3em;
+  background: currentColor; border-radius: 0 0 .6em .6em;
+}
+.wordmark span::after { top: .52em; left: .1em; right: .1em }
+nav { gap: clamp(1.25rem,3vw,3.5rem) }
+#basket { gap: .55rem; font-variant-numeric: tabular-nums }
+.campaign { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: stretch }
+.campaign img { align-self: center; aspect-ratio: 900/555; object-fit: contain }
+.intro { display: grid; align-content: center; justify-items: start; padding: clamp(1.25rem,3vw,3rem) 1rem clamp(1.25rem,3vw,3rem) 0 }
+.intro > p:not(.eyebrow) { font-size: clamp(1rem,1.28vw,1.3rem); max-width: 36ch; text-wrap: balance }
+.eyebrow { color: var(--vt-primary); font-size: .72rem; text-transform: uppercase; letter-spacing: .16em; font-weight: 700 }
+.intro a { gap: 1.8rem; border-bottom: 1px solid; margin-top: clamp(.85rem,2.6vw,2.5rem); font-size: .95rem }
+.intro a span { font-size: 1.2em; color: var(--vt-primary) }
+#coleccion { padding-block: clamp(2.4rem,5vw,5.75rem); border-bottom: 1px solid var(--vt-line) }
+.caption { flex-wrap: wrap }
+#order { color: var(--vt-fg); background-color: var(--vt-bg); padding: 0 .35rem; font-size: .92rem }
+.pieces { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--gap); margin-top: var(--gap) }
+article { display: flex; flex-direction: column; align-items: stretch; gap: .5rem }
+article .caption { align-items: baseline; gap: .35rem }
+.view { position: relative; margin-bottom: .65rem; width: 100% }
+.view img { aspect-ratio: 5/4; object-fit: cover }
+.view span {
+  position: absolute; bottom: .7rem; right: .7rem; background: var(--vt-bg); padding: .35rem .7rem;
+  font-size: .83rem; border-radius: var(--vt-radius)
+}
+.view:hover span { background: var(--vt-fg); color: var(--vt-bg) }
+.finish, .note { color: var(--vt-muted); font-size: .92rem }
+.price, .cost, output { font-variant-numeric: tabular-nums; font-weight: 600 }
+.add { background: var(--vt-primary); color: var(--vt-on-primary); padding: .68rem 1rem; width: 100%;
+  border-radius: var(--vt-radius); font-weight: 600; min-height: 48px; margin-top: .75rem }
+article .add { margin-top: auto; font-size: .94rem }
+article .finish { margin-bottom: .6rem }
+.add span + span { font-size: 1.4rem; line-height: 1 }
+#taller { display: grid; grid-template-columns: 1fr 2fr; padding-block: clamp(2rem,5vw,5rem); gap: var(--gap) }
+#taller div { max-width: 55ch; font-size: 1.08rem }
+details { padding-top: 1rem }
+summary { line-height: 2.5; font-weight: 600 }
+dialog {
+  width: min(30rem,100% - 1.5rem); max-width: none; max-height: 92dvh; padding: 0; border: 0;
+  background: var(--vt-bg); color: var(--vt-fg); overscroll-behavior: contain;
+  box-shadow: 0 16px 70px #0003; --pad: clamp(1rem,3vw,2rem)
+}
+dialog::backdrop { background: rgb(18 14 10 / .52) }
+dialog h2 { font-size: clamp(1.6rem,6vw,2.25rem) }
+.close { font: 1.6rem/1 system-ui; width: 44px; background: var(--vt-bg); border-radius: 50% }
+#detail .close { position: absolute; top: .8rem; right: .8rem }
+#detail .info, #bag { padding: var(--pad) }
+#detail p, .note { margin-block: .6rem }
+#detail .add { justify-content: center }
+#bag { margin: auto 0 auto auto; height: 100dvh; max-height: 100dvh }
+#items { list-style: none; padding: 0 }
+#items li { display: grid; grid-template-columns: 25% 1fr; gap: 1rem; border-top: 1px solid var(--vt-line); padding-block: 1.15rem }
+#items img { aspect-ratio: 1; object-fit: cover }
+#items .caption { column-gap: .4rem; row-gap: 0 }
+.adjust { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; margin-top: .5rem }
+.adjust button:not(.remove) { border: 1px solid var(--vt-line); width: 44px; font-size: 1.3rem }
+.adjust span { min-width: 1.5rem; text-align: center }
+.remove, #recover, .more { text-decoration: underline; text-underline-offset: .25em; font-size: .92rem }
+.remove { margin-left: auto }
+#message, #warning:not(:empty) { margin-top: 1rem }
+#message:empty { margin: 0 }
+.subtotal { border-top: 1px solid var(--vt-line); padding-block: 1rem; margin-top: 1rem; font-size: 1.18rem }
+#bag .add { justify-content: center }
+@media (max-width: 880px) {
+  .pieces { gap: 1rem }
+  .campaign { grid-template-columns: 42% 58% }
+}
+@media (max-width: 700px) {
+  nav { display: none }
+  .campaign, #taller, .pieces { grid-template-columns: minmax(0,1fr) }
+  .intro { padding: 1rem 0 1.3rem }
+  h1 { max-width: none; font-size: clamp(2.25rem,11.8vw,4.7rem) }
+  .intro a { display: none }
+  .pieces { gap: 2.6rem }
+  #collection { font-size: 1.65rem }
+  #order { padding: 0; font-size: .86rem }
+  #items li { gap: .65rem }
+  .remove { margin: 0 }
+}

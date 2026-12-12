@@ -1,20 +1,20 @@
 """Original Spanish-language layouts for the editable canvas."""
 
-from . import festival
+from . import festival, oficio
 from .content_signals import describe_markup
 from .markup import annotate
 
 ORIGINALS = {}
 
 
-def add(id, name, category, kind, tone, density, mode, preset, description, tags, html, css=""):
+def add(id, name, category, kind, tone, density, mode, preset, description, tags, html, css="", *, version="1"):
     body = annotate(html.strip())
     features, headings = describe_markup({"pages/index.html": body})
     record = dict(id=id, name=name, category=category, kind=kind, tone=tone, density=density, mode=mode,
                   preset=preset, description=description, tags=tags.split(", "), origin="original",
                   features=features, headings=headings,
                   provenance={"origin": "Catálogo original", "author": "Vitruvius", "license": "MIT",
-                              "license_status": "verified", "url": None, "version": "1"})
+                              "license_status": "verified", "url": None, "version": version})
     ORIGINALS[id] = record, body, css.strip()
 
 
@@ -40,15 +40,10 @@ add("margen", "Margen", "banca y finanzas", "application", "sobrio", "compacta",
 <table id="transactions"><thead><tr><th>Concepto</th><th>Fecha</th><th>Importe</th></tr></thead><tbody><tr><td>Tren regional</td><td>18 jun</td><td>−28,60 €</td></tr><tr><td>Cuota del taller</td><td>16 jun</td><td>−45,00 €</td></tr><tr><td>Abono de julio</td><td>15 jun</td><td>+980,00 €</td></tr></tbody></table></section></main>
 """, ".balance{padding:2rem;background:var(--vt-primary);color:var(--vt-on-primary);border-radius:var(--vt-radius)}.balance strong{font:650 clamp(2rem,7vw,4rem)/1.2 var(--vt-heading)}")
 
-add("oficio", "Oficio", "tienda", "application", "editorial", "media", "light", "orchard",
-    "Tienda de cerámica con fichas de productos, precios y cesta de demostración.",
-    "tienda, ecommerce, store, catálogo, productos, compras, cesta", """
-<main><div class="spread"><div><h1>Piezas de mesa</h1><p>Gres esmaltado de producción corta.</p></div><output id="cart" aria-live="polite">Cesta (0)</output></div>
-<section class="tiles" aria-label="Colección">
-<article><div class="vessel cup" aria-hidden="true"></div><h2>Taza Cal</h2><p>Gres marfil · 22 €</p><button data-cart>Añadir a la cesta</button></article>
-<article><div class="vessel bowl" aria-hidden="true"></div><h2>Cuenco Pizarra</h2><p>Gres azul · 32 €</p><button data-cart>Añadir a la cesta</button></article>
-<article><div class="vessel plate" aria-hidden="true"></div><h2>Plato Arcilla</h2><p>Gres ocre · 38 €</p><button data-cart>Añadir a la cesta</button></article></section></main>
-""", ".vessel{height:13rem;display:grid;place-items:center;background:var(--vt-soft)}.vessel::before{content:'';width:54%;height:47%;border-radius:14% 14% 46% 46%;background:linear-gradient(130deg,#fff3d4,#bc9a6b);box-shadow:10px 24px 24px #46341e50}.bowl::before{background:linear-gradient(135deg,#a1bbc1,#345862);border-radius:10% 12% 65% 65%;height:34%}.plate::before{background:radial-gradient(ellipse,#d9a176 20%,#9f5435 65%,#e0ad85 67%);border-radius:50%;height:35%}")
+add(oficio.ID, "Oficio", "tienda", "application", "editorial", "media", "light", "orchard",
+    "Tienda de cerámica con fichas de producto, precios, cesta editable y resumen descargable.",
+    "tienda, ecommerce, store, catálogo, productos, compras, cesta, cerámica, vajilla, shop, carrito, basket",
+    oficio.shop(), version="2")
 
 add("parada", "Parada", "reserva", "application", "sereno", "media", "light", "clinic-calm",
     "Reserva de estancias con fechas, tipo de habitación y confirmación de ejemplo.",

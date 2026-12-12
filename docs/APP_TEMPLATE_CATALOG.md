@@ -23,6 +23,16 @@ En **Lienzo → Elegir una plantilla**, selecciona una entrada disponible y puls
 
 Por HTTP y MCP, el detalle de una entrada con licencia verificada ofrece en cada elemento de `styles` las rutas `thumbnail` y `thumbnail_mobile` de la portada con ese estilo. En sitios con varias páginas también puedes añadir el parámetro `style` a las miniaturas de cada página. Usa el identificador de la variante elegida como valor de `style` al crear el proyecto.
 
+### Oficio, una tienda de cerámica
+
+Busca «Oficio» en el lienzo y compara sus estilos. La portada y las tres fichas usan cuatro ilustraciones SVG locales. El proyecto incluye las imágenes, el HTML, los estilos y el comportamiento de la cesta. Los proyectos ya guardados conservan su versión.
+
+En **Seleccionar**, haz doble clic en el precio de la taza, escribe `21,35 €` y pulsa Intro. Vuelve a **Navegar**, abre la ficha de la taza y añade dos unidades. La cesta calcula `42,70 €`. Puedes ordenar por precio, sumar o restar unidades, quitar una pieza y deshacer la última retirada. **Descargar resumen** genera un archivo `cesta.txt` con los precios, cantidades, subtotales y total. El ejemplo funciona también en el ZIP, sin tramitar pedidos ni pagos. La cesta admite hasta 99 unidades de cada pieza y guarda las cantidades en la sesión de la pestaña cuando el navegador lo permite.
+
+El catálogo de piezas está en `pages/index.html`. Cada `article` necesita un valor único de `data-piece`, un nombre en `h3` y un precio positivo en `.price` con hasta seis cifras enteras, hasta dos decimales y el símbolo €. La ficha y la cesta leen esos valores. Si un precio de la cesta deja de ser válido, se bloquea la descarga hasta corregirlo o retirar la pieza.
+
+En la API usa `GET /api/app-template-catalog/oficio?include_files=true` y `POST /api/app-template-catalog/oficio/projects`. En MCP consulta `app_template_catalog_get` con `{"id":"oficio"}` y crea el proyecto con `app_template_catalog_create` y `{"id":"oficio","name":"Oficio","style":"nocturne","lang":"es"}`. Para editar por MCP, aplica `app_project_patch` sobre el HTML indicando la revisión esperada. La respuesta incluye la acción para deshacer.
+
 ### Fase, un programa de conciertos
 
 Busca «Fase» o «festival de música». Por MCP puedes consultar `app_template_catalog_get` con `{"id":"fase"}` y crear, por ejemplo, con `app_template_catalog_create` y `{"id":"fase","style":"nocturne","name":"Fase","lang":"es"}`. El cartel incluye una ilustración vectorial local que se genera con los colores del estilo.
