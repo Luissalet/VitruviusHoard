@@ -391,6 +391,57 @@ def instance(tmp_path):
         spark.close()
 
 
+def test_cover_compare_create_edit_and_undo(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    before = call(api)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1366, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas?new=1")
+            page.get_by_role("button", name="Illustrated cover").click()
+            preview = page.frame_locator(".cover-frame iframe")
+            expect(preview.locator("h1")).to_have_text("Low tide")
+            page.get_by_role("button", name="Compare another version").click()
+            page.get_by_label("Landscape").select_option("peaks")
+            page.get_by_label("Cover language").select_option("es")
+            expect(preview.locator("h1")).to_have_text("Luz alpina")
+            page.get_by_label("Variation").fill("0")
+            expect(page.get_by_role("button", name="Create option B")).to_be_disabled()
+            page.get_by_label("Variation").fill("36")
+            page.get_by_label("Title", exact=True).fill("Nieve & sol")
+            expect(preview.locator("main")).to_have_attribute("data-seed", "36")
+            page.get_by_role("button", name="Option A", exact=True).click()
+            expect(preview.locator("h1")).to_have_text("Low tide")
+            page.get_by_role("button", name="Option B", exact=True).click()
+            page.get_by_role("button", name="Mobile", exact=True).click()
+            expect(preview.locator("h1")).to_have_text("Nieve & sol")
+            assert preview.locator("img").evaluate("e => innerWidth === 390 && e.naturalWidth === 900")
+            assert call(api) == before
+            page.get_by_role("button", name="Create option B").click()
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            title = frame.locator("h1")
+            expect(title).to_have_text("Nieve & sol", timeout=25000)
+            expect(frame.locator("main")).to_have_attribute("data-seed", "36")
+            frame.locator("summary").click()
+            expect(frame.locator("details p").first).to_be_visible()
+            frame.locator("summary").click()
+            page.get_by_role("button", name="Select", exact=True).click()
+            title.dblclick(position={"x": 30, "y": 35})
+            expect(frame.locator("input:visible, textarea:visible")).to_have_value("Nieve & sol")
+            page.keyboard.press("Control+a")
+            page.keyboard.insert_text("Deshielo")
+            page.keyboard.press("Enter")
+            expect(title).to_have_text("Deshielo", timeout=15000)
+            page.get_by_role("button", name="Undo", exact=True).click()
+            expect(title).to_have_text("Nieve & sol", timeout=15000)
+        finally:
+            browser.close()
+
+
 def test_export_from_canvas_and_check_a_download_without_upload(instance):
     from playwright.sync_api import expect, sync_playwright
 

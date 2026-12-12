@@ -30,7 +30,7 @@ def test_every_tool_first_line_has_english_and_spanish():
 
 
 def test_read_only_hints_correct():
-    read_only_names = {"app_templates", "app_project_list", "app_project_get", "app_project_canvas_view", "design_patterns", "design_pattern", "reference_collections", "design_search", "design_brief", "design_rules", "styles_search", "palettes_search",
+    read_only_names = {"app_cover_preview", "app_templates", "app_project_list", "app_project_get", "app_project_canvas_view", "design_patterns", "design_pattern", "reference_collections", "design_search", "design_brief", "design_rules", "styles_search", "palettes_search",
                        "fonts_search", "design_lint", "design_rules_list", "theme_list", "theme_deal", "theme_check", "theme_memory", "page_kept", "page_assay", "page_check", "render_compare", "tokens_get", "tokens_list",
                        "reference_search", "reference_get", "sources_list", "source_status", "vitruvius_status", "motion_templates", "motion_list", "motion_get", "motion_sound_plan", "site_audit_reports", "mark_reports",
                        "diagram_atlas_projects", "diagram_types", "diagram_get", "diagram_list", "diagram_brands", "diagram_document_list", "diagram_document_get", "diagram_document_history", "diagram_document_compare", "diagram_style_list", "diagram_style_get", "protocol_check",

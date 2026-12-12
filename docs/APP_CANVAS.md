@@ -4,6 +4,22 @@ In **Applications**, choose **Open in Canvas** to select the project on the Canv
 selects the last active project created or opened in this browser. Use the project picker to switch or clear the selection.
 Choose **Open preview** to start the preview in either view. The preview runs on its own loopback origin and keeps the same address when the project switches revisions. Links, stylesheets and record actions use the project's own routes. Opening the preview in another tab is still available.
 
+## Illustrated covers
+
+Choose **New application → Illustrated cover**. Coast and Peaks are illustrated field journals with an expandable route. The number controls the palette and composition. The same landscape and number reproduce the artwork in either language. Fill empty fields from the example to edit the sample copy, or write your own title and introduction.
+
+**Compare another version** keeps A and opens B with the next illustration. You can change the language, scene, variation and text independently. Switch between A and B at desktop or phone width. These drafts live in the current creation form. Creating the selected option saves just that project.
+
+In **Select** mode, double-click the title or introduction to edit it. Press Enter to save. **Undo** restores the previous version. In **Navigate** mode, expand the route to read the stops. The project includes the route in `pages/index.html`, the editable theme in `assets/style.css` and the local vector print in `assets/cover.svg`. The page records the scene and variation in `data-cover` and `data-seed`. These attributes identify the original illustration. Editing the attributes alone leaves the SVG unchanged.
+
+Use `POST /api/app-projects/cover-preview` (under `/design` on the software host) or MCP `app_cover_preview` with a draft such as
+
+```json
+{"cover":{"scene":"peaks","seed":23},"lang":"es","name":"El collado","include_html":true}
+```
+
+The response includes the localized `create` arguments, an image description, the SVG digest `art_sha256` and, on request, `html` for a sandboxed iframe. No project is written. Submit `create` to `POST /api/app-projects` or `app_project_create`. The cover option requires the static page starter and cannot be combined with source overrides, fields, records or a custom accent. Once created, use normal source edits and [standalone export](APP_PROJECTS.md#standalone-output).
+
 ## Check layout at different widths
 
 **Canvas → Check sizes** opens the **Sizes** tab. Set the preview width in the toolbar to work at the actual CSS width, or pick **Auto width** to follow the workspace. A wider preview scrolls inside the canvas. Widths simulate viewport sizes, not touch hardware.

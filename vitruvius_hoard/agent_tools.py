@@ -18,6 +18,8 @@ from .app_canvas import project_tool_caller
 from .canvas_operations import OperationsBody, operate
 from .app_project_results import project_source, render_summary, source_summary
 from .app_projects import templates as app_templates
+from .app_creation import ProjectCreationError
+from .illustrated_cover import CoverDraft, CoverOptions, cover_files, preview_cover
 from .project_revisions import compare as compare_project_revisions, create_variant
 from .family_memory import publish_project, search as search_family_memory
 from .project_family import link_shared_workspace, shared_workspace
@@ -206,6 +208,7 @@ class ReferenceAddArgs(BaseModel):
 
 class AppCreateArgs(BaseModel):
     name: str
+    cover: CoverOptions | None = Field(None, description="For static-page, an editable illustrated field journal. Use app_cover_preview for sample copy.")
     template: str = "work-board"
     description: str = ""
     accent: Optional[str] = None
@@ -934,8 +937,13 @@ def run_app_project_create(services: Services, args: AppCreateArgs, *, author=No
     receipt = None
     if args.art_direction_study_id:
         receipt = services.alternatives.art_direction_receipt(args.art_direction_study_id)
-    return services.app_projects.create(**args.model_dump(exclude={"art_direction_study_id", "include_files", "include_all_files"}),
-                                        art_direction=receipt, author=author or {"kind": "agent"})
+    params = args.model_dump(exclude={"art_direction_study_id", "include_files", "include_all_files", "cover"})
+    if args.cover is not None:
+        if args.template != "static-page" or any(value is not None for value in (args.files, args.fields, args.items, args.accent)):
+            raise ProjectCreationError("Use cover with static-page and no files, fields, items or accent.",
+                                       "Usa cover con static-page sin files, fields, items ni accent.")
+        params["files"] = cover_files(args.cover, args.lang)
+    return services.app_projects.create(**params, art_direction=receipt, author=author or {"kind": "agent"})
 
 
 def project_tool_author(actor: CanvasActor | None = None) -> dict:
@@ -1196,8 +1204,13 @@ TOOLS: list[Tool] = [
         Empty, ann(True), lambda services, args: assistant_assets(), capped=False),
     Tool("app_templates", "List original full application starters. Plantillas de aplicaciones completas.",
         Empty, ann(True), lambda services, args: {"templates": app_templates()}),
+    Tool("app_cover_preview", "Preview a reproducible illustrated cover. Previsualizar una portada ilustrada.\n"
+        "Choose cover.scene (coast or peaks), cover.seed (1–9999) and lang. Optional name and description. "
+        "Pass create to app_project_create to keep it. No project is saved. No guarda el proyecto.",
+        CoverDraft, ann(True), lambda services, args: preview_cover(args), capped=False),
     Tool("app_project_create", "Create an editable application project. Crear aplicación.\n"
         "Use template='static-page' for a standalone page without a records interface. Supply files to save authored source in one call.\n"
+        "For an illustrated static-page use cover from app_cover_preview. Portada ilustrada con cover.\n"
         "Para una página suelta usa static-page. Si ya tienes el código fuente, pásalo en files al crear el proyecto.\n"
         "For a new custom design, pass the decided art-direction study from the brief.\n"
         "include_files=true sends editable sources. include_all_files=true sends the complete package. "

@@ -51,6 +51,8 @@ La herramienta `render_preview` abre URL públicas o de bucle local y archivos H
 
 ### Proyectos de aplicación e instrumentos
 
+En **Lienzo → Nueva aplicación → Portada ilustrada** puedes crear un cuaderno de campo. Elige Costa o Cumbres, compara dos variaciones y abre la que prefieras en el lienzo. El proyecto incluye su propio SVG. Con `app_cover_preview` puedes probar los diseños sin guardar. [Variaciones, edición y exportación](docs/APP_CANVAS.md#illustrated-covers).
+
 Usa **Exportar** en el lienzo o **Exportar aplicación** en Aplicaciones para generar un ZIP autónomo verificado. Puedes repetir la exportación para comprobar si es idéntica o verificar un archivo local sin subirlo. [Opciones y comprobación SHA-256](docs/APP_PROJECTS.md#standalone-output).
 
 En **Lienzo → Revisar tamaños**, comprueba la portada guardada a 320, 390, 768 y 1440 px. Localiza la pieza de un aviso, prueba un ajuste hasta 480, 768 o 1024 px y aplícalo con deshacer. Vuelve a medir para comparar capturas con un separador móvil. El ZIP conserva los ajustes. [Uso, API y MCP](docs/APP_CANVAS.md#check-layout-at-different-widths).

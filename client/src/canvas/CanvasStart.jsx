@@ -1,4 +1,6 @@
 import React, { useRef, useState } from "react";
+import CanvasCover, { useCoverDrafts } from "./CanvasCover.jsx";
+import { api } from "../api.js";
 import { Icon } from "../components/ui.jsx";
 import CanvasTemplateGallery from "./CanvasTemplateGallery.jsx";
 import { createCanvasProject, openCreatedCanvas } from "./createCanvasProject.js";
@@ -6,6 +8,7 @@ import { createCanvasProject, openCreatedCanvas } from "./createCanvasProject.js
 const starts = [
   ["gallery", "Elegir una plantilla", "Choose a template", "M3 4h18v16H3zM3 9h18M10 9v11"],
   ["recommend", "Describir lo que quiero", "Describe what I want", "M4 4h16v12H9l-5 4zM8 8h8M8 12h5"],
+  ["cover", "Portada ilustrada", "Illustrated cover", "M3 3h18v18H3zM3 17l6-7 4 5 3-3 5 6M16 7h1v1h-1z"],
   ["blank", "Empezar en blanco", "Start from blank", "M5 3h10l4 4v14H5zM14 3v5h5M9 14h6M12 11v6"],
 ];
 
@@ -18,16 +21,17 @@ export default function CanvasStart({ lang, notify }) {
   const [languageOverride, setLanguageOverride] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const covers = useCoverDrafts(lang);
   const creating = useRef(false);
 
-  const create = async (blank) => {
-    if (creating.current || (!blank && choice?.provenance?.license_status !== "verified")) return;
+  const create = async (blank, cover) => {
+    if (creating.current || (!blank && !cover && choice?.provenance?.license_status !== "verified")) return;
     creating.current = true;
     setBusy(true);
     setError("");
     const route = window.location.hash;
     try {
-      const project = await createCanvasProject({
+      const project = cover ? await api.appProjectCreate(cover, lang) : await createCanvasProject({
         choice: blank ? null : choice, lang: languageOverride || lang, uiLang: lang,
         description: !blank && mode === "recommend" ? description : "",
         name: name.trim() || (!blank && choice.name) || (es ? "Aplicación sin título" : "Untitled application"),
@@ -62,8 +66,9 @@ export default function CanvasStart({ lang, notify }) {
       ))}
     </div>
     <fieldset disabled={busy} className="canvas-start-content">
-      <CanvasTemplateGallery key={mode} mode={mode} es={es} chosen={choice} onChoose={setChoice}
-        description={description} onDescriptionChange={setDescription}/>
+      {mode === "cover" ? <CanvasCover es={es} state={covers} onCreate={args => create(false, args)}/> :
+        <CanvasTemplateGallery key={mode} mode={mode} es={es} chosen={choice} onChoose={setChoice}
+        description={description} onDescriptionChange={setDescription}/>}
       {choice && <form id="canvas-start-create" className="canvas-start-create" onSubmit={(event) => {
         event.preventDefault(); void create(false);
       }}>

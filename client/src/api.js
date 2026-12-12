@@ -163,6 +163,7 @@ export const api = {
   projectWorkspace: (id) => request("GET", `/design/api/app-projects/${encodeURIComponent(id)}/shared-workspace`),
   linkProjectWorkspace: (id) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/shared-workspace`),
   publishProjectMemory: (id) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/publish`),
+  appCoverPreview: body => request("POST", "/design/api/app-projects/cover-preview", { body }),
   appProjectCreate: (body, uiLang) => request("POST", "/design/api/app-projects", { body, params: { ui_lang: uiLang } }),
   appProjectArchive: (id, body) => request("POST", "/design/api/app-projects/" + encodeURIComponent(id) + "/archive", { body }),
   appProjectDelete: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/delete`, { body }),

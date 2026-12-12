@@ -15,6 +15,7 @@ from ..agent_tools import (
     run_app_project_create,
 )
 from ..app_creation import ProjectCreationError
+from ..illustrated_cover import CoverDraft, preview_cover
 from ..app_projects import templates
 from ..app_project_results import turn_source
 from ..project_revisions import compare as compare_project_revisions, create_variant
@@ -139,6 +140,11 @@ def comment_undo(request: Request, id: str, comment_id: str):
 @router.get("")
 def project_list(request: Request, archived: bool = False):
     return {"projects": services(request).app_projects.list(archived)}
+
+
+@router.post("/cover-preview")
+def project_cover_preview(body: CoverDraft):
+    return preview_cover(body)
 
 
 @router.post("", status_code=201)

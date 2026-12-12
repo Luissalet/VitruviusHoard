@@ -1329,8 +1329,81 @@
     "module": "design"
   },
   {
+    "name": "app_cover_preview",
+    "description": "Preview a reproducible illustrated cover. Previsualizar una portada ilustrada.\nChoose cover.scene (coast or peaks), cover.seed (1–9999) and lang. Optional name and description. Pass create to app_project_create to keep it. No project is saved. No guarda el proyecto.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "CoverOptions": {
+          "additionalProperties": false,
+          "properties": {
+            "scene": {
+              "default": "coast",
+              "enum": [
+                "coast",
+                "peaks"
+              ],
+              "title": "Scene",
+              "type": "string"
+            },
+            "seed": {
+              "default": 1,
+              "maximum": 9999,
+              "minimum": 1,
+              "title": "Seed",
+              "type": "integer"
+            }
+          },
+          "title": "CoverOptions",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "cover": {
+          "$ref": "#/$defs/CoverOptions"
+        },
+        "lang": {
+          "default": "en",
+          "enum": [
+            "en",
+            "es"
+          ],
+          "title": "Lang",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "maxLength": 160,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "include_html": {
+          "default": false,
+          "description": "Include sandbox-ready HTML with embedded artwork.",
+          "title": "Include Html",
+          "type": "boolean"
+        }
+      },
+      "title": "CoverDraft",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "app_project_create",
-    "description": "Create an editable application project. Crear aplicación.\nUse template='static-page' for a standalone page without a records interface. Supply files to save authored source in one call.\nPara una página suelta usa static-page. Si ya tienes el código fuente, pásalo en files al crear el proyecto.\nFor a new custom design, pass the decided art-direction study from the brief.\ninclude_files=true sends editable sources. include_all_files=true sends the complete package. omitted_files lists paths, byte sizes and SHA-256 hashes of sources left out. Usa include_all_files=true para el paquete completo.",
+    "description": "Create an editable application project. Crear aplicación.\nUse template='static-page' for a standalone page without a records interface. Supply files to save authored source in one call.\nFor an illustrated static-page use cover from app_cover_preview. Portada ilustrada con cover.\nPara una página suelta usa static-page. Si ya tienes el código fuente, pásalo en files al crear el proyecto.\nFor a new custom design, pass the decided art-direction study from the brief.\ninclude_files=true sends editable sources. include_all_files=true sends the complete package. omitted_files lists paths, byte sizes and SHA-256 hashes of sources left out. Usa include_all_files=true para el paquete completo.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1338,10 +1411,47 @@
       "openWorldHint": false
     },
     "inputSchema": {
+      "$defs": {
+        "CoverOptions": {
+          "additionalProperties": false,
+          "properties": {
+            "scene": {
+              "default": "coast",
+              "enum": [
+                "coast",
+                "peaks"
+              ],
+              "title": "Scene",
+              "type": "string"
+            },
+            "seed": {
+              "default": 1,
+              "maximum": 9999,
+              "minimum": 1,
+              "title": "Seed",
+              "type": "integer"
+            }
+          },
+          "title": "CoverOptions",
+          "type": "object"
+        }
+      },
       "properties": {
         "name": {
           "title": "Name",
           "type": "string"
+        },
+        "cover": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoverOptions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For static-page, an editable illustrated field journal. Use app_cover_preview for sample copy."
         },
         "template": {
           "default": "work-board",

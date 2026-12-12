@@ -1,0 +1,25 @@
+.cover-form {
+  display: grid;
+  grid-template-columns: minmax(15rem, 1fr) minmax(0, 2.45fr);
+  align-items: start;
+  gap: 1.5rem;
+  container-type: inline-size;
+}
+.cover-fields, .cover-fields .label { display: grid; min-width: 0; gap: .35rem; }
+.cover-fields { gap: .8rem; }
+.cover-fields .field { width: 100%; min-width: 0; }
+.cover-fields textarea { resize: vertical; font: inherit; }
+.cover-seed { display: flex; gap: .5rem; align-items: end; flex-wrap: wrap; }
+.cover-seed label { flex: 1 1 5rem; }
+.cover-sizes, .cover-sizes [role=group] { display: flex; flex-wrap: wrap; gap: .4rem; }
+.cover-sizes { margin-bottom: .75rem; }
+.cover-sizes > :last-child { margin-inline-start: auto; }
+.cover-sizes .btn[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+.cover-stage { display: grid; justify-items: center; background: var(--surface); }
+.cover-stage > div { overflow: hidden; box-shadow: 0 2px 12px #0002; }
+.cover-stage iframe { display: block; border: 0; transform-origin: top left; }
+.cover-frame { min-width: 0; position: sticky; top: .5rem; }
+@container (max-width: 42rem) {
+  .cover-frame, .cover-fields { grid-column: 1 / -1; }
+  .cover-frame { grid-row: 1; position: static; }
+}
