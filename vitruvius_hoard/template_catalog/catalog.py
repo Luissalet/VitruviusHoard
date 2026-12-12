@@ -14,6 +14,7 @@ from ..app_project_results import project_source
 from ..app_projects import _standalone_runtime
 from ..hoard_link.agentkit import AppError
 from . import festival, oficio, veredas
+from .block_names import distinct_names
 from .localization import FEATURES_EN, FEATURES_ES, english_reason, localized_features
 from .markup import annotate, slug
 from .originals import ORIGINALS
@@ -46,7 +47,38 @@ def cached_record(path, modified, size):
     return read_json(path)
 
 
+_names = {}
+
+
+def _page_markup(root, record):
+    try:
+        files = read_json(record_path(root, record["id"]).parent / (record["source_key"] + ".json"))
+    except (KeyError, OSError, ValueError):
+        return ""
+    return files.get("pages/index.html", "") if isinstance(files, dict) else ""
+
+
+def display_names(root):
+    """Proper names for numbered or repeated imported blocks, worked out once per set of entries."""
+    entries = root / "entries"
+    try:
+        stamp = (str(root), entries.stat().st_mtime_ns)
+    except FileNotFoundError:
+        return {}
+    if _names.get("stamp") != stamp:
+        ids = sorted(path.parent.name for path in entries.glob("*/record.json"))
+        rows = [_stored_record(root, id) for id in ids]
+        _names.update(stamp=stamp, names=distinct_names(rows, lambda record: _page_markup(root, record)))
+    return _names["names"]
+
+
 def load_record(root, id):
+    record = _stored_record(root, id)
+    name = display_names(root).get(id) if record.get("origin") == "imported" else None
+    return {**record, "name": name} if name else record
+
+
+def _stored_record(root, id):
     path = record_path(root, id)
     try:
         version = path.stat()

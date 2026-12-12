@@ -29,6 +29,25 @@ def crop_block(image):
     return image
 
 
+def fit_block(image, aspect=1.6, minimum=360, pad=32):
+    """Frame a small block in both directions so a row of buttons fills the card instead of a white page."""
+    background = Image.new("RGB", image.size, image.getpixel((image.width - 1, image.height - 1)))
+    bounds = ImageChops.difference(image, background).convert("L").point(lambda value: value > 12 and 255).getbbox()
+    if not bounds:
+        return image
+    left, top, right, bottom = bounds[0] - pad, bounds[1] - pad, bounds[2] + pad, bounds[3] + pad
+    width, height = max(right - left, minimum), max(bottom - top, minimum / aspect)
+    width, height = max(width, height * aspect), max(height, width / aspect)
+    width, height = round(min(width, image.width)), round(min(height, image.height))
+    cx, cy = (bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2
+    # Centre the content; where the frame runs past the page edge, extend the page colour.
+    x, y = round(cx - width / 2), round(cy - height / 2)
+    box = (max(0, x), max(0, y), min(image.width, x + width), min(image.height, y + height))
+    framed = Image.new("RGB", (width, height), background.getpixel((0, 0)))
+    framed.paste(image.crop(box), (box[0] - x, box[1] - y))
+    return framed
+
+
 def render(browser, root, files, *, inspect=False, kind="page", width=DEFAULT_THUMBNAIL_WIDTH,
            page_file="pages/index.html"):
     validate_revision_markup(files, {}, preserve_h1=False, lang="es")
@@ -57,6 +76,8 @@ def render(browser, root, files, *, inspect=False, kind="page", width=DEFAULT_TH
                 image = screenshot.convert("RGB")
                 if kind == "block":
                     image = crop_block(image)
+                elif kind == "block-frame":
+                    image = fit_block(image)
                 image.thumbnail((600, 450), Image.Resampling.LANCZOS)
                 candidate = Path(scratch) / f"thumbnail-{size}.webp"
                 image.save(candidate, "WEBP", quality=83)
@@ -87,6 +108,13 @@ def thumbnail(services, root, id, style, width=DEFAULT_THUMBNAIL_WIDTH, page="/"
         raise LookupError("Página desconocida de la plantilla.")
     page_file = entry["file"] if entry else "pages/index.html"
     key = (entry or record).get("thumbnail_key" if width == DEFAULT_THUMBNAIL_WIDTH else "thumbnail_mobile_key")
+    if record["kind"] == "block" and record["provenance"]["license_status"] == "verified":
+        # Blocks are framed around their content (rendered once, then cached by their markup).
+        files = content(root, record, style)
+        fitted = thumbnail_path(root, document(files, page_file), "block-frame", width)
+        if fitted.is_file():
+            return fitted
+        return render(services.browser, root, files, kind="block-frame", width=width, page_file=page_file)[0]
     if style == "original" and key:
         path = root / "thumbnails" / (key + ".webp")
         if path.is_file():
