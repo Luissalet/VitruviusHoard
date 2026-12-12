@@ -32,7 +32,8 @@ figure { grid-area: map; }
 .sheet { transform-origin: var(--anchor); }
 .map.closeup .sheet { transform: scale(1.55); }
 .north-arrow { position: absolute; top: 3%; right: 3%; width: 6%; pointer-events: none; }
-.trails { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+/* Composite route changes separately to avoid partial repaints of the illustrated terrain. */
+.trails { transform: translateZ(0); fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .trails g { cursor: pointer; }
 .halo { stroke: #fff7dd; stroke-width: 7; }
 .trace { stroke: #283f31; stroke-width: 3.8; stroke-dasharray: 6 8; }
