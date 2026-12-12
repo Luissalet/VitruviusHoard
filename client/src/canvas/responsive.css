@@ -81,3 +81,16 @@
   .canvas-page .canvas-width { order: 1; }
   .canvas-page .canvas-mode-bar > .btn { order: 2; }
 }
+
+.contrast-findings, .contrast-choice { border-top: 1px solid var(--line); padding-block-start: .6rem; }
+.contrast-finding, .contrast-choice {
+  display: grid; gap: .45rem; padding: .65rem; border: 1px solid var(--line);
+  border-radius: .5rem; overflow-wrap: anywhere;
+}
+.contrast-choice { background: var(--surface-2); }
+.contrast-finding > div, .contrast-choice > div { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.contrast-finding button { white-space: normal; text-align: start; overflow-wrap: anywhere; }
+.contrast-swatch {
+  display: inline-grid; place-items: center; padding-inline: .4rem; min-height: 2rem;
+  font: 600 1rem/1 system-ui; border: 1px solid var(--line); border-radius: .3rem;
+}

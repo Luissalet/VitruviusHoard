@@ -433,7 +433,7 @@ PROBE_JS = r"""
 # out, text cut by its own box (a line crossing the clipping edge, or whole lines hidden right below it; an ellipsis
 # or line-clamp marks it as intended) and the visible ink of two text elements covering each other.
 LAYOUT_JS = r"""
-() => {
+checkContrast => {
   const W = window.innerWidth;
   const sx = window.scrollX, sy = window.scrollY;
   const doc = document.documentElement;
@@ -463,14 +463,26 @@ LAYOUT_JS = r"""
   const all = document.body ? Array.from(document.body.querySelectorAll('*')).slice(0, 5000) : [];
   const styles = new Map();
   const st = (el) => { let cs = styles.get(el); if (!cs) { cs = getComputedStyle(el); styles.set(el, cs); } return cs; };
-  const hiddenByAncestor = (el) => { for (let p = el; p; p = p.parentElement) { const cs = st(p); if (!shown(cs)) return true; } return false; };
+  // Chromium can give closed disclosure content line boxes over the next section.
+  // Only the first summary (and its descendants) is painted in a closed details.
+  const behindDisclosure = el => {
+    for (let d = el.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) {
+      if (!d.querySelector(':scope > summary')?.contains(el)) return true;
+    }
+    return false;
+  };
+  const hiddenByAncestor = (el) => {
+    if (behindDisclosure(el)) return true;
+    for (let p = el; p; p = p.parentElement) if (!shown(st(p))) return true;
+    return false;
+  };
   const textRects = (el, deep) => {
     const rects = [];
     const range = document.createRange();
     const nodes = deep ? (() => { const a = []; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) a.push(n); return a; })()
                        : Array.from(el.childNodes).filter(n => n.nodeType === 3);
     for (const n of nodes) {
-      if (!n.textContent.trim() || !n.parentElement || !shown(st(n.parentElement))) continue;
+      if (!n.textContent.trim() || !n.parentElement || !shown(st(n.parentElement)) || behindDisclosure(n.parentElement)) continue;
       range.selectNodeContents(n);
       for (const q of range.getClientRects()) if (q.width > 0.5 && q.height > 0.5) rects.push(q);
     }
@@ -583,6 +595,81 @@ LAYOUT_JS = r"""
       out.overlaps.push({a_target: target(A.el), b_target: target(B.el), a: label(A.el), a_text: words(A.el), b: label(B.el), b_text: words(B.el), share: Math.round(share * 100),
         at: [Math.round(Math.max(A.l, B.l) + sx), Math.round(Math.max(A.t, B.t) + sy)]});
     }
+  }
+  // 4. In an isolated project render, sample visible text over plain colours.
+  // Never infer a backdrop from the first stop of a gradient or a photo.
+  if (checkContrast === true) {
+    const hex = color => {
+      const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+      return match && '#' + match.slice(1).map(n => (+n).toString(16).padStart(2, '0')).join('');
+    };
+    const surface = el => {
+      let background;
+      for (let p = el; p; p = p.parentElement) {
+        const cs = st(p);
+        if (+cs.opacity !== 1 || cs.mixBlendMode !== 'normal' || cs.filter !== 'none' ||
+            cs.backdropFilter !== 'none' || cs.maskImage !== 'none') return null;
+        if (background) continue;
+        if (cs.backgroundImage !== 'none' || cs.boxShadow.includes('inset')) return null;
+        if (cs.backgroundColor === 'rgba(0, 0, 0, 0)') continue;
+        background = hex(cs.backgroundColor);
+        if (!background) return null;
+      }
+      // The screenshot still has to confirm the canvas colour.
+      return background || '#ffffff';
+    };
+    // The preview uses a temporary sheet, while saving writes normal inline colour.
+    // Avoid promises when the cascade can override it. Read rules without touching
+    // the live DOM or firing the page's mutation observers.
+    const protectedInk = style => style.getPropertyPriority('color') || style.getPropertyPriority('all') ||
+      style.getPropertyValue('-webkit-text-fill-color');
+    const editableInk = (() => {
+      const selectors = [];
+      let budget = 5000;
+      const inspect = rules => {
+        for (const rule of rules) {
+          if (--budget < 0 || selectors.length > 200) return false;
+          if (rule.selectorText && rule.style && protectedInk(rule.style)) {
+            if (rule.selectorText.includes('&')) return false;
+            selectors.push(rule.selectorText);
+          }
+          if (rule.cssRules && !inspect(rule.cssRules)) return false;
+          if (rule.styleSheet && !inspect(rule.styleSheet.cssRules)) return false;
+        }
+        return true;
+      };
+      try {
+        for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) {
+          if (!sheet.disabled && !inspect(sheet.cssRules)) return () => false;
+        }
+      } catch { return () => false; }
+      return el => {
+        try {
+          return !protectedInk(el.style) && !selectors.some(selector => el.matches(selector));
+        } catch { return false; }
+      };
+    })();
+    const candidates = [];
+    for (const {el, rects} of leaves) {
+      const cs = st(el), fg = hex(cs.color);
+      if (!fg || !parseFloat(cs.fontSize) || cs.textShadow !== 'none' ||
+          cs.webkitTextFillColor !== cs.color || parseFloat(cs.webkitTextStrokeWidth) > 0 ||
+          el.closest('svg,canvas,textarea,select,script,style,[hidden],:disabled')) continue;
+      const bg = surface(el);
+      if (!bg) continue;
+      const samples = rects.slice(0, 3).map(r => [
+        Math.ceil(r.left + sx), Math.ceil(r.top + sy), Math.floor(r.right + sx), Math.floor(r.bottom + sy)
+      ]);
+      const direct = Array.from(el.childNodes).filter(n => n.nodeType === 3)
+        .map(n => n.textContent).join(' ').trim().replace(/\s+/g, ' ');
+      const simple = direct.length <= 512 && !el.childElementCount && !el.isContentEditable &&
+        // An identical local fill may be currentColor and follow any edit.
+        fg !== hex(cs.backgroundColor) && editableInk(el) &&
+        ['::before','::after'].every(p => getComputedStyle(el, p).content === 'none');
+      candidates.push({el: label(el).slice(0,100), text: direct.slice(0,512), target: target(el), simple,
+        fg, bg, size: parseFloat(cs.fontSize), weight: parseFloat(cs.fontWeight), samples});
+    }
+    out.contrast = {candidates, total: leaves.length, limited: leaves.length >= 500 || all.length >= 5000};
   }
   return out;
 }
@@ -1410,7 +1497,7 @@ class BrowserWorker:
                     page.evaluate("Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(() => true)")
                 try:
                     page.wait_for_timeout(120)
-                    layout[str(w)] = page.evaluate(LAYOUT_JS)
+                    layout[str(w)] = page.evaluate(LAYOUT_JS, True) if fresh else page.evaluate(LAYOUT_JS)
                     if fresh and len(script_errors) > errors_before:
                         layout[str(w)]["script_errors"] = script_errors[errors_before:]
                 except Exception as error:  # noqa: BLE001 - a page that breaks the probe still gets its screenshots
@@ -1436,6 +1523,13 @@ class BrowserWorker:
                 else:
                     page.screenshot(path=str(path))
                     coverage = {"h": 900}
+                if fresh and "contrast" in layout[str(w)]:
+                    from PIL import Image
+                    from .canvas_contrast import confirm_backgrounds
+                    try:
+                        confirm_backgrounds(layout[str(w)], path)
+                    except (OSError, ValueError, TypeError, KeyError, Image.DecompressionBombError):
+                        log.debug("Could not confirm flat backgrounds", exc_info=True)
                 files.append({"width": w, "path": str(path), "full_page": full_page, "w": w, **coverage})
 
             probe = {}

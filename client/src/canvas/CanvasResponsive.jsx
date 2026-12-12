@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { ContrastChoice, ContrastFindings, findingCount } from "./CanvasContrast.jsx";
 import "./responsive.css";
 
 const WIDTHS = [320, 390, 768, 1440];
@@ -61,7 +62,7 @@ function Comparison({ before, report, width, es }) {
   const left = es ? "Anterior" : "Previous";
   const right = es ? "Última" : "Latest";
   const title = es ? "Comparar capturas" : "Compare screenshots";
-  const summary = previous.issues.length + " → " + latest.issues.length + (es ? " avisos" : " findings");
+  const summary = findingCount(previous) + " → " + findingCount(latest) + (es ? " avisos" : " findings");
   const source = capture => api.renderFileUrl(capture.id, width + ".png");
   return <>
     <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => ref.current.showModal()}>
@@ -93,8 +94,7 @@ function Comparison({ before, report, width, es }) {
   </>;
 }
 
-function Audit({ project, revision, es, width, setWidth, locate }) {
-  const [report, setReport] = useState(null);
+function Audit({ project, revision, es, width, setWidth, locate, report, setReport }) {
   const [before, setBefore] = useState(null);
   const [chosen, setChosen] = useState(390);
   const [busy, setBusy] = useState(false);
@@ -115,7 +115,7 @@ function Audit({ project, revision, es, width, setWidth, locate }) {
       setBefore(report);
       setReport(result);
       if (!report) {
-        const first = result.layout.find(item => item.issues?.length);
+        const first = result.layout.find(findingCount);
         if (first) setChosen(first.width);
       }
     } catch (reason) {
@@ -124,8 +124,8 @@ function Audit({ project, revision, es, width, setWidth, locate }) {
   };
   return <section className="canvas-inspector-section size-audit">
     <h3 className="canvas-inspector-heading">{es ? "Portada guardada" : "Saved home page"}</h3>
-    <p className="canvas-empty">{es ? "Busca desbordamientos, recortes y textos superpuestos." :
-      "Check overflow, clipping and overlapping text."}</p>
+    <p className="canvas-empty">{es ? "Busca desbordamientos, recortes, textos superpuestos y contraste bajo." :
+      "Check overflow, clipping, overlapping text and low contrast."}</p>
     <button className="btn btn-sm" type="button" disabled={busy || revision !== project.revision} onClick={check}>
       {busy ? (es ? "Midiendo…" : "Measuring…") : report ? (es ? "Volver a medir" : "Check again")
         : (es ? "Medir 4 anchos" : "Check 4 widths")}
@@ -139,7 +139,7 @@ function Audit({ project, revision, es, width, setWidth, locate }) {
         {report.layout.map(item => <button type="button" key={item.width} aria-pressed={active === item.width}
           onClick={() => { setWidth(item.width); setChosen(item.width); }}>
           {item.width}
-          <span>{item.error ? "?" : item.issues.length || "✓"}</span>
+          <span>{item.error ? "?" : findingCount(item) || "✓"}</span>
         </button>)}
       </div>
       <div className="size-shots">
@@ -149,32 +149,39 @@ function Audit({ project, revision, es, width, setWidth, locate }) {
       <Comparison key={report.id + active} {...{report, before, width: active, es}} />
       <div role="status">
         {row.error ? (es ? "No se pudo medir" : "Measurement failed") :
-          row.issues.length ? (es ? "Avisos" : "Findings") + " · " + row.issues.length :
+          findingCount(row) ? (es ? "Avisos" : "Findings") + " · " + findingCount(row) :
           (es ? "Sin avisos detectados" : "No findings detected")} · {active} px
       </div>
       {row.issues?.length > 0 && <ul className="size-issues">
         {row.issues.map((issue, i) => <Issue key={i} issue={issue} es={es} stale={stale}
           locate={target => { setChosen(active); locate(target, row); }} />)}
       </ul>}
+      <ContrastFindings report={row.contrast} es={es} stale={stale}
+        locate={target => { setChosen(active); locate(target, row); }} />
     </>}
   </section>;
 }
 
-function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLimit }) {
+function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLimit, contrast }) {
   const [trial, setTrial] = useState("");
   const [saving, setSaving] = useState(false);
   const channel = useRef(send);
   channel.current = send;
   const uses = name => item.adapt?.includes(name + "-" + limit);
+  const ink = contrast?.suggestion?.color;
+  const coloring = trial === "contrast";
   useEffect(() => {
-    if (!trial || uses(trial)) return;
-    channel.current({type: "inspect/style-preview", styles: config.presets[trial], maxWidth: limit});
+    if (!trial || uses(trial) || (coloring && !ink)) return;
+    channel.current({type: "inspect/style-preview", ...(coloring ? {styles: {color: ink}} :
+      {styles: config.presets[trial], maxWidth: limit})});
     return () => channel.current({type: "inspect/style-preview", styles: {}, phase: "cancel"});
-  }, [trial, limit, config]);
+  }, [trial, limit, config, coloring, ink]);
   const change = async () => {
     setSaving(true);
     try {
-      const result = await operate([{op: "responsive", value: trial, max_width: limit, enabled: !uses(trial)}], [item]);
+      const result = coloring
+        ? await operate([{op: "style", styles: {color: ink}}], [item], null, contrast.target.revision)
+        : await operate([{op: "responsive", value: trial, max_width: limit, enabled: !uses(trial)}], [item]);
       if (result) setTrial("");
     } finally { setSaving(false); }
   };
@@ -184,6 +191,7 @@ function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLim
   }).filter(Boolean);
   return <>
     <p className="size-target">{item.tag} · {item.text || item.selector}</p>
+    {ink && <ContrastChoice item={contrast} es={es} trial={coloring} setTrial={setTrial} saving={saving} apply={change}/>}
     {!!labels?.length && <p className="canvas-empty">{labels.join(" · ")}</p>}
     <label className="size-limit">{es ? "Aplicar hasta" : "Apply up to"}
       <select className="field" disabled={saving} value={limit} onChange={event => {
@@ -199,7 +207,7 @@ function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLim
           setTrial(trial === name ? "" : name);
         }}>{text[es ? 0 : 1]}{uses(name) && " ✓"}</button>)}
     </div>
-    {trial ? <>
+    {trial && !coloring ? <>
       <p className="canvas-empty" role="status">{uses(trial) ? (es ? "Ajuste guardado" : "Saved setting") :
         width > limit || !width ? (es ? "Elige un ancho dentro del límite para probar." : "Choose a width in range to preview.") :
         (es ? "Vista previa sin guardar" : "Unsaved preview")}</p>
@@ -211,7 +219,7 @@ function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLim
           {es ? "Cancelar" : "Cancel"}
         </button>
       </div>
-    </> : <p className="canvas-empty">{es ? "Elige un ajuste para probarlo. Los cambios se pueden deshacer." :
+    </> : !coloring && <p className="canvas-empty">{es ? "Elige un ajuste para probarlo. Los cambios se pueden deshacer." :
       "Choose a setting to try it. Changes can be undone."}</p>}
   </>;
 }
@@ -220,10 +228,15 @@ export function CanvasResponsive({ project, revision, active, es, selection, wid
   const [config, setConfig] = useState(null);
   const [failed, setFailed] = useState(false);
   const [limit, setLimit] = useState(480);
+  const [report, setReport] = useState(null);
   const settings = useRef(null);
   const item = selection.length === 1 && selection[0];
   const editable = item && !item.expired && !item.vgen && item.vsrc && item.same_vsrc_count === 1 &&
     item.revision === revision && revision === project.revision;
+  const contrast = editable && report?.app_project.id === project.id && report.app_project.revision === revision
+    ? report.layout.find(row => row.width === width)?.contrast?.findings.find(
+      entry => entry.suggestion && entry.target.vsrc === item.vsrc && entry.target.tag === item.tag)
+    : null;
   useEffect(() => {
     if (active && !config && !failed) api.canvasBreakpoints(project.id).then(setConfig, () => setFailed(true));
   }, [active, project.id, config, failed]);
@@ -251,8 +264,8 @@ export function CanvasResponsive({ project, revision, active, es, selection, wid
         {es ? "Selecciona una sola pieza de la plantilla, sin repeticiones." : "Select one non-repeating template element."}
       </p> : failed ? <button type="button" className="btn btn-sm" onClick={() => setFailed(false)}>
         {es ? "Reintentar" : "Retry"}
-      </button> : active && config && <Adapt key={revision + item.vsrc} {...{item, config, es, width, setWidth, send, operate, limit, setLimit}} />}
+      </button> : active && config && <Adapt key={revision + item.vsrc + (contrast?.suggestion.color || "")} {...{item, config, es, width, setWidth, send, operate, limit, setLimit, contrast}} />}
     </section>
-    <Audit {...{project, revision, es, width, setWidth, locate}} />
+    <Audit {...{project, revision, es, width, setWidth, locate, report, setReport}} />
   </div>;
 }

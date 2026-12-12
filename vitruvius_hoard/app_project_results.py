@@ -99,6 +99,9 @@ def layout_report(render):
                 other["target"] = {**entry["b_target"], "revision": revision}
             issue("overlap", entry["a"], entry["a_text"], entry.get("a_target"), other=other, share=entry["share"])
         rows.append({"width": width, "page": data.get("page"), "overflow_px": data["overflow_px"], "issues": issues})
+    if any("contrast" in data for data in layouts.values()):
+        from .canvas_contrast import add_contrast
+        add_contrast(rows, layouts, revision)
     return rows
 
 
