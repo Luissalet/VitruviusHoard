@@ -194,7 +194,8 @@ def component_markup(kind, lang, label=None):
     gap = "var(--space-3, .75rem)"
     box = f"padding:var(--space-4, 1rem);background:{SURFACE};color:{INK};border:1px solid {LINE};border-radius:var(--radius, .5rem);margin-block-end:var(--space-2,.5rem)"
     row = f"display:flex;align-items:center;gap:{gap};flex-wrap:wrap"
-    spacing = "margin-inline-end:var(--space-2,.5rem);margin-block-end:var(--space-2,.5rem)"
+    # Even block margins keep a piece centred when it lands in a flex row (a bar or a button group).
+    spacing = "margin-inline-end:var(--space-2,.5rem);margin-block:var(--space-1,.25rem)"
     bar = f"{row};{box};box-sizing:border-box;inline-size:100%;position:sticky;top:0;inset-inline:0;z-index:1;border-radius:0"
     sample_rows = "".join(f'<li style="padding:.45em 0">{words("Item", "Elemento")} {index}</li>' for index in range(1, 9))
 
@@ -223,7 +224,7 @@ def component_markup(kind, lang, label=None):
     )
     snippets = {
         "button": f'<button {attr} type="button" style="{spacing}">{title}</button>',
-        "button-group": f'<div {attr} role="group" aria-label="{title}" style="{row};margin-block:var(--space-2,.5rem)">{button(first)} {button(second)}</div>',
+        "button-group": f'<div {attr} role="group" aria-label="{title}" style="{row};margin-block:var(--space-1,.25rem)">{button(first)} {button(second)}</div>',
         "topbar": f'<header {attr} data-canvas-bar style="{bar}"><strong>{title}</strong></header>',
         "sidebar": f'<aside {attr} style="{box};min-width:9rem"><strong>{title}</strong></aside>',
         "tabs": tabs,

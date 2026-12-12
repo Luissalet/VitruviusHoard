@@ -6,6 +6,20 @@ export const MODES = ["navigate", "select", "comment", "handles"];
 const leafTags = new Set("area base br col embed hr img input link meta param source track wbr button a label select option textarea svg path h1 h2 h3 h4 h5 h6 p".split(" "));
 export const canContainPiece = (tag) => Boolean(tag) && !leafTags.has(tag);
 
+const INLINE_PIECES = new Set(["button", "button-group", "field", "icon", "text"]);
+const BLOCK_HOLDERS = new Set(["main", "section", "aside", "form", "dialog", "div", "body"]);
+
+/** Default destination for a palette piece: small pieces go inside the selection, a top bar goes first in the page,
+ * and other blocks go after the selection (or after the bar or line that holds it), never inside a bar. */
+export function autoPlacement(component, item) {
+  const to = ref => ({ ...ref, revision: item.revision });
+  if (component === "topbar" && item.page_start) return { placement: "before", to: to(item.page_start) };
+  const inline = INLINE_PIECES.has(component);
+  if (!inline && item.block_host) return { placement: "after", to: to(item.block_host) };
+  const container = canContainPiece(item.tag);
+  return { placement: container && (inline || BLOCK_HOLDERS.has(item.tag)) ? "inside" : "after" };
+}
+
 /** Messages the inspector inside the preview sends to its host (see `preview-inspector.js`). */
 const FROM_PAGE = new Set(["dock/inspector-ready", "dock/select", "dock/comment-target", "dock/comment-anchors", "dock/comment-focus", "dock/elements", "dock/piece-chosen", "dock/area-selected", "dock/layout-missing"]);
 

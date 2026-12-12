@@ -203,3 +203,17 @@ test("after undoing the newest step the folded history and the general undo stil
   assert.equal(latestUndoableEdit(allUndone), null);
   assert.deepEqual(recentHistoryEntries(allUndone, 2).map((row) => row.id), ["undo-a", "a"]);
 });
+
+import { autoPlacement } from "../src/canvas/canvasPanel.js";
+
+test("palette pieces land where a simple screen needs them", () => {
+  const bar = { selector: '[data-vid="v-bar"]', vsrc: null, tag: "header" };
+  const start = { selector: '[data-vid="v-first"]', vsrc: null, tag: "h1" };
+  const inBar = { tag: "div", revision: "r2", block_host: bar, page_start: start };
+  assert.deepEqual(autoPlacement("button", inBar), { placement: "inside" });
+  assert.deepEqual(autoPlacement("scroll", inBar), { placement: "after", to: { ...bar, revision: "r2" } });
+  assert.deepEqual(autoPlacement("topbar", inBar), { placement: "before", to: { ...start, revision: "r2" } });
+  assert.deepEqual(autoPlacement("card", { tag: "article", revision: "r2" }), { placement: "after" });
+  assert.deepEqual(autoPlacement("card", { tag: "section", revision: "r2" }), { placement: "inside" });
+  assert.deepEqual(autoPlacement("text", { tag: "button", revision: "r2" }), { placement: "after" });
+});

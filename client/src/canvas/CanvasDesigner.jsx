@@ -3,7 +3,7 @@ import { Icon } from "../components/ui.jsx";
 import { usePaletteDrag } from "./paletteDrag.js";
 import { colorName } from "./projectColors.js";
 import { spacingValue } from "./spacing.js";
-import { canContainPiece } from "./canvasPanel.js";
+import { autoPlacement, canContainPiece } from "./canvasPanel.js";
 import CanvasImage from "./CanvasImage.jsx";
 import { MaterialPicker } from "./MaterialPicker.jsx";
 const PIECES = [
@@ -157,7 +157,7 @@ function colorValue(value, fallback) {
 export function ComponentPalette({ es, blankPage, onInsert, frameRef, send, selection, multiple }) {
   const ix = es ? 1 : 2;
   const drag = usePaletteDrag(frameRef, send);
-  const [preferred, setPreferred] = useState("inside");
+  const [preferred, setPreferred] = useState("auto");
   const container = canContainPiece(selection?.tag);
   const placement = preferred === "inside" && !container ? "after" : preferred;
   const sendRef = useRef(send);
@@ -173,11 +173,13 @@ export function ComponentPalette({ es, blankPage, onInsert, frameRef, send, sele
         <legend>{multiple
           ? (es ? "Insertar respecto a la primera pieza" : "Insert relative to the first piece")
           : (es ? "Insertar respecto a la selección" : "Insert relative to selection")}</legend>
-        <div>{[["before", "Antes", "Before"], ["inside", "Dentro", "Inside"], ["after", "Después", "After"]].map(row =>
+        <div>{[["auto", "Auto", "Auto"], ["before", "Antes", "Before"], ["inside", "Dentro", "Inside"], ["after", "Después", "After"]].map(row =>
           <button type="button" key={row[0]} aria-pressed={placement === row[0]} disabled={row[0] === "inside" && !container}
-            onFocus={() => hint(row[0])} onPointerEnter={event => {
-              if (!event.currentTarget.disabled && event.pointerType === "mouse") hint(row[0]);
-            }} onClick={() => { setPreferred(row[0]); hint(row[0]); }}>{row[ix]}</button>)}</div>
+            title={row[0] === "auto" ? (es ? "Botones y textos dentro; barras, tarjetas y listas debajo, nunca dentro de una barra"
+              : "Buttons and text inside; bars, cards and lists below, never inside a bar") : undefined}
+            onFocus={() => hint(row[0] === "auto" ? null : row[0])} onPointerEnter={event => {
+              if (!event.currentTarget.disabled && event.pointerType === "mouse") hint(row[0] === "auto" ? null : row[0]);
+            }} onClick={() => { setPreferred(row[0]); hint(row[0] === "auto" ? null : row[0]); }}>{row[ix]}</button>)}</div>
       </fieldset> : blankPage ? <p className="canvas-empty">{es ? "Pulsa una pieza para añadirla a la página." : "Choose a piece to add it to the page."}</p> : <p className="canvas-empty">{es
         ? "Elige una pieza y pulsa su destino en el lienzo, o arrástrala hasta allí."
         : "Choose a component and click its destination on the canvas, or drag it there."}</p>}
@@ -352,7 +354,7 @@ export function CanvasDesigner({ active, es, selection, operate, send, section, 
       send({ type: "inspect/place-component", component });
       return;
     }
-    operate([{ op: "insert", component, placement }]);
+    operate([{ op: "insert", component, ...(placement === "auto" ? autoPlacement(component, item) : { placement }) }]);
   };
   const button = (label, fn) => (
     <button key={label} type="button" className="piece-button" onClick={fn}>

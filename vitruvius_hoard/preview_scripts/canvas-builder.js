@@ -191,14 +191,19 @@
       const range = document.createRange();
       for (const [left, top] of candidates) {
         const x = clamp(left, 4, innerWidth - w - 4), y = clamp(top, 4, innerHeight - h - 4);
-        const area = r => Math.max(0, Math.min(x+w, r.right)-Math.max(x,r.left)) *
-          Math.max(0, Math.min(y+h,r.bottom)-Math.max(y,r.top));
+        // A small margin around the bar keeps it from touching the text it avoids.
+        const m = 4;
+        const area = r => Math.max(0, Math.min(x+w+m, r.right)-Math.max(x-m,r.left)) *
+          Math.max(0, Math.min(y+h+m,r.bottom)-Math.max(y-m,r.top));
         let cost = 4 * area(rect);
         const under = new Set();
-        for (const dx of [.1,.35,.65,.9]) {
-          for (const el of document.elementsFromPoint(x+w*dx, y+h/2)) {
-            if (el === document.body || el === document.documentElement) break;
-            under.add(el);
+        // Sample the whole bar, edges included: a heading that only reaches its top or bottom edge still counts.
+        for (const dx of [0, .25, .5, .75, 1]) {
+          for (const dy of [0, .5, 1]) {
+            for (const el of document.elementsFromPoint(clamp(x-m+(w+2*m)*dx, 0, innerWidth-1), clamp(y-m+(h+2*m)*dy, 0, innerHeight-1))) {
+              if (el === document.body || el === document.documentElement) break;
+              under.add(el);
+            }
           }
         }
         for (const el of under) {

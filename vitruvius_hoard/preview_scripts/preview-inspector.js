@@ -231,6 +231,7 @@
       box: {x: Math.round(box.left + scroll.x), y: Math.round(box.top + scroll.y), w: Math.round(box.width), h: Math.round(box.height)},
       computed,
       ...relationOf(element),
+      ...placementOf(element, count),
       anchor: anchorOf(element),
       same_vsrc_count: vsrc ? count(`[data-vsrc="${String(vsrc).replace(/["\\]/g, '\\$&')}"]`) : 0,
     };
@@ -248,6 +249,28 @@
     return anchor;
   }
   const sameAnchor = (item, element) => Object.entries(item.anchor || {}).every(([key, value]) => key === 'vid' || key === 'id' || attrOf(element, key === 'vid' ? 'data-vid' : key) === value);
+  // Where a palette piece lands by default. A block piece (card, list, scroll area…) never goes inside a bar, a button
+  // group or a line of text: it goes after the outermost such host. A top bar goes first in the page.
+  const INLINE_HOST = '[data-canvas-bar],header,nav,footer,[role=group],[role=toolbar],[role=tablist],p,label,button,a,li,' +
+    'h1,h2,h3,h4,h5,h6,td,th,caption,figcaption,summary,legend';
+  const PAGE_ROOT = 'body,main,[data-canvas-page]';
+  function placeRef(element, count) {
+    return element ? {selector: selectorFor(element, count), vsrc: attrOf(element, 'data-vsrc') || null, tag: tagOf(element)} : null;
+  }
+  function placementOf(element, count) {
+    if (typeof element?.closest !== 'function' || typeof document === 'undefined') return {};
+    let host = null;
+    for (let at = element.closest(INLINE_HOST); at && !at.matches(PAGE_ROOT); at = at.parentElement?.closest(INLINE_HOST)) {
+      if (at.hasAttribute('data-vsrc')) host = at;
+    }
+    const root = element.closest('[data-canvas-page]') || element.closest('main') || document.body;
+    let start = root && [...root.children].find(child => child.hasAttribute('data-vsrc') && !child.hasAttribute('data-vgen'));
+    if (start && root === document.body && start.matches('main,[data-canvas-page]')) {
+      start = [...start.children].find(child => child.hasAttribute('data-vsrc') && !child.hasAttribute('data-vgen')) || start;
+    }
+    return {...(host ? {block_host: placeRef(host, count)} : {}), ...(start ? {page_start: placeRef(start, count)} : {})};
+  }
+
   // Where an element sits among its siblings: its parent (tag and source position) and its index there.
   function relationOf(element) {
     const parent = element.parentElement;
