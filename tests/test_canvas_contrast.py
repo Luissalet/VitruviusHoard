@@ -1,4 +1,5 @@
 """Report only measured colour pairs and suggest one safe ink for the saved page."""
+import os
 from pathlib import Path
 
 from PIL import Image
@@ -82,3 +83,40 @@ def test_reject_occlusion_wrong_scale_and_unrelated_paint(tmp_path: Path):
     data = {"width": 390, "contrast": probe}
     confirm_backgrounds(data, png)
     assert "contrast" not in data
+
+
+@pytest.mark.skipif(os.environ.get("VITRUVIUS_BROWSER_TESTS") != "1", reason="Uses headless Chrome")
+def test_cascade_exclusions_and_closed_disclosure_in_clipping_container(tmp_path):
+    from playwright.sync_api import sync_playwright
+    from vitruvius_hoard.browser import LAYOUT_JS
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 900})
+            page.set_content("""<style>
+              body {color:#111; font:16px Arial; background:#fff} p {color:#aaa}
+              @media (max-width:480px) { .pinned {color:#aaa !important} }
+              .same {background:currentColor}
+            </style>
+            <div style="overflow:hidden"><details><summary>Read more</summary><p>Closed disclosure</p></details></div>
+            <p class="pinned" data-vsrc="pages/index.html:1:1">Pinned</p>
+            <p class="same" data-vsrc="pages/index.html:2:1">Same</p>
+            <p data-vsrc="pages/index.html:3:1">Normal</p>""")
+            layouts = []
+            for width in (320, 390, 768, 1440):
+                page.set_viewport_size({"width": width, "height": 900})
+                data = page.evaluate(LAYOUT_JS, True)
+                png = tmp_path / f"{width}.png"
+                page.screenshot(path=str(png))
+                confirm_backgrounds(data, png)
+                layouts.append(data)
+            for row in report(*layouts):
+                assert row["issues"] == []
+                issues = {item["text"]: "suggestion" in item for item in row["contrast"]["findings"]}
+                assert issues == {"Normal": True, "Same": False, "Pinned": False}
+            page.locator("summary").click()
+            data = page.evaluate(LAYOUT_JS, True)
+            assert "Closed disclosure" in {item["text"] for item in data["contrast"]["candidates"]}
+        finally:
+            browser.close()

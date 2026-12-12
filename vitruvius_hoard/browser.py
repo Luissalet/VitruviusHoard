@@ -482,7 +482,7 @@ checkContrast => {
     const nodes = deep ? (() => { const a = []; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) a.push(n); return a; })()
                        : Array.from(el.childNodes).filter(n => n.nodeType === 3);
     for (const n of nodes) {
-      if (!n.textContent.trim() || !n.parentElement || !shown(st(n.parentElement))) continue;
+      if (!n.textContent.trim() || !n.parentElement || !shown(st(n.parentElement)) || behindDisclosure(n.parentElement)) continue;
       range.selectNodeContents(n);
       for (const q of range.getClientRects()) if (q.width > 0.5 && q.height > 0.5) rects.push(q);
     }
@@ -618,6 +618,37 @@ checkContrast => {
       // The screenshot still has to confirm the canvas colour.
       return background || '#ffffff';
     };
+    // The preview uses a temporary sheet, while saving writes normal inline colour.
+    // Avoid promises when the cascade can override it. Read rules without touching
+    // the live DOM or firing the page's mutation observers.
+    const protectedInk = style => style.getPropertyPriority('color') || style.getPropertyPriority('all') ||
+      style.getPropertyValue('-webkit-text-fill-color');
+    const editableInk = (() => {
+      const selectors = [];
+      let budget = 5000;
+      const inspect = rules => {
+        for (const rule of rules) {
+          if (--budget < 0 || selectors.length > 200) return false;
+          if (rule.selectorText && rule.style && protectedInk(rule.style)) {
+            if (rule.selectorText.includes('&')) return false;
+            selectors.push(rule.selectorText);
+          }
+          if (rule.cssRules && !inspect(rule.cssRules)) return false;
+          if (rule.styleSheet && !inspect(rule.styleSheet.cssRules)) return false;
+        }
+        return true;
+      };
+      try {
+        for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) {
+          if (!sheet.disabled && !inspect(sheet.cssRules)) return () => false;
+        }
+      } catch { return () => false; }
+      return el => {
+        try {
+          return !protectedInk(el.style) && !selectors.some(selector => el.matches(selector));
+        } catch { return false; }
+      };
+    })();
     const candidates = [];
     for (const {el, rects} of leaves) {
       const cs = st(el), fg = hex(cs.color);
@@ -632,7 +663,8 @@ checkContrast => {
       const direct = Array.from(el.childNodes).filter(n => n.nodeType === 3)
         .map(n => n.textContent).join(' ').trim().replace(/\s+/g, ' ');
       const simple = direct.length <= 512 && !el.childElementCount && !el.isContentEditable &&
-        !el.style?.getPropertyPriority('color') &&
+        // An identical local fill may be currentColor and follow any edit.
+        fg !== hex(cs.backgroundColor) && editableInk(el) &&
         ['::before','::after'].every(p => getComputedStyle(el, p).content === 'none');
       candidates.push({el: label(el).slice(0,100), text: direct.slice(0,512), target: target(el), simple,
         fg, bg, size: parseFloat(cs.fontSize), weight: parseFloat(cs.fontWeight), samples});

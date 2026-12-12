@@ -550,8 +550,8 @@ def test_check_text_contrast_preview_cancel_apply_compare_and_undo(instance):
     source = ('<p id="lead" style="color:#aaa;background:white;font:16px Arial">Book a visit</p>'
               '<p style="background:linear-gradient(white,ivory);color:#aaa">Gallery</p>'
               '<p style="opacity:.5;color:#bbb">Hours</p>'
-              '<details><summary style="color:black;background:white">More</summary>'
-              '<p style="color:#aaa;background:white">Hidden text</p></details>'
+              '<div style="overflow:hidden"><details><summary style="color:black;background:white">More</summary>'
+              '<p style="color:#aaa;background:white">Hidden text</p></details></div>'
               '<p style="color:black;background:white">Visible text</p>')
     project = call(route, method="POST", body={"name": "Studio", "template": "static-page", "files": {FILE: source}})
     path = f"{route}/{project['id']}"
