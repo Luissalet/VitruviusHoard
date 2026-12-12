@@ -451,6 +451,58 @@ def test_local_image_frame_cancel_save_and_undo(instance, width, lang):
             browser.close()
 
 
+def test_canvas_keeps_project_pins_separate_from_comment_pins(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    # The project's map marker and the first comment deliberately share both the ID and the container name.
+    html = ('<main id="pins" style="padding:60px"><button type="button" data-pin="c1">'
+            '<span id="distance">4,2 km</span></button>'
+            '<details><summary data-pin="c1">Route</summary><p>Riverside</p></details></main>')
+    project = call(api, method="POST", body={"name": "Route map", "template": "static-page", "files": {FILE: html}})
+    path = f"{api}/{project['id']}"
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 940}, locale="en-GB")
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            distance = frame.locator("#distance")
+            expect(distance).to_have_text("4,2 km", timeout=25000)
+            page.get_by_role("button", name="Select", exact=True).click()
+            box = distance.bounding_box()
+            page.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            assert not errors
+            expect(frame.locator("input:visible, textarea:visible")).to_have_value("4,2 km")
+            page.keyboard.press("Control+a")
+            page.keyboard.insert_text("4,8 km")
+            page.keyboard.press("Enter")
+            expect(distance).to_have_text("4,8 km", timeout=25000)
+            assert call(path)["files"][FILE] == html.replace("4,2 km", "4,8 km")
+            page.get_by_role("button", name="Undo", exact=True).click()
+            expect(distance).to_have_text("4,2 km", timeout=25000)
+            assert call(path)["revision"] == project["revision"]
+
+            page.get_by_role("button", name="Comment", exact=True).click()
+            distance.click()
+            page.locator("textarea[name=note]").fill("Check this route")
+            page.get_by_role("button", name="Save comment").click()
+            pin = frame.locator("vitruvius-inspector-layer button[data-pin=c1]")
+            pin.click()
+            expect(page.locator("#preview-comment-c1")).to_be_focused()
+            page.get_by_role("button", name="Navigate", exact=True).click()
+            frame.locator("summary").click()
+            expect(frame.locator("details p")).to_be_visible()
+            assert not errors
+        finally:
+            browser.close()
+            call(path + "/preview", method="POST", body={"operation": "stop"})
+
+
 def test_gallery_veredas_edit_distance_and_take_an_itinerary(instance, tmp_path):
     from playwright.sync_api import expect, sync_playwright
 

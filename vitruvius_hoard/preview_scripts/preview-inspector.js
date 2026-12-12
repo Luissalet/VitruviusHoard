@@ -1599,7 +1599,13 @@
     if (!active()) return;
     updateHover((mode && edits?.hit(event)) || pinOf(event) ? null : selectionAt(event));
   }
-  const pinOf = event => { const path = event.composedPath ? event.composedPath() : []; const pin = path.find(node => node && node.dataset && node.dataset.pin); return pin ? pin.dataset.pin : null; };
+  function pinOf(event) {
+    // Projects can use data-pin too. Only forward events inside our own shadow layer.
+    const pinLayer = root?.getElementById('pins');
+    if (!pinLayer) return null;
+    const pin = event.composedPath?.().find(node => node?.parentNode === pinLayer && node.dataset?.pin);
+    return pin?.dataset.pin || null;
+  }
   // The crop is the clip the selection already makes (captureClip); a page that cannot draw it gives none, and the comment is kept anyway.
   async function pickForComment(element) {
     draft = element; hovered = null; schedule();
