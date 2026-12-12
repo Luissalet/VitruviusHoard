@@ -712,6 +712,90 @@ def test_palette_rejects_an_overridden_root_in_the_live_preview(instance):
             browser.close()
 
 
+def test_typeface_switches_on_a_narrow_dashboard(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-template-catalog/cuenca/projects", method="POST",
+                   body={"name": "Reservoirs", "style": "original"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 320, "height": 920}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            title = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator("h1")
+            expect(title).to_have_text("Nivel de embalses", timeout=35000)
+            button = lambda name: page.get_by_role("button", name=name, exact=True)
+            button("Typefaces").click()
+            panel = page.locator("#canvas-typefaces")
+            for name in ("Magazine", "Book", "Index", "System", "Studio"):
+                panel.get_by_role("button", name=name, exact=True).click()
+                expect(button("Apply fonts")).to_be_enabled(timeout=15000)
+                expect(panel.locator(".typeface-status")).to_contain_text("Heading lines")
+                assert title.evaluate("e => document.documentElement.scrollWidth <= innerWidth")
+                assert panel.evaluate("e => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth")
+            panel.get_by_role("button", name="Cancel", exact=True).click()
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
+def test_typeface_preview_switch_cancel_apply_and_undo(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-template-catalog/oficio/projects", method="POST",
+                   body={"name": "Stoneware", "style": "original"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 940}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            title = frame.locator("h1")
+            frame.locator("summary").click()
+            initial = title.evaluate("e => getComputedStyle(e).fontFamily")
+            button = lambda name: page.get_by_role("button", name=name, exact=True)
+            button("Typefaces").click()
+            panel = page.locator("#canvas-typefaces")
+            button("Magazine").click()
+            apply = button("Apply fonts")
+            expect(apply).to_be_enabled(timeout=15000)
+            expect(title).to_have_css("font-family", '"VT Instrument Serif", Georgia, serif')
+            expect(frame.locator("body")).to_have_css("font-family", '"VT Barlow", system-ui, sans-serif')
+            expect(panel.locator(".typeface-status")).to_contain_text("Heading")
+            button("Show saved").click()
+            expect(title).to_have_css("font-family", initial)
+            expect(apply).to_be_disabled()
+            button("Show preview").click()
+            expect(apply).to_be_enabled()
+            button("Palette").click()
+            expect(title).to_have_css("font-family", initial)
+            button("Typefaces").click()
+            button("Studio").click()
+            expect(apply).to_be_enabled()
+            panel.get_by_role("button", name="Cancel", exact=True).click()
+            expect(title).to_have_css("font-family", initial)
+            assert call(path)["revision"] == project["revision"]
+            button("Typefaces").click()
+            button("Magazine").click()
+            apply.click()
+            expect(panel).to_have_count(0)
+            expect(button("Undo")).to_be_enabled(timeout=30000)
+            expect(title).to_have_css("font-family", '"VT Instrument Serif", Georgia, serif', timeout=20000)
+            expect(frame.locator("details")).to_have_attribute("open", "")
+            assert call(path)["revision"] != project["revision"]
+            button("Undo").click()
+            expect(title).to_have_css("font-family", initial, timeout=30000)
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
 def test_palette_preview_cancel_compare_apply_and_undo(instance):
     from playwright.sync_api import expect, sync_playwright
 

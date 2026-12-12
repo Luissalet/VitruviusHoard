@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { frameRequest } from "../pages/projectLivePreview.js";
+import { TypefaceLabel, TypefaceSamples, TypefaceStatus } from "./CanvasTypefaces.jsx";
 import "./palette.css";
 
 const english = { Tinta: "Ink", Cuaderno: "Notebook", Calma: "Calm", Nocturno: "Nocturne",
@@ -18,27 +19,32 @@ function useTrial(frameRef, data, choice) {
       hoardDock: 1, type: "canvas/palette", revision: data.revision, values: null,
     }, new URL(frame.src).origin);
     let request = 0;
-    async function tryColors() {
+    async function tryStyle() {
       const current = ++request;
       setResult(null);
       const connected = frame && await frameRequest(frame, frame.src, "canvas/state", {}, signal, 2500);
       if (signal.aborted || current !== request) return;
+      const fonts = choice.families && Object.fromEntries(choice.families.map(name => [name, data.fonts[name]]));
       const response = connected && await frameRequest(frame, frame.src, "canvas/palette",
-        {revision: data.revision, file: data.file, current: data.current.values, values: choice.values}, signal, 2500);
+        {revision: data.revision, file: data.file, current: data.current.values || data.current,
+          values: choice.values, fonts}, signal, fonts ? 6000 : 2500);
       if (signal.aborted || current !== request) return;
       const applied = response?.applied === true && frameRef.current === frame;
       if (!applied) clear();
-      setResult({ choice, applied });
+      setResult({ choice, applied, response });
     }
-    void tryColors();
-    frame?.addEventListener("load", tryColors);
+    const observer = data.fonts && frame ? new ResizeObserver(tryStyle) : null;
+    if (observer) observer.observe(frame);
+    else void tryStyle();
+    frame?.addEventListener("load", tryStyle);
     return () => {
       controller.abort();
-      frame?.removeEventListener("load", tryColors);
+      observer?.disconnect();
+      frame?.removeEventListener("load", tryStyle);
       clear();
     };
   }, [choice, data, frameRef]);
-  return result?.choice === choice ? result.applied : null;
+  return result?.choice === choice ? result : null;
 }
 
 function Swatch({ colors }) {
@@ -49,16 +55,18 @@ function Swatch({ colors }) {
 }
 
 function Options({ data, frameRef, es, save, close, saving }) {
-  const current = data.current;
+  const type = Boolean(data.fonts);
+  const current = type ? {values: data.current} : data.current;
   const same = row => Object.keys(current.values).every(key => current.values[key] === row.values[key]);
   const saved = data.options.find(same);
   const [scheme, setScheme] = useState(saved?.scheme || current.values["color-scheme"] || "light");
   const strip = useRef(null);
   const [picked, setPicked] = useState(null);
   const [original, setOriginal] = useState(false);
-  const options = data.options.filter(row => row.scheme === scheme);
+  const options = type ? data.options : data.options.filter(row => row.scheme === scheme);
   const choice = picked && !original ? picked : null;
-  const applied = useTrial(frameRef, data, choice);
+  const trial = useTrial(frameRef, data, choice);
+  const applied = trial?.applied;
   const shown = choice || current;
   useEffect(() => {
     const list = strip.current;
@@ -86,16 +94,17 @@ function Options({ data, frameRef, es, save, close, saving }) {
   }
 
   return <>
-    <div className="palette-switch">
+    {type ? <TypefaceSamples fonts={data.fonts}/> : <div className="palette-switch">
       {["light", "dark"].map(mode => <button key={mode} type="button" aria-pressed={scheme === mode}
         disabled={saving} onClick={() => changeScheme(mode)}>
         {mode === "light" ? (es ? "Clara" : "Light") : (es ? "Oscura" : "Dark")}
       </button>)}
-    </div>
-    <div className="palette-options" ref={strip} role="group" aria-label={es ? "Paletas de color" : "Colour palettes"}>
+    </div>}
+    <div className="palette-options" ref={strip} role="group"
+      aria-label={type ? (es ? "Combinaciones de fuentes" : "Font pairs") : es ? "Paletas de color" : "Colour palettes"}>
       {options.map(row => <button type="button" key={row.id} disabled={saving}
         aria-pressed={choice ? choice === row : same(row)} onClick={() => choose(row)}>
-        <Swatch colors={row.swatches}/>{es ? row.name : english[row.name] || row.name}
+        {type ? <TypefaceLabel {...{row, es}}/> : <><Swatch colors={row.swatches}/>{es ? row.name : english[row.name] || row.name}</>}
       </button>)}
     </div>
     <div className="palette-actions">
@@ -103,10 +112,10 @@ function Options({ data, frameRef, es, save, close, saving }) {
         onClick={() => setOriginal(!original)}>{original ? (es ? "Ver propuesta" : "Show preview")
         : (es ? "Ver guardada" : "Show saved")}</button>
       <button className="btn btn-sm btn-primary" type="button" disabled={saving || !choice || !applied}
-        onClick={() => save(choice.id)}>{es ? "Aplicar paleta" : "Apply palette"}</button>
+        onClick={() => save(choice.id)}>{type ? (es ? "Aplicar fuentes" : "Apply fonts") : es ? "Aplicar paleta" : "Apply palette"}</button>
       <button className="btn btn-sm" type="button" disabled={saving} onClick={close}>{es ? "Cancelar" : "Cancel"}</button>
     </div>
-    <div className="palette-status" role="status">
+    {type ? <TypefaceStatus {...{choice, saved, trial, es}}/> : <div className="palette-status" role="status">
       <Swatch colors={shown.swatches}/>
       {choice && applied === false ? <span role="alert">{es ?
         "Esta página no admite la prueba. Revisa las variables de color y las hojas de estilo." :
@@ -116,7 +125,7 @@ function Options({ data, frameRef, es, save, close, saving }) {
           <span>{es ? "Contraste con el fondo" : "Contrast on background"} · {es ? "Texto" : "Text"} {shown.ratios.text}∶1
             {" · "}{es ? "Acento" : "Accent"} {shown.ratios.accent}∶1</span></>}
       <span>{es ? "Se conservan las imágenes y los colores locales." : "Images and local colours stay as they are."}</span>
-    </div>
+    </div>}
   </>;
 }
 
@@ -126,16 +135,18 @@ export default function CanvasPalette({ project, frameRef, es, notify, onSaved }
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const trigger = useRef(null);
+  const typeTrigger = useRef(null);
+  const type = open === "type";
   const { id, revision } = project;
 
   useEffect(() => {
     if (!open) return;
     let active = true;
     setError("");
-    api.appPalette(id).then(result => {
+    (type ? api.appTypefaces(id) : api.appPalette(id)).then(result => {
       if (!active) return;
-      if (result.revision !== revision) setError(es ? "La página cambió. Vuelve a abrir la paleta."
-        : "The page changed. Reopen the palette.");
+      if (result.revision !== revision) setError(es ? "La página cambió. Vuelve a abrir el panel."
+        : "The page changed. Reopen the panel.");
       else setData(result);
     }, reason => { if (active) setError(reason.message); });
     return () => { active = false; };
@@ -144,7 +155,14 @@ export default function CanvasPalette({ project, frameRef, es, notify, onSaved }
   function close() {
     setOpen(false);
     setData(null);
-    trigger.current?.focus();
+    (type ? typeTrigger : trigger).current?.focus();
+  }
+
+  function toggle(panel) {
+    if (open === panel) return close();
+    setData(null);
+    setError("");
+    setOpen(panel);
   }
 
   async function save(choice) {
@@ -152,9 +170,11 @@ export default function CanvasPalette({ project, frameRef, es, notify, onSaved }
     setSaving(true);
     setError("");
     try {
-      await api.applyPalette(id, { choice, expected_revision: revision, lang: es ? "es" : "en" });
+      const apply = type ? api.applyTypefaces : api.applyPalette;
+      await apply(id, { choice, expected_revision: revision, lang: es ? "es" : "en" });
       close();
-      notify(es ? "Paleta guardada. Puedes deshacer el cambio." : "Palette saved. You can undo this change.");
+      notify(type ? (es ? "Tipografía guardada. Puedes deshacer el cambio." : "Fonts saved. You can undo this change.") :
+        es ? "Paleta guardada. Puedes deshacer el cambio." : "Palette saved. You can undo this change.");
       onSaved();
     } catch (reason) { setError(reason.message); }
     finally { setSaving(false); }
@@ -162,15 +182,20 @@ export default function CanvasPalette({ project, frameRef, es, notify, onSaved }
 
   return <>
     <button ref={trigger} className="btn btn-sm palette-toggle" type="button" disabled={saving}
-      aria-expanded={open} aria-controls={open ? "canvas-palette" : undefined} onClick={() => open ? close() : setOpen(true)}>
+      aria-expanded={open === "color"} aria-controls={open === "color" ? "canvas-palette" : undefined} onClick={() => toggle("color")}>
       <i aria-hidden="true"/>{es ? "Paleta" : "Palette"}
     </button>
-    {open && <section id="canvas-palette" className="canvas-palette" aria-label={es ? "Paleta del proyecto" : "Project palette"}
+    {project.typeface_file && <button ref={typeTrigger} className="btn btn-sm palette-toggle" type="button" disabled={saving}
+      aria-expanded={type} aria-controls={type ? "canvas-typefaces" : undefined} onClick={() => toggle("type")}>
+      <span className="typeface-mark" aria-hidden="true">Aa</span>{es ? "Tipografía" : "Typefaces"}
+    </button>}
+    {open && <section id={type ? "canvas-typefaces" : "canvas-palette"} className="canvas-palette"
+      aria-label={type ? (es ? "Tipografía del proyecto" : "Project typefaces") : es ? "Paleta del proyecto" : "Project palette"}
       onKeyDown={event => {
         if (event.key === "Escape" && !saving) { event.stopPropagation(); close(); }
       }}>
       {data && <Options {...{data, frameRef, es, save, close, saving}} />}
-      {!data && !error && <span role="status">{es ? "Cargando colores…" : "Loading colours…"}</span>}
+      {!data && !error && <span role="status">{es ? "Cargando…" : "Loading…"}</span>}
       {error && <span role="alert">{error}</span>}
     </section>}
   </>;

@@ -623,25 +623,52 @@
 
   // Update only the actual root declarations in this preview's CSSOM. Keep the
   // cascade, component overrides and live form state intact during comparison.
+  let trialSequence = 0;
   let restorePalette;
   function clearPalette() {
+    trialSequence++;
     restorePalette?.();
     restorePalette = undefined;
   }
   window.addEventListener("pagehide", clearPalette);
   window.addEventListener("vitruvius:preview-updated", clearPalette);
 
-  function trialPalette({revision, file, current, values}) {
+  function typeMeasure() {
+    const title = document.querySelector("h1");
+    let lines = 0;
+    if (title) {
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      lines = new Set([...range.getClientRects()].filter(r => r.width && r.height).map(r => Math.round(r.top))).size;
+    }
+    return { lines, width: innerWidth, overflow: Math.max(0, document.documentElement.scrollWidth - innerWidth) };
+  }
+
+  async function trialPalette({revision, file, current, values, fonts}) {
     clearPalette();
     if (!values) return {applied: true};
-    if (revisionMeta()?.content !== revision || !["assets/style.css", "assets/starter-tokens.css"].includes(file))
-      return {applied: false};
+    const sequence = trialSequence;
     const keys = Object.keys(values);
-    const valid = (name, value) => typeof value === "string" && (name === "color-scheme"
+    const valid = (name, value) => typeof value === "string" && (fonts
+      ? /^--vt-(heading|body)$/.test(name) && /^["'a-zA-Z0-9 ,_-]+$/.test(value) && CSS.supports("font-family", value)
+      : name === "color-scheme"
       ? /^(light|dark)$/.test(value)
       : /^--(?:vt-)?(?:bg|fg|panel|soft|muted|line|primary|on-primary|ink|accent|surface)$/.test(name) &&
         /^#[a-fA-F0-9]{6}$/.test(value));
     if (!keys.length || keys.some(k => !valid(k, values[k]) || !valid(k, current?.[k]))) return {applied: false};
+    let loaded = [];
+    if (fonts) {
+      try {
+        loaded = await Promise.all(Object.entries(fonts).map(([name, src]) => {
+          if (!["VT Barlow", "VT Instrument Serif"].includes(name) || !/^data:font\/ttf;base64,[A-Za-z0-9+/]+=*$/.test(src))
+            throw new Error("Unsupported font");
+          const descriptors = name === "VT Instrument Serif" ? {weight: "100 900"} : {};
+          return new FontFace(name, 'url("' + src + '")', descriptors).load();
+        }));
+      } catch { return {applied: false}; }
+    }
+    if (sequence !== trialSequence || revisionMeta()?.content !== revision ||
+        !["assets/style.css", "assets/starter-tokens.css"].includes(file)) return {applied: false};
     const sheets = [...document.styleSheets].filter(sheet => sheet.href && !sheet.disabled && sheetPath(sheet.href) === file);
     if (sheets.length !== 1) return {applied: false};
     const rule = sheets[0].cssRules[0];
@@ -653,13 +680,16 @@
     };
     if (!matches(current) || keys.some(k => rule.style.getPropertyPriority(k) ||
         rule.style.getPropertyValue(k).trim() !== current[k])) return {applied: false};
+    const before = fonts && typeMeasure();
     restorePalette = () => {
       for (const k of keys) {
         if (rule.style.getPropertyValue(k).trim() === values[k]) rule.style.setProperty(k, current[k]);
       }
+      for (const face of loaded) document.fonts.delete(face);
     };
+    for (const face of loaded) document.fonts.add(face);
     for (const k of keys) rule.style.setProperty(k, values[k]);
-    if (matches(values)) return {applied: true};
+    if (matches(values)) return fonts ? {applied: true, before, after: typeMeasure()} : {applied: true};
     clearPalette();
     return {applied: false};
   }
@@ -681,7 +711,7 @@
       }
       reply({ revision: revisionMeta()?.content });
     } else if (hostOrigin && message.type === "canvas/palette") {
-      try { reply(trialPalette(message)); }
+      try { reply(await trialPalette(message)); }
       catch { clearPalette(); reply({ applied: false }); }
     } else if (hostOrigin && message.type === "canvas/refresh") {
       try {

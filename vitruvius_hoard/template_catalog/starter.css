@@ -6,7 +6,7 @@ body{margin:0;background:var(--vt-bg);color:var(--vt-fg);font:16px/1.55 var(--vt
 main{padding-block:clamp(24px,6vw,68px)}
 main>section+section,main>div+section{margin-top:2rem}
 h1,h2,h3{font-family:var(--vt-heading);line-height:1.08;overflow-wrap:anywhere}
-h1{font-size:clamp(2.2rem,5vw,4.4rem);letter-spacing:-.048em;margin:0 0 .45em}
+h1{font-size:clamp(2.2rem,5vw,4.4rem);letter-spacing:-.02em;margin:0 0 .45em}
 h2{font-size:clamp(1.35rem,3vw,2rem);margin:0 0 .6em}
 h3{margin:.5em 0}
 p{max-width:65ch;margin:.4em 0 1em}
@@ -45,7 +45,7 @@ pre{overflow:auto;background:var(--vt-panel);border:1px solid var(--vt-line);pad
 .stack>button{justify-self:start}
 .rail{padding:1.2rem;background:var(--vt-soft);border-radius:var(--vt-radius)}
 .rail a{padding:.45rem 0}
-.metrics p{border-top:2px solid var(--vt-primary);padding:.65rem 0}
+.metrics p{border-top:2px solid var(--vt-primary);padding:.65rem 0;overflow-wrap:anywhere}
 .metrics strong{display:block;font:650 clamp(1.05rem,3vw,2.4rem)/1.4 var(--vt-heading)}
 .bars{display:grid;grid-template-columns:repeat(6,1fr);align-items:end;gap:4%;height:13rem;text-align:center}
 .bars i{display:flex;align-items:end;justify-content:center;height:var(--level);background:var(--vt-primary);color:var(--vt-on-primary);font-style:normal;padding-bottom:4px}
@@ -53,4 +53,9 @@ pre{overflow:auto;background:var(--vt-panel);border:1px solid var(--vt-line);pad
 .thread p{width:fit-content;background:var(--vt-soft);padding:.75rem 1rem;border-radius:var(--vt-radius)}
 .thread p:nth-child(even){margin-left:auto;background:var(--vt-panel);border:1px solid var(--vt-line)}
 .plain{list-style:none;padding:0}.plain li{margin-bottom:.65rem}
+@media(max-width:415px){
+  .metrics{grid-template-columns:minmax(0,1fr);gap:.2rem}
+  .metrics p{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.25rem .75rem;max-width:none}
+  .bars{grid-template-columns:repeat(6,minmax(0,1fr));gap:2%;font-size:clamp(.72rem,4.2vw,.92rem)}
+}
 @media(max-width:640px){main.split,main .split,.tiles,.sidebar-layout{grid-template-columns:minmax(0,1fr)}.record{min-height:0!important}}

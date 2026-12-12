@@ -46,3 +46,19 @@
   .palette-status { font-size: .72rem; justify-content: center; }
   .palette-status .palette-sample { display: none; }
 }
+
+.typeface-mark { font: bold 1.15rem/1 Georgia, serif; margin-inline-end: .38rem; }
+#canvas-typefaces { grid-template-columns: minmax(0, 1fr) auto; }
+#canvas-typefaces .palette-options button { flex-basis: 5.25rem; }
+.typeface-sample { display: flex; align-items: baseline; gap: .3rem; line-height: 1.12; font-weight: 400; }
+.typeface-sample b { font-size: 1.5rem; }
+.typeface-sample span { font-size: 1.06rem; }
+.typeface-status { font-variant-numeric: tabular-nums; }
+@media (max-width: 1300px) {
+  #canvas-typefaces { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  #canvas-typefaces .palette-actions { gap: .2rem; }
+  #canvas-typefaces .palette-actions button { padding: .3rem; }
+  #canvas-typefaces .palette-options button { flex-basis: 4.7rem; }
+}

@@ -168,10 +168,13 @@ def project_refresh_voice_assistant(request: Request, id: str, body: VoiceAssist
 def project_get(request: Request, id: str, revision: str | None = None):
     def get():
         from ..canvas_palette import palette_source
+        from ..canvas_typefaces import type_source
         project = services(request).app_projects.get(id, revision)
         source = palette_source(project["files"])
         if source:
             project["palette_file"] = source[0]
+            if type_source(project["files"]):
+                project["typeface_file"] = source[0]
         return project
 
     return execute(get)
@@ -203,6 +206,19 @@ def project_palette_save(request: Request, id: str, body: PaletteBody):
 
     return execute(lambda: apply_palette(services(request).app_projects, id, body.expected_revision,
                                          body.choice, body.lang))
+
+
+@router.get("/{id}/typefaces")
+def project_typefaces(request: Request, id: str):
+    from ..canvas_typefaces import type_options
+    return execute(lambda: type_options(services(request).app_projects.get(id), preview=True))
+
+
+@router.post("/{id}/typefaces")
+def project_typefaces_save(request: Request, id: str, body: PaletteBody):
+    from ..canvas_typefaces import apply_typefaces
+    return execute(lambda: apply_typefaces(services(request).app_projects, id, body.expected_revision,
+                                           body.choice, body.lang))
 
 
 class VariantBody(BaseModel):

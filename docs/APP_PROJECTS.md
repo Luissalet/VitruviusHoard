@@ -146,6 +146,16 @@ Inputs are checked against the declared field types and choices; text stays lite
 
 `design_critique` and `page_assay` can also open a loopback preview by URL. Assay uses the page in place so its relative assets remain available. The critique counts consecutive Tab stops inside one native date or time input as a single control and follows focus to the remaining fields. Loopback assay reads the preview. Use the publication's synthetic form check to verify an inbox write. Set `VITRUVIUS_BROWSER_CHANNEL=chrome` to prefer the installed Chrome channel, for example on a machine with more than one supported channel.
 
+### Try a font pair on a saved project
+
+Open **Canvas → Typefaces** on a compatible catalogue project. Each sample shows the heading face on the left and the body face on the right. Try a pair, resize the preview and check the number of lines in the first heading. The panel reports horizontal overflow at the current preview width. **Show saved** and **Show preview** switch between the two treatments. **Cancel** clears the trial. **Apply fonts** saves a single revision. Use **Undo** to restore the previous sheet.
+
+**Magazine** uses Instrument Serif for headings and Barlow for body text. **Studio** uses Barlow throughout. Both work offline with the same font files in the exported ZIP. **Book** and **Column** use Georgia for body text, **Index** uses a system monospace for headings, and **System** uses the platform interface font. System families and glyph fallbacks can vary by device. Use **Check sizes** to compare the saved result at four widths.
+
+The editor changes `--vt-heading` and `--vt-body` in `assets/starter-tokens.css`. It keeps colours, monospace tokens, text edits and overrides on individual elements. Only the bundled fonts used by the chosen pair are embedded in the stylesheet, with their OFL notices. The panel is available when the starter has a compatible root palette, unambiguous heading and body variables, and any previously generated font block is intact.
+
+Call `app_typefaces` on the workspace MCP with `{"id":"…"}`. Pass its `revision` to `app_typefaces_apply` as `expected_revision` together with the project `id` and a `choice` from the returned options, for example `review` for Magazine. Use the returned undo action to revert a change. The HTTP equivalents are `GET` and `POST /design/api/app-projects/{id}/typefaces`. The POST body contains `expected_revision` and `choice`. The HTTP preview response also includes the local font data for the canvas.
+
 ### Try a different palette on an edited project
 
 Open **Canvas → Palette** on an original catalogue starter or an illustrated cover. Select **Light** or **Dark** and a swatch. Try the page at different widths and switch between **Show saved** and **Show preview**. **Cancel** clears the trial without changing the saved revision. **Apply palette** saves one CSS change for every page that uses the sheet. Use **Undo** to restore the previous colours. The starter selection in `project.json` records the origin of the project. Its fonts, content, local overrides and illustrations keep their authored values.

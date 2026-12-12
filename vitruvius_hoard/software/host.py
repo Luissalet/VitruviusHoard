@@ -23,6 +23,8 @@ def control(name,description,props,required=(),read=False,*,idempotent=False):
 
 
 CONTROLS=[
+ control('app_typefaces','List heading and body font pairs for an edited catalogue project. Tipografía de títulos y texto. Use the revision and one option id with app_typefaces_apply.',{'id':S},('id',),True),
+ control('app_typefaces_apply','Apply a typeface pair to a saved project. Cambiar tipografía. Preserves colour and local overrides. Includes any bundled fonts and licences in the ZIP. Use the returned undo action to restore.',{'id':S,'choice':S,'expected_revision':S},('id','choice','expected_revision')),
  control('software_modules','Read independent module states and Theseus incomplete/in-progress status without loading engines.',{},read=True),
  control('software_module_set','Set and save a native module. Reuse the previous settings to undo.',{'module':{'enum':['design','babel','theseus']},'enabled':{'type':'boolean'},'automatic':{'type':'boolean'}},('module','enabled')),
  control('design_library_prepare','Prepare the offline design library. Preparar la biblioteca local de diseño.',{},idempotent=True),
@@ -83,6 +85,9 @@ def create_app(runtime=None):
             return await webguide_execute(runtime,name,args)
         if name in CRAFT_NAMES:
             return await craft_execute(runtime,name,args)
+        if name in ('app_typefaces', 'app_typefaces_apply'):
+            from ..canvas_typefaces import host_typefaces
+            return await host_typefaces(runtime, name, args, agent)
         if name=='software_modules':
             return {**runtime.status(),'theseus_status':'Existing capabilities; development incomplete and in progress, resumed on 20 October 2026.'}
         if name=='software_module_set':
