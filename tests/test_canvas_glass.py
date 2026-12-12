@@ -89,3 +89,27 @@ def test_aurora_and_pointer_light_add_one_head_block_and_undo(canvas):
 def test_lens_map_is_neutral_in_the_middle():
     uri = lens_map(200, 100, 16)
     assert uri.startswith("data:image/png;base64,") and len(uri) < 60000
+
+
+def test_lens_runtime_is_added_once_to_redraw_the_map_on_resize(canvas):
+    apply, files, style = canvas
+    apply([{"op": "material", "value": "glass", "variant": "lens"}])
+    apply([{"op": "material", "value": "glass", "variant": "lens", "params": {"refraction": "+10"}}])
+    assert files()["layout.html"].count("data-canvas-lens-runtime") == 1
+    assert "ResizeObserver" in files()["layout.html"]
+
+
+def test_a_duplicated_lens_piece_gets_its_own_filter(canvas):
+    apply, files, style = canvas
+    apply([{"op": "material", "value": "glass", "variant": "lens"}])
+    apply([{"op": "duplicate"}])
+    html = files()["pages/index.html"]
+    copy = next(dict(t.attrs)["id"] for t in _HTML(html).tags if dict(t.attrs).get("id", "").startswith("card-"))
+    from vitruvius_hoard.canvas_glass import lens_filter_id
+    fid = lens_filter_id("card")
+    assert f'data-canvas-lens="{copy}"' in html and f'[id="{copy}"] {{' in html
+    suffix = copy[len("card"):]
+    assert f'id="{fid}{suffix}"' in html and f"url(#{fid}{suffix})" in html
+    # The @supports test and the filter chain each name the filter once, in the original and in the copy.
+    assert html.count(f"url(#{fid})") == html.count(f"url(#{fid}{suffix})") == 2
+    assert html.count(f'id="{fid}"') == 1

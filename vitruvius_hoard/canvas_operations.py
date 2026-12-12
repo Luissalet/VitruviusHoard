@@ -16,7 +16,7 @@ from typing import Literal
 
 from .app_source_map import _HTML, _VOID, _attribute_edit, source_position, source_tag
 from .canvas_components import component_markup, material_plan, shape_style
-from .canvas_glass import effects_head, lens_markup
+from .canvas_glass import effects_head, lens_filter_id, lens_head, lens_markup
 from .canvas_responsive import adapt
 from .canvas_textures import texture_style
 from .canvas_images import ImageEdit, apply_image
@@ -309,6 +309,19 @@ class SourcePage:
         tag = self.locate(node)
         inside = not (tag.name in _VOID or tag.name in {"script", "style", "textarea", "title"} or tag.end is None)
         self.insert(node, "inside" if inside else "after", markup)
+        self.ensure_head(node, "data-canvas-lens-runtime", lens_head())
+
+    def ensure_head(self, node, marker, markup):
+        """One copy of a small runtime in the page head (the layout when there is one)."""
+        host = node.file if node.file.startswith("public/") else "layout.html"
+        if host not in self.files:
+            host = node.file
+        if any(t.name == "script" and marker in dict(t.attrs) for t in self.parse(host).tags):
+            return
+        source = self.files[host]
+        position = re.search(r"</head\s*>", source, re.I)
+        at = position.start() if position else 0
+        self.files[host] = source[:at] + markup + source[at:]
 
     def ensure_effects(self, node):
         """One style/script pair in the page head drives the aurora keyframes and the pointer light."""
@@ -438,7 +451,19 @@ class SourcePage:
                 pieces.extend((fragment[cursor : tag.start], opening))
                 cursor = tag.start + len(tag.raw)
         pieces.append(fragment[cursor:])
-        self.insert(node, "after", "".join(pieces))
+        copy = "".join(pieces)
+        # A lens filter travels with its piece: point the copy's filter at the copy, under its own key and filter id.
+        for tag in tags:
+            key = dict(tag.attrs).get("data-canvas-lens")
+            attr = next((a for a in ("data-vid", "id") if (a, key) in identities), None)
+            if not key or not attr:
+                continue
+            fid = lens_filter_id(key)
+            old, new = Node(node.file, attr, key), Node(node.file, attr, key + suffix)
+            copy = (copy.replace(f'data-canvas-lens="{key}"', f'data-canvas-lens="{key}{suffix}"')
+                    .replace(f"url(#{fid})", f"url(#{fid}{suffix})")
+                    .replace(f"{old.selector} {{", f"{new.selector} {{"))
+        self.insert(node, "after", copy)
         return Node(node.file, node.attr, node.value + suffix)
 
 

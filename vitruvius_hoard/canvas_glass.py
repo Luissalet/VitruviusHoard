@@ -209,9 +209,16 @@ def lens_map(width, height, radius):
     return "data:image/png;base64," + base64.b64encode(_png(w, h, rows)).decode()
 
 
+def lens_filter_id(key):
+    return "canvas-lens-" + hashlib.sha256(key.encode()).hexdigest()[:10]
+
+
 def lens_markup(selector, key, width, height, radius, params):
-    """The SVG filter that bends what is behind the piece, scoped to it; only Chromium engines draw it."""
-    fid = "canvas-lens-" + hashlib.sha256(key.encode()).hexdigest()[:10]
+    """The SVG filter that bends what is behind the piece, scoped to it; only Chromium engines draw it.
+
+    The map is drawn for the piece's size when the lens is applied; `LENS_SCRIPT` in the page head redraws it when the
+    piece is later resized, so the rim keeps its thickness and its rounded corners."""
+    fid = lens_filter_id(key)
     width, height = max(16, round(width)), max(16, round(height))
     scale = round(params["refraction"] * 1.4, 1)
     chain = f"url(#{fid}) blur({params['blur']}px) saturate(150%) brightness(1.05)"
@@ -246,6 +253,40 @@ EFFECTS_SCRIPT = (
     "root.style.setProperty('--canvas-light-x',e.clientX+'px');"
     "root.style.setProperty('--canvas-light-y',e.clientY+'px')},{passive:true})})();"
 )
+
+
+# Redraws a lens map when its piece changes size (a resize handle, a wider window, more text): the same drawing as
+# lens_map(), so a 320 px card that grows to 900 px keeps a rim of the same thickness instead of a stretched one.
+LENS_SCRIPT = (
+    "(()=>{if(window.__canvasLens)return;window.__canvasLens=1;"
+    "const draw=(w,h,radius)=>{const s=Math.min(1,200/Math.max(w,h,1)),W=Math.max(8,Math.round(w*s)),"
+    "H=Math.max(8,Math.round(h*s)),r=Math.min(radius*s,W/2,H/2),bezel=Math.max(5,Math.min(Math.min(w,h)*.24,52)*s),"
+    "hx=W/2,hy=H/2,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');if(!g)return null;"
+    "const d=g.createImageData(W,H),v=d.data;for(let j=0;j<H;j++){const py=j+.5-hy;for(let i=0;i<W;i++){"
+    "const px=i+.5-hx,qx=Math.abs(px)-(hx-r),qy=Math.abs(py)-(hy-r);let a,nx,ny;"
+    "if(qx>0&&qy>0&&r>0){const l=Math.hypot(qx,qy);a=r-l;nx=qx/l;ny=qy/l}"
+    "else if(qx>qy){a=r>0?-(qx-r):hx-Math.abs(px);nx=1;ny=0}else{a=r>0?-(qy-r):hy-Math.abs(py);nx=0;ny=1}"
+    "const t=a>=bezel?0:a<=0?1:(1-a/bezel)**2,k=(j*W+i)*4,sx=px<0?-1:1,sy=py<0?-1:1;"
+    "v[k]=Math.max(0,Math.min(255,Math.round(128-sx*nx*t*127)));v[k+1]=Math.max(0,Math.min(255,Math.round(128-sy*ny*t*127)));"
+    "v[k+2]=128;v[k+3]=255}}g.putImageData(d,0,0);return c.toDataURL()};"
+    "const seen=new WeakSet(),ro=new ResizeObserver(es=>{for(const e of es){const p=e.target,svg=p.__canvasLens,"
+    "im=svg&&svg.isConnected&&svg.querySelector('feImage');if(!im)continue;const w=Math.round(p.offsetWidth),"
+    "h=Math.round(p.offsetHeight),w0=+im.getAttribute('width'),h0=+im.getAttribute('height');"
+    "if(w<16||h<16||(Math.abs(w-w0)<=Math.max(6,w0*.06)&&Math.abs(h-h0)<=Math.max(6,h0*.06)))continue;"
+    "const url=draw(w,h,parseFloat(getComputedStyle(p).borderTopLeftRadius)||0);if(!url)continue;"
+    "im.setAttribute('href',url);im.setAttribute('width',w);im.setAttribute('height',h)}});"
+    "const scan=()=>{for(const svg of document.querySelectorAll('svg[data-canvas-lens]')){if(seen.has(svg))continue;"
+    "const k=svg.getAttribute('data-canvas-lens'),q=CSS.escape(k),"
+    "p=document.querySelector('[data-vid=\"'+q+'\"]')||document.getElementById(k);if(!p)continue;"
+    "seen.add(svg);p.__canvasLens=svg;ro.observe(p)}};"
+    "let queued=0;const later=()=>{if(!queued)queued=requestAnimationFrame(()=>{queued=0;scan()})};"
+    "const start=()=>{scan();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})};"
+    "document.body?start():addEventListener('DOMContentLoaded',start)})();"
+)
+
+
+def lens_head():
+    return f"<script data-canvas-lens-runtime>{LENS_SCRIPT}</script>"
 
 
 def effects_head():
