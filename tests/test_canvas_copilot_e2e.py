@@ -542,6 +542,57 @@ def test_export_from_canvas_and_check_a_download_without_upload(instance):
             browser.close()
 
 
+def test_check_text_contrast_preview_cancel_apply_compare_and_undo(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    route = url + "/design/api/app-projects"
+    source = ('<p id="lead" style="color:#aaa;background:white;font:16px Arial">Book a visit</p>'
+              '<p style="background:linear-gradient(white,ivory);color:#aaa">Gallery</p>'
+              '<p style="opacity:.5;color:#bbb">Hours</p>'
+              '<details><summary style="color:black;background:white">More</summary>'
+              '<p style="color:#aaa;background:white">Hidden text</p></details>'
+              '<p style="color:black;background:white">Visible text</p>')
+    project = call(route, method="POST", body={"name": "Studio", "template": "static-page", "files": {FILE: source}})
+    path = f"{route}/{project['id']}"
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1366, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Check sizes").click()
+            page.get_by_role("button", name="Check 4 widths").click()
+            locate = page.get_by_role("button", name="Locate p#lead")
+            locate.click(timeout=90000)
+            expect(page.locator(".contrast-finding")).to_have_count(1)
+            expect(page.locator(".contrast-findings")).to_contain_text("2 not evaluated")
+            lead = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator("#lead")
+            choice = page.locator(".contrast-choice")
+            new_color = choice.locator(".contrast-swatch").last.evaluate("e => getComputedStyle(e).color")
+            original = "rgb(170, 170, 170)"
+            assert new_color != original
+            preview = choice.get_by_role("button", name="Preview colour")
+            preview.click()
+            expect(lead).to_have_css("color", new_color)
+            choice.get_by_role("button", name="Cancel", exact=True).click()
+            expect(lead).to_have_css("color", original)
+            assert call(path)["revision"] == project["revision"]
+            preview.click()
+            choice.get_by_role("button", name="Apply colour").click()
+            expect(locate).to_be_disabled(timeout=30000)
+            expect(lead).to_have_css("color", new_color, timeout=30000)
+            page.get_by_role("button", name="Check again", exact=True).click()
+            expect(page.locator(".size-shot")).to_have_count(2, timeout=90000)
+            expect(page.locator(".contrast-finding")).to_have_count(0)
+            expect(page.get_by_role("button", name="Compare screenshots")).to_contain_text("1 → 0")
+            page.get_by_role("button", name="Undo", exact=True).click()
+            expect(lead).to_have_css("color", original, timeout=30000)
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
 def test_check_sizes_preview_cancel_apply_and_compare(instance):
     from playwright.sync_api import expect, sync_playwright
 

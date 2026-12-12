@@ -151,7 +151,7 @@ export function useCanvasOperations({
     setStatus("");
     setOverlap(null);
   }, [project?.id]);
-  const operate = (operations, targets, concurrentSize = null) => {
+  const operate = (operations, targets, concurrentSize = null, expectedRevision = null) => {
     const ctx = latest.current,
       id = ctx.project?.id,
       seq = interaction.current;
@@ -163,7 +163,7 @@ export function useCanvasOperations({
       try {
         const guarded = operations.some(op => op.op === "responsive" || op.op === "image");
         const result = await api.canvasOperations(id, { operations, targets: refs, lang: ctx.lang,
-          ...(guarded ? { expected_revision: ctx.project.revision } : {}) });
+          ...(guarded || expectedRevision ? { expected_revision: expectedRevision || ctx.project.revision } : {}) });
         if (getId() !== id) return;
         if (result.changed) setOverlap(concurrentSize ? {...concurrentSize, targets: result.targets} : null);
         setStatus(result.changed ? (ctx.lang === "es" ? "Cambio guardado" : "Change saved") : "");
