@@ -146,6 +146,17 @@ Inputs are checked against the declared field types and choices; text stays lite
 
 `design_critique` and `page_assay` can also open a loopback preview by URL. Assay uses the page in place so its relative assets remain available. The critique counts consecutive Tab stops inside one native date or time input as a single control and follows focus to the remaining fields. Loopback assay reads the preview. Use the publication's synthetic form check to verify an inbox write. Set `VITRUVIUS_BROWSER_CHANNEL=chrome` to prefer the installed Chrome channel, for example on a machine with more than one supported channel.
 
+### Try a different palette on an edited project
+
+Open **Canvas → Palette** on an original catalogue starter or an illustrated cover. Select **Light** or **Dark** and a swatch. Try the page at different widths and switch between **Show saved** and **Show preview**. **Cancel** clears the trial without changing the saved revision. **Apply palette** saves one CSS change for every page that uses the sheet. Use **Undo** to restore the previous colours. The starter selection in `project.json` records the origin of the project. Its fonts, content, local overrides and illustrations keep their authored values.
+
+The contrast numbers compare text and accent colours with the background token. Inspect the result with **Check sizes** to measure rendered text, including local overrides. The canvas checks the active document’s root values before allowing a trial. An unlinked sheet or conflicting style can prevent the preview.
+
+- With MCP, read `app_project_get`. When the receipt includes `palette_file`, request that single path in `file_paths`. Compare `palette.current` with `palette.options`. Pass the chosen option’s `patch` object to `app_project_patch` and use the returned undo call to revert it. The patch is bound to the selected source revision.
+- With HTTP, use `GET /design/api/app-projects/{id}/palette` to see the current colours, variants and ratios. Send `{"expected_revision":"…","choice":"civic-dark"}` to `POST` on the same route. A revision conflict returns HTTP 409. Reload the current project before trying again.
+
+For custom projects use a simple initial `:root` rule in `assets/style.css` with six-digit hex values for `--surface`, `--ink`, `--accent` or `--bg`, `--fg`, `--primary`. The catalogue’s `assets/starter-tokens.css` takes precedence and uses the `--vt-` roles. Keep these declarations unique. Complex or ambiguous rules need manual editing.
+
 ### Size a heading across screens
 
 In **Canvas → Check sizes → Check 4 widths**, choose a width to read the font size and line count under **Headings**. A title can wrap intentionally. It does not count towards the findings. Select **Adjust heading → Fluid type** to try an estimated single line when available. You can also select a text element directly on the canvas and enter your own sizes. Set whole pixels at 320 and 1440 px, between 12 and 320, with the second size equal to or larger than the first. The four width buttons show the interpolation. **Show original** and **Show preview** switch between versions. **Reset to suggestion** restores the proposed endpoints and **Cancel** clears the trial.

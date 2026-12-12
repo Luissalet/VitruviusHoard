@@ -612,6 +612,86 @@ def test_export_from_canvas_and_check_a_download_without_upload(instance):
             browser.close()
 
 
+def test_palette_rejects_an_overridden_root_in_the_live_preview(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    files = {"layout.html": ('<!doctype html><html style="--fg:#8199ab"><head>'
+                             '<link rel="stylesheet" href="/assets/style.css"></head><body>{{content}}</body></html>'),
+             "assets/style.css": ":root{--bg:#fcf5ee;--fg:#141414;--primary:#456b3d}body{color:var(--fg)}",
+             FILE: "<h1>Lights</h1>"}
+    project = call(api, method="POST", body={"name": "Lights", "template": "static-page", "files": files})
+    path = f"{api}/{project['id']}"
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 875}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Palette", exact=True).click()
+            panel = page.locator("#canvas-palette")
+            panel.get_by_role("button", name="Civic").click()
+            expect(panel.get_by_role("alert")).to_contain_text("Cannot preview")
+            expect(panel.get_by_role("button", name="Apply palette")).to_be_disabled()
+            expect(page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator("body")).to_have_css(
+                "color", "rgb(129, 153, 171)")
+            assert panel.evaluate("el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth")
+            panel.get_by_role("button", name="Cancel", exact=True).click()
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
+def test_palette_preview_cancel_compare_apply_and_undo(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    project = call(api, method="POST", body={"name": "Field notes", "template": "static-page",
+                                              "cover": {"scene": "peaks", "seed": 12}})
+    path = f"{api}/{project['id']}"
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 940}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            body = frame.locator("body")
+            frame.locator("summary").click()
+            initial = body.evaluate("e => getComputedStyle(e).backgroundColor")
+            button = lambda name: page.get_by_role("button", name=name, exact=True)
+            button("Palette").click()
+            button("Dark").click()
+            button("Nocturne").click()
+            apply = button("Apply palette")
+            expect(apply).to_be_enabled(timeout=15000)
+            expect(body).to_have_css("background-color", "rgb(14, 7, 10)")
+            button("Show saved").click()
+            expect(body).to_have_css("background-color", initial)
+            expect(apply).to_be_disabled()
+            button("Show preview").click()
+            expect(body).to_have_css("background-color", "rgb(14, 7, 10)")
+            page.locator("#canvas-palette").get_by_role("button", name="Cancel", exact=True).click()
+            expect(body).to_have_css("background-color", initial)
+            assert call(path)["revision"] == project["revision"]
+            button("Palette").click()
+            button("Dark").click()
+            button("Nocturne").click()
+            apply.click()
+            expect(page.locator("#canvas-palette")).to_have_count(0)
+            expect(button("Undo")).to_be_enabled(timeout=30000)
+            expect(body).to_have_css("background-color", "rgb(14, 7, 10)", timeout=15000)
+            expect(frame.locator("details")).to_have_attribute("open", "")
+            assert call(path)["revision"] != project["revision"]
+            button("Undo").click()
+            expect(body).to_have_css("background-color", initial, timeout=30000)
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
 def test_fluid_type_direct_pick_checks_priority_before_preview_and_save(instance):
     from playwright.sync_api import expect, sync_playwright
 

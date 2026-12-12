@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import CanvasPalette from "../canvas/CanvasPalette.jsx";
 import { CanvasDesigner } from "../canvas/CanvasDesigner.jsx";
 import { CanvasResponsive, CanvasWidth } from "../canvas/CanvasResponsive.jsx";
 import CanvasStart from "../canvas/CanvasStart.jsx";
@@ -506,6 +507,9 @@ export default function Canvas({ param }) {
               disabled={!builder.canRedo} onClick={() => builder.history(true)}>{es ? "Rehacer" : "Redo"}</button>
           </div>
           <CanvasWidth es={es} width={canvasWidth} setWidth={setCanvasWidth} open={() => showTools("responsive")} />
+          {project.palette_file && visibleRevision === project.revision &&
+            <CanvasPalette key={project.id + visibleRevision} project={project} frameRef={frameRef}
+              es={es} notify={notify} onSaved={syncRevision} />}
           <p className="help canvas-mode-hint" id="canvas-mode-status" role="status">{areaActive ? <>
             {es ? "Arrastra para rodear las piezas. " : "Drag around the pieces. "}
             <span className="canvas-area-keys">{es ? "Mayús añade a la selección. Esc cancela." : "Shift adds to the selection. Esc cancels."}</span>

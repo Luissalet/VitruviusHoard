@@ -621,6 +621,49 @@
     if (detail instanceof Element && detail.isConnected) highlight({ exact: true }, [detail]);
   });
 
+  // Update only the actual root declarations in this preview's CSSOM. Keep the
+  // cascade, component overrides and live form state intact during comparison.
+  let restorePalette;
+  function clearPalette() {
+    restorePalette?.();
+    restorePalette = undefined;
+  }
+  window.addEventListener("pagehide", clearPalette);
+  window.addEventListener("vitruvius:preview-updated", clearPalette);
+
+  function trialPalette({revision, file, current, values}) {
+    clearPalette();
+    if (!values) return {applied: true};
+    if (revisionMeta()?.content !== revision || !["assets/style.css", "assets/starter-tokens.css"].includes(file))
+      return {applied: false};
+    const keys = Object.keys(values);
+    const valid = (name, value) => typeof value === "string" && (name === "color-scheme"
+      ? /^(light|dark)$/.test(value)
+      : /^--(?:vt-)?(?:bg|fg|panel|soft|muted|line|primary|on-primary|ink|accent|surface)$/.test(name) &&
+        /^#[a-fA-F0-9]{6}$/.test(value));
+    if (!keys.length || keys.some(k => !valid(k, values[k]) || !valid(k, current?.[k]))) return {applied: false};
+    const sheets = [...document.styleSheets].filter(sheet => sheet.href && !sheet.disabled && sheetPath(sheet.href) === file);
+    if (sheets.length !== 1) return {applied: false};
+    const rule = sheets[0].cssRules[0];
+    const root = document.documentElement;
+    if (!rule?.selectorText || !root.matches(rule.selectorText)) return {applied: false};
+    const matches = data => {
+      const actual = getComputedStyle(root);
+      return keys.every(k => actual.getPropertyValue(k).trim() === data[k]);
+    };
+    if (!matches(current) || keys.some(k => rule.style.getPropertyPriority(k) ||
+        rule.style.getPropertyValue(k).trim() !== current[k])) return {applied: false};
+    restorePalette = () => {
+      for (const k of keys) {
+        if (rule.style.getPropertyValue(k).trim() === values[k]) rule.style.setProperty(k, current[k]);
+      }
+    };
+    for (const k of keys) rule.style.setProperty(k, values[k]);
+    if (matches(values)) return {applied: true};
+    clearPalette();
+    return {applied: false};
+  }
+
   window.addEventListener("message", async (event) => {
     const message = event.data;
     if (event.source !== window.parent || message?.hoardDock !== 1 ||
@@ -637,6 +680,9 @@
         window.scrollTo({ left: message.scroll[0], top: message.scroll[1], behavior: "instant" });
       }
       reply({ revision: revisionMeta()?.content });
+    } else if (hostOrigin && message.type === "canvas/palette") {
+      try { reply(trialPalette(message)); }
+      catch { clearPalette(); reply({ applied: false }); }
     } else if (hostOrigin && message.type === "canvas/refresh") {
       try {
         const { change } = message;

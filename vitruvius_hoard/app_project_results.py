@@ -44,6 +44,13 @@ def project_source(project, *, include_files=False, include_all_files=False, fil
         if files.get("server.py", "").startswith(RUNTIME_HEADER):
             shared = shared | {"server.py"}
         summary = {**project, **summary, "files": {path: text for path, text in files.items() if path not in shared}}
+    if file_paths is None or len(file_paths) == 1:
+        from .canvas_palette import palette_options, palette_source
+        source = palette_source(files)
+        if source and file_paths is None:
+            summary["palette_file"] = source[0]
+        elif source and file_paths == [source[0]]:
+            summary["palette"] = palette_options(project, source, patches=True)
     sent = summary.get("files", {})
     summary["omitted_files"] = [entry for entry in summary["file_manifest"] if entry["path"] not in sent]
     return summary

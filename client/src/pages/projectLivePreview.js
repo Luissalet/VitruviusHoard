@@ -33,7 +33,7 @@ function post(frame, url, type, payload) {
 }
 
 let requestSequence = 0;
-function frameRequest(frame, url, type, payload, signal, timeout = 700) {
+export function frameRequest(frame, url, type, payload, signal, timeout = 700) {
   const source = frame?.contentWindow;
   if (!source || signal.aborted) return Promise.resolve(null);
   const origin = new URL(url).origin;

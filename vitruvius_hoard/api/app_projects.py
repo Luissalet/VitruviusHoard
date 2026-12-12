@@ -166,7 +166,43 @@ def project_refresh_voice_assistant(request: Request, id: str, body: VoiceAssist
 
 @router.get("/{id}")
 def project_get(request: Request, id: str, revision: str | None = None):
-    return execute(lambda: services(request).app_projects.get(id, revision))
+    def get():
+        from ..canvas_palette import palette_source
+        project = services(request).app_projects.get(id, revision)
+        source = palette_source(project["files"])
+        if source:
+            project["palette_file"] = source[0]
+        return project
+
+    return execute(get)
+
+
+class PaletteBody(BaseModel):
+    expected_revision: str = Field(min_length=1, max_length=64)
+    choice: str = Field(min_length=1, max_length=64)
+    lang: Literal["es", "en"] = "en"
+
+
+@router.get("/{id}/palette")
+def project_palette(request: Request, id: str):
+    from ..canvas_palette import palette_source, palette_options
+
+    def options():
+        project = services(request).app_projects.get(id)
+        source = palette_source(project["files"])
+        if not source:
+            raise LookupError("No compatible palette")
+        return palette_options(project, source)
+
+    return execute(options)
+
+
+@router.post("/{id}/palette")
+def project_palette_save(request: Request, id: str, body: PaletteBody):
+    from ..canvas_palette import apply_palette
+
+    return execute(lambda: apply_palette(services(request).app_projects, id, body.expected_revision,
+                                         body.choice, body.lang))
 
 
 class VariantBody(BaseModel):
