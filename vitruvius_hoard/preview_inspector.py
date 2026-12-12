@@ -43,7 +43,7 @@ def _computed_styles(raw):
     if not isinstance(raw, dict):
         return {}
     limits = {"backgroundImage": 1024, "boxShadow": 2048}
-    return {str(key)[:40]: str(value)[:limits.get(key, 120)] for key, value in list(raw.items())[:32]}
+    return {str(key)[:40]: str(value)[:limits.get(key, 120)] for key, value in list(raw.items())[:36]}
 
 
 def _item(raw):
@@ -64,6 +64,10 @@ def _item(raw):
         "expired": raw.get("expired") is True, "index": raw["index"] if isinstance(raw.get("index"), int) and not isinstance(raw.get("index"), bool) else 0,
         "parent": _text(raw.get("parent"), 120) or "",
     }
+    image = raw.get("image")
+    if item["tag"] == "img" and isinstance(image, dict):
+        item["image"] = {"alt": _text(image.get("alt"), 2000), "responsive": image.get("responsive") is True,
+                         "width": _number(image.get("width")), "height": _number(image.get("height"))}
     clip = raw.get("clip")
     material = raw.get("material")
     if isinstance(material, str) and material in MATERIALS:

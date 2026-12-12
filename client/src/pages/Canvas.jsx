@@ -576,7 +576,7 @@ export default function Canvas({ param }) {
                 <CanvasHistory key={project.id} project={project} visibleRevision={visibleRevision} onChange={updateHistory} es={es} />
               </div>
               <div id="canvas-pane-design" role="tabpanel" aria-labelledby="canvas-tab-design" hidden={rail!=="design"}>
-                {running ? <CanvasDesigner blankPage={blankPage && (!elements || elements.items.some(item => item.selector === '[data-vid="canvas"]' || item.tag === "main" && item.vsrc?.startsWith("pages/index.html:")))} es={es} selection={selection} operate={builder.operate} send={send}
+                {running ? <CanvasDesigner active={panelOpen && rail === "design"} blankPage={blankPage && (!elements || elements.items.some(item => item.selector === '[data-vid="canvas"]' || item.tag === "main" && item.vsrc?.startsWith("pages/index.html:")))} es={es} selection={selection} operate={builder.operate} send={send}
                   section={section} onSection={setSection} layers={elements} frameRef={frameRef}/> : <p className="canvas-empty">{es?"Abre la vista previa para editar.":"Open the preview to edit."}</p>}
                 <p className="piece-status" role="status">{builder.status}</p>
               </div>

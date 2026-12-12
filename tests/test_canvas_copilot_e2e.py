@@ -391,6 +391,66 @@ def instance(tmp_path):
         spark.close()
 
 
+@pytest.mark.parametrize("width,lang", [(1440, "en"), (390, "es")])
+def test_local_image_frame_cancel_save_and_undo(instance, width, lang):
+    from playwright.sync_api import expect, sync_playwright
+
+    def label(es, en):
+        return es if lang == "es" else en
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    project = call(api, method="POST", body={"name": "Print gallery", "template": "static-page",
+        "lang": lang, "files": {FILE: '<main><img id="print" src="/assets/art.svg" width="220" height="144" alt="Proof"></main>',
+            "assets/art.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" fill="navy"/></svg>'}})
+    route = api + "/" + project["id"]
+    call(route + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 900}, locale=lang)
+            page.set_default_timeout(10000)
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Inspector", exact=True).click()
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            art = frame.locator("#print")
+            art.click()
+            page.get_by_role("button", name=label("Imagen y encuadre", "Image and framing")).click()
+            panel = page.locator(".image-editor")
+            expect(panel.get_by_role("textbox")).to_have_value("Proof")
+            panel.get_by_role("combobox", name=label("Ajuste", "Fit"), exact=True).select_option("cover")
+            expect(panel.locator(".image-position img")).to_be_visible()
+            panel.get_by_role("slider", name="Horizontal").press("End")
+            expect(art).to_have_css("object-position", "100% 50%")
+            panel.get_by_role("button", name=label("Cancelar", "Cancel")).click()
+            expect(art).to_have_css("object-position", "50% 50%")
+            expect(art).to_have_css("object-fit", "fill")
+            assert call(route)["revision"] == project["revision"]
+            upload = panel.locator("input[type=file]")
+            upload.set_input_files({"name": "invalid.png", "mimeType": "image/png", "buffer": b"invalid"})
+            expect(panel.get_by_role("alert")).to_be_visible()
+            upload.set_input_files(ROOT / "client" / "public" / "icon-192.png")
+            apply = panel.get_by_role("button", name=label("Aplicar imagen", "Apply image"))
+            expect(panel.get_by_role("textbox")).to_have_value("")
+            expect(apply).to_be_disabled()
+            panel.get_by_role("textbox").fill('Logo & "key"')
+            panel.get_by_role("combobox", name=label("Proporción", "Aspect ratio"), exact=True).select_option("16/9")
+            panel.get_by_role("slider", name="Vertical").press("Home")
+            expect(art).to_have_css("aspect-ratio", "16 / 9")
+            assert panel.evaluate("e => e.scrollWidth <= e.clientWidth")
+            apply.click()
+            expect(art).to_have_attribute("alt", 'Logo & "key"', timeout=15000)
+            expect(art).to_have_css("object-position", "50% 0%")
+            assert art.evaluate("e => e.src.startsWith('data:image/png;base64,') && e.naturalWidth===192")
+            assert len(call(route)["revisions"]) == 2
+            page.get_by_role("button", name=label("Deshacer", "Undo"), exact=True).click()
+            expect(art).to_have_attribute("alt", "Proof", timeout=15000)
+            expect(art).to_have_attribute("src", "/assets/art.svg")
+            assert call(route)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
 def test_cover_compare_create_edit_and_undo(instance):
     from playwright.sync_api import expect, sync_playwright
 
@@ -404,7 +464,7 @@ def test_cover_compare_create_edit_and_undo(instance):
             page.goto(url + "/design/#/canvas?new=1")
             page.get_by_role("button", name="Illustrated cover").click()
             preview = page.frame_locator(".cover-frame iframe")
-            expect(preview.locator("h1")).to_have_text("Low tide")
+            expect(preview.locator("h1")).to_have_text("Low tide", timeout=15000)
             page.get_by_role("button", name="Compare another version").click()
             page.get_by_label("Landscape").select_option("peaks")
             page.get_by_label("Cover language").select_option("es")

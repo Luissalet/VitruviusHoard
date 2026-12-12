@@ -18,6 +18,7 @@ from .app_source_map import _HTML, _VOID, _attribute_edit, source_position, sour
 from .canvas_components import component_markup, material_plan, shape_style
 from .canvas_glass import effects_head, lens_markup
 from .canvas_responsive import adapt
+from .canvas_images import ImageEdit, apply_image
 from .hoard_link.agentkit import AppError
 
 
@@ -40,6 +41,7 @@ class Operation(BaseModel):
     op: Literal[
         "style",
         "responsive",
+        "image",
         "material",
         "light",
         "shape",
@@ -55,6 +57,7 @@ class Operation(BaseModel):
         "align",
         "distribute",
     ]
+    image: ImageEdit | None = None
     max_width: Literal[480, 768, 1024] | None = Field(None, description="Inclusive breakpoint in px for responsive.")
     enabled: bool = Field(True, strict=True, description="Set false to remove a responsive preset at this width.")
     styles: dict[str, str | None] = Field(default_factory=dict)
@@ -484,7 +487,7 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
     with projects.lock:
         current = projects.get(project_id)
         expected = [body.expected_revision]
-        if any(op.op == "responsive" for op in body.operations):
+        if any(op.op in {"responsive", "image"} for op in body.operations):
             expected.extend(ref.revision for ref in body.targets if isinstance(ref, ElementRef))
         if any(rev is not None and rev != current["revision"] for rev in expected):
             raise AppError("conflict", "La versión cambió. Revisa la pieza actual." if body.lang == "es"
@@ -507,6 +510,7 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
         refs = {node: ref for ref, node in selected if isinstance(ref, ElementRef)}
         destinations = [page.bind(op.to) if op.to is not None else None for op in body.operations]
         first = nodes[0] if nodes else next((d for d in destinations if d), None)
+        images = []
         for op, destination in zip(body.operations, destinations):
             if op.op in {"duplicate", "relocate", "delete"}:
                 nodes = page.outermost(nodes)
@@ -532,6 +536,10 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                 nodes = [page.duplicate(node) for node in nodes]
             elif op.op in {"align", "distribute"}:
                 _arrange(page, nodes, boxes, op)
+            elif op.op == "image":
+                receipt = apply_image(page, nodes, op.image, body.lang)
+                if receipt:
+                    images.append(receipt)
             elif op.op == "responsive":
                 for node in nodes:
                     adapt(page, node, op)
@@ -678,6 +686,7 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
             "changed": bool(files),
             "revision": saved["revision"],
             "targets": [n.selector for n in nodes],
+            **({"images": images} if images else {}),
             **({"undo": saved["undo"]} if files else {}),
         }
 

@@ -709,6 +709,30 @@ def pieces_before(services, project_id, targets) -> list[dict]:
     return reply["result"].get("selection", []) if reply.get("ok") else []
 
 
+def _image_measurement(after, edit):
+    """Report observable fields only. An alt-only edit need not change any pixels."""
+    if not after or len(after) != 1:
+        return {"measured": False, "note": "Guardado. No se pudo medir la imagen en la vista previa."}
+    item = next(iter(after.values()))
+    actual = item.get("image") or {}
+    css = item.get("computed") or {}
+    observed = {"width": actual.get("width"), "height": actual.get("height"),
+                "fit": css.get("objectFit"), "position": css.get("objectPosition"), "ratio": css.get("aspectRatio")}
+    checks = {"loaded": bool(observed["width"] and observed["height"])}
+    if edit.alt is not None:
+        checks["alt"] = actual.get("alt") == edit.alt
+    if edit.fit is not None:
+        checks["fit"] = observed["fit"] == edit.fit
+    if edit.x is not None:
+        checks["position"] = observed["position"] == f"{edit.x}% {edit.y}%"
+    if edit.ratio is not None:
+        checks["ratio"] = (observed["ratio"] or "").replace(" ", "") == edit.ratio
+    matched = all(checks.values())
+    return {"measured": True, "matches": matched, "checks": checks, "image": observed,
+            "note": "La imagen está cargada y las propiedades medidas coinciden. Para ver el encuadre usa app_project_render."
+                    if matched else "Guardado. Revisa las propiedades que no se han podido confirmar en la vista previa."}
+
+
 def agent_verification(services, project_id, operations, result, before: list[dict]) -> dict:
     """What the open preview shows after an agent's batch, so the agent does not say «done» on faith."""
     if not result.get("changed"):
@@ -720,6 +744,8 @@ def agent_verification(services, project_id, operations, result, before: list[di
     after = _measure(services, project_id, selectors, result["revision"], wait=6.0)
     if after is None:
         return {"measured": False, "note": "No hay vista previa abierta que medir; el cambio está guardado."}
+    if not removed and operations and operations[-1].op == "image":
+        return _image_measurement(after, operations[-1].image)
     if removed:
         return {"measured": True, "note": "Borrado." if not after else "La pieza sigue apareciendo en la vista previa."}
     old = {item.get("selector"): item for item in before}

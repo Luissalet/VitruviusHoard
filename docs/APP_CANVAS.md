@@ -4,6 +4,22 @@ In **Applications**, choose **Open in Canvas** to select the project on the Canv
 selects the last active project created or opened in this browser. Use the project picker to switch or clear the selection.
 Choose **Open preview** to start the preview in either view. The preview runs on its own loopback origin and keeps the same address when the project switches revisions. Links, stylesheets and record actions use the project's own routes. Opening the preview in another tab is still available.
 
+## Images and framing
+
+Select a single image in the preview and open **Design → Image and framing**. To start from an empty page, insert the **Image** component first. Choose a local PNG, JPEG or WebP (still images up to 2 MiB and 24 megapixels). Describe the new image or mark it decorative. The original bytes, including any file metadata, are embedded in the HTML and travel with the project and exported ZIP. The page needs no access to the original file.
+
+**Cover** fills the frame and can crop the edges. **Contain** keeps the entire image visible. Choose a frame ratio or keep the current dimensions. Click the thumbnail or use the horizontal and vertical sliders to adjust the position. At 0% an edge aligns with the start of the frame, at 100% with the end. Moving along an axis has no effect if the image already fits that axis exactly. If the browser cannot read the original thumbnail, the position grid still works.
+
+**Cancel** clears the trial. **Apply image** saves the edits in one revision. Use Undo to restore the previous source, text and framing. For images with `srcset` or inside `picture`, change the sources in the code editor. You can adjust their framing in the inspector.
+
+Use `POST /api/app-projects/{id}/canvas/operations` or MCP `app_project_canvas_operate` with the project ID, current `expected_revision`, and an image target. For example, to frame a product photo without replacing the file
+
+```json
+{"targets":["#product"],"operations":[{"op":"image","image":{"alt":"Glazed blue vase","fit":"cover","ratio":"4/5","x":65,"y":35}}]}
+```
+
+Position uses two integer percentages. The optional ratio sets CSS aspect-ratio and automatic height while preserving width. A replacement needs both a base64 `data_url` in the image object and `alt` (empty for decorative images). The response includes the embedded file's byte count, format, dimensions and digest in `images`. Use the live measurements to check computed properties, then compare screenshots at your target widths.
+
 ## Illustrated covers
 
 Choose **New application → Illustrated cover**. Coast and Peaks are illustrated field journals with an expandable route. The number controls the palette and composition. The same landscape and number reproduce the artwork in either language. Fill empty fields from the example to edit the sample copy, or write your own title and introduction.

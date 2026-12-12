@@ -1277,6 +1277,8 @@ TOOLS: list[Tool] = [
          "Responsive: {op:'responsive',value:'fit',max_width:480}. Use fit, wrap (text), grow (height), "
          "stack or flow (wrapping row), up to 480, 768 or 1024 px. enabled:false removes that preset. "
          "Set expected_revision from app_project_render and render again with isolated:true to check. "
+         "For one img use {op:'image',image:{alt:'Coast',fit:'cover',x:75,y:50,ratio:'4/3'}}. "
+         "Pass image.data_url plus alt to embed a PNG, JPEG or WebP. For a new image first insert component:'image'. "
          "Shapes: square, rounded, pill, circle (op:shape, value). "
          "Materials: glass, matte, metal, paper, neon, soft, outline, aurora (animated background). "
          "Use value:'none' to remove the preset. Glass takes variant: frosted, clear, lens, glare or tinted, and "

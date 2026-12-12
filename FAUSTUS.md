@@ -16,6 +16,8 @@ Read the current `id`, `revision`, `uri` and shape IDs with `diagram_document_ge
 
 ## App project canvas
 
+For one authored `img`, use `app_project_canvas_operate` with `expected_revision` and an operation such as `{"op":"image","image":{"fit":"cover","x":35,"y":50,"ratio":"4/5","alt":"Blue vase"}}`. Only provide fields to change. To replace the source, supply `image.data_url` and `alt` together. The original bytes and metadata are embedded. Do not send local paths. For a new image, insert component `image` first in the same batch. Read `images` for the file digest and `verified` for measured properties when the image edit ends the batch. Verify the resulting crop with an isolated render.
+
 For an illustrated field journal, call `app_cover_preview` with `cover` (scene `coast` or `peaks`, integer seed 1–9999), `lang`, and optional `name` and `description`. The preview is read-only. Compare `art_sha256` for artwork identity or request `include_html` for the self-contained preview. Pass the chosen `create` object unchanged to `app_project_create`. Use `app_project_edit_template_data` to revise the title or introduction without redrawing the illustration.
 
 For a standalone delivery, use `app_project_export` with the selected revision. Check `verified` and `includes_data`. Use the previous ZIP's `sha256` as `compare_sha256` to test repeatability, then read `matches_sha256`. The current SQLite snapshot can change independently of `source_sha256`. [Delivery checks](docs/APP_PROJECTS.md#standalone-output).

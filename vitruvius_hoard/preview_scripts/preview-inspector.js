@@ -199,10 +199,19 @@
     }
     const classes = String(attrOf(element, 'class') || '').split(/\s+/).filter(Boolean).slice(0, 12);
     const {tag, role, label, text} = presentationOf(element);
+    if (tag === 'img') {
+      computed.objectFit = styles.objectFit;
+      computed.objectPosition = styles.objectPosition;
+      computed.aspectRatio = styles.aspectRatio;
+    }
     return {
+      ...(tag === 'img' ? {image: {
+        alt: attrOf(element, 'alt'), width: element.naturalWidth, height: element.naturalHeight,
+        responsive: attrOf(element, 'srcset') !== null || tagOf(element.parentElement || {}) === 'picture',
+      }} : {}),
       vsrc: vsrc || null,
       own_vsrc: Boolean(vsrcOwner),
-      html: String(element.outerHTML || '').slice(0, MAX_HTML),
+      html: String(element.outerHTML || '').slice(0, MAX_HTML).replace(/(data:image\/(?:png|jpeg|webp);base64,)[\w+/=]+/gi, '$1…'),
       vgen: generated ? attrOf(generated, 'data-vgen') : null,
       selector: selectorFor(element, count),
       tag,
@@ -1724,6 +1733,19 @@
       } else {
         schedule(); report(); post('dock/layout-missing');
       }
+    }
+    if (data.type === 'inspect/image-thumbnail' && mode && selected.length === 1 && data.revision === revision()) {
+      const image = selected[0];
+      if (tagOf(image) !== 'img' || selectorFor(image, env.count) !== data.selector || !image.naturalWidth) return;
+      // Only the local inspector receives this thumbnail. Cross-origin images may forbid pixel reads.
+      try {
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 420 / Math.max(image.naturalWidth, image.naturalHeight));
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        post('dock/image-thumbnail', { selector: data.selector, revision: revision(), url: canvas.toDataURL() });
+      } catch { /* The position controls still work with the grid. */ }
     }
     if (data.type === 'inspect/style-preview' && mode) {
       builder?.preview(data.styles, data.phase, data.maxWidth);

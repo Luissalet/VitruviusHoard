@@ -53,6 +53,8 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 
 Choose **Canvas → New application → Illustrated cover** to make a field journal. Try a coastal or mountain scene, compare two variations, then open the version you prefer in Canvas. The SVG travels with the project. Use `app_cover_preview` to try the same designs without saving. [Variations, editing and export](docs/APP_CANVAS.md#illustrated-covers).
 
+Select an image and open **Design → Image and framing** to [embed a local file, set alternative text and adjust the crop](docs/APP_CANVAS.md#images-and-framing).
+
 Choose **Export** in Canvas or **Export application** in Applications to create a verified standalone ZIP. Repeat the export to check reproducibility or compare a local file without uploading it. [Export options and SHA-256 checks](docs/APP_PROJECTS.md#standalone-output).
 
 Use **Canvas → Check sizes** to inspect the saved home page at 320, 390, 768 and 1440 px. Locate an affected element, try a change up to 480, 768 or 1024 px and apply it with undo. Check again to compare screenshots with a draggable divider. The exported ZIP keeps the responsive styles. [Workflow, API and MCP](docs/APP_CANVAS.md#check-layout-at-different-widths).

@@ -4,6 +4,7 @@ import { usePaletteDrag } from "./paletteDrag.js";
 import { colorName } from "./projectColors.js";
 import { spacingValue } from "./spacing.js";
 import { canContainPiece } from "./canvasPanel.js";
+import CanvasImage from "./CanvasImage.jsx";
 import { MaterialPicker } from "./MaterialPicker.jsx";
 const PIECES = [
   ["button", "Botón", "Button"],
@@ -326,7 +327,7 @@ function ProjectColors({ es, selection, onApply }) {
   );
 }
 
-export function CanvasDesigner({ es, selection, operate, send, section, onSection, layers, frameRef, blankPage }) {
+export function CanvasDesigner({ active, es, selection, operate, send, section, onSection, layers, frameRef, blankPage }) {
   const live = selection.filter((item) => !item.expired),
     item = live[0],
     css = item?.computed || {};
@@ -427,6 +428,10 @@ export function CanvasDesigner({ es, selection, operate, send, section, onSectio
             {button(tr("Duplicar", "Duplicate"), () => operate([{ op: "duplicate" }]))}
             {button(tr("Borrar", "Delete"), () => operate([{ op: "delete" }]))}
           </div>
+          {live.length === 1 && item.tag === "img" && item.image && item.own_vsrc && !item.vgen && group(
+            "image", tr("Imagen y encuadre", "Image and framing"),
+            <CanvasImage key={[item.revision, item.vsrc, item.selector].join("|")} {...{ active, es, item, frameRef, send, operate }} />,
+          )}
           {group(
             "surface",
             tr("Aspecto y material", "Appearance and material"),

@@ -161,7 +161,7 @@ export function useCanvasOperations({
     );
     const task = async () => {
       try {
-        const guarded = operations.some(op => op.op === "responsive");
+        const guarded = operations.some(op => op.op === "responsive" || op.op === "image");
         const result = await api.canvasOperations(id, { operations, targets: refs, lang: ctx.lang,
           ...(guarded ? { expected_revision: ctx.project.revision } : {}) });
         if (getId() !== id) return;
