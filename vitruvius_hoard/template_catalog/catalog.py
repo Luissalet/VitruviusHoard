@@ -13,7 +13,7 @@ from .. import library
 from ..app_project_results import project_source
 from ..app_projects import _standalone_runtime
 from ..hoard_link.agentkit import AppError
-from . import festival, oficio
+from . import festival, oficio, veredas
 from .localization import FEATURES_EN, FEATURES_ES, english_reason, localized_features
 from .markup import annotate, slug
 from .originals import ORIGINALS
@@ -88,6 +88,8 @@ def content(root, record, style):
         files = festival.files(record, style, ORIGINALS[id][1])
     elif id == oficio.ID:
         files = oficio.files(ORIGINALS[id][1])
+    elif id == veredas.ID:
+        files = veredas.files(ORIGINALS[id][1])
     elif id in ORIGINALS:
         _, body, custom = ORIGINALS[id]
         title = escape(record["name"])

@@ -1,6 +1,6 @@
 """Original Spanish-language layouts for the editable canvas."""
 
-from . import festival, oficio
+from . import festival, oficio, veredas
 from .content_signals import describe_markup
 from .markup import annotate
 
@@ -123,12 +123,11 @@ add("onda", "Onda", "reproductor", "application", "atmosférico", "media", "dark
 <ol class="tracklist"><li><button data-track="196">Baliza</button></li><li><button data-track="246.94">Mareas</button></li><li><button data-track="329.63">Luz de paso</button></li></ol></section></main>
 """, ".record{min-height:22rem;aspect-ratio:1;max-width:100%;background:repeating-radial-gradient(circle at 54% 46%,var(--vt-primary) 0 1px,transparent 1px 14px),var(--vt-soft)}.tracklist button{width:100%;text-align:left;background:transparent;color:var(--vt-fg);border-bottom:1px solid var(--vt-line)}audio{width:100%;margin-bottom:1rem}")
 
-add("veredas", "Veredas", "mapa con lista", "application", "editorial", "media", "light", "orchard",
-    "Mapa esquemático de senderos ficticios vinculado a una lista de rutas.",
-    "mapa, map, lista, rutas, geografía, marcadores, direcciones", """
-<main><h1>Senderos del valle</h1><div class="split"><section class="map" aria-label="Mapa esquemático"><button class="pin north" data-pin="Mirador Alto" aria-label="Mirador Alto">A</button><button class="pin east" data-pin="La Acequia" aria-label="La Acequia">B</button><button class="pin south" data-pin="Bosque del Molino" aria-label="Bosque del Molino">C</button></section>
-<section><h2>Rutas</h2><output id="map-selection" aria-live="polite">Elige una ruta en el mapa o en la lista.</output><ul class="plain"><li><button data-pin="Mirador Alto">Mirador Alto · 4,2 km</button></li><li><button data-pin="La Acequia">La Acequia · 3,1 km</button></li><li><button data-pin="Bosque del Molino">Bosque del Molino · 5,0 km</button></li></ul></section></div></main>
-""", ".map{min-height:24rem;position:relative;background:linear-gradient(33deg,transparent 39%,#8fb7bc 40% 43%,transparent 44%),repeating-linear-gradient(120deg,#d4dcc1 0 30px,#bdcfb2 30px 54px);border:1px solid var(--vt-line)}.pin{position:absolute;border-radius:50%;width:44px;padding:0}.north{inset:20% auto auto 34%}.east{inset:48% 20% auto auto}.south{inset:auto auto 17% 39%}")
+add(veredas.ID, "Veredas", "mapa con lista", "application", "editorial", "media", "light", "orchard",
+    "Mapa ilustrado de un valle ficticio con rutas, perfiles de elevación y cuaderno de excursión descargable.",
+    "mapa, map, lista, rutas, geografía, marcadores, direcciones, senderismo, montaña, hiking, trails, itinerario",
+    veredas.guide(), version="2")
+
 
 add("perfil-nogal", "Nogal", "perfil", "page", "cercano", "amplia", "light", "orchard",
     "Perfil profesional con cabecera, biografía, experiencia y disponibilidad.",

@@ -451,6 +451,85 @@ def test_local_image_frame_cancel_save_and_undo(instance, width, lang):
             browser.close()
 
 
+def test_gallery_veredas_edit_distance_and_take_an_itinerary(instance, tmp_path):
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 920}, locale="en-GB", reduced_motion="reduce")
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(instance["url"] + "/design/#/canvas?new=1")
+            page.get_by_label("Find templates").fill("veredas")
+            page.locator(".template-choice").filter(has_text="Veredas").first.click()
+            page.get_by_role("button", name="Create and open canvas").click()
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            distance = frame.locator(".distance").first
+            expect(distance).to_have_text("4,2 km", timeout=35000)
+            assert frame.locator(".sheet img").evaluate("img => img.naturalWidth === 860")
+
+            def edit_distance(old, new):
+                page.get_by_role("button", name="Select", exact=True).click()
+                distance.scroll_into_view_if_needed()
+                box = distance.bounding_box()
+                page.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                expect(frame.locator("input:not([type=range]):visible, textarea:visible")).to_have_value(old)
+                page.keyboard.press("Control+a")
+                page.keyboard.insert_text(new)
+                page.keyboard.press("Enter")
+                expect(distance).to_have_text(new, timeout=25000)
+                page.get_by_role("button", name="Navigate", exact=True).click()
+
+            edit_distance("4,2 km", "4,8 km")
+            scrub = frame.locator("[data-profile=north] input[type=range]")
+            expect(scrub).to_have_attribute("aria-valuetext", "1,20 km · 917 m")
+            marker = frame.locator("#position")
+            start = marker.get_attribute("style")
+            scrub.press("End")
+            expect(scrub).to_have_attribute("aria-valuetext", "4,80 km · 820 m")
+            assert marker.get_attribute("style") != start
+            scrub.press("Home")
+            expect(scrub).to_have_attribute("aria-valuetext", "0,00 km · 820 m")
+            frame.locator("#zoom").click()
+            frame.locator(".route").nth(1).click()
+            expect(frame.locator(".pin.east")).to_be_visible()
+            expect(frame.locator("#map-selection")).to_have_text("La Acequia")
+            frame.locator("#add").click()
+            expect(frame.locator("#total")).to_contain_text("3,1 km")
+            frame.locator("#close").click()
+            frame.locator("#zoom").click()
+            frame.locator(".pin.north").click()
+            expect(frame.locator(".route").first).to_have_attribute("aria-pressed", "true")
+            expect(frame.locator("[data-profile=north]")).to_be_visible()
+            frame.locator("#add").click()
+            expect(frame.locator("#total")).to_have_text("7,9 km · 2 h 30 min · +314 m")
+            frame.locator("#saved button").first.click()
+            expect(frame.locator("#total")).to_contain_text("4,8 km")
+            frame.locator("#restore").click()
+            with page.expect_download() as save:
+                frame.locator("#download").click()
+            save.value.save_as(tmp_path / "itinerario.txt")
+            text = (tmp_path / "itinerario.txt").read_text(encoding="utf-8")
+            assert text.index("La Acequia") < text.index("Mirador Alto")
+            assert "Total 7,9 km · 2 h 30 min · +314 m" in text
+            frame.locator("#close").click()
+            page.get_by_role("button", name="Undo", exact=True).click()
+            expect(distance).to_have_text("4,2 km", timeout=25000)
+            frame.locator("#notebook").click()
+            expect(frame.locator("#total")).to_contain_text("7,3 km")
+            frame.locator("#close").click()
+            edit_distance("4,2 km", "Por medir")
+            frame.locator("#notebook").click()
+            expect(frame.locator("#download")).to_be_disabled()
+            expect(frame.locator("#total")).to_have_text("—")
+            frame.locator("#saved button").last.click()
+            expect(frame.locator("#download")).to_be_enabled()
+            assert not errors
+        finally:
+            browser.close()
+
+
 def test_gallery_oficio_edit_price_basket_and_download(instance, tmp_path):
     from playwright.sync_api import expect, sync_playwright
 

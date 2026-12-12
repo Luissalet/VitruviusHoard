@@ -23,6 +23,18 @@ En **Lienzo → Elegir una plantilla**, selecciona una entrada disponible y puls
 
 Por HTTP y MCP, el detalle de una entrada con licencia verificada ofrece en cada elemento de `styles` las rutas `thumbnail` y `thumbnail_mobile` de la portada con ese estilo. En sitios con varias páginas también puedes añadir el parámetro `style` a las miniaturas de cada página. Usa el identificador de la variante elegida como valor de `style` al crear el proyecto.
 
+### Veredas, un mapa de rutas
+
+Busca «Veredas» o «senderismo» en el lienzo. Compara los estilos y crea la guía. El valle es ficticio y el dibujo carece de escala. El proyecto guarda el paisaje en `assets/valle.svg`, los trazados en `pages/index.html` y la interacción en `assets/veredas.js`. Las guías ya creadas conservan sus propios archivos.
+
+En **Navegar**, pulsa un marcador, un trazado o una fila de la lista. **Acercar ruta** amplía el recorrido activo. Arrastra el control sobre el perfil de elevación o muévelo con las flechas. La posición cambia en el mapa y el perfil muestra la distancia desde el inicio y la altitud interpolada. Los valores proceden de las muestras equidistantes de `data-heights`, en metros. El desnivel positivo suma las subidas entre muestras.
+
+En **Seleccionar**, haz doble clic en `4,2 km`, escribe `4,8 km` y pulsa Intro. Vuelve a **Navegar** y añade Mirador Alto y La Acequia a **Mi cuaderno**. Suman 7,9 km, 2 h 30 min y 314 m de subida. Puedes quitar una ruta, deshacer la retirada y descargar `itinerario.txt` con las descripciones y los totales. El cuaderno guarda la selección en la sesión de la pestaña cuando el navegador lo permite. El ZIP incluye la guía interactiva, con un cuaderno independiente.
+
+La distancia en `.distance` se expresa en km con hasta un decimal y la duración en `.time` en minutos enteros seguidos de `min`. Si faltan datos en una ruta del cuaderno, corrígelos o quita esa ruta antes de descargar.
+
+Por HTTP consulta `GET /api/app-template-catalog/veredas?include_files=true` y crea el proyecto con `POST /api/app-template-catalog/veredas/projects`. En MCP usa `app_template_catalog_get` con `{"id":"veredas"}` y `app_template_catalog_create` con `{"id":"veredas","name":"Veredas","style":"original","lang":"es"}`. Para modificar una distancia, aplica `app_project_patch` sobre `pages/index.html` con la revisión esperada. La respuesta incluye la acción para deshacer.
+
 ### Oficio, una tienda de cerámica
 
 Busca «Oficio» en el lienzo y compara sus estilos. La portada y las tres fichas usan cuatro ilustraciones SVG locales. El proyecto incluye las imágenes, el HTML, los estilos y el comportamiento de la cesta. Los proyectos ya guardados conservan su versión.
