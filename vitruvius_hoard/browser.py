@@ -433,7 +433,7 @@ PROBE_JS = r"""
 # out, text cut by its own box (a line crossing the clipping edge, or whole lines hidden right below it; an ellipsis
 # or line-clamp marks it as intended) and the visible ink of two text elements covering each other.
 LAYOUT_JS = r"""
-checkContrast => {
+projectChecks => {
   const W = window.innerWidth;
   const sx = window.scrollX, sy = window.scrollY;
   const doc = document.documentElement;
@@ -596,9 +596,9 @@ checkContrast => {
         at: [Math.round(Math.max(A.l, B.l) + sx), Math.round(Math.max(A.t, B.t) + sy)]});
     }
   }
-  // 4. In an isolated project render, sample visible text over plain colours.
+  // 4. In an isolated project render, measure headings and check text on plain colours.
   // Never infer a backdrop from the first stop of a gradient or a photo.
-  if (checkContrast === true) {
+  if (projectChecks === true) {
     const hex = color => {
       const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
       return match && '#' + match.slice(1).map(n => (+n).toString(16).padStart(2, '0')).join('');
@@ -618,18 +618,18 @@ checkContrast => {
       // The screenshot still has to confirm the canvas colour.
       return background || '#ffffff';
     };
-    // The preview uses a temporary sheet, while saving writes normal inline colour.
+    // The preview uses a temporary sheet, while saving writes normal inline styles.
     // Avoid promises when the cascade can override it. Read rules without touching
     // the live DOM or firing the page's mutation observers.
     const protectedInk = style => style.getPropertyPriority('color') || style.getPropertyPriority('all') ||
       style.getPropertyValue('-webkit-text-fill-color');
-    const editableInk = (() => {
+    const canOverride = protectedStyle => {
       const selectors = [];
       let budget = 5000;
       const inspect = rules => {
         for (const rule of rules) {
           if (--budget < 0 || selectors.length > 200) return false;
-          if (rule.selectorText && rule.style && protectedInk(rule.style)) {
+          if (rule.selectorText && rule.style && protectedStyle(rule.style)) {
             if (rule.selectorText.includes('&')) return false;
             selectors.push(rule.selectorText);
           }
@@ -645,10 +645,54 @@ checkContrast => {
       } catch { return () => false; }
       return el => {
         try {
-          return !protectedInk(el.style) && !selectors.some(selector => el.matches(selector));
+          return !protectedStyle(el.style) && !selectors.some(selector => el.matches(selector));
         } catch { return false; }
       };
-    })();
+    };
+    const editableInk = canOverride(protectedInk);
+    const editableSize = canOverride(style => style.getPropertyPriority('font-size') ||
+      style.getPropertyPriority('font') || style.getPropertyPriority('all'));
+    // Keep multi-line titles as measurements, not defects. Use a detached canvas
+    // for the estimated one-line width, without changing the app or its listeners.
+    const headings = [];
+    let metrics;
+    try { metrics = document.createElement('canvas').getContext('2d'); }
+    catch { /* The line count is still available without font metrics. */ }
+    for (const {el} of leaves) {
+      if (headings.length >= 12) break;
+      if (!/^h[1-6]$/.test(el.localName) || el.childElementCount || el.isContentEditable) continue;
+      const cs = st(el), size = parseFloat(cs.fontSize);
+      if (!(size > 0) || cs.writingMode !== 'horizontal-tb') continue;
+      const text = el.innerText.trim();
+      const rects = textRects(el, false);
+      if (!text || text.length > 240 || !rects.length) continue;
+      const lines = new Set(rects.map(r => Math.round(r.top))).size;
+      const space = Math.floor(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+      const entry = {el: label(el).slice(0,100), text, lines, size: +size.toFixed(2), space: Math.max(0,space)};
+      headings.push(entry);
+      if (!target(el) || !editableSize(el)) continue;
+      entry.target = target(el);
+      if (!metrics || space <= 0 || !['block','flow-root'].includes(cs.display) ||
+          !['normal','nowrap'].includes(cs.whiteSpace) || cs.textIndent !== '0px' ||
+          cs.fontStretch !== '100%' || cs.fontVariationSettings !== 'normal' ||
+          cs.webkitLineClamp !== 'none' || cs.textOverflow === 'ellipsis' ||
+          ['::before','::after'].some(p => getComputedStyle(el,p).content !== 'none')) continue;
+      let natural;
+      try {
+        metrics.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+        metrics.fontKerning = cs.fontKerning;
+        natural = metrics.measureText(text).width;
+      } catch { continue; }
+      // Do not rely on tightened tracking to make a smaller size fit.
+      const extra = Math.max(0, parseFloat(cs.letterSpacing) || 0) * text.length +
+        Math.max(0, parseFloat(cs.wordSpacing) || 0) * (text.split(' ').length - 1);
+      const overflow = el.scrollWidth > el.clientWidth + 1;
+      if (natural > 0) {
+        entry.needs_fit = lines > 1 || overflow;
+        entry.cap = Math.min(320, Math.floor(size), Math.floor(size * (space * .96 - extra) / natural));
+      }
+    }
+    if (headings.length) out.headings = headings;
     const candidates = [];
     for (const {el, rects} of leaves) {
       const cs = st(el), fg = hex(cs.color);

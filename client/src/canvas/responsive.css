@@ -52,6 +52,10 @@
   .canvas-responsive button, .canvas-width button, .canvas-width select { min-height: 40px; }
 }
 
+.size-audit .btn[aria-haspopup="dialog"] {
+  display: grid; gap: .15rem; white-space: normal; height: auto; line-height: 1.4;
+}
+.size-audit .btn[aria-haspopup="dialog"] span { font-weight: 400; font-variant-numeric: tabular-nums; }
 .size-compare {
   width: min(94vw, max(28rem, calc(var(--capture-width) + 4rem))); max-width: 100%; max-height: 94dvh; padding: 1rem; margin: auto;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px;
@@ -94,3 +98,13 @@
   display: inline-grid; place-items: center; padding-inline: .4rem; min-height: 2rem;
   font: 600 1rem/1 system-ui; border: 1px solid var(--line); border-radius: .3rem;
 }
+
+.size-headings, .type-editor { border-top: 1px solid var(--line); padding-block-start: .6rem; }
+.size-headings > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; overflow-wrap: anywhere; }
+.size-headings button.btn { text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.size-headings small { font-size: .76rem; color: var(--muted); }
+.type-editor { border: 1px solid var(--line); background: var(--surface-2); padding: .6rem; border-radius: .5rem; }
+.type-endpoints { display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.type-endpoints .field { display: block; width: 100%; min-width: 0; min-height: 36px; margin-top: .2rem; }
+.type-editor .size-widths button { padding-inline: 1px; min-width: 0; font-variant-numeric: tabular-nums; }
+.type-editor [role=alert] { border-inline-start: 2px solid var(--accent); padding-inline-start: .45rem; }

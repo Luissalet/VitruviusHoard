@@ -102,6 +102,9 @@ def layout_report(render):
     if any("contrast" in data for data in layouts.values()):
         from .canvas_contrast import add_contrast
         add_contrast(rows, layouts, revision)
+    if any("headings" in data for data in layouts.values()):
+        from .canvas_type import add_headings
+        add_headings(rows, layouts, revision)
     return rows
 
 

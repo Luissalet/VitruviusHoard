@@ -612,6 +612,70 @@ def test_export_from_canvas_and_check_a_download_without_upload(instance):
             browser.close()
 
 
+def test_fluid_heading_try_original_cancel_save_and_undo(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    project = call(api, method="POST", body={"name": "Posters", "template": "static-page",
+        "files": {FILE: '<h1 id="cover" style="font:700 96px/1.3 Arial">Street atlas</h1>',
+                  "assets/style.css": "body{margin:0;padding:5vw}"}})
+    path = f"{api}/{project['id']}"
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1366, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Check sizes").click()
+            page.get_by_role("button", name="Check 4 widths").click()
+            locate = page.get_by_role("button", name="Adjust heading")
+            locate.click(timeout=90000)
+            cover = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator("#cover")
+            panel = page.locator(".type-editor")
+            launch = page.get_by_role("button", name="Fluid type")
+            launch.click()
+            small = panel.get_by_label("At 320 px")
+            large = panel.get_by_label("At 1440 px")
+            suggested = small.input_value()
+            assert 20 <= int(suggested) < 96 and large.input_value() == "96"
+            small.fill("32")
+            large.fill("76")
+            panel.locator(".size-widths button").first.click()
+            expect(cover).to_have_css("font-size", "32px")
+            panel.get_by_role("button", name="Show original").click()
+            expect(cover).to_have_css("font-size", "96px")
+            panel.get_by_role("button", name="Show preview").click()
+            panel.locator(".size-widths button").last.click()
+            expect(cover).to_have_css("font-size", "76px")
+            large.fill("18")
+            expect(panel.get_by_role("button", name="Apply size")).to_be_disabled()
+            expect(cover).to_have_css("font-size", "96px")
+            panel.get_by_role("button", name="Cancel", exact=True).click()
+            assert call(path)["revision"] == project["revision"]
+            launch.click()
+            panel.get_by_role("button", name="Apply size").click()
+            expect(locate).to_be_disabled(timeout=30000)
+            launch.click()
+            expect(small).to_have_value(suggested)
+            expect(large).to_have_value("96")
+            panel.get_by_role("button", name="Cancel", exact=True).click()
+            page.get_by_role("button", name="Check again", exact=True).click()
+            expect(page.locator(".size-shot")).to_have_count(2, timeout=90000)
+            for button in page.locator(".size-audit .size-widths button").all():
+                button.click()
+                expect(page.locator(".size-headings")).to_contain_text("1 line")
+            page.locator(".size-audit .size-widths button").first.click()
+            compare = page.get_by_role("button", name="Compare screenshots")
+            expect(compare).to_contain_text("→ 1 line")
+            assert compare.evaluate("el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight")
+            page.get_by_role("button", name="Undo", exact=True).click()
+            expect(locate).to_be_disabled(timeout=30000)
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
 def test_check_text_contrast_preview_cancel_apply_compare_and_undo(instance):
     from playwright.sync_api import expect, sync_playwright
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { ContrastChoice, ContrastFindings, findingCount } from "./CanvasContrast.jsx";
+import { headingChange, HeadingList, TypeEditor } from "./CanvasType.jsx";
 import "./responsive.css";
 
 const WIDTHS = [320, 390, 768, 1440];
@@ -62,16 +63,18 @@ function Comparison({ before, report, width, es }) {
   const left = es ? "Anterior" : "Previous";
   const right = es ? "Última" : "Latest";
   const title = es ? "Comparar capturas" : "Compare screenshots";
-  const summary = findingCount(previous) + " → " + findingCount(latest) + (es ? " avisos" : " findings");
+  const findings = findingCount(previous) + " → " + findingCount(latest) + (es ? " avisos" : " findings");
+  const change = headingChange(previous, latest, es);
+  const summary = change && !findingCount(previous) && !findingCount(latest) ? change : findings;
   const source = capture => api.renderFileUrl(capture.id, width + ".png");
   return <>
     <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => ref.current.showModal()}>
-      {title} · {summary}
+      {change && summary === change ? <>{title}<span>{summary}</span></> : title + " · " + summary}
     </button>
     <dialog className="size-compare" ref={ref} aria-label={title} style={{"--capture-width": width + "px"}}
       onClose={() => {setCut(50); setZoom(false);}}>
       <div className="size-controls">
-        <strong>{width} px · {summary}</strong>
+        <strong>{width} px · {summary}{change && summary !== change && ' · ' + change}</strong>
         <button type="button" className="btn btn-sm" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
           {zoom ? (es ? "Encajar" : "Fit") : "100%"}
         </button>
@@ -124,8 +127,8 @@ function Audit({ project, revision, es, width, setWidth, locate, report, setRepo
   };
   return <section className="canvas-inspector-section size-audit">
     <h3 className="canvas-inspector-heading">{es ? "Portada guardada" : "Saved home page"}</h3>
-    <p className="canvas-empty">{es ? "Busca desbordamientos, recortes, textos superpuestos y contraste bajo." :
-      "Check overflow, clipping, overlapping text and low contrast."}</p>
+    <p className="canvas-empty">{es ? "Mide títulos, desbordamientos, recortes, textos superpuestos y contraste bajo." :
+      "Check headings, overflow, clipping, overlapping text and low contrast."}</p>
     <button className="btn btn-sm" type="button" disabled={busy || revision !== project.revision} onClick={check}>
       {busy ? (es ? "Midiendo…" : "Measuring…") : report ? (es ? "Volver a medir" : "Check again")
         : (es ? "Medir 4 anchos" : "Check 4 widths")}
@@ -156,13 +159,15 @@ function Audit({ project, revision, es, width, setWidth, locate, report, setRepo
         {row.issues.map((issue, i) => <Issue key={i} issue={issue} es={es} stale={stale}
           locate={target => { setChosen(active); locate(target, row); }} />)}
       </ul>}
+      <HeadingList headings={row.headings} es={es} stale={stale}
+        locate={target => { setChosen(active); locate(target, row); }} />
       <ContrastFindings report={row.contrast} es={es} stale={stale}
         locate={target => { setChosen(active); locate(target, row); }} />
     </>}
   </section>;
 }
 
-function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLimit, contrast }) {
+function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLimit, contrast, samples }) {
   const [trial, setTrial] = useState("");
   const [saving, setSaving] = useState(false);
   const channel = useRef(send);
@@ -170,12 +175,14 @@ function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLim
   const uses = name => item.adapt?.includes(name + "-" + limit);
   const ink = contrast?.suggestion?.color;
   const coloring = trial === "contrast";
+  const typing = trial === "type";
+  useEffect(() => { if (coloring && !ink) setTrial(""); }, [coloring, ink]);
   useEffect(() => {
-    if (!trial || uses(trial) || (coloring && !ink)) return;
+    if (!trial || typing || uses(trial) || (coloring && !ink)) return;
     channel.current({type: "inspect/style-preview", ...(coloring ? {styles: {color: ink}} :
       {styles: config.presets[trial], maxWidth: limit})});
     return () => channel.current({type: "inspect/style-preview", styles: {}, phase: "cancel"});
-  }, [trial, limit, config, coloring, ink]);
+  }, [trial, limit, config, coloring, ink, typing]);
   const change = async () => {
     setSaving(true);
     try {
@@ -191,6 +198,11 @@ function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLim
   }).filter(Boolean);
   return <>
     <p className="size-target">{item.tag} · {item.text || item.selector}</p>
+    {typing ? <TypeEditor {...{es, item, samples, width, setWidth, send, operate, saving, setSaving}}
+      cancel={() => setTrial("")}/> : /^(h[1-6]|p|blockquote|li|span|a|strong|label|button)$/.test(item.tag) && item.text &&
+      <button className="btn btn-sm" type="button" disabled={saving} onClick={() => setTrial("type")}>
+        {es ? "Tipografía fluida" : "Fluid type"}
+      </button>}
     {ink && <ContrastChoice item={contrast} es={es} trial={coloring} setTrial={setTrial} saving={saving} apply={change}/>}
     {!!labels?.length && <p className="canvas-empty">{labels.join(" · ")}</p>}
     <label className="size-limit">{es ? "Aplicar hasta" : "Apply up to"}
@@ -207,7 +219,7 @@ function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLim
           setTrial(trial === name ? "" : name);
         }}>{text[es ? 0 : 1]}{uses(name) && " ✓"}</button>)}
     </div>
-    {trial && !coloring ? <>
+    {trial && !coloring && !typing ? <>
       <p className="canvas-empty" role="status">{uses(trial) ? (es ? "Ajuste guardado" : "Saved setting") :
         width > limit || !width ? (es ? "Elige un ancho dentro del límite para probar." : "Choose a width in range to preview.") :
         (es ? "Vista previa sin guardar" : "Unsaved preview")}</p>
@@ -219,7 +231,7 @@ function Adapt({ item, config, es, width, setWidth, send, operate, limit, setLim
           {es ? "Cancelar" : "Cancel"}
         </button>
       </div>
-    </> : !coloring && <p className="canvas-empty">{es ? "Elige un ajuste para probarlo. Los cambios se pueden deshacer." :
+    </> : !coloring && !typing && <p className="canvas-empty">{es ? "Elige un ajuste para probarlo. Los cambios se pueden deshacer." :
       "Choose a setting to try it. Changes can be undone."}</p>}
   </>;
 }
@@ -233,8 +245,12 @@ export function CanvasResponsive({ project, revision, active, es, selection, wid
   const item = selection.length === 1 && selection[0];
   const editable = item && !item.expired && !item.vgen && item.vsrc && item.same_vsrc_count === 1 &&
     item.revision === revision && revision === project.revision;
-  const contrast = editable && report?.app_project.id === project.id && report.app_project.revision === revision
-    ? report.layout.find(row => row.width === width)?.contrast?.findings.find(
+  const fresh = editable && report?.app_project.id === project.id && report.app_project.revision === revision;
+  const samples = fresh ? report.layout.flatMap(row => {
+    const heading = row.headings?.find(h => h.target?.vsrc === item.vsrc && h.target.tag === item.tag);
+    return heading ? [{ ...heading, width: row.width }] : [];
+  }) : [];
+  const contrast = fresh ? report.layout.find(row => row.width === width)?.contrast?.findings.find(
       entry => entry.suggestion && entry.target.vsrc === item.vsrc && entry.target.tag === item.tag)
     : null;
   useEffect(() => {
@@ -264,7 +280,8 @@ export function CanvasResponsive({ project, revision, active, es, selection, wid
         {es ? "Selecciona una sola pieza de la plantilla, sin repeticiones." : "Select one non-repeating template element."}
       </p> : failed ? <button type="button" className="btn btn-sm" onClick={() => setFailed(false)}>
         {es ? "Reintentar" : "Retry"}
-      </button> : active && config && <Adapt key={revision + item.vsrc + (contrast?.suggestion.color || "")} {...{item, config, es, width, setWidth, send, operate, limit, setLimit, contrast}} />}
+      </button> : active && config && <Adapt key={revision + item.vsrc + (report?.id || "")}
+        {...{item, config, es, width, setWidth, send, operate, limit, setLimit, contrast, samples}} />}
     </section>
     <Audit {...{project, revision, es, width, setWidth, locate, report, setReport}} />
   </div>;
