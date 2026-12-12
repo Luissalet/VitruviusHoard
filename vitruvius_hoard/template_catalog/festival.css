@@ -1,0 +1,68 @@
+* { box-sizing: border-box }
+body { margin: 0; background: var(--vt-bg); color: var(--vt-fg); font: 1rem/1.45 var(--vt-body); overflow-wrap: anywhere }
+h1,h2,h3,h4,p { margin: 0 }
+h1,h2,h4 { font-family: var(--vt-heading) }
+button,a { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation }
+button { min-height: 44px; border: 1px solid var(--vt-line); border-radius: var(--vt-radius); padding: .6rem 1rem; background: transparent; font-size: .94rem; font-weight: 600 }
+button:hover:not(:disabled),a:hover { border-color: var(--vt-primary) }
+button[aria-pressed=true] { background: var(--vt-primary); color: var(--vt-on-primary); border-color: var(--vt-primary) }
+button:disabled { cursor: default; color: var(--vt-muted) }
+:focus-visible { outline: 3px solid var(--vt-fg); outline-offset: 3px }
+[hidden] { display: none !important }
+main { width: min(89%, 84rem); margin: 0 auto; padding-bottom: 5rem }
+header,.imprint,.toolbar,.filters,.route { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem }
+header,.toolbar,.route { justify-content: space-between }
+header,.series,h3,.slot,.stage { font-family: var(--vt-mono); font-size: .86rem; font-weight: 500; letter-spacing: .035em }
+header { border-bottom: 1px solid var(--vt-line); padding: 1rem 0; text-transform: uppercase }
+.imprint i { display: inline-block; width: 3.2rem; height: 1.65rem; background: repeating-linear-gradient(90deg, var(--vt-primary) 0 5px, transparent 5px 9px); transform: skew(-18deg); margin-inline: .3rem }
+header a { padding-block: .6rem; text-decoration: none; border-bottom: 1px solid transparent }
+header a span,.series,h3,.clash { color: var(--vt-primary) }
+.poster { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center; padding: 2rem 0 }
+.poster img { display: block; width: 100%; height: auto }
+.bill { padding-block: 1rem }
+.series { display: inline-flex; gap: .8rem; align-items: center; text-transform: uppercase; letter-spacing: .12em }
+.series::before { content: ""; height: 1px; width: 2.4rem; background: currentColor }
+h1 { font-size: clamp(5rem,16.2vw,15.2rem); font-weight: 780; letter-spacing: -.06em; line-height: 1.13; margin: .14em 0 .16em -.06em }
+.place { font-size: clamp(1.15rem, 2vw, 2rem); line-height: 1.3; font-weight: 550; letter-spacing: -.025em }
+.place p + p { color: var(--vt-muted) }
+.toolbar { padding: 1.5rem 0; border-top: 2px solid currentColor }
+h2 { font-size: clamp(2rem,4vw,3.8rem); line-height: 1.14; letter-spacing: -.055em }
+.filters { gap: .45rem }
+#count { font-variant-numeric: tabular-nums; margin-left: .35rem }
+.route { border-top: 1px solid var(--vt-line); padding: .8rem 0 }
+.route p { color: var(--vt-muted); flex: 1 1 17rem }
+#download:not(:disabled) { border-color: var(--vt-primary); color: var(--vt-primary) }
+#download:hover:not(:disabled) { text-decoration: underline }
+.day { margin-top: 1.5rem }
+h3 { text-transform: uppercase; padding-bottom: 1rem }
+article { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr) minmax(5rem,.75fr) 8rem; align-items: center; gap: .75rem 1.2rem; border-top: 1px solid var(--vt-line); padding: 1.4rem 0 }
+article:last-child { border-bottom: 1px solid var(--vt-line) }
+.artist { display: flex; gap: .25rem 1.2rem; flex-wrap: wrap; align-items: baseline }
+h4 { font-size: clamp(1.4rem, 2.2vw, 2rem); line-height: 1.15; letter-spacing: -.04em }
+.artist span { color: var(--vt-muted) }
+.pick::before { content: "+"; margin-right: .55rem }
+.pick[aria-pressed=true]::before { content: "−" }
+.clash { grid-column: 2 / -1 }
+@media (max-width: 760px) {
+  header { gap: .35rem; font-size: .72rem; padding: .7rem 0 }
+  .imprint { flex: 1 1 9rem; flex-wrap: nowrap; gap: .5rem }
+  .imprint i { width: 2rem; flex: none }
+  .poster { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; padding: 1.6rem 0 }
+  .bill { padding: 0 }
+  h1 { font-size: clamp(5rem, 31vw, 9.5rem); margin-bottom: .12em }
+  .place { display: flex; flex-wrap: wrap; gap: .1rem 1.2rem }
+  .poster img { width: min(100%, 24rem); justify-self: center }
+  .toolbar { padding: 1rem 0; gap: 1rem }
+  .filters { display: grid; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .filters button { font-size: .86rem; padding-inline: .15rem }
+  #count { margin-left: .1rem }
+  article { grid-template-columns: minmax(0,1fr) auto; gap: .6rem .5rem; padding-block: 1rem }
+  .artist { grid-row: 2 }
+  .stage { text-align: right }
+  .stage,.slot { font-size: .8rem }
+  .pick { grid-row: 2; padding-inline: .65rem }
+  .clash { grid-column: 1 / -1 }
+}
+@media (max-width: 400px) {
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}

@@ -451,6 +451,76 @@ def test_local_image_frame_cancel_save_and_undo(instance, width, lang):
             browser.close()
 
 
+def test_gallery_compare_festival_create_and_plan(instance, tmp_path):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    before = call(api)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1366, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas?new=1")
+            page.get_by_label("Find templates").fill("fase")
+            page.locator(".template-choice").filter(has_text="Fase").first.click()
+            compare = page.get_by_role("button", name="Compare styles")
+            compare.click()
+            dialog = page.get_by_role("dialog", name="Compare styles")
+            dialog.get_by_label("Style B").select_option("nocturne")
+            use = dialog.get_by_role("button", name="Use B · Nocturno")
+            expect(use).to_be_enabled(timeout=65000)
+            expect(dialog.locator("img")).to_have_count(2)
+            page.keyboard.press("Escape")
+            style = page.get_by_role("combobox", name="Template style", exact=True)
+            expect(style).to_have_value("original")
+            page.set_viewport_size({"width": 390, "height": 844})
+            compare.click()
+            dialog.get_by_role("button", name="Mobile").click()
+            dialog.get_by_role("button", name="B · Nocturno", exact=True).click()
+            expect(use).to_be_enabled(timeout=65000)
+            assert dialog.evaluate("e => e.scrollWidth <= e.clientWidth")
+            assert "width=390" in dialog.locator("img:visible").get_attribute("src")
+            use.click()
+            expect(style).to_have_value("nocturne")
+            assert call(api) == before
+            page.set_viewport_size({"width": 1366, "height": 900})
+            page.get_by_role("button", name="Create and open canvas").click()
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            title = frame.locator("h1")
+            expect(title).to_have_text("Fase", timeout=35000)
+            expect(frame.locator("body")).to_have_css("background-color", "rgb(14, 7, 10)")
+            assert frame.locator(".poster img").evaluate("img => img.naturalWidth > 0")
+            frame.locator("#set-1-2 button").click()
+            frame.locator("#set-1-1 button").click()
+            frame.get_by_role("button", name="Mi ruta").click()
+            expect(frame.locator("article:visible")).to_have_count(2)
+            expect(frame.locator(".clash:visible")).to_have_count(2)
+            with page.expect_download() as save:
+                frame.locator("#download").click()
+            save.value.save_as(tmp_path / "route.txt")
+            route = (tmp_path / "route.txt").read_text(encoding="utf-8")
+            assert route.index("18:30") < route.index("19:15") and "Isla Norte" not in route
+            frame.locator("#set-1-1 button").click()
+            expect(frame.locator(".clash:visible")).to_have_count(0)
+            frame.locator("#set-1-2 button").click()
+            expect(frame.locator("#download")).to_be_disabled()
+            expect(frame.locator("#status")).to_contain_text("vacía")
+            frame.get_by_role("button", name="Sábado").click()
+            expect(frame.locator("article:visible")).to_have_count(4)
+            page.get_by_role("button", name="Select", exact=True).click()
+            title.dblclick(position={"x": 30, "y": 45})
+            expect(frame.locator("input:visible, textarea:visible")).to_have_value("Fase")
+            page.keyboard.press("Control+a")
+            page.keyboard.insert_text("Órbita")
+            page.keyboard.press("Enter")
+            expect(title).to_have_text("Órbita", timeout=25000)
+            page.get_by_role("button", name="Undo", exact=True).click()
+            expect(title).to_have_text("Fase", timeout=25000)
+        finally:
+            browser.close()
+
+
 def test_cover_compare_create_edit_and_undo(instance):
     from playwright.sync_api import expect, sync_playwright
 

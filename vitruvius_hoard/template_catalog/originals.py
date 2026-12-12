@@ -1,5 +1,6 @@
 """Original Spanish-language layouts for the editable canvas."""
 
+from . import festival
 from .content_signals import describe_markup
 from .markup import annotate
 
@@ -16,6 +17,11 @@ def add(id, name, category, kind, tone, density, mode, preset, description, tags
                               "license_status": "verified", "url": None, "version": "1"})
     ORIGINALS[id] = record, body, css.strip()
 
+
+add(festival.ID, "Fase", "festival de música", "application", "gráfico", "media", "dark", "workshop",
+    "Cartel de festival con programación por día, conciertos favoritos, avisos de solapes y descarga de la ruta.",
+    "festival, música, music, conciertos, concerts, cartel, horario, lineup, favoritos, programa, agenda, schedule, eventos",
+    festival.programme())
 
 add("cuenca", "Cuenca", "panel de datos", "application", "técnico", "compacta", "light", "harbor",
     "Indicadores ambientales, series mensuales y estaciones de medida.",

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import TemplateComparison from "./TemplateComparison.jsx";
 import { api } from "../api.js";
 import { preferredRecommendation } from "./templateRecommendations.js";
 import { originalSwatches } from "./projectColors.js";
@@ -286,6 +287,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
               </select>
             </label>
           )}
+          <TemplateComparison key={chosen.id} {...{es, chosen, page, onChoose}} />
           {chosen.provenance?.license_status !== "verified" && (
             <p className="help">{tr("Licencia pendiente de revisión.", "Licence under review.")}</p>
           )}

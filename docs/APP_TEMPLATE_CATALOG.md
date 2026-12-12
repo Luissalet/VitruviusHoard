@@ -17,6 +17,20 @@ Envía `{"description":"Un sitio de empresa con páginas de servicios y contacto
 
 Para crear, envía `{"name":"Mi sitio","style":"ledger-ink"}` y el identificador de la plantilla en la ruta o en el argumento MCP `id`. Puedes proporcionar una descripción propia y solicitar los archivos generados con `include_files`. La respuesta conserva el identificador, la revisión y el contrato habitual de los proyectos del lienzo. El campo opcional `lang` acepta `es` o `en` y declara el idioma del documento en la vista previa y la exportación. La copia de muestra conserva su idioma. Si omites el campo, se usa el idioma original de la plantilla. Los sitios enlazados se guardan en archivos independientes bajo `pages/`. El prefijo de ruta hace que cada `data-vid` se pueda usar para localizar un elemento único del proyecto.
 
+## Comparar el aspecto de una plantilla
+
+En **Lienzo → Elegir una plantilla**, selecciona una entrada disponible y pulsa **Comparar estilos**. La opción A conserva el estilo elegido. En B puedes probar los demás estilos sobre la misma página. Cambia entre las capturas de escritorio (1180 px) y móvil (390 px). En pantallas estrechas alterna las pestañas A y B. **Usar A** o **Usar B** selecciona el estilo para la creación. Cerrar el diálogo conserva la elección anterior. La comparación emplea miniaturas de la primera pantalla y no guarda proyectos.
+
+Por HTTP y MCP, el detalle de una entrada con licencia verificada ofrece en cada elemento de `styles` las rutas `thumbnail` y `thumbnail_mobile` de la portada con ese estilo. En sitios con varias páginas también puedes añadir el parámetro `style` a las miniaturas de cada página. Usa el identificador de la variante elegida como valor de `style` al crear el proyecto.
+
+### Fase, un programa de conciertos
+
+Busca «Fase» o «festival de música». Por MCP puedes consultar `app_template_catalog_get` con `{"id":"fase"}` y crear, por ejemplo, con `app_template_catalog_create` y `{"id":"fase","style":"nocturne","name":"Fase","lang":"es"}`. El cartel incluye una ilustración vectorial local que se genera con los colores del estilo.
+
+Edita en el lienzo los nombres, horarios y escenarios del programa de ejemplo. El texto se guarda en `pages/index.html`. En cada actuación los dos elementos `time` indican inicio y fin dentro del mismo día, en formato `HH:MM`. Las fechas del cartel y los rótulos del filtro se editan por separado. El ZIP incluye la ilustración, el programa y sus controles.
+
+En la vista de navegación, filtra por día, pulsa **Guardar** en los conciertos y abre **Mi ruta**. Si dos actuaciones guardadas se solapan, cada una señala la otra. **Quitar** retira una actuación. **Descargar ruta** genera un archivo de texto ordenado por día y hora con los escenarios y avisos. La selección se conserva en la pestaña mientras el navegador permita guardar la sesión y se mantenga el reparto de artistas. Los visitantes eligen su propia ruta al abrir la aplicación exportada.
+
 ## Importar colecciones
 
 Desde la raíz, ejecuta el importador con una carpeta de datos del módulo Diseño.

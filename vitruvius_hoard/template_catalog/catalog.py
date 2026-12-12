@@ -13,6 +13,7 @@ from .. import library
 from ..app_project_results import project_source
 from ..app_projects import _standalone_runtime
 from ..hoard_link.agentkit import AppError
+from . import festival
 from .localization import FEATURES_EN, FEATURES_ES, english_reason, localized_features
 from .markup import annotate, slug
 from .originals import ORIGINALS
@@ -77,7 +78,10 @@ def tile(record):
 
 def content(root, record, style):
     id = record["id"]
-    if id in ORIGINALS:
+    style_css = css_for(record, style)
+    if id == festival.ID:
+        files = festival.files(record, style, ORIGINALS[id][1])
+    elif id in ORIGINALS:
         _, body, custom = ORIGINALS[id]
         title = escape(record["name"])
         mast = annotate(f'<header class="mast" data-vid="starter-mast"><span data-vid="starter-brand">{title}</span></header>')
@@ -98,7 +102,6 @@ def content(root, record, style):
         files = read_json(directory / (record["source_key"] + ".json"))
         for path, digest in record.get("assets", {}).items():
             files[path] = (root / "blobs" / digest).read_text(encoding="utf-8")
-    style_css = css_for(record, style)
     return {**files, "layout.html": styled_layout(files["layout.html"], record, style), CUSTOM_STYLE: style_css}
 
 
@@ -128,6 +131,11 @@ def detail(root, id, include_files=False):
     record = load_record(root, id)
     result = tile(record)
     result["quality"] = record.get("quality")
+    if record["provenance"]["license_status"] == "verified":
+        for style in result["styles"]:
+            query = urlencode({"style": style["id"]})
+            style["thumbnail"] = result["thumbnail"] + "?" + query
+            style["thumbnail_mobile"] = result["thumbnail_mobile"] + "&" + query
     result["pages"] = [
         {"path": item["path"], "title": item["title"],
          "thumbnail": result["thumbnail"] + "?" + urlencode({"page": item["path"]}),
