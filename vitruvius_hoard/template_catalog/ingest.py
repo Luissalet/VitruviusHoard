@@ -588,7 +588,7 @@ def render_originals(root, browser):
     report = []
     for id, (source, _, _) in ORIGINALS.items():
         row = dict(source)
-        page = content(root, row, "original")
+        page = content(root, row, "original", sample="original")
         path, quality = render(browser, root, page, inspect=True, kind=row["kind"])
         mobile = thumbnail_path(root, document(page), row["kind"], 390)
         row.update(quality=quality, thumbnail_key=path.stem, thumbnail_mobile_key=mobile.stem)

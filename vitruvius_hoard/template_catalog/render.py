@@ -8,7 +8,7 @@ from PIL import Image, ImageChops
 
 from ..app_markup import validate_revision_markup
 from ..lint import run_lint
-from .catalog import content, document, load_record, thumbnail_key
+from .catalog import content, document, load_record, sample_localized, thumbnail_key
 from .styles import options
 
 QUALITY_MINIMUM = 5.5
@@ -115,7 +115,8 @@ def thumbnail(services, root, id, style, width=DEFAULT_THUMBNAIL_WIDTH, page="/"
         if fitted.is_file():
             return fitted
         return render(services.browser, root, files, kind="block-frame", width=width, page_file=page_file)[0]
-    if style == "original" and key:
+    # A stored thumbnail shows the copy as imported; one shown in Spanish is rendered (and cached) from its markup.
+    if style == "original" and key and not sample_localized(root, record):
         path = root / "thumbnails" / (key + ".webp")
         if path.is_file():
             return path

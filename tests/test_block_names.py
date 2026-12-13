@@ -36,3 +36,30 @@ def test_numbered_and_repeated_names_become_distinct_descriptions():
 
 def test_names_of_original_entries_stay():
     assert "own" not in distinct_names(rows(), markup)
+
+
+TIMELINES = {
+    "ui-timelines-1": '<ol class="relative space-y-8 before:h-full before:w-0.5"><li><h3>Kickoff</h3></li></ol>',
+    "ui-timelines-2": '<ol class="relative space-y-8 before:h-full before:w-0.5"><li class="odd:-me-3"><h3>Kickoff</h3></li></ol>',
+    "ui-timelines-3": '<ol class="relative flex gap-8 before:h-0.5 before:w-full"><li><h3>Kickoff</h3></li></ol>',
+}
+
+
+def test_a_block_whose_traits_all_match_its_siblings_is_named_by_its_direction_never_by_a_number():
+    rows = [{"id": id, "name": "Cronologías · " + id[-1], "origin": "imported"} for id in TIMELINES]
+    names = distinct_names(rows, lambda row: TIMELINES[row["id"]])
+    assert names["ui-timelines-3"] == "Cronologías · en horizontal"
+    assert names["ui-timelines-1"] == "Cronologías · en vertical"
+    assert names["ui-timelines-2"] == "Cronologías · a rayas"
+    for name in names.values():
+        assert "variante" not in name and not name[-1].isdigit()
+
+
+def test_identical_twins_fall_back_to_their_own_words_and_then_to_a_lettered_model():
+    same = '<div class="p-4"><h3>Plan anual</h3></div>'
+    rows = [{"id": f"ui-cards-{n}", "name": f"Tarjetas · {n}", "origin": "imported"} for n in (1, 2, 3)]
+    names = distinct_names(rows, lambda row: same)
+    # The first takes its markup depth, the next its own words, the rest a lettered model: never a bare number.
+    assert set(names.values()) == {"Tarjetas · 1 bloque", "Tarjetas · «Plan anual»", "Tarjetas · modelo A"}
+    for name in names.values():
+        assert "variante" not in name and not name[-1].isdigit()

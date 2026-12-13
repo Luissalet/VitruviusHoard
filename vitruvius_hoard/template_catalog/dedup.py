@@ -103,7 +103,7 @@ class Duplicates:
         self.entries = {}
         for id, row in installed.items():
             if row["origin"] == "original":
-                document = content(root, row, "original")
+                document = content(root, row, "original", sample="original")
                 assets = scripts_digest(document)
             elif row.get("source_key"):
                 path = record_path(root, id).parent / (row["source_key"] + ".json")

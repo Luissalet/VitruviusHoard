@@ -93,11 +93,30 @@ def traits(record, html):
               ("groups", "con grupos", len(re.findall(r"<strong\b|role=\"group\"|\buppercase\b", html)) >= 2),
               ("text", "con texto", len(re.sub(r"\s+", "", re.sub(r"<(script|style|svg)\b.*?</\1>|<[^>]+>", " ", html, flags=re.S | re.I))) >= 3)]
     found += [(key, label) for key, label, on in layout if on]
+    # Which way the outer element runs: a timeline or a list laid out along a row or down a column.
+    outer = re.search(r'class="([^"]*)"', html)
+    outer = outer[1] if outer else ""
+    if re.search(r"\bspace-x-\d|\bbefore:w-full\b", outer) or (re.search(r"(?:^|\s)flex(?:\s|$)", outer)
+                                                                 and "flex-col" not in outer):
+        found.append(("row", "en horizontal"))
+    elif re.search(r"\bspace-y-\d|\bbefore:h-full\b|\bflex-col\b", outer):
+        found.append(("column", "en vertical"))
     cells = re.findall(r'<div\b[^>]*class="([^"]*)"', html)
     wide = [i for i, c in enumerate(cells) if re.search(r"\bcol-span-\d+\b", c)]
     if wide and len(cells) > 2:
         found.append(("wide-first", "celda ancha delante") if wide[0] <= 1 else ("wide-last", "celda ancha detrás"))
     return found
+
+
+def _first_words(html, limit=4):
+    """The first heading (or label) of a block, a few words long; empty when it has no readable text."""
+    html = re.sub(r"<(script|style|svg)\b.*?</\1>", " ", html or "", flags=re.S | re.I)
+    for pattern in (r"<h[1-6]\b[^>]*>(.*?)</h[1-6]>", r"<(?:strong|button|label|summary|a)\b[^>]*>(.*?)</", r">([^<>]*[A-Za-zÁÉÍÓÚáéíóúñÑ][^<>]*)<"):
+        for found in re.findall(pattern, html, flags=re.S | re.I):
+            text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", found)).strip()
+            if re.search(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{2}", text):
+                return " ".join(text.split()[:limit])
+    return ""
 
 
 def distinct_names(rows, html_of):
@@ -146,13 +165,19 @@ def distinct_names(rows, html_of):
                     if candidate not in used and candidate not in taken:
                         name = candidate
             if name is None:
-                index = 2
-                stem = f"{base} · {' · '.join(own[:2])}" if own else f"{base} · variante"
-                name = stem if stem not in used and stem not in taken else None
-                while name is None:
-                    candidate = f"{stem} {index}"
-                    name = candidate if candidate not in used and candidate not in taken else None
-                    index += 1
+                # Its own words: the first heading or label of the block ("Cronologías · «Arranque»").
+                words = _first_words(html_of(row))
+                candidate = f"{base} · «{words}»" if words else None
+                if candidate and candidate not in used and candidate not in taken:
+                    name = candidate
+            if name is None:
+                # Never a bare number or «variante N»: a letter that reads as a model name.
+                stem = f"{base} · {' · '.join(own[:2])}" if own else base
+                for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+                    candidate = f"{stem} · modelo {letter}"
+                    if candidate not in used and candidate not in taken:
+                        name = candidate
+                        break
             used.add(name)
             names[row["id"]] = name
     return names

@@ -13,7 +13,7 @@ from .. import library
 from ..app_project_results import project_source
 from ..app_projects import _standalone_runtime
 from ..hoard_link.agentkit import AppError
-from . import festival, oficio, veredas
+from . import festival, oficio, sample_es, veredas
 from .block_names import distinct_names
 from .localization import FEATURES_EN, FEATURES_ES, english_reason, localized_features
 from .markup import annotate, slug
@@ -117,7 +117,9 @@ def tile(record):
             "features_en": localized_features(record.get("features", [])), "styles": options(record)}
 
 
-def content(root, record, style):
+def content(root, record, style, sample="es"):
+    """The files of a template. ``sample="es"`` (the default) shows an imported template's English sample copy in
+    Spanish; ``sample="original"`` keeps the copy as it was authored."""
     id = record["id"]
     style_css = css_for(record, style)
     if id == festival.ID:
@@ -152,7 +154,26 @@ def content(root, record, style):
             # The imported layout still names the block as it came in; the project takes the name shown in the library.
             files["layout.html"] = re.sub(rf"(<title>)\s*{re.escape(escape(old))}\s*(</title>)",
                                           lambda m: m[1] + escape(record["name"]) + m[2], files["layout.html"], count=1)
+        if sample == "es":
+            files, _ = sample_es.localize(files)
     return {**files, "layout.html": styled_layout(files["layout.html"], record, style), CUSTOM_STYLE: style_css}
+
+
+@lru_cache(maxsize=1024)
+def _sample_changes(path, source_key, modified):
+    files = read_json(path.parent / (source_key + ".json"))
+    return sample_es.localize(files)[1]
+
+
+def sample_localized(root, record):
+    """Whether an imported template's sample copy is shown in Spanish instead of as authored."""
+    if record.get("origin") != "imported" or record["id"] in ORIGINALS or not record.get("source_key"):
+        return False
+    path = record_path(root, record["id"])
+    try:
+        return _sample_changes(path, record["source_key"], path.stat().st_mtime_ns)
+    except (OSError, ValueError):
+        return False
 
 
 def document(files, page="pages/index.html"):
@@ -222,7 +243,8 @@ def create(services, id, name=None, style="original", description=None, *, autho
     name = record["name"] if name is None else name.strip()
     if not name:
         raise ValueError("Escribe un nombre para el proyecto.")
-    files = content(root, record, style)
+    # English keeps the sample copy as authored; Spanish (and the default) shows it in Spanish.
+    files = content(root, record, style, sample="original" if lang == "en" else "es")
     spec = {"format": "vitruvius-app/v1", "name": name, "fields": [],
             "description": record["description"] if description is None else description,
             "template": id, "catalog_template": {"id": id, "style": style, "provenance": provenance}}
