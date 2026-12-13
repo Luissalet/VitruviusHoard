@@ -4,12 +4,14 @@ References for designs that are not generic. Everything is read from disk and wo
 
 | Tool | What it does |
 | --- | --- |
-| `craft_search` | `query`, `kind` (`texture`, `hero`, `scene`, `dashboard-rule`, `model-site`, `threeui`, `ui-set`, `ui-control`), `limit`. Cites look like `[vitruvius: craft/texture/thermal]`. |
+| `craft_search` | `query`, `kind` (`texture`, `hero`, `scene`, `dashboard-rule`, `model-site`, `threeui`, `ui-set`, `ui-control`, `scroll`, `motion-rule`), `limit`. Cites look like `[vitruvius: craft/texture/thermal]`. |
 | `craft_read` | `kind`, `id`: the full recipe (working CSS and controls, decisions, steps, or catalogue entry). |
-| `craft_page` | `kind` (`texture`, `hero`, `scene`, `dashboard-rule`, `ui-set`, `ui-control`), `id`, optional `params`: a complete HTML document. |
+| `craft_page` | `kind` (`texture`, `hero`, `scene`, `dashboard-rule`, `ui-set`, `ui-control`, `scroll`, `motion-rule`), `id`, optional `params`: a complete HTML document. |
 | `ui_set_install` | `set`, `out_dir`, optional `controls`: copies the controls of a bundled style set and its licence into `out_dir/<set>/` and returns the script tags and markup to paste. |
 | `ui_set_fetch` | `set`, `effect`, `out_dir`: downloads one effect of the on-demand pack and writes its credit line beside it. |
 | `craft_model_site` | `model`, `out_dir`, optional `views`, `section`, `section_axis`, `engine`, size and timing: the Blender script, the command and the page. |
+| `craft_model_views` | `model`, `out_dir`, optional `count` (1-8) and `candidates` (8-48): runs Blender without a window, scores candidate cameras and returns the chosen views, `vistas-candidatas.png` and `vistas.json`. |
+| `craft_motion_check` | `composition` (as `motion_save` takes it) and/or `css`: findings that cite the motion rule ids. |
 
 ## Textures
 
@@ -85,3 +87,22 @@ never reached) next to the findings; the unnamed, pointer-only and no-ring findi
 
 The `webcraft` pack adds `flat-hero-surface` and the dashboard rules. `design_critique` returns `references` (textures to try when the page is one
 flat colour, dashboard rules for dashboard findings, matches for the focus text).
+
+## Views chosen by the agent
+
+`craft_model_views` (and **Elegir vistas** in the model-site recipe at `/craft/`) runs Blender in the background with `--factory-startup`. It renders 24 cameras on three rings (6°, 24° and 48° high; the middle ring staggered) with the Workbench engine on a transparent film at 400×225, then scores each still from its pixels: how close the subject's share of the frame is to 38 %, the mean luminance gradient inside the subject (shading and cavity detail), the silhouette's perimeter against its area, and a 45 % penalty when the subject touches the frame edge. It keeps the best views that are at least 50° apart, or 25° apart and 20° higher or lower. The chosen views come back named `vista-1`… with azimuth, elevation, distance and lens, ready for `craft_model_site`. Blender is found through `VITRUVIUS_BLENDER`, PATH or the newest `C:\Program Files\Blender Foundation\Blender *` install.
+
+## Scroll grammars
+
+Three page grammars for scroll sites, each a working page at `/craft/scroll/{id}/index.html` and through `craft_page` with `params.items` `[{title, text}]` and `params.title`:
+
+- `pinned-story`: a stage (numeral, colour field, one shape) pinned beside short steps; one IntersectionObserver marks the active step. Below 700 px the stage is a pinned band on top.
+- `horizontal-gallery`: a pinned section whose strip of panels moves sideways with a `view()` timeline; without scroll timelines, and always below 700 px, it is a native carousel with scroll-snap.
+- `stacked-chapters`: full-screen sticky chapters; each covered chapter recedes and dims through the named view timeline of the one covering it.
+
+The standard every page built on them keeps (`scroll.*`): readable without motion, no scroll listeners, one idea per screen at 390 px, scroll length equal to the content, keyboard reach and native gestures on phones.
+
+## Motion rules
+
+Fourteen rules with ids (`craft_search` kind `motion-rule`, board at `/craft/motion/index.html`): durations for micro-interactions (80-150 ms), interface elements (150-300 ms), large surfaces (250-450 ms), entrances in a video (0.3-1.2 s), time on screen to read a text (1.5 s and one second per 15 characters) and the final hold (1.5 s); curves to enter, exit and move, and linear only for continuous motion; safe zones for 16:9, 9:16 (profile on top, caption and buttons at the bottom, actions on the right) and 1:1; and the reduced-motion fallback. `craft_motion_check` applies them to a composition and to CSS; the Motion editor shows the same findings beside the preview after each edit.
+

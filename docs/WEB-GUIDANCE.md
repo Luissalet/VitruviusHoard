@@ -15,6 +15,7 @@ Apache-2.0 collection (see `UPSTREAM.md`, `LICENSE-Apache-2.0.txt`).
 | `web_guide_search` | `query` (2-5 words, English or Spanish), optional `category`, `limit`. An empty query lists all guides with the categories. |
 | `web_guide_read` | `ids`: one or several comma-separated ids. Returns each guide's Markdown; unknown ids are reported in `missing`. |
 | `web_legacy_scan` | `path` (folder or file) or `sources` (`[{name, text}]`), optional `include_vendor` and `max_files`. |
+| `web_legacy_family_scan` | `action` (`start` runs every Hoard repository and Faustus in the background and saves the report; `status` returns progress and the last report), or `apps` to scan some now without saving; optional `max_files` per repository. Screen: `/craft/#todos`. |
 
 Search ranks by words in the id (6), title (4) and opening paragraph (2), with a table of Spanish words (diálogo, tabla, paralaje...).
 The reader rewrites the command-line cross-references of the guides into `web_guide_read` calls.
