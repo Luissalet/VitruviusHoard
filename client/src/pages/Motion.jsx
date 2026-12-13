@@ -25,6 +25,16 @@ export default function Motion() {
   const [html, setHtml] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [download, setDownload] = useState(null), [dirty, setDirty] = useState(false);
   const stateRef = useRef({ record, draft, dirty });
   stateRef.current = { record, draft, dirty };
+  const [checks, setChecks] = useState(null);
+  // Motion rules with ids (durations, time to read, safe zone of the format): re-checked a moment after each edit.
+  useEffect(() => {
+    if (!draft) return undefined;
+    const timer = setTimeout(() => {
+      fetch('/api/craft/motion-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ composition: draft }) })
+        .then(r => (r.ok ? r.json() : null)).then(setChecks).catch(() => setChecks(null));
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [draft]);
   const refresh = async () => setSaved((await request('')).compositions);
   useEffect(() => { request('/sound/status').catch(() => null).then(setSoundInfo); request('/templates').then(r => { setRecipes(r.templates); const first = normalise(r.templates.launch); setDraft(first); setBaseline(first); }).catch(e => setError(e.message)); refresh().catch(e => setError(e.message)); }, []);
   // An agent turn may have saved a newer revision: show it in place unless there are unsaved edits (a later save then reports the revision conflict).
@@ -109,6 +119,11 @@ export default function Motion() {
           <div className="flex gap-3 flex-wrap"><button className="btn" disabled={busy} onClick={()=>work(async()=>setHtml(await request('/preview',draft)))}>{label('Previsualizar','Preview')}</button><button className="btn" disabled={busy} onClick={()=>work(save)}>{label('Guardar versión','Save version')}</button><button className="btn" disabled={busy} onClick={()=>work(async()=>{const r=dirty||!record?await save():record;const result=await request('/render',{id:r.id,revision:r.revision,video:true});if(result.error)throw new Error(result.error);setDownload(downloadUrl(result.download));})}>{busy?label('Trabajando…','Working…'):label('Exportar MP4','Export MP4')}</button></div>
           <p className="help" role="status">{dirty?label('Cambios sin guardar','Unsaved changes'):record?`v${record.revision}`:label('Sin guardar','Not saved')} · {sound.enabled ? label('MP4 con sonido a -14 LUFS.','MP4 with sound at -14 LUFS.') : label('MP4 sin sonido; activa Sonido o añade audio en Lumiere.','Silent MP4; turn Sound on or add audio in Lumiere.')}</p>
           {download && <a href={download} download className="btn">{label('Descargar vídeo','Download video')}</a>}
+          {checks && <div className="rounded-lg border p-3 space-y-2" style={{borderColor:'var(--line)'}} data-testid="motion-rules">
+            <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-semibold">{label('Reglas de movimiento','Motion rules')}</h2><a className="help underline" href="/craft/motion/index.html" target="_blank" rel="noopener">{label('Ver curvas, duraciones y zonas seguras','See curves, durations and safe zones')}</a></div>
+            {checks.ok ? <p className="help" role="status">{label('Cumple las reglas: entradas, tiempo de lectura, final y zona segura.','Meets the rules: entrances, reading time, ending and safe zone.')}</p>
+              : <ul className="space-y-1">{checks.findings.map((f, i) => <li key={i} className="text-sm"><span className={f.severity === 'error' ? 'error' : ''}>{f.message}</span> <span className="help">· {f.where} · <code>{f.rule}</code></span></li>)}</ul>}
+          </div>}
           {html ? <iframe title={label('Composición animada','Motion composition')} sandbox="allow-scripts allow-downloads" srcDoc={html} className="w-full border-0 h-[760px]"/> : <p className="help py-20 text-center">{label('Previsualiza para ver las escenas y ajustar su ritmo.','Preview to see your scenes and adjust their rhythm.')}</p>}
         </div>
       </div>

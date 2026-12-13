@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-KINDS = ("texture", "hero", "scene", "dashboard-rule", "model-site", "threeui", "ui-set", "ui-control")
+KINDS = ("texture", "hero", "scene", "dashboard-rule", "model-site", "threeui", "ui-set", "ui-control", "scroll", "motion-rule")
 CITE = "[vitruvius: craft/{kind}/{id}]"
 
 _ES = {"textura": "texture", "texturas": "texture", "degradado": "gradient", "ondas": "waves", "grano": "grain", "cesped": "grass", "hierba": "grass",
@@ -17,7 +17,10 @@ _ES = {"textura": "texture", "texturas": "texture", "degradado": "gradient", "on
        "portada": "hero", "cabecera": "hero", "panel": "dashboard", "cuadro": "dashboard", "mando": "dashboard", "tarjeta": "card", "tarjetas": "card",
        "boton": "button", "botones": "buttons", "fondo": "background", "fondos": "background", "tres": "3d", "esfera": "sphere", "cristal": "crystal",
        "modelo": "model", "maqueta": "model", "corte": "section", "inmobiliaria": "real estate", "arquitectura": "architecture", "escena": "scene",
-       "movimiento": "motion", "iconos": "icons", "icono": "icons", "texto": "text", "tipografia": "type", "paleta": "palette", "comandos": "command"}
+       "movimiento": "motion", "iconos": "icons", "icono": "icons", "texto": "text", "tipografia": "type", "paleta": "palette", "comandos": "command",
+       "desplazamiento": "scroll", "fijado": "sticky pinned", "apilados": "stack", "horizontal": "horizontal", "galeria": "gallery",
+       "curva": "easing", "curvas": "easing contour", "duracion": "duration", "duraciones": "duration", "segura": "safe", "seguras": "safe",
+       "animacion": "motion animation", "animaciones": "motion animation", "video": "video"}
 _STOP = {"de", "del", "la", "el", "los", "las", "un", "una", "para", "con", "y", "o", "en", "a", "al", "the", "and", "or", "for", "of", "to", "in"}
 
 
@@ -70,6 +73,14 @@ def _rows() -> list[dict]:
         rows.append({"kind": "ui-set", "id": base["id"], "title": base["title"], "summary": base["summary"], "tags": base["tags"], "reference_url": base["reference_url"]})
     for base in ui_sets.control_rows():
         rows.append({"kind": "ui-control", "id": base["id"], "title": base["title"], "summary": base["summary"], "tags": base["tags"], "reference_url": base["reference_url"]})
+    from . import motion_rules, scroll
+    for g in scroll.GRAMMARS:
+        rows.append({"kind": "scroll", "id": g["id"], "title": g["title_es"], "summary": g["summary_es"], "tags": g["tags"] + [g["title"], g["summary"], "gramatica"],
+                     "reference_url": f"/craft/scroll/{g['id']}/index.html"})
+    for r in motion_rules.RULES:
+        rows.append({"kind": "motion-rule", "id": r["id"], "title": r["title_es"], "summary": r["es"],
+                     "tags": [r["group"], "motion", "movimiento", "animacion", "animation", r["applies"], {"duration": "duracion", "easing": "curva easing", "safe": "zona segura video", "access": "accesibilidad"}[r["group"]]],
+                     "reference_url": "/craft/motion/index.html"})
     for row in rows:
         row["cite"] = CITE.format(kind=row["kind"], id=row["id"])
     return rows
@@ -110,6 +121,13 @@ def read(kind: str, item_id: str) -> dict:
     if kind == "ui-control":
         set_id, _, control_id = item_id.partition("/")
         return ui_sets.read_control(set_id, control_id)
+    if kind == "scroll":
+        from . import scroll
+        return {**scroll.read(item_id), "kind": kind, "cite": CITE.format(kind=kind, id=item_id), "page_tool": "craft_page"}
+    if kind == "motion-rule":
+        from . import motion_rules
+        return {**motion_rules.rule(item_id), "kind": kind, "cite": CITE.format(kind=kind, id=item_id), "reference_url": "/craft/motion/index.html",
+                "check_tool": "craft_motion_check"}
     if kind == "texture":
         t = textures.by_id(item_id)
         return {**{k: v for k, v in t.items() if k != "markup"}, "kind": kind, "cite": CITE.format(kind=kind, id=item_id), "example_html": textures.example_html(t),
@@ -157,7 +175,13 @@ def page(kind: str, item_id: str, params: dict | None = None) -> dict:
         return scenes.page(item_id, str(params.get("title") or ""))
     if kind == "dashboard-rule":
         return dashboard.calm_dashboard()
-    raise ValueError("A page can be generated for texture, hero, scene, dashboard-rule, ui-set or ui-control")
+    if kind == "scroll":
+        from . import scroll
+        return scroll.page(item_id, params)
+    if kind == "motion-rule":
+        from . import motion_rules
+        return motion_rules.board()
+    raise ValueError("A page can be generated for texture, hero, scene, dashboard-rule, ui-set, ui-control, scroll or motion-rule")
 
 
 def related(findings: list[dict], focus: str | None = None, limit: int = 4) -> list[dict]:

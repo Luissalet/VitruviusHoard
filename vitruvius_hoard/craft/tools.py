@@ -1,24 +1,34 @@
 """Cold craft-library controls on the software host and the MCP catalogue (available with every module OFF)."""
 from __future__ import annotations
 
-NAMES = {"craft_search", "craft_read", "craft_page", "craft_model_site", "ui_set_install", "ui_set_fetch"}
+NAMES = {"craft_search", "craft_read", "craft_page", "craft_model_site", "ui_set_install", "ui_set_fetch", "craft_motion_check", "craft_model_views"}
 
 
 def catalog(control):
     string = {"type": "string"}
-    kind = {"enum": ["texture", "hero", "scene", "dashboard-rule", "model-site", "threeui", "ui-set", "ui-control"]}
+    kind = {"enum": ["texture", "hero", "scene", "dashboard-rule", "model-site", "threeui", "ui-set", "ui-control", "scroll", "motion-rule"]}
     view = {"type": "object", "properties": {"name": string, "azimuth": {"type": "number"}, "elevation": {"type": "number"},
                                              "distance": {"type": "number"}, "lens": {"type": "number"}}, "required": ["name"]}
     return [
         control("craft_search", "Search the design reference library: texture recipes (thermal gradients, blueprint grid, waves, speckled graphite, fluted glass, contour lines, grain, monochrome landscape, grass, soft shadow), "
                 "hero layouts that are not boring, native 3D scenes with controls, rules against generic dashboards, the 3D-model-to-showcase-site recipe the ThreeUI Community catalogue (MIT) and style sets for controls (kind ui-set / ui-control: anime Sakuga VFX, 1930s Rubber Hose UI, pixel-art Pixel Worlds; each with a preview and when to use it). "
-                "Buscar texturas, heroes, escenas 3D y reglas de panel. Returns cites like [vitruvius: craft/texture/thermal]. Available with modules OFF.",
+                "Also three scroll page grammars that keep a design standard (kind scroll: pinned-story, horizontal-gallery, stacked-chapters) and motion rules with ids for durations, easing curves and safe zones (kind motion-rule, e.g. motion.ease.enter, motion.safe.9x16). "
+                "Buscar texturas, heroes, escenas 3D, reglas de panel, gramáticas de scroll y reglas de movimiento. Returns cites like [vitruvius: craft/texture/thermal]. Available with modules OFF.",
                 {"query": string, "kind": kind, "limit": {"type": "integer", "minimum": 1, "maximum": 60}}, read=True),
         control("craft_read", "Read one reference in full: working CSS and its controls (textures), decisions and interaction (heroes, scenes), do/check (dashboard rules), steps (model-site) or catalogue entry (threeui).",
                 {"kind": kind, "id": string}, ("kind", "id"), True),
         control("craft_page", "Generate a complete HTML page from a texture, hero, scene, the calm dashboard (kind dashboard-rule), a style set board (ui-set) or one control of a set with its script inline (ui-control, id set/control), with optional params (title, subtitle, texture, hue, items, CSS variable values). "
                 "The result goes straight to design_critique or to a file. Generar una página a partir de una receta.",
-                {"kind": {"enum": ["texture", "hero", "scene", "dashboard-rule", "ui-set", "ui-control"]}, "id": string, "params": {"type": "object"}}, ("kind", "id"), True),
+                {"kind": {"enum": ["texture", "hero", "scene", "dashboard-rule", "ui-set", "ui-control", "scroll", "motion-rule"]}, "id": string, "params": {"type": "object"}}, ("kind", "id"), True),
+        control("craft_motion_check", "Check a motion composition (the object motion_save takes) and/or CSS text against the motion rules: entrance durations, time on screen to read each text, the final hold, "
+                "text inside the safe zone of its format (16:9, 9:16 with the platform overlays, 1:1), transition durations and curves, reduced-motion fallback. Each finding cites its rule id. "
+                "Comprobar una animación o un CSS con las reglas de movimiento.",
+                {"composition": {"type": "object"}, "css": string}, (), True),
+        control("craft_model_views", "Let the agent pick the best views of a 3D model by itself: Blender (no window) renders a ring of candidate cameras at low resolution, each still is scored "
+                "(subject coverage, shading detail, silhouette, not cropped) and the best N different ones are chosen; returns the views ready for craft_model_site and a contact sheet. "
+                "Elegir solas las mejores vistas de un modelo 3D. Supports .glb, .gltf, .obj, .fbx, .stl and .blend; writes only inside out_dir.",
+                {"model": string, "out_dir": string, "count": {"type": "integer", "minimum": 1, "maximum": 8}, "candidates": {"type": "integer", "minimum": 8, "maximum": 48}},
+                ("model", "out_dir")),
         control("craft_model_site", "Showcase site from a 3D model: returns the Blender script (views you choose + a section-cut video), the command to run it and the page that assembles the rendered files. "
                 "Web de escaparate desde un modelo 3D (Blender en lugar de Revit). Does not run Blender or write files: run the script, look at every still, adjust the views, then build the page.",
                 {"model": string, "out_dir": string, "views": {"type": "array", "items": view, "minItems": 1, "maxItems": 12}, "section": {"type": "boolean"},
@@ -47,6 +57,13 @@ async def execute(runtime, name, arguments):
         return ui_sets.install(arguments["set"], arguments["out_dir"], arguments.get("controls"))
     if name == "ui_set_fetch":
         return ui_sets.fetch(arguments["set"], arguments["effect"], arguments["out_dir"])
+    if name == "craft_motion_check":
+        from . import motion_rules
+        return motion_rules.check(arguments.get("composition"), arguments.get("css"))
+    if name == "craft_model_views":
+        import asyncio
+        from . import model_views
+        return await asyncio.to_thread(model_views.choose, arguments["model"], arguments["out_dir"], arguments.get("count", 4), arguments.get("candidates", 24))
     views = arguments.get("views") or model_site.DEFAULT_VIEWS
     script = model_site.blender_script(arguments["model"], arguments["out_dir"], views, section_axis=arguments.get("section_axis", "z"),
                                        section_view=arguments.get("section_view", 0), engine=arguments.get("engine", "CYCLES"),

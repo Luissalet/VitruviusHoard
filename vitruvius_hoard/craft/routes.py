@@ -59,6 +59,18 @@ def guide_rules():
     return {"rules": legacy.rules()}
 
 
+@router.get("/api/webguide/family")
+def guide_family():
+    from ..webguide import family
+    return family.status()
+
+
+@router.post("/api/webguide/family/scan")
+def guide_family_scan():
+    from ..webguide import family
+    return family.start()
+
+
 @router.get("/api/webguide/{guide_id}")
 def guide_read(guide_id: str):
     try:
@@ -77,6 +89,57 @@ def guide_scan(body: ScanBody):
         return legacy.scan_path(body.path, max_files=body.max_files, include_vendor=body.include_vendor)
     except FileNotFoundError as error:
         raise HTTPException(404, str(error)) from error
+
+
+class MotionCheckBody(BaseModel):
+    composition: dict | None = None
+    css: str | None = Field(None, max_length=400_000)
+
+
+class ModelViewsBody(BaseModel):
+    model: str = Field(..., min_length=1, max_length=1000)
+    out_dir: str = Field(..., min_length=1, max_length=1000)
+    count: int = Field(4, ge=1, le=8)
+    candidates: int = Field(24, ge=8, le=48)
+
+
+@router.post("/api/craft/motion-check")
+def motion_check(body: MotionCheckBody):
+    from . import motion_rules
+    try:
+        return motion_rules.check(body.composition, body.css)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@router.post("/api/craft/model-views")
+def model_views(body: ModelViewsBody):
+    import base64
+    from . import model_views as mv
+    try:
+        result = mv.choose(body.model, body.out_dir, body.count, body.candidates)
+    except FileNotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+    except (ValueError, RuntimeError) as error:
+        raise HTTPException(400, str(error)) from error
+    from pathlib import Path
+    result["sheet_data_url"] = "data:image/png;base64," + base64.b64encode(Path(result["contact_sheet"]).read_bytes()).decode("ascii")
+    return result
+
+
+@router.get("/craft/scroll/{grammar_id}/index.html")
+def scroll_page(grammar_id: str):
+    from . import scroll
+    try:
+        return _html(scroll.page(grammar_id))
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@router.get("/craft/motion/index.html")
+def motion_board():
+    from . import motion_rules
+    return _html(motion_rules.board())
 
 
 @router.get("/craft/")

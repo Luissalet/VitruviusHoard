@@ -18,7 +18,7 @@ RECIPE = {
     "tags": ["3d", "model", "blender", "section", "video", "site", "real estate", "modelo", "corte", "seccion", "inmobiliaria", "arquitectura", "escaparate"],
     "steps": [
         "Open the model facts first: `craft_model_plan` with the model path returns the script; the bounding box is measured inside Blender, never guessed.",
-        "Choose the views yourself. Start from the four defaults (front three-quarter, rear three-quarter, high oblique, eye level) and change azimuth, elevation, distance and lens until each view shows something the others do not.",
+        "Let `craft_model_views` pick them (Blender renders 24 candidate cameras, scores each still and keeps the best different ones, with a contact sheet), or choose the views yourself. Start from the four defaults (front three-quarter, rear three-quarter, high oblique, eye level) and change azimuth, elevation, distance and lens until each view shows something the others do not.",
         "Render the stills and the section-cut video with the generated script. The cut plane sweeps one axis; every mesh is cut by the same moving cube.",
         "Look at every still before building: reject views where the subject is cropped, flat-lit or hidden, and re-run with different angles.",
         "Build the page with `craft_model_site` (hero still, the video as the second beat, the remaining views as a scroll gallery) and critique it with `design_critique`.",
