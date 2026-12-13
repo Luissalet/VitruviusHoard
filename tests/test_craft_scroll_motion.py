@@ -74,3 +74,16 @@ def test_family_review_scans_sibling_repositories(tmp_path, monkeypatch):
     demo = next(a for a in report["apps"] if a["app"] == "Demo Hoard")
     assert demo["files_scanned"] == 1 and "modal-div" in demo["by_rule"]
     assert Path(tmp_path / "report.json").exists() and family.last()["hits"] == report["hits"]
+
+
+def test_block_names_use_layout_traits_before_numbers():
+    from vitruvius_hoard.template_catalog.block_names import distinct_names
+    html = {"a": '<div class="grid grid-cols-1 lg:grid-cols-[1fr_120px]"><div class="h-32"></div><div class="h-32"></div></div>',
+            "b": '<div class="grid grid-cols-1 lg:grid-cols-[120px_1fr]"><div class="h-32"></div><div class="h-32"></div></div>',
+            "c": '<div class="flex"><span class="size-3 animate-bounce [animation-delay:0.2s]"></span></div>',
+            "d": '<div class="flex"><span class="size-3 animate-bounce"></span></div>'}
+    rows = [{"id": "a", "name": "Cuadrículas · 1", "origin": "imported"}, {"id": "b", "name": "Cuadrículas · 2", "origin": "imported"},
+            {"id": "c", "name": "Indicadores · 1", "origin": "imported"}, {"id": "d", "name": "Indicadores · 2", "origin": "imported"}]
+    names = distinct_names(rows, lambda r: html[r["id"]])
+    assert "derecha" in names["a"] and "izquierda" in names["b"] and "escalonado" in names["c"]
+    assert not any(n[-1].isdigit() for n in names.values())

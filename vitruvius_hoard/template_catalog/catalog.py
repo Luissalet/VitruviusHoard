@@ -75,7 +75,11 @@ def display_names(root):
 def load_record(root, id):
     record = _stored_record(root, id)
     name = display_names(root).get(id) if record.get("origin") == "imported" else None
-    return {**record, "name": name} if name else record
+    if not name or name == record["name"]:
+        return record
+    # A renamed block carries its new name into the page titles that repeated the old one.
+    pages = [{**page, "title": name} if page.get("title") == record["name"] else page for page in record.get("pages", [])]
+    return {**record, "name": name, "stored_name": record["name"], **({"pages": pages} if "pages" in record else {})}
 
 
 def _stored_record(root, id):
@@ -143,6 +147,11 @@ def content(root, record, style):
         files = read_json(directory / (record["source_key"] + ".json"))
         for path, digest in record.get("assets", {}).items():
             files[path] = (root / "blobs" / digest).read_text(encoding="utf-8")
+        old = record.get("stored_name")
+        if old and "layout.html" in files:
+            # The imported layout still names the block as it came in; the project takes the name shown in the library.
+            files["layout.html"] = re.sub(rf"(<title>)\s*{re.escape(escape(old))}\s*(</title>)",
+                                          lambda m: m[1] + escape(record["name"]) + m[2], files["layout.html"], count=1)
     return {**files, "layout.html": styled_layout(files["layout.html"], record, style), CUSTOM_STYLE: style_css}
 
 

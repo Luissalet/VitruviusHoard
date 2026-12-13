@@ -82,6 +82,21 @@ def traits(record, html):
     found += _counted(html, "button", "", "botones") + _counted(html, "input", "", "campos")
     found += _counted(html, "li", "", "elementos") + _counted(html, "img", "", "imágenes")
     found += _counted(html, "details", "", "secciones plegables") + _counted(html, "article", "", "tarjetas")
+    # Layout traits for siblings whose classes otherwise match (grids, segmented groups, staggered loaders).
+    layout = [("joined", "piezas unidas", bool(re.search(r"(?:^|\s)-ms-px\b|\brounded-[se]-", classes))),
+              ("side-right", "columna lateral a la derecha", bool(re.search(r"grid-cols-\[1fr_\d+px\]", classes))),
+              ("side-left", "columna lateral a la izquierda", bool(re.search(r"grid-cols-\[\d+px_1fr\]", classes))),
+              ("staggered", "escalonado", "animation-delay" in classes),
+              ("title-start", "título a la izquierda", bool(re.search(r"\bps-\d+\b", classes)) and "h-px" in classes),
+              ("title-centre", "título centrado", "h-px" in classes and not re.search(r"\bps-\d+\b", classes)
+               and bool(re.search(r">\s*[^<\s][^<]{2,}<", html))),
+              ("groups", "con grupos", len(re.findall(r"<strong\b|role=\"group\"|\buppercase\b", html)) >= 2),
+              ("text", "con texto", len(re.sub(r"\s+", "", re.sub(r"<(script|style|svg)\b.*?</\1>|<[^>]+>", " ", html, flags=re.S | re.I))) >= 3)]
+    found += [(key, label) for key, label, on in layout if on]
+    cells = re.findall(r'<div\b[^>]*class="([^"]*)"', html)
+    wide = [i for i, c in enumerate(cells) if re.search(r"\bcol-span-\d+\b", c)]
+    if wide and len(cells) > 2:
+        found.append(("wide-first", "celda ancha delante") if wide[0] <= 1 else ("wide-last", "celda ancha detrás"))
     return found
 
 
@@ -123,6 +138,13 @@ def distinct_names(rows, html_of):
                     if candidate not in used and candidate not in taken:
                         name = candidate
                         break
+            if name is None:
+                # Same traits: the depth of the markup still differs between many siblings ("3 bloques").
+                blocks = len(re.findall(r"<div\b", html_of(row) or ""))
+                if blocks:
+                    candidate = f"{base} · {' · '.join([*own[:1], f'{blocks} bloques' if blocks > 1 else '1 bloque'])}"
+                    if candidate not in used and candidate not in taken:
+                        name = candidate
             if name is None:
                 index = 2
                 stem = f"{base} · {' · '.join(own[:2])}" if own else f"{base} · variante"
