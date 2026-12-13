@@ -75,6 +75,8 @@ def display_names(root):
 def load_record(root, id):
     record = _stored_record(root, id)
     name = display_names(root).get(id) if record.get("origin") == "imported" else None
+    if not name and record.get("origin") == "imported":
+        name = sample_es.table().get(record["name"])      # an English name ("Sticky footer") reads in Spanish too
     if not name or name == record["name"]:
         return record
     # A renamed block carries its new name into the page titles that repeated the old one.

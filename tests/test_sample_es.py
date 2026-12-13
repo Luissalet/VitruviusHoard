@@ -55,3 +55,11 @@ def test_every_table_entry_is_a_non_empty_translation():
     table = {k: v for k, v in sample_es.table().items() if not k.startswith("_")}
     assert len(table) > 600
     assert all(isinstance(v, str) and v.strip() and v != k for k, v in table.items())
+
+
+def test_an_imported_english_name_is_shown_in_spanish_and_the_stored_one_is_kept(tmp_path):
+    root, record = _catalogue(tmp_path)
+    entry = root / "entries" / "ui-login-1" / "record.json"
+    entry.write_text(json.dumps({**record, "name": "Sticky footer"}), encoding="utf-8")
+    shown = catalog.load_record(root, "ui-login-1")
+    assert shown["name"] == "Pie fijo" and shown["stored_name"] == "Sticky footer"
