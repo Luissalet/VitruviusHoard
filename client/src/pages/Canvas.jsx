@@ -3,6 +3,7 @@ import CanvasPalette from "../canvas/CanvasPalette.jsx";
 import { CanvasDesigner } from "../canvas/CanvasDesigner.jsx";
 import { CanvasResponsive, CanvasWidth } from "../canvas/CanvasResponsive.jsx";
 import CanvasDefaults from "../canvas/CanvasDefaults.jsx";
+import CanvasProgramme from "../canvas/CanvasProgramme.jsx";
 import CanvasStart from "../canvas/CanvasStart.jsx";
 import { MaterialAppearanceStatus, PieceMenu, useCanvasOperations, useCanvasViewport } from "../canvas/canvasOperations.jsx";
 import "../canvas/builder.css";
@@ -473,6 +474,9 @@ export default function Canvas({ param }) {
       {project && <>
         {running && <button className="btn" disabled={!!busy} onClick={() => run("stop")}>{es ? "Detener vista previa" : "Stop preview"}</button>}
         <a className="btn" href={`#/projects/${project.id}`}>{es ? "Editar archivos" : "Edit files"}</a>
+        {project.template === "platea" &&
+          <CanvasProgramme key={`programme-${project.id}`} id={project.id} es={es} notify={notify} onSaved={syncRevision}
+            disabled={!!busy || (hasFrame && visibleRevision !== project.revision)}/>}
         {hasFrame && visibleRevision === project.revision &&
           <CanvasDefaults key={project.id + visibleRevision} project={project} es={es} notify={notify} onSaved={syncRevision}/>}
         <CanvasExport key={project.id} project={project} revision={visibleRevision || project.revision}

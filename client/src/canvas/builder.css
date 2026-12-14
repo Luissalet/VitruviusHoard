@@ -614,6 +614,8 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   .canvas-heading select { width: 100%; min-width: 0; font-size: .85rem; }
   .canvas-project-toggle { display: inline-flex; }
   .canvas-project-actions { display: none; }
+  /* An open native dialog must remain visible when the heading switches to the phone menu. */
+  .canvas-project-actions:has(dialog[open]),
   .canvas-project-actions[data-expanded="true"] { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: .4rem; }
   .canvas-mode-bar { gap: .3rem .45rem; }
   /* One scrolling row of tools so the canvas starts near the top of a phone screen; an open palette wraps below. */

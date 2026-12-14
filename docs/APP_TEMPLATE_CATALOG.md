@@ -61,7 +61,16 @@ Busca «Platea», «selector de butacas» o «seat map» en **Lienzo → Nueva a
 - Usa las flechas de **Butacas** para deshacer y rehacer dentro de la función. **Guardar plano SVG** descarga la sala, la obra, la función, las localidades elegidas y el total. La descarga refleja la selección actual. **Exportar** en el lienzo guarda en el ZIP la aplicación con los datos iniciales del proyecto.
 - En **Seleccionar**, haz doble clic en «Eclipse» o en «Teatro Arco · Sala principal» para cambiar los textos del cartel y del plano. El botón **Deshacer** del lienzo restaura la revisión del proyecto.
 
-Para editar la programación, abre **Editar archivos** y cambia el JSON de `platea-v1` en `layout.html`. Los tres enteros de `prices` son precios en euros entre 0 y 9999 para las filas A–C, D–F y G–H. Define de una a ocho funciones con un `label` único de hasta 48 caracteres. Escribe las butacas ocupadas en `taken`, separadas por espacios. Usa una cadena vacía para una sala libre.
+#### Funciones y precios
+
+En la barra del lienzo, abre **Funciones y precios**. En móvil está dentro de **Proyecto**. Los cambios se guardan en la aplicación y en su ZIP. La selección de un visitante solo dura durante la sesión.
+
+1. Escribe el precio en euros para cada tramo de filas. Elige una función o añade una nueva. Edita **Nombre y horario** y usa **Poner primera** para que se muestre al abrir la aplicación.
+2. En el plano, marca las butacas ocupadas de esa función. Pulsa una letra para ocupar o liberar toda la fila. Para simular una función agotada usa **Completar sala**.
+3. En **Comparar con lo guardado**, revisa los precios, el orden y las localidades que cambian. **Deshacer cambio** revierte el último ajuste del borrador. **Cargar ejemplo** coloca la programación de muestra en el borrador. **Cancelar** cierra sin guardar.
+4. **Guardar programación** aplica los cambios en una sola revisión y reinicia la vista previa. Usa **Deshacer** en el lienzo para recuperar la versión anterior. Si otra edición ha cambiado la revisión, el borrador sigue visible para poder consultarlo antes de descartarlo y recargar.
+
+También puedes usar **Editar archivos** y cambiar el JSON de `platea-v1` en `layout.html`. Los tres enteros de `prices` son precios en euros entre 0 y 9999 para las filas A–C, D–F y G–H. Define de una a ocho funciones con un `label` único de hasta 48 caracteres. Escribe las butacas ocupadas en `taken`, separadas por espacios. Usa una cadena vacía para una sala libre.
 
 ```json
 {
@@ -73,7 +82,9 @@ Para editar la programación, abre **Editar archivos** y cambia el JSON de `plat
 }
 ```
 
-Por HTTP usa `POST /design/api/app-template-catalog/platea/projects`. Por MCP usa `app_template_catalog_create` con `id="platea"` y `include_files=true`. Para cambiar los precios o la programación, reemplaza el JSON en `layout.html` con `app_project_patch` y la revisión actual en `expected_revision`. La respuesta incluye la operación para deshacer el cambio.
+Por HTTP usa `POST /design/api/app-template-catalog/platea/projects`. Por MCP usa `app_template_catalog_create` con `id="platea"` y `include_files=true`. Lee la programación con `GET /design/api/app-projects/{id}/start-settings` o `app_project_canvas_view` con `scope="start"`. En Platea se lee el proyecto guardado aunque la vista previa esté cerrada. La respuesta incluye la programación en `start_settings`, el ejemplo en `example_settings` y la revisión en `revision`.
+
+Guarda el objeto completo del ejemplo anterior en `start_settings` y la revisión que leíste en `expected_revision` mediante `POST /design/api/app-projects/{id}/start-settings` o `app_project_edit_template_data`. Envía `start_settings={}` para restaurar el ejemplo. La respuesta de una edición incluye la operación para deshacerla. Si el bloque tiene campos personalizados o repetidos, edítalo directamente en **Editar archivos**.
 
 ### Pulso, caja de ritmos
 

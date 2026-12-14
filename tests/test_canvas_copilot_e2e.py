@@ -1173,6 +1173,116 @@ def test_start_settings_comparison_session_undo_and_reset(instance, template, wi
 
 
 @pytest.mark.parametrize("width", [320, 1440])
+def test_platea_programme_editor_seats_prices_history_and_conflict(instance, width):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-template-catalog/platea/projects", method="POST",
+                   body={"name": "Sala", "lang": "es"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 940}, locale="en-GB", has_touch=width == 320)
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            node = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator
+            expect(node("#total")).to_have_text("96 €", timeout=35000)
+            node("#A2").click()
+            expect(node("#total")).to_have_text("144 €")
+            if width == 320:
+                page.get_by_role("button", name="Project", exact=True).click()
+            button = page.get_by_role("button", name="Shows and prices")
+            dialog = page.get_by_role("dialog", name="Shows and prices")
+
+            def action(name):
+                return dialog.get_by_role("button", name=name, exact=True)
+
+            save = action("Save programme")
+            name = dialog.get_by_label("Name and time")
+            price = dialog.get_by_label("A–C")
+            button.click()
+            expect(save).to_be_disabled()
+            expect(action("A2")).to_have_attribute("aria-pressed", "false")
+            if width == 320:
+                action("A2").tap()
+            else:
+                action("A1").press("ArrowRight")
+                expect(action("A2")).to_be_focused()
+                page.keyboard.press("Space")
+                page.set_viewport_size({"width": 320, "height": 920})
+            expect(action("A2")).to_have_attribute("aria-pressed", "true")
+            expect(dialog).to_be_visible()
+            assert dialog.evaluate("e => e.scrollWidth <= e.clientWidth")
+            page.set_viewport_size({"width": width, "height": 940})
+            action("Cancel").click()
+            expect(node("#total")).to_have_text("144 €")
+            assert call(path)["revision"] == project["revision"]
+
+            button.click()
+            price.fill("14.5")
+            expect(save).to_be_disabled()
+            price.fill("33")
+            action("Add show").click()
+            name.fill("Vie 12 jun · 19:30")
+            expect(save).to_be_disabled()
+            name.fill("Matinal · 12:00")
+            action("Move to first").click()
+            action("Fill row B").click()
+            action("Remove show").click()
+            action("Undo edit").click()
+            expect(name).to_have_value("Matinal · 12:00")
+            expect(action("B10")).to_have_attribute("aria-pressed", "true")
+            dialog.locator("summary").click()
+            expect(dialog.locator("details")).to_contain_text("New 1 · Matinal")
+            expect(dialog.locator("details")).to_contain_text("1 → 2 · Vie 12 jun")
+            expect(dialog.locator("details")).to_contain_text("Occupied · B1 B2")
+            expect(dialog.locator("details")).not_to_contain_text("Freed")
+            assert dialog.evaluate("e => e.scrollWidth <= e.clientWidth")
+            save.click()
+            expect(node("#total")).to_have_text("66 €", timeout=25000)
+            expect(node("#B10")).to_be_disabled()
+            saved = call(path + "/start-settings")
+            assert saved["start_settings"]["performances"][0]["taken"].split() == [f"B{i}" for i in range(1, 11)]
+            history = page.get_by_label("Canvas history")
+            history.get_by_role("button", name="Undo").click()
+            expect(node("#total")).to_have_text("96 €", timeout=25000)
+            history.get_by_role("button", name="Redo").click()
+            expect(node("#total")).to_have_text("66 €", timeout=25000)
+
+            button.click()
+            action("Load example").click()
+            expect(price).to_have_value("48")
+            assert call(path)["revision"] == saved["revision"]
+            if width == 1440:
+                price.fill("15")
+                call(path + "/start-settings", method="POST",
+                     body={"expected_revision": saved["revision"], "start_settings": {}})
+                save.click()
+                expect(dialog.get_by_role("alert")).to_be_in_viewport()
+                expect(action("Discard draft and reload")).to_be_in_viewport()
+                expect(price).to_have_value("15")
+                action("Discard draft and reload").click()
+                expect(price).to_have_value("48")
+                expect(save).to_be_disabled()
+                action("Cancel").click()
+            else:
+                save.click()
+            expect(node("#total")).to_have_text("96 €", timeout=25000)
+            assert call(path)["revision"] == project["revision"]
+
+            page.get_by_role("button", name="Stop preview", exact=True).click()
+            expect(page.get_by_role("button", name="Open preview", exact=True)).to_be_visible(timeout=25000)
+            expect(button).to_have_count(1)
+            button.click()
+            expect(price).to_have_value("48")
+            action("Cancel").click()
+        finally:
+            browser.close()
+            call(path + "/preview", method="POST", body={"operation": "stop"})
+
+
+@pytest.mark.parametrize("width", [320, 1440])
 def test_platea_groups_separate_shows_and_canvas_title_in_svg(instance, tmp_path, width):
     from xml.etree import ElementTree
 

@@ -198,4 +198,12 @@ select { width: 100%; margin-top: 5px; padding-inline: 8px; color: var(--vt-fg);
   body { padding-inline: 10px }
   .legend { font-size: .77rem }
   .legend i { width: 15px; height: 14px }
+  .mark, .hall-top h2, .hall-top button { flex-shrink: 0 }
+}
+@media (max-width: 319px) {
+  header p { font-size: .73rem }
+  .hall-top { flex-wrap: wrap; row-gap: 2px }
+  .hall-top h2 { margin-right: auto }
+  .hall-top #subtotal, .hall-top #free { order: 1; width: 100% }
+  .legend, #tariffs { flex-wrap: wrap; gap: 7px }
 }

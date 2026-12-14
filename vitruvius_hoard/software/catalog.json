@@ -2918,7 +2918,7 @@
   },
   {
     "name": "app_project_edit_template_data",
-    "description": "Edit project template text or starting state with undo. Editar textos o inicio con deshacer.\nTo make a Pulso pattern or Estancia room the default for reloads and exports, send start_settings from app_project_canvas_view scope=start with its revision as expected_revision. Send {} to restore the example.\nPass name and/or description to change {{name}} and {{description}} as literal project data.\nUsa name o description y la revisión vigente; conserva el marcado de la plantilla.",
+    "description": "Edit project template text or starting state with undo. Editar textos o inicio con deshacer.\nTo make a Pulso pattern or Estancia room the default for reloads and exports, send start_settings from app_project_canvas_view scope=start with its revision as expected_revision. Send {} to restore the example.\nPlatea accepts prices (three whole euro amounts from 0 to 9999) and performances (1–8 entries with a unique label up to 48 characters and taken, a space-separated list of occupied seats A1 to H10).\nPass name and/or description to change {{name}} and {{description}} as literal project data.\nUsa name o description y la revisión vigente; conserva el marcado de la plantilla.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3035,7 +3035,7 @@
             }
           ],
           "default": null,
-          "description": "Pulso or Estancia settings from canvas_view scope=start. Pass {} to reset. Send separately from name and description.",
+          "description": "Pulso, Estancia or Platea settings from app_project_canvas_view scope=start. Pass {} to reset. Send separately from name and description.",
           "title": "Start Settings"
         },
         "lang": {
@@ -4546,7 +4546,7 @@
   },
   {
     "name": "app_project_canvas_view",
-    "description": "Read live preview controls. Leer los controles de la vista previa.\nUse scope=start on Pulso or Estancia to compare live start_settings with saved_settings before app_project_edit_template_data. Lee el patrón o la distribución actual antes de fijar el inicio.\nCall only when app_project_get reports preview_open=true. For saved HTML, use app_project_get with file_paths. Lee los controles si el Lienzo está abierto. Para el HTML, usa app_project_get con file_paths.",
+    "description": "Read live preview controls. Leer los controles de la vista previa.\nUse scope=start on Pulso or Estancia to compare live start_settings with saved_settings before app_project_edit_template_data. Lee el patrón o la distribución actual antes de fijar el inicio.\nFor Platea, scope=start reads saved prices and performances in start_settings even without an open preview. Lee la programación guardada sin las selecciones de los visitantes.\nOther calls require preview_open=true in app_project_get. For saved HTML, use app_project_get with file_paths. Lee los controles si el Lienzo está abierto. Para el HTML, usa app_project_get con file_paths.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,

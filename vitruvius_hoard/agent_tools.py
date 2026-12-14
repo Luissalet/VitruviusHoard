@@ -434,7 +434,7 @@ class AppSourceEditToolArgs(AppSourceEditArgs, ExplicitFormRemovalArgs):
 
 
 class AppTemplateDataArgs(ExplicitFormRemovalArgs):
-    start_settings: dict | None = Field(None, description="Pulso or Estancia settings from canvas_view scope=start. Pass {} to reset. Send separately from name and description.")
+    start_settings: dict | None = Field(None, description="Pulso, Estancia or Platea settings from app_project_canvas_view scope=start. Pass {} to reset. Send separately from name and description.")
     lang: Literal["en", "es"] = "en"
     id: str
     expected_revision: str
@@ -1291,6 +1291,8 @@ TOOLS: list[Tool] = [
     Tool("app_project_edit_template_data", "Edit project template text or starting state with undo. Editar textos o inicio con deshacer.\n"
         "To make a Pulso pattern or Estancia room the default for reloads and exports, send start_settings from "
         "app_project_canvas_view scope=start with its revision as expected_revision. Send {} to restore the example.\n"
+        "Platea accepts prices (three whole euro amounts from 0 to 9999) and performances (1–8 entries with "
+        "a unique label up to 48 characters and taken, a space-separated list of occupied seats A1 to H10).\n"
         "Pass name and/or description to change {{name}} and {{description}} as literal project data.\n"
         "Usa name o description y la revisión vigente; conserva el marcado de la plantilla.",
         AppTemplateDataArgs, ann(False, False, True), run_app_project_edit_template_data, capped=False),
@@ -1355,7 +1357,9 @@ TOOLS: list[Tool] = [
         "Read live preview controls. Leer los controles de la vista previa.\n"
         "Use scope=start on Pulso or Estancia to compare live start_settings with saved_settings before "
         "app_project_edit_template_data. Lee el patrón o la distribución actual antes de fijar el inicio.\n"
-        "Call only when app_project_get reports preview_open=true. For saved HTML, use app_project_get "
+        "For Platea, scope=start reads saved prices and performances in start_settings even without an open preview. "
+        "Lee la programación guardada sin las selecciones de los visitantes.\n"
+        "Other calls require preview_open=true in app_project_get. For saved HTML, use app_project_get "
         "with file_paths. Lee los controles si el Lienzo está abierto. Para el HTML, usa app_project_get con file_paths.",
         CanvasViewArgs, ann(True), run_app_project_canvas_view),
     Tool("app_project_canvas_act", "Act on the open preview with a named cursor. Actuar en el lienzo abierto.",
