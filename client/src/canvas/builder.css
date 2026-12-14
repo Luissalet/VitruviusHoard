@@ -418,7 +418,8 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: .75rem;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
   padding: .6rem .75rem;
   background: var(--surface);
   color: var(--ink);
@@ -426,12 +427,19 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   border-radius: .6rem;
   box-shadow: 0 3px 12px #0003;
 }
-.canvas-start-confirm strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.canvas-start-confirm button { flex-shrink: 0; }
+.canvas-start-confirm strong { min-width: 0; overflow-wrap: anywhere; }
+.canvas-start-confirm button {
+  margin-inline-start: auto; max-width: 100%; min-width: 0; white-space: normal; justify-content: center;
+}
 @media (max-width: 760px) {
   html:has(.hoard-copilot-toggle:not([hidden])) .canvas-start-confirm { padding-inline-start: 3.5rem; }
+  .canvas-start-confirm { column-gap: .35rem; padding-inline-end: .5rem; }
+  .canvas-start-confirm button { min-height: 2.75rem; }
+  .canvas-start:has(.canvas-start-confirm) { --confirm-clearance: 6.5rem; }
 }
-.canvas-start:has(.canvas-start-confirm) :is(.template-choice, input, select) { scroll-margin-block-end: 4.5rem; }
+.canvas-start:has(.canvas-start-confirm) :is(button, input, select, textarea) {
+  scroll-margin-block-end: var(--confirm-clearance, 4.5rem);
+}
 .canvas-start-create .label:first-child { flex: 1 1 14rem; }
 .template-brief { display: grid; justify-items: start; gap: .65rem; }
 .template-exclusions, .template-exclusions ul { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem .7rem; }

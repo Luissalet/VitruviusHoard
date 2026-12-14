@@ -870,6 +870,31 @@ def test_gallery_compare_festival_create_and_plan(instance, tmp_path):
             browser.close()
 
 
+@pytest.mark.parametrize("locale", ["es-ES", "en-GB"])
+def test_gallery_confirmation_keeps_template_and_action_visible(instance, locale):
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 320, "height": 740}, locale=locale)
+            page.goto(instance["url"] + "/design/#/canvas?new=1")
+            page.get_by_role("searchbox").first.fill("Punto de Entrega")
+            page.locator(".template-choice").filter(has_text="Punto de Entrega").first.click()
+            bar = page.locator(".canvas-start-confirm")
+            expect(bar.locator("strong")).to_have_text("Punto de Entrega")
+            for width in (320, 390, 768, 1366):
+                page.set_viewport_size({"width": width, "height": 740})
+                expect(bar.get_by_role("button")).to_be_in_viewport(ratio=1)
+                assert bar.evaluate("""bar => [bar, ...bar.children].every(node => {
+                    const r = node.getBoundingClientRect();
+                    return node.scrollWidth <= node.clientWidth && r.left >= 0 && r.right <= innerWidth &&
+                        r.top >= 0 && r.bottom <= innerHeight;
+                })""")
+        finally:
+            browser.close()
+
+
 def test_gallery_keeps_applied_styles_across_searches_and_drops_pending_requests(instance):
     from playwright.sync_api import expect, sync_playwright
 
