@@ -4,6 +4,8 @@ from colorsys import rgb_to_hls
 import re
 
 from .. import presets
+from ..canvas_colors import colors_for, seed_colors
+from ..tokens import contrast_ratio
 
 VARIANTS = {
     "ledger-ink": ("Tinta", "light"),
@@ -21,7 +23,33 @@ ROLES = {
     "on-primary": "primary-foreground",
 }
 
+
+def color_style(record, style):
+    if record["origin"] == "original":
+        return re.fullmatch(r"color-([0-9a-f]{6})-(light|dark)", style)
+    return None
+
+
+def color_options(record, color):
+    if record["origin"] != "original":
+        raise ValueError("El color de marca solo está disponible en las plantillas originales.")
+    seed, = seed_colors(color=color, lang="es")
+    result = []
+    for mode, name in (("light", "Clara"), ("dark", "Oscura")):
+        colors = colors_for(seed, mode)
+        ratios = {label: round(contrast_ratio(colors[fg], colors[bg]), 2) for label, fg, bg in (
+            ("text", "fg", "bg"), ("accent", "primary", "bg"), ("button", "on-primary", "primary"))}
+        result.append({"id": f"color-{seed[1:]}-{mode}", "mode": mode, "name": f"{name} · {seed}",
+                       "seed": seed, "colors": colors, "adjusted": colors["primary"] != seed, "ratios": ratios})
+    return result
+
+
 def mode_for(record, style):
+    custom = color_style(record, style)
+    if custom:
+        return custom[2]
+    if style not in {"original", *VARIANTS}:
+        raise ValueError("Estilo de plantilla desconocido.")
     if style == "original" or (record["origin"] == "imported" and not record.get("style_modes")):
         return record["mode"]
     return VARIANTS[style][1]
@@ -59,15 +87,24 @@ def preset_roles(key, mode, *, serif=False):
     return values
 
 
+def style_roles(record, style):
+    mode = mode_for(record, style)
+    custom = color_style(record, style)
+    key = record["preset"] if style == "original" or custom else style
+    values = preset_roles(key, mode, serif=record["tone"] == "editorial")
+    if custom:
+        # The token sheet and generated artwork share this colour mapping.
+        colors = colors_for("#" + custom[1], mode)
+        values.update({f"--vt-{label}": color for label, color in colors.items()})
+    return values
+
+
 def css_for(record, style):
-    if style not in {"original", *VARIANTS}:
-        raise ValueError("Estilo de plantilla desconocido.")
     if style == "original" and record["origin"] == "imported":
         return ""
     imported = record["origin"] == "imported"
-    key = record.get("preset") if style == "original" else style
     mode = mode_for(record, style)
-    values = preset_roles(key, mode, serif=record["tone"] == "editorial")
+    values = style_roles(record, style)
     if imported:
         values.update({
             "--font-sans": "var(--vt-body)", "--font-serif": "var(--vt-heading)",
@@ -133,7 +170,7 @@ h1,h2,h3 {font-family:var(--vt-heading)}
             rules += ":root[data-theme=dark] :is(label,legend,output,.label) {color:var(--vt-fg)}\n"
         if record.get("framework") == "tailwind":
             # Keep each utility's lightness relationship (including text on fills).
-            hue = presets.get(key)["hue"]["accent"]
+            hue = presets.get(style)["hue"]["accent"]
             rules += ":root {"+ ";".join(f"--color-{family}-{step}:oklch({light}% {chroma} {hue})"
                 for family in record.get("accent_families", [])
                 for step, light, chroma in [(50,98,.018),(100,95,.04),(200,90,.07),(300,83,.10),

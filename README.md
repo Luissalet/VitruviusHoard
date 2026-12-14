@@ -52,6 +52,8 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 
 ### Application projects and instruments
 
+In the template gallery, choose an original template and enter a **Brand colour** or pick a swatch from **References**. **Use colour** generates light and dark variants. Check the applied accent and contrast, then compare phone and desktop previews before creating an editable project. [API and MCP example](docs/APP_TEMPLATE_CATALOG.md#color-de-marca).
+
 In **Canvas → New application**, [Estancia](docs/APP_TEMPLATE_CATALOG.md#estancia-planificador-de-interiores) creates a room planner. Position furniture in a floor plan or an isometric view, change finishes and reopen a saved SVG. The standalone ZIP runs the complete editor.
 
 In **Canvas → New application**, search for [Pliego](docs/APP_TEMPLATE_CATALOG.md#pliego-un-taller-de-carteles) to create a poster studio. Mix shapes, inks and type, then export a PNG or save an SVG you can reopen and edit. The studio also runs in the standalone ZIP.

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import TemplateColour, { styleName } from "./TemplateColour.jsx";
 import TemplateComparison from "./TemplateComparison.jsx";
 import { api } from "../api.js";
 import { preferredRecommendation } from "./templateRecommendations.js";
@@ -33,6 +34,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
   const pages = chosen?.pages || [];
   const features = (es ? chosen?.features : chosen?.features_en) || [];
   const page = pages.find((item) => item.path === pagePath) || pages[0];
+  const brand = chosen?.styles.find(style => style.seed);
   const swatches = chosen?.style === "original" ? originalSwatches(chosen.tokens) : [];
   const choose = async (row) => {
     const seq = ++detailId.current;
@@ -272,7 +274,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
             >
               {chosen.styles.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name}
+                  {styleName(s, es)}
                 </option>
               ))}
             </select>
@@ -287,7 +289,9 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
               </select>
             </label>
           )}
-          <TemplateComparison key={chosen.id} {...{es, chosen, page, onChoose}} />
+          <TemplateComparison key={"compare-" + chosen.id + (brand?.seed || "")} {...{es, chosen, page, onChoose}} />
+          {chosen.origin === "original" && chosen.tokens?.["--vt-primary"] && chosen.provenance?.license_status === "verified" &&
+            <TemplateColour key={chosen.id} {...{es, chosen, onChoose}} />}
           {chosen.provenance?.license_status !== "verified" && (
             <p className="help">{tr("Licencia pendiente de revisión.", "Licence under review.")}</p>
           )}

@@ -52,6 +52,8 @@ La herramienta `render_preview` abre URL públicas o de bucle local y archivos H
 
 ### Proyectos de aplicación e instrumentos
 
+En la galería, elige una plantilla original e introduce un **Color de marca** o selecciona una muestra de **Referencias**. **Usar color** genera dos variantes, clara y oscura. Revisa el acento aplicado y su contraste y compara las vistas de móvil y escritorio antes de crear el proyecto editable. [Ejemplo por API y MCP](docs/APP_TEMPLATE_CATALOG.md#color-de-marca).
+
 En **Lienzo → Nueva aplicación**, [Estancia](docs/APP_TEMPLATE_CATALOG.md#estancia-planificador-de-interiores) crea un planificador de interiores. Distribuye muebles en planta o en volumen, cambia los acabados y vuelve a abrir el SVG guardado. El ZIP incluye el editor completo.
 
 En **Lienzo → Nueva aplicación**, busca [Pliego](docs/APP_TEMPLATE_CATALOG.md#pliego-un-taller-de-carteles) para crear un taller de carteles. Combina formas, tintas y texto, descarga el PNG o guarda un SVG que puedes volver a editar. El taller funciona también en el ZIP exportado.

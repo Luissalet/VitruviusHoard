@@ -870,6 +870,69 @@ def test_gallery_compare_festival_create_and_plan(instance, tmp_path):
             browser.close()
 
 
+def test_brand_colour_from_reference_compare_and_create(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    before = call(api)
+    reference = call(url + "/design/api/references", method="POST",
+                     body={"html": "<title>Ochre</title><style>body{background:#ff9900}</style>",
+                           "video": False, "analyze": False})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas?new=1")
+            page.get_by_label("Find templates").fill("fase")
+            page.locator(".template-choice").filter(has_text="Fase").first.click()
+            control = page.locator(".template-colour")
+            field = control.get_by_label("Hex colour")
+            apply = control.get_by_role("button", name="Use colour")
+            style = page.get_by_role("combobox", name="Template style", exact=True)
+            field.fill("abc;")
+            expect(apply).to_be_disabled()
+            expect(style).to_have_value("original")
+            control.get_by_role("button", name="References", exact=True).click()
+            control.get_by_label("Find references").fill("Ochre")
+            control.get_by_role("button", name="Ochre").click()
+            expect(field).to_have_value(reference["palette"][0].lower())
+            swatch = control.get_by_role("button", name="#ff9900", exact=True)
+            assert swatch.bounding_box()["height"] >= 32
+            field.fill("abc")
+            swatch.click()
+            expect(field).to_have_value("#ff9900")
+            apply.click()
+            expect(style).to_have_value("color-ff9900-dark")
+            control.get_by_role("button", name="Light · #ff9900").click()
+            expect(style).to_have_value("color-ff9900-light")
+            expect(control).to_contain_text("Adjusted accent")
+            assert control.evaluate("e => e.scrollWidth <= e.clientWidth")
+            page.get_by_role("button", name="Compare styles").click()
+            dialog = page.get_by_role("dialog", name="Compare styles")
+            expect(dialog.get_by_label("Style B")).to_have_value("color-ff9900-dark")
+            dialog.get_by_role("button", name="Mobile").click()
+            dialog.get_by_role("button", name="B · Dark · #ff9900", exact=True).click()
+            use = dialog.get_by_role("button", name="Use B · Dark · #ff9900")
+            expect(use).to_be_enabled(timeout=65000)
+            assert dialog.evaluate("e => e.scrollWidth <= e.clientWidth")
+            use.click()
+            expect(style).to_have_value("color-ff9900-dark")
+            assert before == call(api)
+            page.set_viewport_size({"width": 1366, "height": 900})
+            field.fill("#abc")
+            field.press("Enter")
+            expect(style).to_have_value("color-aabbcc-dark")
+            expect(style.locator("option[value='color-ff9900-light']")).to_have_count(0)
+            page.get_by_role("button", name="Create and open canvas").click()
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            expect(frame.locator("h1")).to_have_text("Fase", timeout=35000)
+            expect(frame.locator("html")).to_have_css("--vt-primary", "#aabbcc")
+            assert frame.locator(".poster img").evaluate("img => img.naturalWidth > 0")
+        finally:
+            browser.close()
+
+
 def test_cover_compare_create_edit_and_undo(instance):
     from playwright.sync_api import expect, sync_playwright
 

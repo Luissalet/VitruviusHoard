@@ -21,6 +21,7 @@ class Browse(BaseModel):
 class View(BaseModel):
     id: str
     include_files: bool = False
+    color: str | None = Field(None, max_length=16, description="Brand hex, e.g. #ef8a55. Originals only. Adds light and dark entries in styles.")
 
 
 class Recommend(BaseModel):
@@ -54,9 +55,9 @@ def recommend(service, args):
 
 DECLARATIONS = [
     ("app_template_catalog_search", "Lista o busca por texto en el catálogo de aplicaciones, páginas y bloques.", Browse, browse),
-    ("app_template_catalog_get", "Consulta descripción, procedencia, miniatura y variantes de estilo de una plantilla.", View, view),
+    ("app_template_catalog_get", "Consulta la ficha y las miniaturas. En plantillas originales, color en HEX añade dos estilos de marca con su contraste.", View, view),
     ("app_template_catalog_recommend", "Propone hasta tres plantillas para una descripción libre y explica por qué encaja cada una.", Recommend, recommend),
-    ("app_template_catalog_create", "Crea un proyecto editable a partir de una plantilla con el estilo elegido.", Create, None),
+    ("app_template_catalog_create", "Crea un proyecto editable con el identificador de estilo de app_template_catalog_get en style, incluidas las variantes de marca.", Create, None),
 ]
 
 

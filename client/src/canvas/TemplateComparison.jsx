@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { styleName } from "./TemplateColour.jsx";
 import "./template-comparison.css";
 
 function Sample({ url, alt, choose, es, name }) {
@@ -35,6 +36,7 @@ export default function TemplateComparison({ es, chosen, page, onChoose }) {
   const a = styles.find(style => style.id === chosen.style);
   const alternatives = styles.filter(style => style.id !== chosen.style);
   const b = alternatives.find(style => style.id === other) ||
+    alternatives.find(style => style.seed && style.seed === a?.seed) ||
     alternatives.find(style => style.mode !== a?.mode) || alternatives[0];
   if (!a || !b || !page || chosen.provenance?.license_status !== "verified") return null;
   const title = es ? "Comparar estilos" : "Compare styles";
@@ -67,19 +69,19 @@ export default function TemplateComparison({ es, chosen, page, onChoose }) {
         </div>
         <div className="template-compare-switch">
           {Object.entries(pair).map(([slot, style]) => <button type="button" className="btn" key={slot}
-            aria-pressed={side === slot} onClick={() => setSide(slot)}>{slot} · {style.name}</button>)}
+            aria-pressed={side === slot} onClick={() => setSide(slot)}>{slot} · {styleName(style, es)}</button>)}
         </div>
         <div className="template-pair" data-phone={mobile}>
           {Object.entries(pair).map(([slot, style]) => <section key={slot} data-active={side === slot}>
-            {slot === "A" ? <strong>A · {style.name}</strong> :
+            {slot === "A" ? <strong>A · {styleName(style, es)}</strong> :
               <label>B
                 <select className="field" aria-label={es ? "Estilo B" : "Style B"} value={style.id}
                   onChange={event => setOther(event.target.value)}>
-                  {alternatives.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  {alternatives.map(item => <option key={item.id} value={item.id}>{styleName(item, es)}</option>)}
                 </select>
               </label>}
-            <Sample key={url(style)} url={url(style)} alt={chosen.name + " · " + style.name}
-              name={slot + " · " + style.name} es={es} choose={() => {
+            <Sample key={url(style)} url={url(style)} alt={chosen.name + " · " + styleName(style, es)}
+              name={slot + " · " + styleName(style, es)} es={es} choose={() => {
                 onChoose({ ...chosen, style: style.id });
                 dialog.current.close();
               }} />

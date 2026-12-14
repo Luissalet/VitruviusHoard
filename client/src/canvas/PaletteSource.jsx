@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 
-function hex(value) {
+export function hex(value) {
   const match = /^#?([a-f\d]{3}|[a-f\d]{6})$/i.exec(value.trim());
   if (!match) return "";
   const digits = match[1].toLowerCase();
   return "#" + (digits.length === 3 ? digits.replace(/./g, "$&$&") : digits);
 }
 
-function GalleryColors({ es, saving, choose }) {
+export function GalleryColors({ es, saving, choose }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null);
   const [error, setError] = useState("");

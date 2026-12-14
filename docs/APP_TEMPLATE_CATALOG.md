@@ -23,6 +23,14 @@ En **Lienzo → Elegir una plantilla**, selecciona una entrada disponible y puls
 
 Por HTTP y MCP, el detalle de una entrada con licencia verificada ofrece en cada elemento de `styles` las rutas `thumbnail` y `thumbnail_mobile` de la portada con ese estilo. En sitios con varias páginas también puedes añadir el parámetro `style` a las miniaturas de cada página. Usa el identificador de la variante elegida como valor de `style` al crear el proyecto.
 
+### Color de marca
+
+En una plantilla original, introduce un color HEX de tres o seis cifras o pulsa **Referencias** y elige una muestra de tu galería. **Usar color** genera las variantes clara y oscura y respeta el modo que tenías seleccionado. Puedes elegir otra variante en las muestras, volver a **Original** o abrir **Comparar estilos** para ver la aplicación en los dos modos. La creación usa el valor de **Estilo de la plantilla**. Escribir otro color en el campo solo cambia la propuesta cuando pulsas **Usar color**.
+
+Las muestras indican el acento aplicado y los contrastes del texto sobre el fondo y de la etiqueta del botón sobre el acento. El generador conserva el color exacto si alcanza 4,5∶1 frente al fondo, al panel, al fondo suave y al texto del botón. En caso contrario, ajusta la luminosidad en OKLCH. Son medidas de la paleta. Para revisar las combinaciones que aparecen en la interfaz, comprueba los elementos del lienzo. La plantilla conserva sus fuentes y su geometría. **Paleta** permite seguir editando los colores tras crearla.
+
+Por MCP consulta `app_template_catalog_get` con `{"id":"fase","color":"#f90"}`. En HTTP usa `GET /design/api/app-template-catalog/fase?color=%23f90`. Las dos entradas adicionales de `styles` incluyen `seed`, `mode`, `colors`, `adjusted`, `ratios` y ambas miniaturas. El campo `include_files` de la ficha sigue mostrando la plantilla original. Para generar la aplicación con el color elegido, envía `{"id":"fase","style":"color-ff9900-dark"}` a `app_template_catalog_create` o usa `POST /design/api/app-template-catalog/fase/projects` con `{"style":"color-ff9900-dark"}`. El identificador del estilo permite reproducir la elección sin conservar la referencia. Las plantillas importadas mantienen sus estilos de catálogo.
+
 ### Estancia, planificador de interiores
 
 Busca «Estancia» o «interiorismo» en **Lienzo → Nueva aplicación**. Elige un estilo y crea la aplicación. La paleta cambia el editor y conserva los acabados de los muebles.

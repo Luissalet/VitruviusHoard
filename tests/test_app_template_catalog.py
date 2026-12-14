@@ -46,6 +46,47 @@ def test_recommend_and_create_from_the_catalog(client, services):
     assert client.get(f"{PATH}/desconocido").status_code == 404
 
 
+def test_brand_colour_options_reproduce_the_same_tokens_and_poster_before_creation(client, services):
+    from vitruvius_hoard.agent_tools import call_tool
+    from vitruvius_hoard.canvas_palette import palette_source
+    from vitruvius_hoard.template_catalog.catalog import ORIGINALS, content
+
+    before = client.get("/api/app-projects").json()
+    response = client.get(PATH + "/fase", params={"color": "#F90"}).json()
+    assert response == call_tool(services, "app_template_catalog_get", {"id": "fase", "color": "ff9900"})
+    light, dark = response["styles"][-2:]
+    assert light["adjusted"] and not dark["adjusted"]
+    assert dark["colors"]["primary"] == "#ff9900"
+    assert client.get(PATH + "/fase").json()["styles"] == response["styles"][:-2]
+    for style in (light, dark):
+        assert min(style["ratios"].values()) >= 4.5
+        for size in ("thumbnail", "thumbnail_mobile"):
+            preview = client.get(style[size].removeprefix("/design"))
+            assert preview.status_code == 200 and preview.headers["content-type"] == "image/webp"
+        for record, *_ in ORIGINALS.values():
+            original = content(None, record, "original")
+            files = content(None, record, style["id"])
+            actual = palette_source(files)[3]
+            assert actual == {"color-scheme": style["mode"],
+                              **{"--vt-" + key: value for key, value in style["colors"].items()}}
+            assert files["pages/index.html"] == original["pages/index.html"]
+            assert files["layout.html"] == original["layout.html"]
+            for key in ("--vt-heading", "--vt-body", "--vt-radius"):
+                token = re.search(key + r":[^;}]+", original["assets/starter-tokens.css"])[0]
+                assert token in files["assets/starter-tokens.css"]
+    assert client.get(PATH + "/fase", params={"color": "#abc1234"}).status_code == 400
+    for bad in ("color-abc-light", "color-ffffff-night", "color-ffffff-dark;"):
+        assert client.get(PATH + "/fase/thumbnail", params={"style": bad}).status_code == 400
+        assert client.post(PATH + "/fase/projects", json={"style": bad}).status_code == 400
+    assert client.get("/api/app-projects").json() == before
+    args = {"style": light["id"], "include_files": True}
+    a = client.post(PATH + "/fase/projects", json=args).json()
+    b = call_tool(services, "app_template_catalog_create", {"id": "fase", **args})
+    assert a["revision"] == b["revision"] and a["files"] == b["files"]
+    assert json.loads(a["files"]["project.json"])["catalog_template"]["style"] == light["id"]
+    assert light["colors"]["primary"] in a["files"]["assets/onda.svg"]
+
+
 def test_imported_assets_are_local_stable_and_searchable(client, services):
     row = metadata(dict(id="hyperui", title="Example blocks", license="MIT", author="Example",
                         url="https://example.test/blocks", version="example"), "public/examples/marketing/heroes/1.html")
@@ -66,6 +107,8 @@ def test_imported_assets_are_local_stable_and_searchable(client, services):
     result = detail(catalog_dir(services.config.data_dir), row["id"], include_files=True)
     assert result["files"]["assets/demo.css"] == assets["assets/demo.css"]
     assert result["tokens"]["fonts"] == ["Georgia"]
+    assert client.get(f"{PATH}/{row['id']}", params={"color": "#fff"}).status_code == 400
+    assert client.post(f"{PATH}/{row['id']}/projects", json={"style": "color-ffffff-dark"}).status_code == 400
     assert client.post(f"{PATH}/{row['id']}/projects", json={}).status_code == 201
 
 

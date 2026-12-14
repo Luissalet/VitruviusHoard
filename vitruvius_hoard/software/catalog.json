@@ -4029,7 +4029,7 @@
   },
   {
     "name": "app_template_catalog_get",
-    "description": "Consulta descripción, procedencia, miniatura y variantes de estilo de una plantilla.",
+    "description": "Consulta la ficha y las miniaturas. En plantillas originales, color en HEX añade dos estilos de marca con su contraste.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -4046,6 +4046,20 @@
           "default": false,
           "title": "Include Files",
           "type": "boolean"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "maxLength": 16,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Brand hex, e.g. #ef8a55. Originals only. Adds light and dark entries in styles.",
+          "title": "Color"
         }
       },
       "required": [
@@ -4101,7 +4115,7 @@
   },
   {
     "name": "app_template_catalog_create",
-    "description": "Crea un proyecto editable a partir de una plantilla con el estilo elegido.",
+    "description": "Crea un proyecto editable con el identificador de estilo de app_template_catalog_get en style, incluidas las variantes de marca.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,

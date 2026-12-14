@@ -19,7 +19,7 @@ from .localization import FEATURES_EN, FEATURES_ES, english_reason, localized_fe
 from .markup import annotate, slug
 from .originals import ORIGINALS
 from .recommendation import GENERAL_FEATURES, PAGE_LABELS, interpret, matching_pages, prioritize, words
-from .styles import css_for, options, preset_roles, styled_layout
+from .styles import color_options, css_for, options, preset_roles, styled_layout
 
 HERE = Path(__file__).parent
 PREFIX = "/design/api/app-template-catalog"
@@ -206,9 +206,11 @@ def document(files, page="pages/index.html"):
 
 
 
-def detail(root, id, include_files=False):
+def detail(root, id, include_files=False, color=None):
     record = load_record(root, id)
     result = tile(record)
+    if color is not None:
+        result["styles"].extend(color_options(record, color))
     result["quality"] = record.get("quality")
     if record["provenance"]["license_status"] == "verified":
         for style in result["styles"]:

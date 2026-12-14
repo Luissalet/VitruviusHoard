@@ -3,7 +3,7 @@ from html import escape
 from math import cos, pi, sin
 from pathlib import Path
 
-from .styles import mode_for, preset_roles
+from .styles import style_roles
 
 HERE = Path(__file__).parent
 ID = "fase"
@@ -94,7 +94,7 @@ def programme():
 
 
 def files(record, style, body):
-    tokens = preset_roles(record["preset"] if style == "original" else style, mode_for(record, style))
+    tokens = style_roles(record, style)
     return {
         "layout.html": """<!doctype html>
 <html lang="es"><head><meta charset="utf-8">

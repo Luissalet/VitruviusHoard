@@ -9,7 +9,7 @@ from PIL import Image, ImageChops
 from ..app_markup import validate_revision_markup
 from ..lint import run_lint
 from .catalog import content, document, load_record, sample_localized, thumbnail_key
-from .styles import options
+from .styles import mode_for
 
 QUALITY_MINIMUM = 5.5
 THUMBNAIL_WIDTHS = (390, 1180)
@@ -101,8 +101,7 @@ def thumbnail(services, root, id, style, width=DEFAULT_THUMBNAIL_WIDTH, page="/"
     if width not in THUMBNAIL_WIDTHS:
         raise ValueError("La miniatura admite anchuras de 390 y 1180 píxeles.")
     record = load_record(root, id)
-    if style not in {variant["id"] for variant in options(record)}:
-        raise ValueError("Estilo de plantilla desconocido.")
+    mode_for(record, style)  # Validate even when a thumbnail is already cached.
     entry = next((item for item in record.get("pages", []) if item["path"] == page), None)
     if entry is None and page != "/":
         raise LookupError("Página desconocida de la plantilla.")
