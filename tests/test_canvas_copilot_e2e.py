@@ -913,6 +913,12 @@ def test_cuenca_uses_the_edited_measurement_for_the_terrain_totals_and_csv(insta
             frame.locator("#station").select_option("0")
             expect(level).to_have_text("72 %")
             original = terrain.evaluate("el => el.toDataURL()")
+            rotate = frame.locator("#rotate")
+            rotate.click()
+            assert terrain.evaluate("el => el.toDataURL()") != original
+            for _ in range(3):
+                rotate.click()
+            assert terrain.evaluate("el => el.toDataURL()") == original
             cell = frame.locator("tbody tr").first.locator("[data-rain] span").last
 
             def change(old, new):

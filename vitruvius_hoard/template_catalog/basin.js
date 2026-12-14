@@ -1,6 +1,7 @@
 // A small orthographic diorama. Geometry and planting depend on the station, never on the clock.
 function drawBasin(canvas, percent, station, quarterTurns) {
-  const ctx = canvas.getContext("2d");
+  // Prefer a stable software raster for repeatable captures of the small terrain facets.
+  const ctx = canvas.getContext("2d", {willReadFrequently: true});
   const { sin, cos, abs, max, min, exp, floor } = Math;
   const n = 64;
   const water = percent * .0042 + .042;
