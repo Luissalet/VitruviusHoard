@@ -38,6 +38,7 @@ export default function Projects({ param }) {
   const [startMode,setStartMode]=useState(query.has("new") ? "gallery" : "classic");
   const [catalogChoice,setCatalogChoice]=useState(null);
   const catalogue=startMode==="gallery" || startMode==="recommend";
+  const catalogueReady = catalogChoice?.provenance?.license_status === "verified" && !catalogChoice.pendingColor;
   const [templates, setTemplates] = useState([]);
   const [{ active: projects, archived }, setProjects] = useState({ active: [], archived: [] });
   const [showArchived, setShowArchived] = useState(false);
@@ -159,7 +160,7 @@ export default function Projects({ param }) {
   };
   const create = async (event) => {
     event.preventDefault();
-    if (busy || !(catalogue?catalogChoice?.provenance?.license_status==="verified":selectedTemplate) || !name.trim()) return;
+    if (busy || !(catalogue ? catalogueReady : selectedTemplate) || !name.trim()) return;
     const input = catalogue ? {body:{name:name.trim(),description,style:catalogChoice.style}} : prepareProjectCreation({ name, description, template, lang: createLanguage }, itemLimits, bookingOptions, es);
     if (input.error) {
       setCreateError(input.error);
@@ -379,7 +380,7 @@ export default function Projects({ param }) {
         {templatesUnavailable ? (es ? "No se pudieron cargar las plantillas. Vuelve a cargar la página."
           : "Could not load the templates. Reload the page.") : createError}
       </p>}
-      <button className="btn btn-primary self-start" disabled={!!busy || !(catalogue?catalogChoice?.provenance?.license_status==="verified":selectedTemplate) || !name.trim()}>{busy === "create" ? (es ? "Creando…" : "Creating…") : startMode==="classic"?(es ? "Crear" : "Create"):(es?"Crear y abrir en el lienzo":"Create and open canvas")}</button>
+      <button className="btn btn-primary self-start" disabled={!!busy || !(catalogue ? catalogueReady : selectedTemplate) || !name.trim()}>{busy === "create" ? (es ? "Creando…" : "Creating…") : startMode==="classic"?(es ? "Crear" : "Create"):(es?"Crear y abrir en el lienzo":"Create and open canvas")}</button>
     </form></details>
     <div className="grid lg:grid-cols-[240px_minmax(0,1fr)] gap-5">
       <aside className="panel">

@@ -364,14 +364,22 @@ def recommend(services, description, kind=None):
             reason += " Falta el control solicitado."
         elif covered["requested"] > 1:
             reason += f" Abarca {covered['matched']} de los {covered['requested']} controles solicitados."
-        if suggested:
-            reason += f" Estilo sugerido: {suggested['name']}."
+        entry = tile(row)
+        # The tile displays the active brand swatch separately, even after a manual switch.
+        named_style = None if brief.brand_colors and row["origin"] == "original" else suggested
+        if len(brief.brand_colors) == 1 and row["origin"] == "original":
+            variants = color_options(row, brief.brand_colors[0])
+            entry["styles"].extend(variants)
+            mode = brief.mode or (suggested or row)["mode"]
+            suggested = next(option for option in variants if option["mode"] == mode)
+        if named_style:
+            reason += f" Estilo sugerido: {named_style['name']}."
         reason_en = english_reason(match, row["kind"], len(row.get("pages", [])), related_pages,
-                                    localized_features(features or row.get("features", [])[:3]), suggested, covered, domains)
-        results.append({**tile(row), "reason": reason, "reason_en": reason_en, "match": match, "feature_coverage": covered,
+                                    localized_features(features or row.get("features", [])[:3]), named_style, covered, domains)
+        results.append({**entry, "reason": reason, "reason_en": reason_en, "match": match, "feature_coverage": covered,
                         "suggested_style": suggested["id"] if suggested else "original"})
     return {"recommendations": results, "search": "hybrid" if semantic_order else "text",
-            "excluded_features": list(brief.excluded),
+            "brand_colors": list(brief.brand_colors), "excluded_features": list(brief.excluded),
             "excluded_labels": [FEATURES_ES.get(key, key) for key in brief.excluded],
             "excluded_labels_en": [FEATURES_EN.get(key, key) for key in brief.excluded]}
 

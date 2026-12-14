@@ -4086,7 +4086,7 @@
   },
   {
     "name": "app_template_catalog_recommend",
-    "description": "Propone hasta tres plantillas para una descripción libre y explica por qué encaja cada una.",
+    "description": "Suggest up to three templates. Propone hasta tres plantillas según la descripción.\nIncluye «color de marca #f90» y el modo para personalizar originales. Use suggested_style as style when creating. With multiple brand_colors, choose one via app_template_catalog_get.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,

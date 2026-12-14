@@ -56,7 +56,7 @@ def recommend(service, args):
 DECLARATIONS = [
     ("app_template_catalog_search", "Lista o busca por texto en el catálogo de aplicaciones, páginas y bloques.", Browse, browse),
     ("app_template_catalog_get", "Ficha y miniaturas. En plantillas originales, color en HEX añade dos estilos de marca y su contraste.", View, view),
-    ("app_template_catalog_recommend", "Propone hasta tres plantillas para una descripción libre y explica por qué encaja cada una.", Recommend, recommend),
+    ("app_template_catalog_recommend", "Suggest up to three templates. Propone hasta tres plantillas según la descripción.\nIncluye «color de marca #f90» y el modo para personalizar originales. Use suggested_style as style when creating. With multiple brand_colors, choose one via app_template_catalog_get.", Recommend, recommend),
     ("app_template_catalog_create", "Crea un proyecto editable. Usa en style el ID del estilo devuelto por app_template_catalog_get.", Create, None),
 ]
 

@@ -28,12 +28,12 @@ function Sample({ es, style, selected, choose }) {
   </button>;
 }
 
-export default function TemplateColour({ es, chosen, onChoose }) {
+export default function TemplateColour({ es, chosen, onChoose, briefColors = [] }) {
   const tr = (a, b) => es ? a : b;
   const pair = chosen.styles.filter(style => style.seed);
   const original = chosen.tokens["--vt-primary"];
   const [color, setColor] = useState(pair[0]?.seed || original);
-  const [pending, setPending] = useState(false);
+  const pending = Boolean(chosen.pendingColor);
   const [error, setError] = useState("");
   const [gallery, setGallery] = useState(false);
   const [source, setSource] = useState(null);
@@ -43,25 +43,43 @@ export default function TemplateColour({ es, chosen, onChoose }) {
     setColor(value);
     setError("");
   }
-  async function apply() {
-    if (!seed || pending) return;
+  async function apply(value = seed) {
+    if (!value || pending) return;
     setError("");
-    setPending(true);
+    const request = { ...chosen, pendingColor: Symbol() };
+    onChoose(request);
     try {
-      const { styles } = await api.templateDetail(chosen.id, seed);
+      const { styles } = await api.templateDetail(chosen.id, value);
       const mode = chosen.styles.find(item => item.id === chosen.style).mode;
-      const selection = styles.find(item => item.seed === seed && item.mode === mode);
+      const selection = styles.find(item => item.seed === value && item.mode === mode);
       if (!selection) throw new Error(tr("No hay variantes para este color.", "No variants for this colour."));
       // A newer template or style selection takes precedence over a delayed result.
-      onChoose(current => current === chosen ? { ...current, styles, style: selection.id } : current);
+      onChoose(current => current === request ? { ...chosen, styles, style: selection.id } : current);
     } catch (issue) {
       setError(issue.message);
     } finally {
-      setPending(false);
+      // A manual style can supersede this request while the same tile is still selected.
+      onChoose(current => current?.pendingColor === request.pendingColor ? { ...current, pendingColor: null } : current);
     }
   }
 
   return <div className="template-colour">
+    {briefColors.length > 0 && <div className="template-brief-colors" role="group"
+      aria-label={tr("Colores de la descripción", "Colours from the description")}>
+      <span>{briefColors.length === 1 ? tr("Color de la descripción", "Colour from the description")
+        : tr("Elige un color de la descripción", "Choose a colour from the description")}</span>
+      {briefColors.map(value => <button key={value} type="button" className="btn btn-sm" disabled={pending}
+        aria-pressed={pair.some(item => item.id === chosen.style && item.seed === value)}
+        onClick={() => {
+          edit(value);
+          if (pair[0]?.seed === value) {
+            const mode = chosen.styles.find(item => item.id === chosen.style).mode;
+            onChoose({ ...chosen, style: pair.find(item => item.mode === mode).id });
+          } else void apply(value);
+        }}>
+        <i aria-hidden="true" style={{ backgroundColor: value }}/>{value}
+      </button>)}
+    </div>}
     <div className="template-colour-inputs">
       <div>
         <strong>{tr("Color de marca", "Brand colour")}</strong>
@@ -77,7 +95,7 @@ export default function TemplateColour({ es, chosen, onChoose }) {
       <button className="btn" type="button" disabled={pending} aria-expanded={gallery}
         onClick={() => setGallery(!gallery)}>{tr("Referencias", "References")}</button>
       <button className="btn" type="button" disabled={!seed || pending}
-        onClick={apply}>{tr("Usar color", "Use colour")}</button>
+        onClick={() => apply()}>{tr("Usar color", "Use colour")}</button>
     </div>
     {gallery ? <GalleryColors es={es} saving={pending} choose={row => {
       setSource(row);
@@ -90,6 +108,7 @@ export default function TemplateColour({ es, chosen, onChoose }) {
         aria-label={value} title={value} aria-pressed={value === seed} style={{ backgroundColor: value }}
         onClick={() => { edit(value); field.current.focus(); }} />)}
     </div>}
+    {pending && <span role="status">{tr("Preparando los colores…", "Preparing colours…")}</span>}
     {!seed && <span role="status">{tr("Usa 3 o 6 cifras HEX.", "Use 3 or 6 hex digits.")}</span>}
     {error && <span role="alert">{error}</span>}
     {seed && !!pair.length && seed !== pair[0].seed && !pending && <span role="status">

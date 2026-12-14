@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 import re
 
+from ..tokens import parse_hex, to_hex
 from .localization import DOMAINS_EN, FEATURES_EN, FEATURE_ALIASES_EN, PAGE_ALIASES_EN
 from .markup import slug
 
@@ -264,6 +265,7 @@ class Brief:
     pages: tuple[str, ...]
     excluded: tuple[str, ...]
     semantic_query: str
+    brand_colors: tuple[str, ...]
 
 
 ENGLISH_CONTROL_PHRASES = {
@@ -330,7 +332,51 @@ def separate_exclusions(description):
     return " ".join(positive).strip(), excluded
 
 
+# Require a colour cue. Ticket numbers, hashtags and fragments in URLs are not brand instructions.
+_HEX = r"#[a-f0-9]{3}(?:[a-f0-9]{3})?(?![\w#-])"
+_BRAND = re.compile(
+    r"(?<![\w./?&-])(?P<label>(?:brand|accent|primary)(?:\s+colou?rs?)?|"
+    r"colou?r(?:es|s)?(?:\s+(?:de\s+(?:marca|acento)|principal(?:es)?|primari[oa]s?))?|"
+    r"acentos?|marca|paleta(?:\s+(?:de\s+(?:marca|colores)|clara|oscura))?|palette|hex(?:adecimal)?)"
+    r"(?:\s+(?:hex|html))?(?:\s*[:=]\s*|\s+)"
+    rf"(?P<values>{_HEX}(?:(?:\s*[,/]\s*(?:(?:y|and|or|o)\s+)?|\s+(?:(?:y|and|or|o)\s+)?){_HEX})*)",
+    re.I,
+)
+_NO_BRAND = re.compile(
+    r"\b(?:sin|ni|evita|evitar|excepto|no|no\s+quiero|no\s+uses|no\s+utilices|en\s+vez\s+de|"
+    r"without|avoid|except|not|nor|instead\s+of|(?:don['’]t|do\s+not)\s+(?:use|want))\s+"
+    r"(?:(?:usar|utilizar|using|el|la|los|un|una|the|a|an|como|as|light|dark)\s+)*$", re.I,
+)
+
+
+_BRAND_CONTINUATION = re.compile(r"\s*,?\s*(?:y|o|and|or)\s+(?:(?:el|la|the)\s+)?", re.I)
+
+
+def brand_instructions(description):
+    """Keep palette values out of the domain search. Offer distinct choices in written order."""
+    colors = {}
+    negative_end = None
+
+    def extract(match):
+        nonlocal negative_end
+        start = match.start()
+        if (_NO_BRAND.search(description, 0, start)
+                or negative_end is not None and _BRAND_CONTINUATION.fullmatch(description, negative_end, start)):
+            negative_end = match.end()
+        else:
+            negative_end = None
+            for value in re.findall(_HEX, match["values"], re.I):
+                colors[to_hex(*parse_hex(value))] = None
+        # A palette can also be the noun that identifies a theme ("light palette").
+        label = match["label"].lower()
+        return label if label == "palette" or label.startswith("paleta ") else " "
+
+    query = _BRAND.sub(extract, description)
+    return query, tuple(colors)
+
+
 def interpret(description, requested_kind):
+    description, colors = brand_instructions(description)
     positive, excluded = separate_exclusions(description)
     text = words(positive)
     shape = words(description)
@@ -363,7 +409,7 @@ def interpret(description, requested_kind):
     translated = (feature for feature in english_features if feature not in GENERAL_FEATURES and feature not in excluded)
     query = " ".join((positive, *domains, *translated))
     return Brief(text, query, domains, kind, mode, style,
-                 bool(pages or MULTIPAGE.search(text)), features, pages, tuple(sorted(excluded)), positive)
+                 bool(pages or MULTIPAGE.search(text)), features, pages, tuple(sorted(excluded)), positive, colors)
 
 
 def matching_pages(row, brief):

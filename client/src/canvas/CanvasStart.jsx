@@ -25,7 +25,7 @@ export default function CanvasStart({ lang, notify }) {
   const creating = useRef(false);
 
   const create = async (blank, cover) => {
-    if (creating.current || (!blank && !cover && choice?.provenance?.license_status !== "verified")) return;
+    if (creating.current || (!blank && !cover && (choice?.pendingColor || choice?.provenance?.license_status !== "verified"))) return;
     creating.current = true;
     setBusy(true);
     setError("");
@@ -83,7 +83,7 @@ export default function CanvasStart({ lang, notify }) {
       </form>}
       {choice && <div className="canvas-start-confirm">
         <strong>{choice.name}</strong>
-        <button type="submit" form="canvas-start-create" className="btn btn-primary" disabled={choice.provenance?.license_status !== "verified"}>
+        <button type="submit" form="canvas-start-create" className="btn btn-primary" disabled={!!choice.pendingColor || choice.provenance?.license_status !== "verified"}>
           {busy ? (es ? "Abriendo…" : "Opening…") : (es ? "Crear y abrir en el lienzo" : "Create and open canvas")}
         </button>
       </div>}

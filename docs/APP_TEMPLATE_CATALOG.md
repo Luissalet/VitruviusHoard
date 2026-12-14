@@ -25,6 +25,12 @@ Por HTTP y MCP, el detalle de una entrada con licencia verificada ofrece en cada
 
 ### Color de marca
 
+En **Describir lo que quiero** puedes escribir «Una caja de ritmos en modo claro, con color de marca #69fbd3, sin tablas». Al pulsar **Elegir según la descripción**, las miniaturas de las plantillas originales muestran la variante clara. La flecha conecta el color pedido con el acento aplicado si cambia por contraste. En este ejemplo, Pulso usa `#007959` en claro y conserva `#69fbd3` en oscuro. Con **Comparar estilos** puedes ver ambos resultados antes de elegir.
+
+También puedes escribir «Planificador de interiores en modo oscuro con colores de marca #f90 y #49f». Con varios colores distintos, elige una muestra bajo **Elige un color de la descripción**. Puedes probar un estilo diferente en cada propuesta y volver a él mientras recorres la lista. Editar la descripción descarta las propuestas y sus elecciones.
+
+En HTTP y MCP, `app_template_catalog_recommend` devuelve en `brand_colors` los HEX normalizados en orden de aparición, sin duplicados. Usa una indicación explícita como «color de marca», «acento» o «brand colour» junto a `#RGB` o `#RRGGBB`. Con un solo color, cada propuesta original incluye las dos variantes en `styles` y elige una en `suggested_style`. Con varios, consulta el detalle de la plantilla con el color elegido. Pasa el identificador de estilo a la creación para reproducir la miniatura.
+
 En una plantilla original, introduce un color HEX de tres o seis cifras o pulsa **Referencias** y elige una muestra de tu galería. **Usar color** genera las variantes clara y oscura y respeta el modo que tenías seleccionado. Puedes elegir otra variante en las muestras, volver a **Original** o abrir **Comparar estilos** para ver la aplicación en los dos modos. La creación usa el valor de **Estilo de la plantilla**. Escribir otro color en el campo solo cambia la propuesta cuando pulsas **Usar color**.
 
 Las muestras indican el acento aplicado y los contrastes del texto sobre el fondo y de la etiqueta del botón sobre el acento. El generador conserva el color exacto si alcanza 4,5∶1 frente al fondo, al panel, al fondo suave y al texto del botón. En caso contrario, ajusta la luminosidad en OKLCH. Son medidas de la paleta. Para revisar las combinaciones que aparecen en la interfaz, comprueba los elementos del lienzo. La plantilla conserva sus fuentes y su geometría. **Paleta** permite seguir editando los colores tras crearla.

@@ -46,6 +46,97 @@ def test_recommend_and_create_from_the_catalog(client, services):
     assert client.get(f"{PATH}/desconocido").status_code == 404
 
 
+@pytest.mark.parametrize(("description", "colors"), [
+    ("Caja de ritmos con color de marca #A3F", ("#aa33ff",)),
+    ("Room planner, brand colour: #69FbD3.", ("#69fbd3",)),
+    ("Primary color #000 or #FFF", ("#000000", "#ffffff")),
+    ("Festival, colores de marca #3af, #33aaff y #002266", ("#33aaff", "#002266")),
+    ("A light palette #abcdef / #321", ("#abcdef", "#332211")),
+    ("Sin usar el color #def, con acento HEX #09f", ("#0099ff",)),
+    ("Avoid brand colour #ABC. Accent: #933", ("#993333",)),
+    ("No quiero el color #123", ()),
+    ("Evitar el color #123 y el acento #666, usar color HTML #129", ("#112299",)),
+    ("Sin tablas ni color #abc, pero con acentos #112233", ("#112233",)),
+    ("Avoid brand colour #09f and accent #ff0, use primary color #123", ("#112233",)),
+    ("Don't use primary color #abc", ()),
+    ("Sin paleta #09f ni tablas", ()),
+    ("Informe #123 con la tarea #abcdef y https://example.test/color#FFF", ()),
+    ("Brand #12, color #12345, accent #12345678, color #222extra", ()),
+])
+def test_brief_colors_have_explicit_cues_and_distinct_valid_values(description, colors):
+    brief = interpret(description, None)
+    assert brief.brand_colors == colors
+    for color in colors:
+        assert color not in brief.semantic_query.lower()
+
+
+def test_palette_description_also_preserves_the_mode_instruction():
+    for text, mode in [("paleta clara #f90", "light"), ("paleta oscura #f90", "dark")]:
+        result = interpret(text, None)
+        assert result.mode == mode and result.brand_colors == ("#ff9900",)
+    result = interpret("without a dark palette #abc", None)
+    assert result.mode == "light" and not result.brand_colors
+
+
+def test_brief_color_matches_preview_and_created_tokens_through_api_and_tools(client, services):
+    from vitruvius_hoard.agent_tools import call_tool, tool_catalog
+    from vitruvius_hoard.software.host import catalog
+
+    tool = "app_template_catalog_recommend"
+    native = next(row for row in tool_catalog() if row["name"] == tool)
+    cold = next(row for row in catalog() if row["name"] == tool)
+    assert native == {key: value for key, value in cold.items() if key != "module"}
+    for query, mode in [
+        ("Caja de ritmos sin modo oscuro, color de marca #69FBD3, sin tablas ni diálogos", "light"),
+        ("Dark mode drum machine with brand colour #69fbd3, without tables or dialogs", "dark"),
+    ]:
+        body = {"description": query}
+        result = client.post(PATH + "/recommend", json=body).json()
+        assert result == call_tool(services, tool, body)
+        assert result["brand_colors"] == ["#69fbd3"]
+        assert result["excluded_features"] == ["dialogo", "tabla"]
+        best = result["recommendations"][0]
+        assert best["id"] == "pulso" and best["feature_coverage"] == {"matched": 1, "requested": 1}
+        assert best["suggested_style"] == f"color-69fbd3-{mode}"
+        choice = next(style for style in best["styles"] if style["id"] == best["suggested_style"])
+        assert min(choice["ratios"].values()) >= 4.5
+        assert choice["adjusted"] == (mode == "light")
+        options = client.get(PATH + "/pulso", params={"color": "#69fbd3"}).json()["styles"]
+        preview = next(style for style in options if style["id"] == choice["id"])
+        assert all(preview[k] == v for k, v in choice.items())
+        assert choice["id"] in preview["thumbnail_mobile"]
+        saved = call_tool(services, "app_template_catalog_create", {
+            "id": best["id"], "style": best["suggested_style"], "description": query, "include_files": True})
+        assert choice["colors"]["primary"] in saved["files"]["assets/starter-tokens.css"]
+        assert json.loads(saved["files"]["project.json"])["catalog_template"]["style"] == choice["id"]
+
+
+def test_several_brief_colours_do_not_force_a_choice_or_modify_ordinary_search(client):
+    description = "A drum machine in dark mode"
+    plain = client.post(PATH + "/recommend", json={"description": description}).json()
+    variants = client.post(PATH + "/recommend", json={"description": description + ", palette #FA0 or #ABC"}).json()
+    assert variants["brand_colors"] == ["#ffaa00", "#aabbcc"]
+    for result in (plain, variants):
+        row = result["recommendations"][0]
+        assert row["id"] == "pulso" and row["suggested_style"] == "nocturne"
+        assert not any(style.get("seed") for style in row["styles"])
+    # A previous call must not attach brand variants to shared catalogue metadata.
+    assert not any(style.get("seed") for style in client.get(PATH + "/pulso").json()["styles"])
+
+
+def test_imported_brief_retains_its_own_style_and_functional_match(client, services):
+    row = dict(ingest.ORIGINALS["intervalo"][0], id="sample-settings-table", kind="block",
+               origin="imported", features=["tabla"], style_modes=True)
+    ingest.save(catalog_dir(services.config.data_dir), row, {"pages/index.html": "<table></table>"}, {})
+    response = client.post(PATH + "/recommend", json={
+        "description": "Un bloque de tabla en oscuro con acento #3af", "kind": "block",
+    }).json()
+    assert response["brand_colors"] == ["#33aaff"]
+    imported = response["recommendations"][0]
+    assert imported["id"] == row["id"] and imported["suggested_style"] == "nocturne"
+    assert not any(style.get("seed") for style in imported["styles"])
+
+
 def test_brand_colour_options_reproduce_the_same_tokens_and_poster_before_creation(client, services):
     from vitruvius_hoard.agent_tools import call_tool
     from vitruvius_hoard.canvas_palette import palette_source

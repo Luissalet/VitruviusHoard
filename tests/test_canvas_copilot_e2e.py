@@ -870,6 +870,60 @@ def test_gallery_compare_festival_create_and_plan(instance, tmp_path):
             browser.close()
 
 
+def test_description_colours_and_manual_choice_survive_tile_switch(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=["--mute-audio"])
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 920}, locale="en-GB")
+            page.goto(instance["url"] + "/design/#/canvas?new=1")
+            page.get_by_role("button", name="Describe what I want").click()
+            field = page.get_by_role("textbox", name="Description")
+            suggest = page.get_by_role("button", name="Choose from the description")
+            create = page.get_by_role("button", name="Create and open canvas")
+            style = page.get_by_role("combobox", name="Template style", exact=True)
+            tiles = page.locator(".template-choice")
+            chips = page.get_by_role("group", name="Colours from the description").get_by_role("button")
+            field.fill("A drum machine in light mode with brand colour #69FbD3, without tables or dialogs")
+            suggest.click()
+            expect(style).to_have_value("color-69fbd3-light")
+            expect(page.get_by_role("textbox", name="Hex colour")).to_have_value("#69fbd3")
+            expect(tiles.first).to_contain_text("#007959")
+            tile_image = tiles.first.locator("img")
+            tile_image.scroll_into_view_if_needed()
+            tile_image.evaluate("img => img.decode()")
+            assert "color-69fbd3-light" in tile_image.evaluate("img => img.currentSrc")
+            page.locator(".template-colour-sample").last.click()
+            tiles.nth(1).click()
+            tiles.first.click()
+            expect(style).to_have_value("color-69fbd3-dark")
+            expect(chips).to_have_count(1)
+            expect(chips.first).to_have_attribute("aria-pressed", "true")
+
+            field.fill("A drum machine in dark mode with brand colors #09f and #c21")
+            expect(tiles).to_have_count(0)
+            suggest.click()
+            expect(style).to_have_value("nocturne")
+            expect(chips).to_have_text(["#0099ff", "#cc2211"])
+            held = []
+            page.route("**/app-template-catalog/pulso?color=*", lambda route: held.append(route), times=1)
+            chips.first.click()
+            expect(create).to_be_disabled()
+            style.select_option("workshop")
+            held[0].continue_()
+            expect(create).to_be_enabled()
+            expect(style).to_have_value("workshop")
+            chips.last.click()
+            expect(style).to_have_value("color-cc2211-light")
+            create.click()
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            expect(frame.locator("#count")).to_have_text("18 golpes", timeout=35000)
+            expect(frame.locator("html")).to_have_css("--vt-primary", "#cc2211")
+        finally:
+            browser.close()
+
+
 def test_brand_colour_from_reference_compare_and_create(instance):
     from playwright.sync_api import expect, sync_playwright
 

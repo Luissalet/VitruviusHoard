@@ -27,6 +27,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
   const [error, setError] = useState("");
   const [exclusions, setExclusions] = useState({ keys: [] });
   const [pagePath, setPagePath] = useState("/");
+  const [briefColors, setBriefColors] = useState([]);
   const requestId = useRef(0),
     detailId = useRef(0);
   const tr = (spanish, english) => (es ? spanish : english);
@@ -36,15 +37,21 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
   const page = pages.find((item) => item.path === pagePath) || pages[0];
   const brand = chosen?.styles.find(style => style.seed);
   const swatches = chosen?.style === "original" ? originalSwatches(chosen.tokens) : [];
-  const choose = async (row) => {
+  const choose = async (row, previous) => {
+    if (previous?.id === row.id && previous.pages) return;
+    if (mode === "recommend" && previous && previous.id !== row.id) {
+      // Keep each manual style while comparing the candidates for this description.
+      setRows(list => list.map(item => item.id === previous.id
+        ? { ...item, style: previous.style, styles: previous.styles } : item));
+    }
     const seq = ++detailId.current;
     setPagePath("/");
-    const style = row.styles.some((option) => option.id === row.suggested_style)
-      ? row.suggested_style
-      : "original";
-    onChoose({ ...row, style });
+    const saved = previous?.id === row.id ? previous : row;
+    const style = saved.style || saved.styles.find(option => option.id === row.suggested_style)?.id || "original";
+    const seed = saved.styles.find(option => option.seed)?.seed;
+    onChoose({ ...saved, style });
     try {
-      const detail = await api.templateDetail(row.id);
+      const detail = await api.templateDetail(row.id, seed);
       if (seq === detailId.current) {
         onChoose((current) => current?.id === row.id ? { ...current, ...detail, style: current.style } : current);
       }
@@ -100,6 +107,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
       const result = await api.templateRecommend(description.trim());
       if (seq !== requestId.current) return;
       setRows(result.recommendations);
+      setBriefColors(result.brand_colors || []);
       setExclusions({ keys: result.excluded_features || [],
         labels: result.excluded_labels, englishLabels: result.excluded_labels_en });
       setTotal(result.recommendations.length);
@@ -127,7 +135,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
             {tr("¿Qué quieres crear?", "What would you like to build?")}
             <textarea className="field" rows={3} value={description}
               aria-label={tr("Descripción", "Description")}
-              placeholder={tr("Una bandeja con panel de lectura y filtro de mensajes pendientes, sin gráficos, tablas ni diálogos, en oscuro…", "An inbox with a reading pane and unread message filter, without charts, tables or dialogs, in dark mode…")}
+              placeholder={tr("Una caja de ritmos en modo claro, con color de marca #843adc, sin tablas…", "A drum machine in light mode with brand colour #843adc, without tables…")}
               onChange={(event) => {
                 onDescriptionChange(event.target.value);
                 requestId.current++;
@@ -204,14 +212,16 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
       <div className={mode === "recommend" ? "template-choices template-recommendations" : "template-choices"}>
         {rows.map((row) => {
           const active = chosen?.id === row.id;
-          const style = active ? chosen.style : row.suggested_style || "original";
+          const choice = active ? chosen : row;
+          const style = choice.style || row.suggested_style || "original";
+          const accent = choice.styles.find(option => option.id === style && option.seed);
           return (
             <button
               type="button"
               className="template-choice"
               key={row.id}
               aria-pressed={active}
-              onClick={() => choose(row)}
+              onClick={() => choose(row, chosen)}
             >
               <picture>
                 {row.thumbnail_mobile && (
@@ -220,6 +230,16 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
                 <img loading="lazy" src={thumbnail(row.thumbnail, style)} alt="" />
               </picture>
               <strong>{row.name}</strong>
+              {mode === "recommend" && accent && <span className="template-brief-accent">
+                <i aria-hidden="true" style={{ backgroundColor: accent.seed }} />
+                {styleName(accent, es)}
+                {accent.adjusted && <span>
+                  <span className="sr-only">{tr("Acento ajustado", "Adjusted accent")}</span>
+                  <span aria-hidden="true">→</span>
+                  <i aria-hidden="true" style={{ backgroundColor: accent.colors.primary }} />
+                  {accent.colors.primary}
+                </span>}
+              </span>}
               {mode === "recommend" && formatNames[row.kind] && <span>{formatNames[row.kind][es ? 0 : 1]}</span>}
               {(row.feature_coverage?.requested > 1 || suggestionsOnly) && <span className="template-coverage">
                 <meter min={0} max={row.feature_coverage.requested} value={row.feature_coverage.matched}
@@ -255,6 +275,10 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
       {chosen && (
         <div className="template-style">
           <strong>{chosen.name}</strong>
+          {chosen.origin !== "original" && briefColors.length > 0 && <p className="help" role="status">
+            {tr("El color de la descripción solo se aplica a plantillas originales.",
+                "Only original templates support the colour from the description.")}
+          </p>}
           {!!features.length && <p className="template-features">
             <strong>{tr("Incluye", "Includes")}</strong>{" "}
             {new Intl.ListFormat(es ? "es" : "en", { type: "conjunction" })
@@ -291,7 +315,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
           )}
           <TemplateComparison key={"compare-" + chosen.id + (brand?.seed || "")} {...{es, chosen, page, onChoose}} />
           {chosen.origin === "original" && chosen.tokens?.["--vt-primary"] && chosen.provenance?.license_status === "verified" &&
-            <TemplateColour key={chosen.id} {...{es, chosen, onChoose}} />}
+            <TemplateColour key={chosen.id} {...{es, chosen, onChoose, briefColors}} />}
           {chosen.provenance?.license_status !== "verified" && (
             <p className="help">{tr("Licencia pendiente de revisión.", "Licence under review.")}</p>
           )}
