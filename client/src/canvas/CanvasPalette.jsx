@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { frameRequest } from "../pages/projectLivePreview.js";
-import { TypefaceLabel, TypefaceSamples, TypefaceStatus } from "./CanvasTypefaces.jsx";
+import { savedPair, TypefaceLabel, TypefaceMixer, TypefaceSamples, TypefaceStatus } from "./CanvasTypefaces.jsx";
 import PaletteSource from "./PaletteSource.jsx";
 import "./palette.css";
 
 const english = { Tinta: "Ink", Cuaderno: "Notebook", Calma: "Calm", Nocturno: "Nocturne",
   Taller: "Workshop", Huerto: "Orchard", Puerto: "Harbor", Cívico: "Civic" };
 
-function useTrial(frameRef, data, choice) {
+function useTrial(frameRef, data, choice, attemptId) {
   const [result, setResult] = useState(null);
   useEffect(() => {
     setResult(null);
@@ -23,14 +23,22 @@ function useTrial(frameRef, data, choice) {
     async function tryStyle() {
       const current = ++request;
       setResult(null);
-      const connected = frame && await frameRequest(frame, frame.src, "canvas/state", {}, signal, 2500);
-      if (signal.aborted || current !== request) return;
       const fonts = choice.families && Object.fromEntries(choice.families.map(name => [name, data.fonts[name]]));
-      const response = connected && await frameRequest(frame, frame.src, "canvas/palette",
-        {revision: data.revision, file: data.file, current: data.current.values || data.current,
-          values: choice.values, fonts}, signal, fonts ? 6000 : 2500);
-      if (signal.aborted || current !== request) return;
-      const applied = response?.applied === true && frameRef.current === frame;
+      const stale = () => signal.aborted || current !== request || frameRef.current !== frame;
+      let response;
+      // Font loading or a busy frame can outlast an acknowledgement. Replaying a
+      // trial restores the previous sheet first. Never retry a rejected change.
+      for (let attempt = 0; attempt < (fonts ? 2 : 1); ++attempt) {
+        if (attempt) setResult({ choice, retrying: true });
+        const connected = frame && await frameRequest(frame, frame.src, "canvas/state", {}, signal, 2500);
+        if (stale()) return;
+        response = connected && await frameRequest(frame, frame.src, "canvas/palette",
+          {revision: data.revision, file: data.file, current: data.current.values || data.current,
+            values: choice.values, fonts}, signal, fonts ? 6000 : 2500);
+        if (stale()) return;
+        if (response != null) break;
+      }
+      const applied = response?.applied === true;
       if (!applied) clear();
       setResult({ choice, applied, response });
     }
@@ -44,7 +52,7 @@ function useTrial(frameRef, data, choice) {
       frame?.removeEventListener("load", tryStyle);
       clear();
     };
-  }, [choice, data, frameRef]);
+  }, [choice, data, frameRef, attemptId]);
   return result?.choice === choice ? result : null;
 }
 
@@ -59,7 +67,7 @@ function Options({ id, data, frameRef, es, save, close, saving }) {
   const type = Boolean(data.fonts);
   const current = type ? {values: data.current} : data.current;
   const same = row => Object.keys(current.values).every(key => current.values[key] === row.values[key]);
-  const saved = data.options.find(same);
+  const saved = data.options.find(same) || (type && savedPair(data));
   const initialScheme = saved?.scheme || current.values["color-scheme"] || "light";
   const [scheme, setScheme] = useState(initialScheme);
   const strip = useRef(null);
@@ -71,7 +79,9 @@ function Options({ id, data, frameRef, es, save, close, saving }) {
   const [original, setOriginal] = useState(false);
   const options = type ? data.options : data.options.filter(row => row.scheme === scheme);
   const choice = picked && !original ? picked : null;
-  const trial = useTrial(frameRef, data, choice);
+  const [mixing, setMixing] = useState(false);
+  const [attemptId, setAttemptId] = useState(0);
+  const trial = useTrial(frameRef, data, choice, attemptId);
   const applied = trial?.applied;
   const shown = choice || current;
   useEffect(() => {
@@ -87,9 +97,10 @@ function Options({ id, data, frameRef, es, save, close, saving }) {
     observer.observe(list);
     reveal();
     return () => observer.disconnect();
-  }, [choice, scheme, custom]);
+  }, [choice, scheme, custom, mixing]);
   const choose = row => {
-    setPreset(same(row) ? null : row);
+    const named = type && data.options.find(pair => Object.keys(pair.values).every(k => pair.values[k] === row.values[k]));
+    setPreset(same(row) ? null : named || row);
     setOriginal(false);
   };
   function changeScheme(mode) {
@@ -101,6 +112,14 @@ function Options({ id, data, frameRef, es, save, close, saving }) {
     const index = options.indexOf(picked || saved);
     choose(next[Math.max(0, index)]);
   }
+
+  const presets = <div className="palette-options" ref={strip} role="group"
+      aria-label={type ? (es ? "Combinaciones de fuentes" : "Font pairs") : es ? "Paletas de color" : "Colour palettes"}>
+      {options.map(row => <button type="button" key={row.id} disabled={saving}
+        aria-pressed={choice ? choice === row : same(row)} onClick={() => choose(row)}>
+        {type ? <TypefaceLabel {...{row, es}}/> : <><Swatch colors={row.swatches}/>{es ? row.name : english[row.name] || row.name}</>}
+      </button>)}
+    </div>;
 
   return <>
     {type ? <TypefaceSamples fonts={data.fonts}/> : <div className="palette-switch">
@@ -117,14 +136,15 @@ function Options({ id, data, frameRef, es, save, close, saving }) {
     </div>}
     {custom ? <PaletteSource {...{id, data, es, saving}}
       onSample={pair => { setOriginal(false); setSample(pair); }} /> :
-    <div className="palette-options" ref={strip} role="group"
-      aria-label={type ? (es ? "Combinaciones de fuentes" : "Font pairs") : es ? "Paletas de color" : "Colour palettes"}>
-      {options.map(row => <button type="button" key={row.id} disabled={saving}
-        aria-pressed={choice ? choice === row : same(row)} onClick={() => choose(row)}>
-        {type ? <TypefaceLabel {...{row, es}}/> : <><Swatch colors={row.swatches}/>{es ? row.name : english[row.name] || row.name}</>}
-      </button>)}
-    </div>}
+      type && data.faces ? <div className="typeface-choices" data-mixing={mixing || undefined}>
+        {mixing ? <TypefaceMixer {...{data, es, saving, choose}} values={picked?.values || data.current}/> : presets}
+        <button className="btn btn-sm" type="button" disabled={saving} onClick={() => setMixing(!mixing)}>
+          {mixing ? (es ? "Ver parejas" : "Show pairs") : (es ? "Combinar" : "Mix fonts")}
+        </button>
+      </div> : presets}
     <div className="palette-actions">
+      {type && applied === false && !trial.response && <button className="btn btn-sm" type="button"
+        disabled={saving} onClick={() => setAttemptId(n => n + 1)}>{es ? "Reintentar" : "Retry preview"}</button>}
       <button className="btn btn-sm" type="button" disabled={saving || !picked} aria-pressed={original}
         onClick={() => setOriginal(!original)}>{original ? (es ? "Ver propuesta" : "Show preview")
         : (es ? "Ver guardada" : "Show saved")}</button>

@@ -1167,6 +1167,13 @@ def test_typeface_switches_on_a_narrow_dashboard(instance):
             button = lambda name: page.get_by_role("button", name=name, exact=True)
             button("Typefaces").click()
             panel = page.locator("#canvas-typefaces")
+            button("Mix fonts").click()
+            saved_body = panel.get_by_role("combobox", name="Body", exact=True)
+            expect(saved_body.locator("option:checked")).to_have_text("Barlow · Saved body")
+            saved_body.select_option("barlow")
+            expect(button("Apply fonts")).to_be_enabled()
+            expect(panel.locator(".typeface-status")).to_contain_text("Barlow in the ZIP")
+            button("Show pairs").click()
             for name in ("Magazine", "Book", "Index", "System", "Studio"):
                 panel.get_by_role("button", name=name, exact=True).click()
                 expect(button("Apply fonts")).to_be_enabled(timeout=15000)
@@ -1174,6 +1181,134 @@ def test_typeface_switches_on_a_narrow_dashboard(instance):
                 assert title.evaluate("e => document.documentElement.scrollWidth <= innerWidth")
                 assert panel.evaluate("e => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth")
             panel.get_by_role("button", name="Cancel", exact=True).click()
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
+def test_typeface_recovers_a_missing_preview_reply_and_stops_retrying(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-template-catalog/oficio/projects", method="POST",
+                   body={"name": "Stoneware", "style": "original"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 940}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            title = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator("h1")
+            initial = title.evaluate("e => getComputedStyle(e).fontFamily")
+            button = lambda name: page.get_by_role("button", name=name, exact=True)
+            button("Typefaces").click()
+            # Lose one acknowledgement after Chrome has already applied the actual font.
+            page.evaluate("""() => {
+              window.lost = 0;
+              window.addEventListener("message", e => {
+                if (e.data?.type === "canvas/palette/result" && e.data.request && e.data.result.applied &&
+                    e.data.result.after && !window.lost++) e.stopImmediatePropagation();
+              }, true);
+            }""")
+            button("Magazine").click()
+            expect(title).to_have_css("font-family", '"VT Instrument Serif", Georgia, serif')
+            expect(button("Apply fonts")).to_be_disabled()
+            expect(button("Apply fonts")).to_be_enabled(timeout=16000)
+            assert page.evaluate("window.lost") == 2
+            expect(page.locator(".typeface-status")).to_contain_text("Heading lines")
+            button("Show saved").click()
+            expect(title).to_have_css("font-family", initial)
+            # Losing both handshakes must leave the saved fonts visible, with a manual retry.
+            page.evaluate("""() => {
+              window.waiting = 0;
+              window.addEventListener("message", e => {
+                if (e.data?.type === "canvas/state/result" && window.waiting++ < 2)
+                  e.stopImmediatePropagation();
+              }, true);
+            }""")
+            button("Show preview").click()
+            expect(button("Retry preview")).to_be_visible(timeout=12000)
+            expect(button("Apply fonts")).to_be_disabled()
+            expect(title).to_have_css("font-family", initial)
+            assert page.evaluate("window.waiting") == 2
+            button("Retry preview").click()
+            expect(button("Apply fonts")).to_be_enabled()
+            button("Show saved").click()
+            page.evaluate("window.lost = 0")
+            button("Show preview").click()
+            expect(title).to_have_css("font-family", '"VT Instrument Serif", Georgia, serif')
+            page.locator("#canvas-typefaces").get_by_role("button", name="Cancel", exact=True).click()
+            expect(title).to_have_css("font-family", initial)
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
+@pytest.mark.parametrize("width", [320, 1440])
+def test_typeface_mix_swap_compare_apply_reload_and_undo(instance, width):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-template-catalog/oficio/projects", method="POST",
+                   body={"name": "Objects", "style": "original"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 940}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            title, body = frame.locator("h1"), frame.locator("body")
+            initial = title.evaluate("e => getComputedStyle(e).fontFamily")
+            initial_body = body.evaluate("e => getComputedStyle(e).fontFamily")
+            button = lambda name: page.get_by_role("button", name=name, exact=True)
+            panel = page.locator("#canvas-typefaces")
+            button("Typefaces").click()
+            button("Mix fonts").click()
+            heading = panel.get_by_role("combobox", name="Headings", exact=True)
+            text = panel.get_by_role("combobox", name="Body", exact=True)
+            expect(heading).to_have_value("heading")
+            expect(text).to_have_value("body")
+            assert panel.evaluate("e => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth")
+            swap = button("Swap fonts")
+            swap.click()
+            expect(title).to_have_css("font-family", initial_body)
+            expect(body).to_have_css("font-family", initial)
+            swap.click()
+            expect(button("Apply fonts")).to_be_disabled()
+            expect(title).to_have_css("font-family", initial)
+            heading.select_option("barlow")
+            expect(title).to_have_css("font-family", '"VT Barlow", system-ui, sans-serif')
+            expect(body).to_have_css("font-family", initial_body)
+            text.select_option("instrument")
+            expect(body).to_have_css("font-family", '"VT Instrument Serif", Georgia, serif')
+            expect(button("Apply fonts")).to_be_enabled()
+            button("Show saved").click()
+            expect(button("Apply fonts")).to_be_disabled()
+            expect(title).to_have_css("font-family", initial)
+            expect(body).to_have_css("font-family", initial_body)
+            assert call(path)["revision"] == project["revision"]
+            button("Show preview").click()
+            expect(title).to_have_css("font-family", '"VT Barlow", system-ui, sans-serif')
+            expect(panel.locator(".typeface-status")).to_contain_text("Barlow / Instrument Serif")
+            button("Apply fonts").click()
+            expect(panel).to_have_count(0)
+            expect(button("Undo")).to_be_enabled(timeout=30000)
+            expect(body).to_have_css("font-family", '"VT Instrument Serif", Georgia, serif', timeout=20000)
+            assert call(path + "/typefaces")["current_mix"] == "mix:barlow:instrument"
+            button("Typefaces").click()
+            button("Mix fonts").click()
+            expect(heading).to_have_value("barlow")
+            expect(text).to_have_value("instrument")
+            expect(button("Apply fonts")).to_be_disabled()
+            swap.click()
+            button("Show pairs").click()
+            expect(button("Magazine")).to_have_attribute("aria-pressed", "true")
+            panel.get_by_role("button", name="Cancel", exact=True).click()
+            button("Undo").click()
+            expect(title).to_have_css("font-family", initial, timeout=30000)
             assert call(path)["revision"] == project["revision"]
         finally:
             browser.close()

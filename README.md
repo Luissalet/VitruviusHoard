@@ -64,6 +64,8 @@ Choose **Export** in Canvas or **Export application** in Applications to create 
 
 In the Canvas **Inspector**, select a piece and choose **Copy style**. Select one or more destinations, choose which groups to reuse and hold the preview button to compare. Release to see the originals. **Paste style** saves the whole selection in one undoable step. [Using the style brush](docs/APP_CANVAS.md#style-brush).
 
+In **Canvas → Typefaces → Mix fonts**, choose heading and body fonts separately or swap them. Compare with the saved pair, apply and undo. The [font controls](docs/APP_PROJECTS.md#try-a-font-pair-on-a-saved-project) are available on compatible catalogue projects.
+
 Use **Canvas → Check sizes** to inspect the saved home page at 320, 390, 768 and 1440 px. Locate an affected element, try a change up to 480, 768 or 1024 px and apply it with undo. Check again to compare screenshots with a draggable divider. The exported ZIP keeps the responsive styles. [Workflow, API and MCP](docs/APP_CANVAS.md#check-layout-at-different-widths).
 
 For a heading with a short last line, look for **Adjust heading → Balance lines** in the measurements. Compare the original breaks with the preview at each width. This keeps the font size and is offered only when the line lengths become more even without a loss at any other measured width.

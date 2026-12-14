@@ -18,6 +18,8 @@ STACKS = {
     "Mono": "ui-monospace, Consolas, monospace",
     "System": "system-ui, sans-serif",
 }
+MIX_FACES = {"instrument": "Instrument Serif", "barlow": "Barlow", "georgia": "Georgia",
+             "mono": "Mono", "system": "System"}
 PAIRS = (
     ("review", "Revista", "Magazine", "Instrument Serif", "Barlow"),
     ("studio", "Estudio", "Studio", "Barlow", "Barlow"),
@@ -76,6 +78,28 @@ def type_source(files):
     return root, old, values
 
 
+def _faces(current):
+    """Stable built-in keys, plus both original stacks from this project revision."""
+    faces = {key: {"name": name, "value": STACKS[name]} for key, name in MIX_FACES.items()}
+    for key in ("heading", "body"):
+        value = current["--vt-" + key]
+        name = value.split(",")[0].strip(" '\"")
+        faces[key] = {"name": name, "value": value}
+    return faces
+
+
+def _pair_values(current, choice):
+    row = next((p for p in PAIRS if p[0] == choice), None)
+    if row:
+        return {"--vt-heading": STACKS[row[3]], "--vt-body": STACKS[row[4]]}
+    parts = choice.split(":")
+    if len(parts) == 3 and parts[0] == "mix":
+        faces = _faces(current)
+        if parts[1] in faces and parts[2] in faces:
+            return {"--vt-heading": faces[parts[1]]["value"], "--vt-body": faces[parts[2]]["value"]}
+    raise ValueError("Unknown typeface pair")
+
+
 def type_options(project, *, preview=False):
     source = type_source(project["files"])
     if not source:
@@ -90,8 +114,11 @@ def type_options(project, *, preview=False):
                         "values": values, "families": list(families)})
         if current == values:
             selected = key
+    faces = _faces(current)
+    keys = [next(key for key, face in faces.items() if face["value"] == current[token])
+            for token in ("--vt-heading", "--vt-body")]
     result = {"file": FILE, "revision": project["selected_revision"], "current": current,
-              "selected": selected, "options": choices}
+              "selected": selected, "options": choices, "faces": faces, "current_mix": "mix:" + ":".join(keys)}
     if preview:
         result["fonts"] = {name: _font(name) for name in FACES}
     return result
@@ -101,11 +128,8 @@ def type_patch(project, expected_revision, choice):
     source = type_source(project["files"])
     if not source:
         raise LookupError("No compatible typefaces")
-    root, old, _ = source
-    row = next((p for p in PAIRS if p[0] == choice), None)
-    if not row:
-        raise ValueError("Unknown typeface pair")
-    values = {"--vt-heading": STACKS[row[3]], "--vt-body": STACKS[row[4]]}
+    root, old, current = source
+    values = _pair_values(current, choice)
 
     def replace(match):
         return match[0][:match.start(2) - match.start()] + values[match[1]]
