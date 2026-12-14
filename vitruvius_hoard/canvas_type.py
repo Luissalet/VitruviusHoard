@@ -31,6 +31,32 @@ def _fit(samples):
             "styles": {"font-size": fluid_size(first, last, small, large)}}
 
 
+def _ratio(lines):
+    return round(100 * min(lines) / max(lines))
+
+
+def _add_balance(matches):
+    """Offer one normal CSS declaration only when it helps without a measured trade-off."""
+    if len(matches) < 2:
+        return
+    improved = False
+    for sample, heading in matches.values():
+        before = heading.get("line_px")
+        after = sample.get("balanced_px")
+        if not before or not after or len(after) != len(before) or min(after) <= 0:
+            return
+        if min(after) / max(after) < min(before) / max(before):
+            return
+        if _ratio(before) < 67 and _ratio(after) >= _ratio(before) + 12:
+            improved = True
+    if improved:
+        for sample, heading in matches.values():
+            heading["balance"] = {
+                "line_px": sample["balanced_px"], "ratio_pct": _ratio(sample["balanced_px"]),
+                "styles": {"text-wrap-style": "balance"},
+            }
+
+
 def add_headings(rows, layouts, revision):
     """Require one identical, editable literal heading on the same page at all widths."""
     groups = defaultdict(dict)
@@ -43,6 +69,9 @@ def add_headings(rows, layouts, revision):
         for sample in entries:
             heading = {"element": sample["el"], "text": sample["text"][:80], "lines": sample["lines"],
                        "font_px": sample["size"], "available_px": sample["space"]}
+            if (lines := sample.get("line_px")) and len(lines) == sample["lines"] and min(lines) > 0:
+                # Preserve the complete measured text for the live preview guard.
+                heading.update(text=sample["text"], line_px=lines, ratio_pct=_ratio(lines))
             headings.append(heading)
             if target := sample.get("target"):
                 heading["target"] = {**target, "revision": revision}
@@ -51,6 +80,7 @@ def add_headings(rows, layouts, revision):
 
     for matches in groups.values():
         if len(matches) == len(rows):
+            _add_balance(matches)
             fit = _fit({width: sample for width, (sample, _) in matches.items()})
             if fit:
                 for _, heading in matches.values():

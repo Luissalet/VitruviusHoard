@@ -5187,7 +5187,7 @@
   },
   {
     "name": "app_project_render",
-    "description": "Capture an application preview for critique. Capturar la vista previa de una aplicación.\nReturns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. Pass an issue target to app_project_canvas_operate with expected_revision, then remeasure. Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
+    "description": "Capture an application preview for critique. Capturar la vista previa de una aplicación.\nReturns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. Pass an issue target to app_project_canvas_operate with expected_revision, then remeasure. For isolated layout[].headings[], line_px and ratio_pct measure the shortest vs longest lines. When balance is present, preview its line_px and ratio_pct, then apply balance.styles as a style operation to that heading target to improve wrapping without shrinking type. Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,

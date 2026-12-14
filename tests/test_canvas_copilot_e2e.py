@@ -1393,6 +1393,80 @@ def test_fluid_type_direct_pick_checks_priority_before_preview_and_save(instance
             browser.close()
 
 
+def test_balance_heading_preview_guard_cancel_save_compare_and_undo(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    project = call(api, method="POST", body={"name": "Atlas", "template": "static-page",
+        "files": {FILE: '<main><h1 id="cover">La memoria del agua</h1></main>',
+                  "assets/style.css": "body{margin:0;padding:16px} h1{font:700 40px/1.1 Arial;letter-spacing:-.03em}"}})
+    path = f"{api}/{project['id']}"
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1366, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Check sizes").click()
+            page.get_by_role("button", name="Check 4 widths").click()
+            locate = page.get_by_role("button", name="Adjust heading")
+            locate.click(timeout=90000)
+            cover = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator("#cover")
+            panel = page.locator(".type-editor")
+            launch = page.get_by_role("button", name="Balance lines", exact=True)
+            apply = panel.get_by_role("button", name="Apply balance")
+            cancel = panel.get_by_role("button", name="Cancel", exact=True)
+            # Live content can change without a new revision.
+            cover.evaluate("e => e.textContent = 'Other content'")
+            launch.click()
+            expect(panel.get_by_role("alert")).to_be_visible()
+            expect(apply).to_be_disabled()
+            expect(cover).to_have_css("text-wrap-style", "auto")
+            cancel.click()
+            cover.evaluate("e => e.textContent = 'La memoria del agua'")
+            launch.click()
+            expect(panel.locator(".type-lines")).to_contain_text("32%")
+            expect(panel.locator(".type-lines")).to_contain_text("72%")
+            expect(cover).to_have_css("text-wrap-style", "balance")
+            expect(cover).to_have_css("font-size", "40px")
+            panel.get_by_role("button", name="Show original").click()
+            expect(cover).to_have_css("text-wrap-style", "auto")
+            expect(apply).to_be_disabled()
+            panel.get_by_role("button", name="Show preview").click()
+            panel.locator(".size-widths button").last.click()
+            expect(panel).to_contain_text("1 line · 40 px")
+            expect(apply).to_be_enabled()
+            cancel.click()
+            expect(cover).to_have_css("text-wrap-style", "auto")
+            assert call(path)["revision"] == project["revision"]
+            launch.click()
+            expect(apply).to_be_enabled()
+            cover.evaluate("e => e.style.setProperty('text-wrap-style','auto','important')")
+            apply.click()
+            expect(panel.get_by_role("alert")).to_be_visible()
+            expect(apply).to_be_disabled()
+            assert call(path)["revision"] == project["revision"]
+            cancel.click()
+            cover.evaluate("e => e.style.removeProperty('text-wrap-style')")
+            launch.click()
+            apply.click()
+            expect(locate).to_be_disabled(timeout=30000)
+            expect(cover).to_have_css("text-wrap-style", "balance")
+            assert "text-wrap-style" in call(path)["files"][FILE]
+            page.get_by_role("button", name="Check again", exact=True).click()
+            expect(page.locator(".size-shot")).to_have_count(2, timeout=90000)
+            page.locator(".size-audit .size-widths button").first.click()
+            expect(page.get_by_role("button", name="Compare screenshots")).to_contain_text("Balance 32 → 72%")
+            expect(launch).to_have_count(0)
+            page.get_by_role("button", name="Undo", exact=True).click()
+            expect(locate).to_be_disabled(timeout=30000)
+            expect(cover).to_have_css("text-wrap-style", "auto")
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
 def test_fluid_heading_try_original_cancel_save_and_undo(instance):
     from playwright.sync_api import expect, sync_playwright
 

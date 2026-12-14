@@ -81,9 +81,17 @@ The response includes the localized `create` arguments, an image description, th
 
 The exported HTML uses a scoped `data-canvas-adapt` attribute and CSS media queries. Narrower rules take priority over broader ones. Inline `!important` declarations can still override the adaptation.
 
+### Balance a heading
+
+Choose **Adjust heading → Balance lines** when the size check offers it. Each bar represents a line of text. The percentage compares the shortest line with the longest. For example, two lines measuring 276.6 and 88.6 px score 32%. Moving one word to the second line can yield 212.5 and 152.7 px, or 72%, at the same font size. Switch widths and choose **Show original** to inspect the actual breaks on the canvas. **Apply balance** saves one undoable `text-wrap-style: balance` declaration at all widths. **Check again** compares the measured results. Browsers without support use their usual wrapping.
+
+The check needs the same editable plain heading at two or more widths. It skips protected styles and ambiguous line boxes. It offers a change if a ratio below 67% improves by at least 12 percentage points, with the same line count and no lower ratio at any sampled width. The canvas checks the live heading against both sets of measurements before enabling the action. A changed preview can require a new check.
+
 ### API and MCP
 
 Use `POST /design/api/app-projects/{id}/render` or `app_project_render` with `isolated: true` and an optional `revision`. Isolated checks accept up to eight distinct widths from 240 to 3840 px. Each `layout` row carries either an error or the measured issues. The optional `target` on an issue includes the literal source location, tag and revision. The isolated capture has no live URL.
+
+For a measured heading in `layout[].headings[]`, compare `line_px` and `ratio_pct` with the same fields under the optional `balance` object. To accept the proposal, send one `style` operation with `styles` from `balance.styles`, the heading's `target` in `targets` and its revision as `expected_revision`. Render again to verify the result.
 
 Use `POST /design/api/app-projects/{id}/canvas/operations` or `app_project_canvas_operate` with the project ID. The following example uses a stable selector. For a measured issue, pass its target object in `targets` and the measured revision in `expected_revision`. The latter rejects a stale batch before applying any edits.
 

@@ -225,6 +225,15 @@ def test_local_page_errors_are_clear(tmp_path):
         read_local_page(str(tmp_path / "notes.txt"))
 
 
+def test_software_catalog_explains_measured_heading_balance():
+    from vitruvius_hoard.software.host import catalog
+
+    native = next(row for row in tool_catalog() if row["name"] == "app_project_render")
+    bundled = next(row for row in catalog() if row["name"] == native["name"])
+    assert bundled == native
+    assert "balance.styles" in bundled["description"] and "ratio_pct" in bundled["description"]
+
+
 def test_software_catalog_explains_style_groups_and_target_locks():
     from vitruvius_hoard.software.host import catalog
 

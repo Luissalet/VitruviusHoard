@@ -100,16 +100,16 @@
       previewTargets = [];
       previewHeld = false;
     }
-    // A trial uses an important sheet, but the saved font-size is a normal inline
+    // A trial uses an important sheet, but the saved style is a normal inline
     // declaration. Inspect all breakpoints before showing a direct-pick preview.
-    function acceptsSize(element) {
-      const protectedSize = style => style.getPropertyPriority("font-size") ||
-        style.getPropertyPriority("font") || style.getPropertyPriority("all");
+    function acceptsType(element, balance) {
+      const keys = balance ? ["text-wrap-style", "text-wrap", "all"] : ["font-size", "font", "all"];
+      const protectedType = style => keys.some(key => style.getPropertyPriority(key));
       let budget = 5000;
       function check(rules) {
         for (const rule of rules) {
           if (--budget < 0) return false;
-          if (rule.selectorText && rule.style && protectedSize(rule.style) &&
+          if (rule.selectorText && rule.style && protectedType(rule.style) &&
               (rule.selectorText.includes("&") || element.matches(rule.selectorText))) return false;
           if (rule.cssRules && !check(rule.cssRules)) return false;
           if (rule.styleSheet && !check(rule.styleSheet.cssRules)) return false;
@@ -117,9 +117,21 @@
         return true;
       }
       try {
-        return !protectedSize(element.style) && [...document.styleSheets, ...document.adoptedStyleSheets]
+        return !protectedType(element.style) && [...document.styleSheets, ...document.adoptedStyleSheets]
           .every(sheet => sheet.disabled || check(sheet.cssRules));
       } catch { return false; }
+    }
+    // The open preview may show different data, fonts or a different page
+    // at this revision. Require both line measurements to match the audit.
+    function matchesLines(element, phase, after) {
+      const expected = after ? phase.proposed : phase.original;
+      if (!Array.isArray(expected) || !expected.length || element.childElementCount ||
+          innerWidth !== phase.width || element.innerText.trim() !== phase.text ||
+          getComputedStyle(element).textWrapStyle !== (after ? "balance" : "auto")) return false;
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rects = [...range.getClientRects()].filter(r => r.width > .5 && r.height > .5);
+      return rects.length === expected.length && rects.every((r, i) => Math.abs(r.width - expected[i]) <= 1);
     }
     // The brush trial sits above normal declarations. A pasted style can
     // lose to an important rule. Check the selection together, including
@@ -175,12 +187,16 @@
         return;
       }
       clearPreview();
-      if (phase?.kind === "type") {
+      const balance = phase?.kind === "balance";
+      const typeTrial = phase?.kind === "type" || balance;
+      if (typeTrial) {
         const nodes = selected();
         const item = nodes.length === 1 && describe(nodes[0]);
         const matches = item && item.vsrc === phase.vsrc && item.tag === phase.tag &&
           item.revision === phase.revision && item.same_vsrc_count === 1 && !item.vgen;
-        const allowed = !!matches && CSS.supports("font-size", styles["font-size"]) && acceptsSize(nodes[0]);
+        const allowed = !!matches && acceptsType(nodes[0], balance) && (balance
+          ? styles["text-wrap-style"] === "balance" && matchesLines(nodes[0], phase, false)
+          : CSS.supports("font-size", styles["font-size"]));
         if (!allowed) {
           post("dock/type-check", {request: phase.request, allowed: false});
           return;
@@ -197,7 +213,11 @@
       previewSheet.replaceSync(Number.isInteger(maxWidth) ? "@media (max-width:" + maxWidth + "px){" + rule + "}" : rule);
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, previewSheet];
       if (phase === "brush") root.appendChild(comparisonMask);
-      if (phase?.kind === "type") post("dock/type-check", {request: phase.request, allowed: true});
+      if (typeTrial) {
+        const allowed = !balance || matchesLines(previewTargets[0], phase, true);
+        if (!allowed) clearPreview();
+        post("dock/type-check", {request: phase.request, allowed});
+      }
     }
     window.addEventListener("vitruvius:preview-updated", () => { if (!previewHeld) clearPreview(); });
     const name = (spanish, english) => (es() ? spanish : english);

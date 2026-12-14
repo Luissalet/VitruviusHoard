@@ -652,6 +652,37 @@ projectChecks => {
     const editableInk = canOverride(protectedInk);
     const editableSize = canOverride(style => style.getPropertyPriority('font-size') ||
       style.getPropertyPriority('font') || style.getPropertyPriority('all'));
+    const editableWrap = canOverride(style => style.getPropertyPriority('text-wrap-style') ||
+      style.getPropertyPriority('text-wrap') || style.getPropertyPriority('all'));
+    // Only the isolated render runs this trial. A temporary sheet leaves the
+    // app's inline styles, DOM observers and saved screenshot untouched.
+    const trialWrap = (el, entry, rects, cs) => {
+      if (rects.length !== entry.lines || entry.lines > 6) return;
+      const widths = boxes => boxes.map(rect => +rect.width.toFixed(1));
+      entry.line_px = widths(rects);
+      if (cs.whiteSpace !== 'normal' || cs.textWrapStyle !== 'auto' ||
+          cs.textAlign === 'justify' || !editableWrap(el) || el.scrollWidth > el.clientWidth + 1 ||
+          el.scrollHeight > el.clientHeight + 1 || !CSS.supports('text-wrap-style','balance')) return;
+      if (entry.lines === 1) {
+        entry.balanced_px = entry.line_px;
+        return;
+      }
+      const previous = [...document.adoptedStyleSheets];
+      const box = el.getBoundingClientRect();
+      try {
+        const trial = new CSSStyleSheet();
+        trial.replaceSync('[data-vsrc="' + CSS.escape(entry.target.vsrc) + '"]{text-wrap-style:balance!important}');
+        document.adoptedStyleSheets = [...previous, trial];
+        const next = textRects(el, false), after = el.getBoundingClientRect();
+        if (cs.textWrapStyle !== 'balance' || next.length !== entry.lines ||
+            new Set(next.map(r => Math.round(r.top))).size !== entry.lines ||
+            box.width !== after.width || box.height !== after.height ||
+            box.left !== after.left || box.top !== after.top ||
+            el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) return;
+        entry.balanced_px = widths(next);
+      } catch { /* Leave just the original measurements on unsupported pages. */ }
+      finally { document.adoptedStyleSheets = previous; }
+    };
     // Keep multi-line titles as measurements, not defects. Use a detached canvas
     // for the estimated one-line width, without changing the app or its listeners.
     const headings = [];
@@ -672,11 +703,13 @@ projectChecks => {
       headings.push(entry);
       if (!target(el) || !editableSize(el)) continue;
       entry.target = target(el);
-      if (!metrics || space <= 0 || !['block','flow-root'].includes(cs.display) ||
+      if (space <= 0 || !['block','flow-root'].includes(cs.display) ||
           !['normal','nowrap'].includes(cs.whiteSpace) || cs.textIndent !== '0px' ||
           cs.fontStretch !== '100%' || cs.fontVariationSettings !== 'normal' ||
           cs.webkitLineClamp !== 'none' || cs.textOverflow === 'ellipsis' ||
           ['::before','::after'].some(p => getComputedStyle(el,p).content !== 'none')) continue;
+      trialWrap(el, entry, rects, cs);
+      if (!metrics) continue;
       let natural;
       try {
         metrics.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;

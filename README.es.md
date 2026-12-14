@@ -66,6 +66,8 @@ En el **Inspector** del lienzo, selecciona una pieza y pulsa **Copiar estilo**. 
 
 En **Lienzo → Revisar tamaños**, comprueba la portada guardada a 320, 390, 768 y 1440 px. Localiza la pieza de un aviso, prueba un ajuste hasta 480, 768 o 1024 px y aplícalo con deshacer. Vuelve a medir para comparar capturas con un separador móvil. El ZIP conserva los ajustes. [Uso, API y MCP](docs/APP_CANVAS.md#check-layout-at-different-widths).
 
+Si un título termina con una línea muy corta, busca **Ajustar título → Equilibrar líneas** en la medición. Compara los saltos originales con la propuesta en cada ancho. El ajuste conserva el tamaño de letra y solo se ofrece cuando el reparto mejora sin empeorar en los demás anchos medidos.
+
 En el lienzo, pulsa **Seleccionar → Selección rectangular** y arrastra alrededor de las piezas con el ratón o con el dedo. Al rodear una tarjeta entera se selecciona la tarjeta con su contenido. Mayús añade piezas a la selección y Esc cancela el gesto. Abre **Diseño → Alinear y distribuir** para ordenar el grupo. El agente recibe la misma selección.
 
 Al empezar en blanco, **Añadir primera pieza** abre la paleta. Una pantalla con barra fija, tres botones y una lista con scroll sale en seis clics: **Empezar en blanco**, **Añadir primera pieza**, **Barra superior**, **Grupo de botones**, **Botón** y **Zona con scroll**. La barra superior ocupa el ancho del lienzo y sigue visible al desplazarte. La zona con scroll trae filas de ejemplo. En móvil, abre **Proyecto** para acceder a las acciones del proyecto.

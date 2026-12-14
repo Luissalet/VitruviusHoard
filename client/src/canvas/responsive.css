@@ -148,6 +148,10 @@
 .size-headings button.btn { text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .size-headings small { font-size: .76rem; color: var(--muted); }
 .type-editor { border: 1px solid var(--line); background: var(--surface-2); padding: .6rem; border-radius: .5rem; }
+.type-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.type-lines span { font-size: .75rem; font-variant-numeric: tabular-nums; }
+.type-lines i { display: block; height: 5px; background: var(--muted); border-radius: 1px; margin-top: 4px; }
+.type-lines > div:last-child i { background: var(--accent); }
 .type-endpoints { display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .type-endpoints .field { display: block; width: 100%; min-width: 0; min-height: 36px; margin-top: .2rem; }
 .type-editor .size-widths button { padding-inline: 1px; min-width: 0; font-variant-numeric: tabular-nums; }

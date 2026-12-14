@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { ContrastChoice, ContrastFindings, findingCount } from "./CanvasContrast.jsx";
 import { Comparison } from "./CaptureComparison.jsx";
-import { HeadingList, TypeEditor } from "./CanvasType.jsx";
+import { BalanceEditor, HeadingList, TypeEditor } from "./CanvasType.jsx";
 import "./responsive.css";
 
 const WIDTHS = [320, 390, 768, 1440];
@@ -132,7 +132,13 @@ function Adapt({ item, config, frameRef, es, width, setWidth, send, operate, lim
   const uses = name => item.adapt?.includes(name + "-" + limit);
   const ink = contrast?.suggestion?.color;
   const coloring = trial === "contrast";
-  const typing = trial === "type";
+  const balancing = trial === "balance";
+  const typing = trial === "type" || balancing;
+  const gain = sample => sample.balance.ratio_pct - sample.ratio_pct;
+  const best = samples.length && samples.every(x => x.balance)
+    ? samples.reduce((a, b) => gain(b) > gain(a) ? b : a) : null;
+  const Editor = balancing ? BalanceEditor : TypeEditor;
+  useEffect(() => { if (balancing && !best) setTrial(""); }, [balancing, !!best]);
   useEffect(() => { if (coloring && !ink) setTrial(""); }, [coloring, ink]);
   useEffect(() => {
     if (!trial || typing || uses(trial) || (coloring && !ink)) return;
@@ -155,11 +161,17 @@ function Adapt({ item, config, frameRef, es, width, setWidth, send, operate, lim
   }).filter(Boolean);
   return <>
     <p className="size-target">{item.tag} · {item.text || item.selector}</p>
-    {typing ? <TypeEditor {...{es, item, frameRef, samples, width, setWidth, send, operate, saving, setSaving}}
+    {typing && (!balancing || best) ? <Editor {...{es, item, frameRef, samples, width, setWidth, send, operate, saving, setSaving}}
       cancel={() => setTrial("")}/> : /^(h[1-6]|p|blockquote|li|span|a|strong|label|button)$/.test(item.tag) && item.text &&
-      <button className="btn btn-sm" type="button" disabled={saving} onClick={() => setTrial("type")}>
-        {es ? "Tipografía fluida" : "Fluid type"}
-      </button>}
+      <div className="size-presets">
+        {best && <button className="btn btn-sm" type="button" disabled={saving} onClick={() => {
+          if (!samples.some(x => x.width === width && gain(x) > 0)) setWidth(best.width);
+          setTrial("balance");
+        }}>{es ? "Equilibrar líneas" : "Balance lines"}</button>}
+        <button className="btn btn-sm" type="button" disabled={saving} onClick={() => setTrial("type")}>
+          {es ? "Tipografía fluida" : "Fluid type"}
+        </button>
+      </div>}
     {ink && <ContrastChoice item={contrast} es={es} trial={coloring} setTrial={setTrial} saving={saving} apply={change}/>}
     {!!labels?.length && <p className="canvas-empty">{labels.join(" · ")}</p>}
     <label className="size-limit">{es ? "Aplicar hasta" : "Apply up to"}

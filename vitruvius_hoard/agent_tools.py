@@ -1380,6 +1380,9 @@ TOOLS: list[Tool] = [
     Tool("app_project_render", "Capture an application preview for critique. Capturar la vista previa de una aplicación.\n"
         "Returns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. "
         "Pass an issue target to app_project_canvas_operate with expected_revision, then remeasure. "
+        "For isolated layout[].headings[], line_px and ratio_pct measure the shortest vs longest lines. "
+        "When balance is present, preview its line_px and ratio_pct, then apply balance.styles as a style "
+        "operation to that heading target to improve wrapping without shrinking type. "
         "Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
         AppProjectRenderToolArgs, ann(False, False, True), run_app_project_render, capped=False),
     Tool("app_project_call", "Read project records or run a typed action. Leer registros o ejecutar una acción tipada.",

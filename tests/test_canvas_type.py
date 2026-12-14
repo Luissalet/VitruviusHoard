@@ -20,6 +20,74 @@ def report(*data):
                           "_probe": {"layout": {str(item["width"]): item for item in data}}})
 
 
+def test_balance_requires_a_material_gain_at_one_width_and_no_losses_elsewhere():
+    narrow = sample(320, 27, line_px=[276.6, 88.6], balanced_px=[212.5, 152.7])
+    desk = sample(1440, 40, line_px=[375], balanced_px=[375])
+    small, large = report(narrow, desk)
+    first, last = small["headings"][0], large["headings"][0]
+    assert first["line_px"] == [276.6, 88.6] and first["ratio_pct"] == 32
+    assert first["balance"] == {"line_px": [212.5, 152.7], "ratio_pct": 72,
+                                "styles": {"text-wrap-style": "balance"}}
+    assert last["ratio_pct"] == last["balance"]["ratio_pct"] == 100
+    assert "fit" in first and small["issues"] == []
+    for rows in [(narrow,), (narrow, sample(1440, 40)), (narrow, {"width": 390, "error": "failed"}),
+                 (narrow, sample(768, 40, lines=2, line_px=[100, 98], balanced_px=[105, 94])),
+                 (narrow, sample(768, 40, lines=2, line_px=[100, 98], balanced_px=[100.2, 97.8])),
+                 (narrow, sample(768, 40, lines=1, line_px=[120], balanced_px=[80, 40])),
+                 (sample(320, 27, line_px=[200, 80], balanced_px=[190, 90]), desk),
+                 (sample(320, 27, line_px=[200, 140], balanced_px=[170, 170]), desk)]:
+        assert "balance" not in report(*rows)[0]["headings"][0]
+
+
+@pytest.mark.skipif(os.environ.get("VITRUVIUS_BROWSER_TESTS") != "1", reason="Uses headless Chrome")
+def test_balance_measures_real_lines_leaves_no_styles_and_skips_protected_headings():
+    from playwright.sync_api import sync_playwright
+    from vitruvius_hoard.browser import LAYOUT_JS
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page()
+            page.set_content("""<style>body{margin:0;padding:16px}h1{font:700 40px/1.1 Arial;letter-spacing:-.03em}
+                @media(min-width:1200px){#fixed{text-wrap:wrap!important}} #clipped{white-space:nowrap}
+                #stable{text-wrap-style:stable} #nested{font-size:35px}</style>""" +
+                "".join(f'<h1 id="{name}" data-vsrc="pages/index.html:{i}:1">La memoria del agua</h1>'
+                        for i, name in enumerate(("lead", "fixed", "clipped", "stable"), 1)) +
+                '<h1 id="nested">La <em>memoria</em> del agua</h1>')
+            page.evaluate("""() => {
+              window.original = new CSSStyleSheet();
+              document.adoptedStyleSheets = [original];
+              window.mutations = 0;
+              new MutationObserver(list => mutations += list.length).observe(document.documentElement,
+                {attributes:true, childList:true, characterData:true, subtree:true});
+            }""")
+
+            def audit():
+                layouts = []
+                for width in (320, 390, 768, 1440):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    layout = page.evaluate(LAYOUT_JS, True)
+                    layout.pop("contrast", None)  # Colour checks need a separate screenshot pass.
+                    layouts.append(layout)
+                return report(*layouts)
+
+            before = audit()
+            assert before == audit()
+            assert page.evaluate("mutations === 0 && document.adoptedStyleSheets.length === 1 && "
+                                 "document.adoptedStyleSheets[0] === original")
+            first, fixed, clipped, stable = before[0]["headings"]
+            assert first["balance"]["ratio_pct"] > first["ratio_pct"]
+            assert all("balance" not in item for item in (fixed, clipped, stable))
+            page.locator("#lead").evaluate("(e) => e.style.textWrapStyle='balance'")
+            for old, new in zip(before, audit()):
+                previous, saved = old["headings"][0], new["headings"][0]
+                assert saved["line_px"] == previous["balance"]["line_px"]
+                assert saved["font_px"] == previous["font_px"] and saved["lines"] == previous["lines"]
+                assert "balance" not in saved
+        finally:
+            browser.close()
+
+
 def test_fit_includes_every_width_and_uses_the_same_css_as_the_editor():
     mobile, wide = sample(320, 42), sample(1440, 96)
     rows = report(wide, mobile, sample(390, 51), sample(768, 96))
