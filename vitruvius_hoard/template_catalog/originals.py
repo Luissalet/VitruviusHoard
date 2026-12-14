@@ -1,6 +1,6 @@
 """Original Spanish-language layouts for the editable canvas."""
 
-from . import cuenca, festival, oficio, pliego, veredas
+from . import cuenca, estancia, festival, oficio, pliego, veredas
 from .content_signals import describe_markup
 from .markup import annotate
 
@@ -17,6 +17,11 @@ def add(id, name, category, kind, tone, density, mode, preset, description, tags
                               "license_status": "verified", "url": None, "version": version})
     ORIGINALS[id] = record, body, css.strip()
 
+
+add(estancia.ID, "Estancia", "planificador de interiores", "application", "editorial", "media", "light", "orchard",
+    "Distribuye muebles en una sala a medida, alterna planta y volumen, guarda el dibujo y vuelve a editarlo.",
+    "interiorismo, diseño de interiores, arquitectura, decoración, muebles, salón, plano, planta, isométrica, room planner, interior design, furniture, svg",
+    estancia.planner())
 
 add(pliego.ID, "Pliego", "editor de carteles", "application", "gráfico", "media", "light", "field-notes",
     "Taller de gráfica generativa con motivos geométricos, tintas, variaciones y carteles que puedes volver a editar.",

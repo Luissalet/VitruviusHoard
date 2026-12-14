@@ -52,6 +52,8 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 
 ### Application projects and instruments
 
+In **Canvas → New application**, [Estancia](docs/APP_TEMPLATE_CATALOG.md#estancia-planificador-de-interiores) creates a room planner. Position furniture in a floor plan or an isometric view, change finishes and reopen a saved SVG. The standalone ZIP runs the complete editor.
+
 In **Canvas → New application**, search for [Pliego](docs/APP_TEMPLATE_CATALOG.md#pliego-un-taller-de-carteles) to create a poster studio. Mix shapes, inks and type, then export a PNG or save an SVG you can reopen and edit. The studio also runs in the standalone ZIP.
 
 In **Canvas → New application**, search for [Cuenca](docs/APP_TEMPLATE_CATALOG.md#cuenca-un-panel-de-datos) to build a reservoir dashboard. Edit a measurement in the table to update the chart, terrain illustration and totals. The exported application includes a CSV download for one station or the entire basin.

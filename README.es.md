@@ -52,6 +52,8 @@ La herramienta `render_preview` abre URL públicas o de bucle local y archivos H
 
 ### Proyectos de aplicación e instrumentos
 
+En **Lienzo → Nueva aplicación**, [Estancia](docs/APP_TEMPLATE_CATALOG.md#estancia-planificador-de-interiores) crea un planificador de interiores. Distribuye muebles en planta o en volumen, cambia los acabados y vuelve a abrir el SVG guardado. El ZIP incluye el editor completo.
+
 En **Lienzo → Nueva aplicación**, busca [Pliego](docs/APP_TEMPLATE_CATALOG.md#pliego-un-taller-de-carteles) para crear un taller de carteles. Combina formas, tintas y texto, descarga el PNG o guarda un SVG que puedes volver a editar. El taller funciona también en el ZIP exportado.
 
 En **Lienzo → Nueva aplicación**, busca [Cuenca](docs/APP_TEMPLATE_CATALOG.md#cuenca-un-panel-de-datos) para crear un panel de embalses. Edita una medición de la tabla para actualizar la gráfica, el relieve ilustrativo y los totales. La aplicación exportada permite descargar un CSV por estación o de toda la cuenca.

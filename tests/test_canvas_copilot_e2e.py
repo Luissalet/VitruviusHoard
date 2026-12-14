@@ -993,6 +993,119 @@ def test_palette_rejects_an_overridden_root_in_the_live_preview(instance):
 
 
 @pytest.mark.parametrize("width", [320, 1440])
+def test_estancia_move_turn_save_reopen_and_undo(instance, tmp_path, width):
+    from xml.etree import ElementTree
+
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-template-catalog/estancia/projects", method="POST",
+                   body={"name": "Casa", "lang": "es"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 940}, locale="en-GB", has_touch=width == 320)
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            node = frame.locator
+            scene = node("#scene")
+            expect(node("#scene [data-index]")).to_have_count(6, timeout=30000)
+            assert scene.evaluate("el => el.ownerDocument.documentElement.scrollWidth <= el.ownerDocument.defaultView.innerWidth")
+
+            def download():
+                with page.expect_download(timeout=12000) as action:
+                    node("#save").click()
+                destination = tmp_path / action.value.suggested_filename
+                action.value.save_as(destination)
+                return destination.read_bytes()
+
+            def upload(data):
+                node("#source").set_input_files({"name": "room.svg", "mimeType": "image/svg+xml", "buffer": data})
+
+            node("#plan").click()
+            table = node('#scene [data-index="2"] rect[fill="transparent"]')
+            table.scroll_into_view_if_needed()
+            box = table.bounding_box()
+            x, y = box["x"] + box["width"]/2, box["y"] + box["height"]/2
+            if width == 320:
+                touch = page.context.new_cdp_session(page)
+                for n in range(7):
+                    event = "touchStart" if n == 0 else "touchEnd" if n == 6 else "touchMove"
+                    point = {"x": x + n*box["width"]/15, "y": y + n*box["height"]/5}
+                    touch.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": [] if n == 6 else [point]})
+                touch.detach()
+            else:
+                page.mouse.move(x, y)
+                page.mouse.down()
+                page.mouse.move(x + box["width"]/3, y + box["height"], steps=5)
+                page.mouse.up()
+            expect(node("#pieces")).to_have_value("2")
+            expect(node("#x")).to_have_value("240")
+            expect(node("#y")).to_have_value("230")
+            scene.press("ArrowRight")
+            expect(node("#x")).to_have_value("250")
+            node("#undo").click()
+            expect(node("#x")).to_have_value("240")
+            node("#redo").click()
+            node("#turn").click()
+            expect(node("#size")).to_have_text("60 × 120 cm")
+            node("#y").fill("60")
+            node("#y").press("Tab")
+            expect(node("#status")).to_contain_text("No cabe")
+            expect(node("#y")).to_have_value("230")
+            node("#width").fill("360")
+            node("#width").press("Tab")
+            expect(node("#width")).to_have_value("500")
+            node("#grid").click()
+            node("#volume").click()
+            frame.get_by_role("button", name="Océano").click()
+            svg = download()
+            assert download() == svg
+            root = ElementTree.fromstring(svg)
+            data = json.loads(root.find("{http://www.w3.org/2000/svg}metadata").text)
+            assert data["room"]["items"][2] == {"kind": 2, "x": 250, "y": 230, "r": 1, "finish": 3}
+            assert data["grid"] and not data["plan"]
+            assert b"data-index" not in svg
+            node("#clear").click()
+            expect(node("#scene [data-index]")).to_have_count(0)
+            expect(node("#turn")).to_be_disabled()
+            node("#width").fill("360")
+            node("#width").press("Tab")
+            expect(node("#area")).to_contain_text("14,4 m²")
+            frame.get_by_role("button", name="Añadir Sofá").click()
+            expect(node("#pieces")).to_have_value("0")
+            node("#remove").click()
+            expect(node("#pieces")).to_be_disabled()
+            upload(svg)
+            expect(node("#status")).to_contain_text("Distribución cargada")
+            assert download() == svg
+            for invalid in (svg.replace(b'"kind":2', b'"kind":99'), svg.replace(b'"y":230', b'"y":60')):
+                upload(invalid)
+                expect(node("#status")).to_contain_text("Elige un SVG")
+                assert download() == svg
+            assert call(path)["revision"] == project["revision"]
+            if width == 1440:
+                page.get_by_role("button", name="Select", exact=True).click()
+                title = node("h1")
+                title.dblclick()
+                expect(node("textarea:visible")).to_have_value("Salón de lectura")
+                page.keyboard.press("Control+a")
+                page.keyboard.insert_text("Sala azul")
+                page.keyboard.press("Enter")
+                expect(title).to_have_text("Sala azul", timeout=25000)
+                page.get_by_role("button", name="Navigate", exact=True).click()
+                assert "Sala azul" in call(path)["files"][FILE]
+                assert download() == svg.replace("Salón de lectura".encode(), b"Sala azul")
+                page.get_by_role("button", name="Undo", exact=True).click()
+                expect(title).to_have_text("Salón de lectura", timeout=25000)
+                assert download() == svg
+        finally:
+            browser.close()
+
+
+@pytest.mark.parametrize("width", [320, 1440])
 def test_pliego_reopens_its_svg_and_preserves_history_and_the_source_defaults(instance, tmp_path, width):
     from xml.etree import ElementTree
 

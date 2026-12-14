@@ -1,0 +1,128 @@
+* { box-sizing: border-box }
+:root {
+  --ink: var(--vt-fg); --paper: var(--vt-panel); --accent: var(--vt-primary);
+  --line: color-mix(in srgb, var(--ink) 17%, transparent);
+  --shade: color-mix(in srgb, var(--ink) 5%, var(--paper));
+}
+body { margin: 0; background: var(--vt-bg); color: var(--ink); font: 1rem/1.4 var(--vt-body) }
+[hidden] { display: none !important }
+button, select, input {
+  font: inherit; color: inherit; border: 1px solid var(--line); background: var(--paper);
+  min-height: 38px; min-width: 0; border-radius: 7px; padding: 5px 10px;
+}
+header, .brand, .history, button, .row, .views, .top, .foot, #finishes, .coordinates label {
+  display: flex; align-items: center; gap: .55rem;
+}
+button { justify-content: center; cursor: pointer; font-size: .85rem; font-weight: 600 }
+button:hover:enabled { background: var(--shade); border-color: var(--ink) }
+button:disabled, input:disabled, select:disabled { opacity: .48; cursor: default }
+button svg { flex: none }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+header {
+  background: var(--paper); border-bottom: 1px solid var(--line); padding: 1rem clamp(1rem, 3.5vw, 4rem);
+  gap: .75rem; flex-wrap: wrap;
+}
+.brand { font: bold 1.8rem/1 var(--vt-heading); letter-spacing: -.05em }
+.brand svg { color: var(--accent) }
+.subtitle { border-left: 1px solid var(--line); margin-left: .5rem; padding-left: 1.2rem }
+.subtitle, footer, p, .row > span, .room label { color: var(--vt-muted); font-size: .83rem }
+.history { margin-left: auto; gap: .2rem }
+.history button, #grid, #reset { border-color: transparent; background: transparent }
+#save { background: var(--accent); color: var(--vt-on-primary); border-color: transparent; padding-inline: 1rem }
+#save:hover { filter: brightness(.9) }
+main {
+  display: grid; grid-template-columns: minmax(0, 1fr) 336px; margin: auto;
+  max-width: 1550px; padding: clamp(1rem, 2.7vw, 3rem) clamp(1rem, 3.5vw, 4rem) 1rem; gap: 3vw;
+}
+.workspace { display: flex; flex-direction: column; min-width: 0 }
+.top, .foot, .row { justify-content: space-between }
+h1, h2, p { margin: 0 }
+h1 { font: 500 clamp(1.7rem, 3.1vw, 3.5rem)/1.07 var(--vt-heading); letter-spacing: -.055em; overflow-wrap: anywhere }
+h2 { font-size: .99rem; font-weight: 650; letter-spacing: -.02em }
+#area { margin-top: .5rem; font-variant-numeric: tabular-nums }
+.views { padding: .23rem; background: var(--shade); border: 1px solid var(--line); border-radius: 10px; gap: .15rem }
+.views button { border-color: transparent; background: transparent; min-height: 34px }
+.views button[aria-pressed=true], #grid[aria-pressed=true] {
+  background: var(--paper); border-color: var(--line); box-shadow: 0 1px 3px #20160a14;
+}
+#scene { flex: 1; position: relative; min-height: clamp(480px,42vw,650px); border-radius: 8px; margin: .4rem 0 }
+#scene > svg { position: absolute; width: 100%; height: 100%; inset: 0; user-select: none }
+#scene [data-index] { cursor: grab }
+#scene.dragging { cursor: grabbing }
+#scene.dragging svg { pointer-events: none }
+.foot { padding-top: .8rem; border-top: 1px solid var(--line) }
+#status { min-height: 1.5em; color: var(--accent); font-weight: 600 }
+aside { min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; align-self: start }
+aside section { padding: 1.25rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem }
+aside section + section { border-top: 1px solid var(--line) }
+#shelf { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .45rem }
+#shelf button { flex-direction: column; gap: .1rem; font-size: .75rem; background: var(--vt-bg); padding: 7px 2px }
+#shelf svg { height: 52px; width: 100% }
+select, input { width: 100%; color: var(--ink); font-size: .9rem; font-variant-numeric: tabular-nums }
+select { cursor: pointer }
+.row button { flex: none }
+.row label { min-width: 0 }
+.coordinates label { font-size: .84rem; flex: 1 }
+#finishes { gap: .4rem }
+#finishes button { border-radius: 50%; min-height: 28px; width: 28px; background: var(--color) }
+#finishes button[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 2px }
+.room input { margin-top: .25rem }
+.room .rug { display: flex; align-items: center; gap: .35rem; cursor: pointer }
+#rug { width: 1.05rem; min-height: 1rem; margin: 0; accent-color: var(--accent) }
+footer { margin: 0 auto; max-width: 1550px; padding: 0 clamp(1rem, 3.5vw, 4rem) 2rem }
+@media (max-width: 1020px) {
+  main { grid-template-columns: minmax(0,1fr) 300px; padding-inline: 1.25rem; gap: 2vw }
+  aside section { padding: 1rem }
+  .subtitle { display: none }
+  .views button { padding-inline: .5rem }
+  .views button svg { display: none }
+}
+@media (max-width: 825px) {
+  main { grid-template-columns: minmax(0,1fr); gap: .5rem }
+  #scene { min-height: 0; flex: none; height: min(73vw, 520px) }
+  aside { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)) }
+  aside .edit { border: 0; grid-column: 1; grid-row: 1 }
+  .room { grid-column: 1 / -1 }
+  .room .row { justify-content: start }
+  .library { border-left: 1px solid var(--line) }
+}
+@media (max-width: 600px) {
+  header { gap: .35rem; padding: .7rem .75rem }
+  .brand { font-size: 1.38rem; gap: .25rem; margin-right: auto }
+  .brand svg { width: 26px; height: 30px }
+  .history { margin-left: 0; gap: 0 }
+  header button, #save { font-size: .77rem; padding-inline: .45rem }
+  header button svg { display: none }
+  .history svg { display: block }
+  .history button { padding: .18rem; min-width: 28px }
+  main { padding-inline: .75rem }
+  aside { grid-template-columns: minmax(0,1fr) }
+  .library { border-left: 0; border-top: 1px solid var(--line) }
+  .room .row { justify-content: space-between }
+  .foot { padding-top: .4rem }
+  .views { gap: 0; padding: .12rem }
+  .views button { padding-inline: .35rem; font-size: .76rem }
+  .top, .foot { flex-wrap: wrap; gap: .4rem }
+  #area, #hint, #status { font-size: .75rem }
+  #hint { flex: 1; min-width: 155px }
+  #grid { font-size: .75rem; padding: .18rem }
+  #grid svg { width: 16px }
+  #scene { height: 78vw }
+}
+@media (max-width: 368px) {
+  header { gap: .15rem; padding-inline: .5rem }
+  .brand { font-size: 1.16rem }
+  .brand svg { width: 21px }
+  header button, #save { padding-inline: .28rem }
+  .edit .row:last-child { flex-wrap: wrap }
+  #finishes { flex-wrap: wrap }
+}
+@media (max-width: 315px) {
+  header { gap: .35rem; padding: .5rem .75rem }
+  .brand { flex-basis: calc(100% - 65px) }
+  #open, #save { flex: 1 1 auto }
+  .room .row, .edit .row:first-child { flex-wrap: wrap }
+  .room .row:nth-child(2) label { flex: 1 }
+  #finishes button { min-height: 25px; width: 25px }
+  aside section { padding: .75rem }
+}

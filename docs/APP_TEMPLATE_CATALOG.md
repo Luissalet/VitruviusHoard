@@ -23,6 +23,22 @@ En **Lienzo → Elegir una plantilla**, selecciona una entrada disponible y puls
 
 Por HTTP y MCP, el detalle de una entrada con licencia verificada ofrece en cada elemento de `styles` las rutas `thumbnail` y `thumbnail_mobile` de la portada con ese estilo. En sitios con varias páginas también puedes añadir el parámetro `style` a las miniaturas de cada página. Usa el identificador de la variante elegida como valor de `style` al crear el proyecto.
 
+### Estancia, planificador de interiores
+
+Busca «Estancia» o «interiorismo» en **Lienzo → Nueva aplicación**. Elige un estilo y crea la aplicación. La paleta cambia el editor y conserva los acabados de los muebles.
+
+En **Navegar**, alterna **Volumen** y **Planta** para ver la misma sala desde dos ángulos. Selecciona un mueble en el dibujo o en la lista. Arrástralo, usa las flechas con el dibujo enfocado o introduce las coordenadas X e Y. En planta se miden desde la esquina superior izquierda hasta la esquina superior izquierda del espacio que ocupa la pieza. En volumen el origen coincide con la unión de las dos paredes.
+
+- Cambia el acabado, gira 90° o quita la pieza. **Añadir muebles** busca el primer hueco disponible. Si hace falta prueba también la otra orientación. Caben hasta 18 piezas.
+- Ajusta el ancho y el fondo de 300 a 700 cm. Las medidas se redondean a pasos de 10 cm. El editor rechaza los solapes entre las bases rectangulares y las piezas que salen de la sala. La alfombra es decorativa. Las cotas son orientativas.
+- **Vaciar sala** deja la habitación sin muebles. **Restablecer** recupera la distribución inicial. Las flechas de Estancia deshacen y rehacen los cambios en la distribución de la sesión.
+- **Guardar SVG** descarga la vista elegida con sus medidas. **Abrir** recupera muebles, acabados, vista y cuadrícula desde los datos de Estancia incluidos en ese SVG. Los retoques externos del dibujo se descartan al importar.
+- **Exportar** en la barra del lienzo crea el ZIP del planificador con su distribución inicial. Guarda también el SVG para llevarte la sesión.
+
+Para personalizar la portada activa **Seleccionar** y haz doble clic en «Salón de lectura». Para iniciar el proyecto con una distribución guardada, abre el SVG como texto y copia solo el JSON de `<metadata id="estancia-v1">`. En **Editar archivos**, sustituye el `{}` del bloque `<script type="application/json" id="estancia-v1">` en `layout.html` por esos datos. Guarda y comprueba la distribución. Si las medidas o los muebles son incompatibles, se muestra un aviso y se carga el ejemplo.
+
+Por MCP crea el proyecto con `app_template_catalog_create` e `id="estancia"`. Por HTTP usa `POST /design/api/app-template-catalog/estancia/projects`. Para cambiar la distribución inicial con `app_project_patch`, usa `file="layout.html"`, la revisión en `expected_revision` y una sustitución literal del bloque de datos con `old` y `new`. Conserva solo los datos del plano, sin insertar el marcado SVG.
+
 ### Pliego, un taller de carteles
 
 Busca «Pliego» o «arte generativo» en **Lienzo → Nueva aplicación**. Puedes comparar el taller claro con Nocturno y elegir uno. Los estilos cambian el editor y conservan las tintas de las láminas.
