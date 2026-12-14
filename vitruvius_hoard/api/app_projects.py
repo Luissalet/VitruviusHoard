@@ -462,8 +462,9 @@ def project_critique_undo(request: Request, id: str, body: AppCritiqueUndoBody):
 @router.post("/{id}/render")
 def project_render(request: Request, id: str, body: AppRenderArgs):
     def capture():
-        result = services(request).app_project_render(id, body.revision, body.widths, isolated=body.isolated)
-        if body.isolated:
+        result = services(request).app_project_render(
+            id, body.revision, body.widths, isolated=body.isolated, repeat=body.repeat)
+        if body.isolated or body.repeat:
             from ..app_project_results import render_summary
             return render_summary(result)
         return result

@@ -70,6 +70,8 @@ In the Canvas **Inspector**, select a piece and choose **Copy style**. Select on
 
 In **Canvas → Typefaces → Mix fonts**, choose heading and body fonts separately or swap them. Compare with the saved pair, apply and undo. The [font controls](docs/APP_PROJECTS.md#try-a-font-pair-on-a-saved-project) are available on compatible catalogue projects.
 
+**Canvas → Check sizes → Check repeatability** compares two independent loads of the saved page at four widths. See which captures match pixel for pixel and highlight content that changes between loads. [How to read the results](docs/APP_PROJECTS.md#check-repeatability).
+
 Use **Canvas → Check sizes** to inspect the saved home page at 320, 390, 768 and 1440 px. Locate an affected element, try a change up to 480, 768 or 1024 px and apply it with undo. Check again to compare screenshots with a draggable divider. The exported ZIP keeps the responsive styles. [Workflow, API and MCP](docs/APP_CANVAS.md#check-layout-at-different-widths).
 
 For a heading with a short last line, look for **Adjust heading → Balance lines** in the measurements. Compare the original breaks with the preview at each width. This keeps the font size and is offered only when the line lengths become more even without a loss at any other measured width.

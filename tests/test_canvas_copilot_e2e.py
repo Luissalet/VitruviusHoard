@@ -1953,6 +1953,52 @@ def test_compare_capture_regions_and_return_to_slider(instance):
             browser.close()
 
 
+def test_repeatability_fresh_storage_per_width_and_visual_comparison(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    route = url + "/design/api/app-projects"
+    project = call(route, method="POST", body={"name": "First visit", "template": "static-page",
+        "files": {"layout.html": """<!doctype html><html lang="en"><head><title>Visits</title>
+            <meta name="viewport" content="width=device-width, initial-scale=1"></head>
+            <body>{{content}}<script>
+            if (sessionStorage.visit || localStorage.visit || document.cookie.includes('visit=1')) {
+              document.querySelector("h1").textContent = "Returning";
+            }
+            sessionStorage.visit = localStorage.visit = "1";
+            document.cookie = "visit=1";
+            </script></body></html>""", FILE: "<main><h1>First visit</h1></main>"}})
+    path = f"{route}/{project['id']}"
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1366, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Check sizes").click()
+            check = page.get_by_role("button", name="Check repeatability")
+            with page.expect_response(path + "/render", timeout=90000) as receipt:
+                check.click()
+                expect(page.get_by_role("button", name="Comparing loads…")).to_be_disabled()
+            result = receipt.value.json()
+            assert result["repeatability"]["identical"] and result["app_project"]["isolated"]
+            assert all(item["headings"][0]["text"] == "First visit" for item in result["layout"])
+            expect(page.locator(".size-repeat")).to_contain_text("Identical captures · 4/4")
+            expect(page.locator(".size-shot")).to_have_count(2)
+            page.get_by_role("button", name="Compare screenshots").click()
+            dialog = page.get_by_role("dialog", name="Compare screenshots")
+            expect(dialog).to_contain_text("Identical pixels")
+            dialog.get_by_role("button", name="Load 1").click()
+            expect(dialog.get_by_role("slider")).to_have_value("100")
+            page.keyboard.press("Escape")
+            page.get_by_role("button", name="Check again", exact=True).click()
+            expect(page.locator(".size-repeat")).to_have_count(0, timeout=60000)
+            expect(page.locator(".size-shot")).to_have_count(2)
+            assert call(path)["revision"] == project["revision"]
+        finally:
+            browser.close()
+
+
 def test_check_sizes_preview_cancel_apply_and_compare(instance):
     from playwright.sync_api import expect, sync_playwright
 

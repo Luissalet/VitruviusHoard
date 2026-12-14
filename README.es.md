@@ -70,6 +70,8 @@ En el **Inspector** del lienzo, selecciona una pieza y pulsa **Copiar estilo**. 
 
 En **Lienzo → Tipografía → Combinar** puedes elegir por separado las fuentes de títulos y texto o intercambiarlas. Compara con la pareja guardada, aplica el cambio y deshazlo. Los [controles de tipografía](docs/APP_PROJECTS.md#try-a-font-pair-on-a-saved-project) están disponibles en proyectos compatibles del catálogo.
 
+**Lienzo → Revisar tamaños → Comprobar estabilidad** compara dos cargas independientes de la portada guardada en cuatro anchos. Puedes ver qué capturas coinciden píxel a píxel y localizar el contenido que cambia entre cargas. [Cómo interpretar el resultado](docs/APP_PROJECTS.md#check-repeatability).
+
 En **Lienzo → Revisar tamaños**, comprueba la portada guardada a 320, 390, 768 y 1440 px. Localiza la pieza de un aviso, prueba un ajuste hasta 480, 768 o 1024 px y aplícalo con deshacer. Vuelve a medir para comparar capturas con un separador móvil. El ZIP conserva los ajustes. [Uso, API y MCP](docs/APP_CANVAS.md#check-layout-at-different-widths).
 
 Si un título termina con una línea muy corta, busca **Ajustar título → Equilibrar líneas** en la medición. Compara los saltos originales con la propuesta en cada ancho. El ajuste conserva el tamaño de letra y solo se ofrece cuando el reparto mejora sin empeorar en los demás anchos medidos.

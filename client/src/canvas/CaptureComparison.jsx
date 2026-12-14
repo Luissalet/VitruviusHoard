@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { findingCount } from "./CanvasContrast.jsx";
 import { headingChange } from "./CanvasType.jsx";
 
-function changeLabel(data, es) {
+export function changeLabel(data, es) {
   const format = number => number.toLocaleString(es ? "es-ES" : "en-GB", { maximumFractionDigits: 2 });
   const height = data.size_b[1] - data.size_a[1];
   const growth = height ? (es ? " · alto " : " · height ") + (height > 0 ? "+" : "") + height + " px" : "";
@@ -48,10 +48,11 @@ export function Comparison({ before, report, width, es }) {
   const pair = useRef(null);
   const [cut, setCut] = useState(50);
   const [zoom, setZoom] = useState(false);
-  const [data, setData] = useState(null);
+  const repeat = report.repeatability?.checks.find(row => row.viewport_width === width);
+  const [data, setData] = useState(repeat || null);
   const [active, setActive] = useState(null);
   const [error, setError] = useState(false);
-  const region = data?.regions[active];
+  const region = data?.regions?.[active];
   const highlight = Boolean(region);
 
   function jump() {
@@ -73,14 +74,15 @@ export function Comparison({ before, report, width, es }) {
     return () => resize.disconnect();
   }, [region, zoom]);
 
-  const previous = before?.layout.find(item => item.width === width);
+  const previous = before?.layout?.find(item => item.width === width);
   const latest = report.layout.find(item => item.width === width);
-  if (!previous?.issues || !latest?.issues) return null;
-  const left = es ? "Anterior" : "Previous";
-  const right = es ? "Última" : "Latest";
+  if (repeat ? repeat.error : !previous?.issues || !latest?.issues) return null;
+  const left = repeat ? (es ? "Carga 1" : "Load 1") : (es ? "Anterior" : "Previous");
+  const right = repeat ? (es ? "Carga 2" : "Load 2") : (es ? "Última" : "Latest");
   const title = es ? "Comparar capturas" : "Compare screenshots";
-  const findings = findingCount(previous) + " → " + findingCount(latest) + (es ? " avisos" : " findings");
-  const change = headingChange(previous, latest, es);
+  const findings = repeat ? left + " / " + right :
+    findingCount(previous) + " → " + findingCount(latest) + (es ? " avisos" : " findings");
+  const change = !repeat && headingChange(previous, latest, es);
   const summary = change && !findingCount(previous) && !findingCount(latest) ? change : findings;
   const source = capture => api.renderFileUrl(capture.id, width + ".png");
   const count = data?.regions.length;

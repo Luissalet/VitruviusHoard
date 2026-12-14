@@ -926,7 +926,11 @@ class Services:
         return render
 
     # ---------------- application projects ----------------
-    def app_project_render(self, id, revision=None, widths=None, *, isolated=False, _expected_updated_ts=None, _lang="en"):
+    def app_project_render(self, id, revision=None, widths=None, *, isolated=False, repeat=False,
+                           _expected_updated_ts=None, _lang="en"):
+        from .app_project_results import compare_loads, layout_report
+
+        isolated = isolated or repeat
         with self.app_projects.lock:
             project = self.app_projects.get(id, revision)
             if (_expected_updated_ts is not None
@@ -937,19 +941,39 @@ class Services:
             if not isolated:
                 _, url = self.app_projects.preview_runtime(id, selected)
         context = {"id": id, "revision": selected, "source_sha256": project["source_sha256"]}
-        with ExitStack() as cleanup:
-            if isolated:
-                widths = widths or [320, 390, 768, 1440]
-                if len(widths) > 8 or len(set(widths)) != len(widths) or not all(240 <= w <= 3840 for w in widths):
-                    raise ValueError("Choose up to eight distinct widths between 240 and 3840 px.")
-                context["isolated"] = True
-                url = cleanup.enter_context(self.app_projects.assay_preview(id, selected, deadline=time.monotonic() + 20))
-            result = self.render(url=url, widths=widths or [390, 1440], title=project["name"],
-                                 _browser=self.app_browser, _app_project=context, local_preview=isolated)
-        result["app_project"] = context
-        from .app_project_results import layout_report
-        result["layout"] = layout_report(result)
-        return result
+        if isolated:
+            widths = widths or [320, 390, 768, 1440]
+            if len(widths) > 8 or len(set(widths)) != len(widths) or not all(240 <= w <= 3840 for w in widths):
+                raise ValueError("Choose up to eight distinct widths between 240 and 3840 px.")
+            context["isolated"] = True
+
+        def measure(browser):
+            with ExitStack() as run:
+                target = run.enter_context(self.app_projects.assay_preview(
+                    id, selected, deadline=time.monotonic() + 20)) if isolated else url
+                result = self.render(url=target, widths=widths or [390, 1440], title=project["name"],
+                                     _browser=browser, _app_project=context, local_preview=isolated)
+            result["app_project"] = context
+            result["layout"] = layout_report(result)
+            return result
+
+        if not repeat:
+            return measure(self.app_browser)
+        # Keep software rasterisation local to this pair. Both passes use the same
+        # saved revision, each on a separate temporary copy of the live database.
+        context["raster"] = "software"
+        worker = BrowserWorker(self.config.data_dir / "app-previews", timeout_s=self.config.render_timeout_s,
+                               profile="operator_local", software_raster=True)
+        try:
+            first = measure(worker)
+            if "error" in first["metrics"]:
+                return first
+            second = measure(worker)
+        finally:
+            worker.stop()
+        if "error" not in second["metrics"]:
+            second["repeatability"] = compare_loads(self.config.renders_dir, first, second)
+        return second
 
     def app_project_critique_round(self, id, expected_revision, tokens_id=None, lang="en"):
         from .app_critique_loop import WIDTHS

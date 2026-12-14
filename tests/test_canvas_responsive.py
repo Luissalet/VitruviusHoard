@@ -93,6 +93,83 @@ def test_findings_keep_source_and_ignore_intentional_truncation():
     assert report[1] == {"width": 768, "error": "failed"}
 
 
+def test_repeatability_distinguishes_incomplete_and_subthreshold_pixels(tmp_path):
+    from PIL import Image
+    from vitruvius_hoard.app_project_results import compare_loads
+
+    def capture(name, changes):
+        folder = tmp_path / name
+        folder.mkdir()
+        files = []
+        for width, delta in changes.items():
+            path = folder / f"{width}.png"
+            image = Image.new("RGB", (width, 12))
+            image.putpixel((1, 1), (delta, 0, 0))
+            image.save(path)
+            files.append({"path": str(path), "width": width, "full_page": True,
+                          "truncated": width == 768 and name == "a"})
+        return {"files": files, "id": name, "widths": list(changes)}
+
+    first = capture("a", {320: 0, 390: 0, 480: 0, 768: 0})
+    second = capture("b", {320: 0, 390: 1, 480: 16, 768: 0, 1440: 0})
+    report = compare_loads(tmp_path, first, second)
+    assert not report["identical"]
+    assert report["first"]["files"][-1]["truncated"]
+    assert [row["state"] for row in report["checks"]] == [
+        "identical", "below_threshold", "changed", "partial", "unavailable"]
+    assert report["checks"][1]["raw_changed_pixels"] == 1
+    assert report["checks"][2]["regions"] == [{"bbox": [1, 1, 2, 2], "pixels": 1}]
+    assert (tmp_path / "b" / report["checks"][2]["mask_file"]).is_file()
+
+
+def test_repeat_render_pins_revision_uses_two_copies_and_closes_browser(client, services, monkeypatch):
+    from unittest.mock import Mock
+
+    project = services.app_projects.create("Page", template="static-page", files={PAGE: TITLE})
+    pid = project["id"]
+    live = services.app_projects.preview(pid, project["revision"])
+    edits = []
+    browser = services.app_browser
+    stop = Mock()
+    monkeypatch.setattr(browser, "stop", stop)
+    launch = Mock(return_value=browser)
+    monkeypatch.setattr("vitruvius_hoard.services.BrowserWorker", launch)
+    original = browser.capture
+
+    def capture(**kwargs):
+        assert kwargs["load_each_width"] and kwargs["local_preview"]
+        if not browser.calls:
+            assert services.app_projects.status(pid)["pid"] == live["pid"]
+            edits.append(services.app_projects.update(pid, {PAGE: TITLE.replace("620", "320")}, project["revision"]))
+        return original(**kwargs)
+
+    monkeypatch.setattr(browser, "capture", capture)
+    args = {"repeat": True, "widths": [390]}
+    result = call_tool(services, "app_project_render", {"id": pid, **args})
+    assert launch.call_args.kwargs["software_raster"]
+    stop.assert_called_once()
+    assert len(browser.calls) == 2
+    assert result["app_project"]["revision"] == project["revision"] and result["app_project"]["isolated"]
+    assert result["app_project"]["raster"] == "software"
+    pair = result["repeatability"]
+    assert pair["identical"] and pair["first"]["id"] != result["id"]
+    for rid in (result["id"], pair["first"]["id"]):
+        saved = services.get_render(rid)
+        assert not saved["url"] and saved["metrics"]["app_project"] == result["app_project"]
+    assert services.app_projects.get(pid)["revision"] != project["revision"]
+    # The concurrent edit restarts its own preview. The second pass must leave it there.
+    active = services.app_projects.status(pid)
+    assert active["pid"] == edits[0]["preview"]["pid"] and active["revision"] == edits[0]["revision"]
+
+    path = f"/api/app-projects/{pid}/render"
+    assert client.post(path, json={"repeat": "yes"}).status_code == 400
+    assert client.post(path, json={"repeat": True, "widths": [320, 320]}).status_code == 400
+    browser.fail = True
+    failed = client.post(path, json=args).json()
+    assert failed["error"] and "repeatability" not in failed
+    assert len(browser.calls) == 3 and stop.call_count == 2
+
+
 def test_assay_directory_retries_transient_win32_lock(monkeypatch):
     cleanup = tempfile.TemporaryDirectory.cleanup
     attempts = []

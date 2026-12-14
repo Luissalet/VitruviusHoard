@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { ContrastChoice, ContrastFindings, findingCount } from "./CanvasContrast.jsx";
-import { Comparison } from "./CaptureComparison.jsx";
+import { Comparison, changeLabel } from "./CaptureComparison.jsx";
 import { BalanceEditor, HeadingList, TypeEditor } from "./CanvasType.jsx";
 import "./responsive.css";
 
@@ -54,6 +54,34 @@ function Shot({ report, width, label, es }) {
   </a>;
 }
 
+function StabilityMark({ check, es }) {
+  const [icon, spanish, english] = {
+    identical: ["=", "Píxeles idénticos", "Identical pixels"],
+    below_threshold: ["≈", "Diferencia bajo el umbral", "Below threshold"],
+    changed: ["≠", "Cambios detectados", "Changes detected"],
+    partial: ["?", "Captura parcial", "Partial capture"],
+    unavailable: ["?", "Comparación no disponible", "Comparison unavailable"],
+  }[check.state];
+  const label = es ? spanish : english;
+  return <small data-state={check.state} title={label}>
+    <span aria-hidden="true">{icon}</span><span className="sr-only">{label}</span>
+  </small>;
+}
+
+function Repeatability({ result, active, es }) {
+  const count = result.checks.filter(row => row.state === "identical").length;
+  const check = result.checks.find(row => row.viewport_width === active);
+  const title = es ? "Capturas idénticas" : "Identical captures";
+  return <div className="size-repeat" role="status">
+    <strong>{title} · {count}/{result.checks.length}</strong>
+    <div>{active} px · {check?.error || !check ?
+      (es ? "Comparación no disponible" : "Comparison unavailable") : changeLabel(check, es)}
+      {check?.partial && (es ? " · Captura parcial" : " · Partial capture")}
+    </div>
+    <small>{es ? "Dos cargas con renderizado por software." : "Two loads with software rendering."}</small>
+  </div>;
+}
+
 function Audit({ project, revision, es, width, setWidth, locate, report, setReport }) {
   const [before, setBefore] = useState(null);
   const [chosen, setChosen] = useState(390);
@@ -62,17 +90,20 @@ function Audit({ project, revision, es, width, setWidth, locate, report, setRepo
   const stale = report && (report.app_project.revision !== revision || revision !== project.revision);
   const active = WIDTHS.includes(width) ? width : chosen;
   const row = report?.layout.find(item => item.width === active);
-  const check = async () => {
-    setBusy(true);
+  const double = report?.repeatability;
+  const check = async repeat => {
+    setBusy(repeat ? "repeat" : "single");
     setError("");
     try {
-      const result = await api.appProjectRender(project.id, { revision, widths: WIDTHS, isolated: true });
+      const result = await api.appProjectRender(project.id, { revision, widths: WIDTHS, isolated: true, repeat });
       if (result.error) throw new Error(result.hint || result.error);
       if (result.app_project?.revision !== revision || result.app_project?.id !== project.id ||
-          !WIDTHS.every(w => result.layout?.some(item => item.width === w))) {
+          !WIDTHS.every(w => result.layout?.some(item => item.width === w)) ||
+          (repeat && (!result.repeatability?.first?.id ||
+            !WIDTHS.every(w => result.repeatability.checks?.some(item => item.viewport_width === w))))) {
         throw new Error(es ? "La revisión no está completa." : "The check is incomplete.");
       }
-      setBefore(report);
+      setBefore(result.repeatability?.first || report);
       setReport(result);
       if (!report) {
         const first = result.layout.find(findingCount);
@@ -86,10 +117,18 @@ function Audit({ project, revision, es, width, setWidth, locate, report, setRepo
     <h3 className="canvas-inspector-heading">{es ? "Portada guardada" : "Saved home page"}</h3>
     <p className="canvas-empty">{es ? "Mide títulos, desbordamientos, recortes, textos superpuestos y contraste bajo." :
       "Check headings, overflow, clipping, overlapping text and low contrast."}</p>
-    <button className="btn btn-sm" type="button" disabled={busy || revision !== project.revision} onClick={check}>
-      {busy ? (es ? "Midiendo…" : "Measuring…") : report ? (es ? "Volver a medir" : "Check again")
+    <button className="btn btn-sm" type="button" disabled={!!busy || revision !== project.revision} onClick={() => check(false)}>
+      {busy === "single" ? (es ? "Midiendo…" : "Measuring…") : report ? (es ? "Volver a medir" : "Check again")
         : (es ? "Medir 4 anchos" : "Check 4 widths")}
     </button>
+    <button className="btn btn-sm" type="button" disabled={!!busy || revision !== project.revision}
+      onClick={() => check(true)} aria-describedby="size-repeat-hint">
+      {busy === "repeat" ? (es ? "Comparando cargas…" : "Comparing loads…")
+        : (es ? "Comprobar estabilidad" : "Check repeatability")}
+    </button>
+    <p className="canvas-empty" id="size-repeat-hint">{es ?
+      "Compara dos cargas independientes por ancho para detectar cambios sin editar." :
+      "Compare two independent loads per width to spot changes without editing."}</p>
     {busy && <p className="canvas-empty" role="status">{es ? "Puedes seguir editando." : "You can keep editing."}</p>}
     {error && <p role="alert">{error}</p>}
     {report && <>
@@ -100,11 +139,13 @@ function Audit({ project, revision, es, width, setWidth, locate, report, setRepo
           onClick={() => { setWidth(item.width); setChosen(item.width); }}>
           {item.width}
           <span>{item.error ? "?" : findingCount(item) || "✓"}</span>
+          {double && <StabilityMark check={double.checks.find(check => check.viewport_width === item.width)} es={es} />}
         </button>)}
       </div>
+      {double && <Repeatability result={double} active={active} es={es} />}
       <div className="size-shots">
-        <Shot report={before} width={active} es={es} label={es ? "Anterior" : "Previous"} />
-        <Shot report={report} width={active} es={es} label={es ? "Última" : "Latest"} />
+        <Shot report={before} width={active} es={es} label={double ? (es ? "Carga 1" : "Load 1") : (es ? "Anterior" : "Previous")} />
+        <Shot report={report} width={active} es={es} label={double ? (es ? "Carga 2" : "Load 2") : (es ? "Última" : "Latest")} />
       </div>
       <Comparison key={report.id + active} {...{report, before, width: active, es}} />
       <div role="status">

@@ -5201,7 +5201,7 @@
   },
   {
     "name": "app_project_render",
-    "description": "Capture an application preview for critique. Capturar la vista previa de una aplicación.\nReturns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. Pass an issue target to app_project_canvas_operate with expected_revision, then remeasure. For isolated layout[].headings[], line_px and ratio_pct measure the shortest vs longest lines. When balance is present, preview its line_px and ratio_pct, then apply balance.styles as a style operation to that heading target to improve wrapping without shrinking type. Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
+    "description": "Capture an application preview for critique. Capturar la vista previa de una aplicación.\nReturns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. Use repeat=true to compare two isolated loads in fresh browser contexts. Check repeatability.checks by width for identical pixels, changes below threshold, changed regions or incomplete captures. Pass an issue target to app_project_canvas_operate with expected_revision, then remeasure. For isolated layout[].headings[], line_px and ratio_pct measure the shortest vs longest lines. When balance is present, preview its line_px and ratio_pct, then apply balance.styles as a style operation to that heading target to improve wrapping without shrinking type. Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -5231,6 +5231,12 @@
           "default": false,
           "description": "Measure the saved home page on a temporary database copy without switching the editor. Loads each width separately.",
           "title": "Isolated",
+          "type": "boolean"
+        },
+        "repeat": {
+          "default": false,
+          "description": "Compare two isolated loads of the same revision using software rendering. Implies isolated=true.",
+          "title": "Repeat",
           "type": "boolean"
         },
         "widths": {

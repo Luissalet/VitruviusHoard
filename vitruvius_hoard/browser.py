@@ -1100,11 +1100,13 @@ class BrowserWorker:
     ``{"error": "no browser", "hint": ...}`` instead of raising.
     """
 
-    def __init__(self, data_dir: Path, timeout_s: float = 45.0, *, profile: str = safety.PUBLIC, resolver: Any = None):
+    def __init__(self, data_dir: Path, timeout_s: float = 45.0, *, profile: str = safety.PUBLIC, resolver: Any = None,
+                 software_raster: bool = False):
         self.data_dir = Path(data_dir)
         self.timeout_s = timeout_s
         self.profile = profile  # which hosts a page may reach (`hoard_link.web.safety`): public ones unless the operator opted in
         self.resolver = resolver  # tests only: a fake DNS
+        self.software_raster = software_raster
         self.launched_with: Optional[str] = None
         self._queue: "queue.Queue[Job]" = queue.Queue()
         self._thread: Optional[threading.Thread] = None
@@ -1139,7 +1141,8 @@ class BrowserWorker:
             self._pw = sync_playwright().start()
         for name, extra in launch_attempts():
             try:
-                self._browser = self._pw.chromium.launch(args=launch_args(), **extra)
+                args = launch_args() + (["--disable-gpu"] if self.software_raster else [])
+                self._browser = self._pw.chromium.launch(args=args, **extra)
                 self.launched_with = name
                 self._launch_error = None
                 return self._browser
@@ -1531,15 +1534,20 @@ class BrowserWorker:
         problem = self.url_problem(url) if html is None and not preview_url else None
         if problem:
             return {"error": "This URL cannot be opened.", "hint": problem}
-        context = browser.new_context(color_scheme="dark" if dark else "light")
-        self._guard(context, preview_url)
-        if page_path:
-            local_origin = "https://preview.invalid"
-            self._mount(context, {"origin": local_origin, "root": str(page_path.parent)}, [])
-        page = context.new_page()
         fresh = bool(payload.get("load_each_width") and preview_url)
         script_errors: list[str] = []
-        page.on("pageerror", lambda error: script_errors.append(str(error)[:300]) if len(script_errors) < 10 else None)
+        local_origin = "https://preview.invalid"
+
+        def open_page():
+            session = browser.new_context(color_scheme="dark" if dark else "light")
+            self._guard(session, preview_url)
+            if page_path:
+                self._mount(session, {"origin": local_origin, "root": str(page_path.parent)}, [])
+            tab = session.new_page()
+            tab.on("pageerror", lambda error: script_errors.append(str(error)[:300]) if len(script_errors) < 10 else None)
+            return session, tab
+
+        context, page = open_page()
         try:
             if page_path:
                 page.goto(local_origin + "/" + quote(page_path.name), wait_until="load")
@@ -1561,10 +1569,11 @@ class BrowserWorker:
             platform_fonts = []
             forms: dict[str, Any] = {}
             for w in widths:
+                if fresh and files:
+                    # Navigating through about:blank keeps storage and cookies from the preceding width.
+                    context.close()
+                    context, page = open_page()
                 errors_before = len(script_errors)
-                if fresh:
-                    # Do not let a resize handler on the previous page affect the next measurement.
-                    page.goto("about:blank")
                 page.set_viewport_size({"width": w, "height": 900})
                 if fresh:
                     response = page.goto(url, wait_until="load", timeout=15000)

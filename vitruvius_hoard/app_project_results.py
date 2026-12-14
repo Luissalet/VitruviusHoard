@@ -115,8 +115,28 @@ def layout_report(render):
     return rows
 
 
+def compare_loads(root, first, second):
+    """Report differences in actual pixels. A cropped or missing width cannot pass."""
+    from .render_changes import compare_captures
+
+    checks = []
+    for width in second["widths"]:
+        diff = compare_captures(root, first, second, width)
+        if diff.get("error"):
+            checks.append({"viewport_width": width, "state": "unavailable", "error": diff["error"]})
+            continue
+        state = ("partial" if diff["partial"] else "identical" if diff["exact_match"]
+                 else "changed" if diff["changed_pixels"] else "below_threshold")
+        diff.pop("diff_image")
+        checks.append({**diff, "state": state})
+    baseline = {"id": first["id"], "files": [
+        {"width": item["width"], "truncated": bool(item.get("truncated"))} for item in first["files"]]}
+    return {"first": baseline, "checks": checks,
+            "identical": bool(checks) and all(item["state"] == "identical" for item in checks)}
+
+
 def render_summary(render):
-    keys = ("id", "url", "widths", "files", "app_project", "capture_truncation", "layout")
+    keys = ("id", "url", "widths", "files", "app_project", "capture_truncation", "layout", "repeatability")
     summary = {key: render[key] for key in keys if key in render}
     lint = render["lint"]
     findings = lint["findings"]

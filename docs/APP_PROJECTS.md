@@ -190,6 +190,21 @@ For MCP, call `app_project_render` with the project ID, `isolated: true` and `wi
 
 To apply a measured fit, call `app_project_canvas_operate` or `POST /design/api/app-projects/{id}/canvas/operations` with `targets: [heading.target]`, `expected_revision: heading.target.revision` and `operations: [{op: "style", styles: heading.fit.styles}]`. Render again to verify the result.
 
+### Check repeatability
+
+In **Canvas → Check sizes → Check repeatability**, compare two loads of the same saved home page at 320, 390, 768 and 1440 px. Select a width, open **Compare screenshots** and drag the divider between **Load 1** and **Load 2**. Use **Highlight changes** to locate differences that meet the threshold. Measurements and editable targets come from the second load.
+
+| Mark | State | Meaning |
+| --- | --- | --- |
+| = | `identical` | Both full captures have the same RGB pixels. |
+| ≈ | `below_threshold` | Some pixels differ, all by fewer than 16 levels in every RGB channel. |
+| ≠ | `changed` | At least one channel differs by 16 or more, or a pixel exists in only one capture. |
+| ? | `partial` or `unavailable` | A screenshot was cropped or could not be compared. |
+
+Only complete, exact matches count towards **Identical captures**. The check uses software rendering for both passes to reduce variation in vector artwork. Each pass reads the same source revision with a new temporary database copy. Isolated checks use fresh browser storage and cookies for each width. The widths in one pass share that pass’s temporary server. Live data, clocks, animation and random choices can still change. Identical pixels only describe the two captures on this machine.
+
+Use `app_project_render` with `{"id":"…","repeat":true}` or send `{"repeat":true}` to `POST /design/api/app-projects/{id}/render`. This implies `isolated: true` and also accepts `revision` and `widths`. The top-level `id` identifies the second render. The response includes `repeatability.first.id`, `repeatability.identical` and one entry per viewport in `repeatability.checks`. Inspect `viewport_width`, `state` and, when available, `raw_changed_pixels`, `changed_pixels`, `max_channel_delta` and `regions`. Both captures are in render history. If a render fails, the receipt contains an error and omits the comparison.
+
 ### Find visual changes between two captures
 
 In **Canvas → Check sizes**, run **Check 4 widths** on the saved home page. Edit a piece, save and use **Check again**. Select a width and open **Compare screenshots**. Drag the divider to compare both versions or use **Previous** and **Latest**. **Highlight changes** marks affected pixels in pink over a muted view of the latest capture. Small regions also show the same crop in both versions side by side when there is enough screen height. Use the arrows to move between regions, click the region number to return to its location, or choose **100%** for a closer look. Toggle the highlight off to return to the divider. Comparison leaves the project and its history unchanged.

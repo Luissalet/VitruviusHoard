@@ -543,6 +543,7 @@ class AppExportArgs(AppIdArgs):
 
 class AppRenderArgs(AppIdArgs):
     isolated: StrictBool = Field(False, description="Measure the saved home page on a temporary database copy without switching the editor. Loads each width separately.")
+    repeat: StrictBool = Field(False, description="Compare two isolated loads of the same revision using software rendering. Implies isolated=true.")
     widths: Optional[list[int]] = None
 
 
@@ -1074,7 +1075,8 @@ def run_app_project_edit_template_data(services: Services, args: AppTemplateData
 
 
 def run_app_project_render(services: Services, args: AppProjectRenderToolArgs) -> dict:
-    render = services.app_project_render(args.id, args.revision, args.widths, **({"isolated": True} if args.isolated else {}))
+    options = {key: True for key in ("isolated", "repeat") if getattr(args, key)}
+    render = services.app_project_render(args.id, args.revision, args.widths, **options)
     return render if args.detail else render_summary(render)
 
 
@@ -1379,6 +1381,8 @@ TOOLS: list[Tool] = [
         capped=False),
     Tool("app_project_render", "Capture an application preview for critique. Capturar la vista previa de una aplicación.\n"
         "Returns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. "
+        "Use repeat=true to compare two isolated loads in fresh browser contexts. Check repeatability.checks by width "
+        "for identical pixels, changes below threshold, changed regions or incomplete captures. "
         "Pass an issue target to app_project_canvas_operate with expected_revision, then remeasure. "
         "For isolated layout[].headings[], line_px and ratio_pct measure the shortest vs longest lines. "
         "When balance is present, preview its line_px and ratio_pct, then apply balance.styles as a style "
