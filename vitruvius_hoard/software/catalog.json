@@ -4029,7 +4029,7 @@
   },
   {
     "name": "app_template_catalog_get",
-    "description": "Consulta la ficha y las miniaturas. En plantillas originales, color en HEX añade dos estilos de marca con su contraste.",
+    "description": "Ficha y miniaturas. En plantillas originales, color en HEX añade dos estilos de marca y su contraste.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -4115,7 +4115,7 @@
   },
   {
     "name": "app_template_catalog_create",
-    "description": "Crea un proyecto editable con el identificador de estilo de app_template_catalog_get en style, incluidas las variantes de marca.",
+    "description": "Crea un proyecto editable. Usa en style el ID del estilo devuelto por app_template_catalog_get.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
