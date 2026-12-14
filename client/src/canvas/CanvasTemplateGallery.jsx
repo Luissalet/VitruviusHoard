@@ -28,6 +28,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
   const [exclusions, setExclusions] = useState({ keys: [] });
   const [pagePath, setPagePath] = useState("/");
   const [briefColors, setBriefColors] = useState([]);
+  const [variants, setVariants] = useState(() => new Map());
   const requestId = useRef(0),
     detailId = useRef(0);
   const tr = (spanish, english) => (es ? spanish : english);
@@ -39,10 +40,10 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
   const swatches = chosen?.style === "original" ? originalSwatches(chosen.tokens) : [];
   const choose = async (row, previous) => {
     if (previous?.id === row.id && previous.pages) return;
-    if (mode === "recommend" && previous && previous.id !== row.id) {
-      // Keep each manual style while comparing the candidates for this description.
-      setRows(list => list.map(item => item.id === previous.id
-        ? { ...item, style: previous.style, styles: previous.styles } : item));
+    if (previous && previous.id !== row.id) {
+      // Searches replace the rows. Remember applied styles, never pending colour requests.
+      const { id, style, styles } = previous;
+      setVariants(current => new Map(current).set(id, { style, styles }));
     }
     const seq = ++detailId.current;
     setPagePath("/");
@@ -99,6 +100,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
     const seq = ++requestId.current;
     detailId.current++;
     onChoose(null);
+    setVariants(new Map());
     setRows([]);
     setTotal(0);
     setState("loading");
@@ -212,7 +214,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
       <div className={mode === "recommend" ? "template-choices template-recommendations" : "template-choices"}>
         {rows.map((row) => {
           const active = chosen?.id === row.id;
-          const choice = active ? chosen : row;
+          const choice = active ? chosen : { ...row, ...variants.get(row.id) };
           const style = choice.style || row.suggested_style || "original";
           const accent = choice.styles.find(option => option.id === style && option.seed);
           return (
@@ -221,7 +223,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
               className="template-choice"
               key={row.id}
               aria-pressed={active}
-              onClick={() => choose(row, chosen)}
+              onClick={() => choose(choice, chosen)}
             >
               <picture>
                 {row.thumbnail_mobile && (

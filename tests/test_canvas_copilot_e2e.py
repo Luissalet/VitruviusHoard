@@ -870,6 +870,59 @@ def test_gallery_compare_festival_create_and_plan(instance, tmp_path):
             browser.close()
 
 
+def test_gallery_keeps_applied_styles_across_searches_and_drops_pending_requests(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=["--mute-audio"])
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 900}, locale="en-GB")
+            page.goto(instance["url"] + "/design/#/canvas?new=1")
+            query = page.get_by_label("Find templates")
+            style = page.get_by_role("combobox", name="Template style", exact=True)
+            colour = page.get_by_label("Hex colour")
+            create = page.get_by_role("button", name="Create and open canvas")
+
+            def pick(name, expected):
+                query.fill(name)
+                tile = page.locator(".template-choice").filter(has_text=name).first
+                expect(tile.locator("source")).to_have_attribute("srcset", re.compile("style=" + expected))
+                expect(tile.locator("img")).to_have_attribute("src", re.compile("style=" + expected))
+                tile.click()
+                expect(colour).to_be_visible()
+                expect(style).to_have_value(expected)
+
+            pick("Platea", "original")
+            colour.fill("#e83")
+            colour.press("Enter")
+            expect(style).to_have_value("color-ee8833-dark")
+            pick("Pulso", "original")
+            style.select_option("workshop")
+            pick("Platea", "color-ee8833-dark")
+            expect(colour).to_have_value("#ee8833")
+
+            held = []
+            page.route("**/app-template-catalog/platea?color=%23aabbcc", lambda r: held.append(r), times=1)
+            colour.fill("#abc")
+            with page.expect_request(lambda r: "color=%23aabbcc" in r.url):
+                colour.press("Enter")
+            expect(create).to_be_disabled()
+            pick("Pulso", "workshop")
+            pick("Platea", "color-ee8833-dark")
+            expect(create).to_be_enabled()
+            with page.expect_response(lambda r: "color=%23aabbcc" in r.url):
+                held[0].continue_()
+            expect(colour).to_have_value("#ee8833")
+            expect(style).to_have_value("color-ee8833-dark")
+            page.set_viewport_size({"width": 1366, "height": 900})
+            create.click()
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            expect(frame.locator("#total")).to_have_text("96 €", timeout=35000)
+            expect(frame.locator("html")).to_have_css("--vt-primary", "#ee8833")
+        finally:
+            browser.close()
+
+
 def test_description_colours_and_manual_choice_survive_tile_switch(instance):
     from playwright.sync_api import expect, sync_playwright
 

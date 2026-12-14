@@ -21,6 +21,8 @@ Para crear, envía `{"name":"Mi sitio","style":"ledger-ink"}` y el identificador
 
 En **Lienzo → Elegir una plantilla**, selecciona una entrada disponible y pulsa **Comparar estilos**. La opción A conserva el estilo elegido. En B puedes probar los demás estilos sobre la misma página. Cambia entre las capturas de escritorio (1180 px) y móvil (390 px). En pantallas estrechas alterna las pestañas A y B. **Usar A** o **Usar B** selecciona el estilo para la creación. Cerrar el diálogo conserva la elección anterior. La comparación emplea miniaturas de la primera pantalla y no guarda proyectos.
 
+Mientras sigas en **Elegir una plantilla**, puedes cambiar de búsqueda, filtro o página y volver a una plantilla con el estilo y color que aplicaste. Cada plantilla conserva su propia elección. Al salir de la galería se descartan esas preferencias temporales.
+
 Por HTTP y MCP, el detalle de una entrada con licencia verificada ofrece en cada elemento de `styles` las rutas `thumbnail` y `thumbnail_mobile` de la portada con ese estilo. En sitios con varias páginas también puedes añadir el parámetro `style` a las miniaturas de cada página. Usa el identificador de la variante elegida como valor de `style` al crear el proyecto.
 
 ### Color de marca
