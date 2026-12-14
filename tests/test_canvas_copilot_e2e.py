@@ -1056,6 +1056,103 @@ def test_palette_rejects_an_overridden_root_in_the_live_preview(instance):
 
 
 @pytest.mark.parametrize("width", [320, 1440])
+def test_pulso_play_edit_wav_open_and_history(instance, tmp_path, width):
+    import io
+    import wave
+    from array import array
+
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-template-catalog/pulso/projects", method="POST",
+                   body={"name": "Ritmos", "lang": "es"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=["--mute-audio"])
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 940}, locale="en-GB", has_touch=width == 320)
+            errors = []
+            page.on("pageerror", lambda error: errors.append(error))
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            node = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator
+            expect(node("#count")).to_have_text("18 golpes", timeout=30000)
+            assert node("main").evaluate("el => el.ownerDocument.documentElement.scrollWidth <= el.ownerDocument.defaultView.innerWidth")
+
+            def download():
+                with page.expect_download(timeout=12000) as action:
+                    node("#save").click()
+                destination = tmp_path / action.value.suggested_filename
+                action.value.save_as(destination)
+                return destination.read_bytes()
+
+            def upload(data):
+                node("#source").set_input_files({"name": "beat.wav", "mimeType": "audio/wav", "buffer": data})
+
+            original = download()
+            node("#pattern").select_option("1")
+            expect(node("#bpm")).to_have_value("84")
+            node("#bpm").fill("181")
+            node("#bpm").press("Tab")
+            expect(node("#bpm")).to_have_value("84")
+            node("#bpm").fill("120")
+            node("#bpm").press("Tab")
+            node("#swing").press("End")
+            expect(node("#percent")).to_have_text("60 %")
+            node("#play").click()
+            expect(node("#cursor")).to_be_visible()
+            expect(node(".pad[data-current]")).to_have_count(4)
+            before = node("#peaks").get_attribute("d")
+            node(".mute").nth(1).click()
+            assert node("#peaks").get_attribute("d") != before
+            node("#accent").click()
+            step = node(".pad").nth(1)
+            if width == 320:
+                step.tap()
+            else:
+                node(".pad").first.press("ArrowRight")
+                expect(step).to_be_focused()
+                step.press("Space")
+            expect(step).to_have_attribute("data-accent", "")
+            expect(node("#pattern")).to_have_value("custom")
+            node("#play").click()
+            expect(node("#cursor")).to_be_hidden()
+            node("details summary").click()
+            edited = json.loads(node("#settings").input_value())
+            assert edited["mute"] == "0100" and edited["rows"][0][1] == "2"
+            saved = download()
+            assert saved == download() and saved != original
+            with wave.open(io.BytesIO(saved)) as audio:
+                assert (audio.getframerate(), audio.getsampwidth(), audio.getnchannels()) == (44100, 2, 1)
+                assert audio.getnframes() == 88200
+                samples = array("h", audio.readframes(88200))
+                assert max(samples) > 10000 and min(samples) < -10000
+            node("#clear").click()
+            expect(node("#play")).to_be_disabled()
+            with wave.open(io.BytesIO(download())) as audio:
+                assert not any(audio.readframes(88200))
+            for bad in (saved[:100], saved.replace(b'"mute":"0100"', b'"mute":"X100"'), saved + b"0" * 400000):
+                upload(bad)
+                expect(node("#status")).to_contain_text("Elige un WAV")
+                expect(node("#count")).to_have_text("0 golpes")
+                node("#accent").click()
+            upload(saved)
+            expect(node("#status")).to_contain_text("Patrón recuperado")
+            assert saved == download()
+            node("#undo").click()
+            expect(node("#count")).to_have_text("0 golpes")
+            node("#redo").click()
+            assert saved == download()
+            upload(original)
+            expect(node("#pattern")).to_have_value("0")
+            assert original == download()
+            assert not errors
+        finally:
+            browser.close()
+            call(path + "/preview", method="POST", body={"operation": "stop"})
+
+
+@pytest.mark.parametrize("width", [320, 1440])
 def test_estancia_move_turn_save_reopen_and_undo(instance, tmp_path, width):
     from xml.etree import ElementTree
 

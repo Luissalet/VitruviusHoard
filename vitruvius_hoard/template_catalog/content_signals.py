@@ -79,6 +79,7 @@ ATTR_FEATURES = {
     "data-synchronized-detail-zoom": "aumento sincronizado de dos vistas",
     "data-three-pane-dividers": "separadores ajustables en tres paneles",
     "data-stacked-height-divider": "paneles apilados con altura ajustable",
+    "data-drum-sequencer": "secuenciador de percusión",
     "data-waveform-cue-player": "reproductor de onda con puntos de escucha",
     "data-waveform-audio-range": "selección de un fragmento de audio",
     "data-word-revision-review": "comparador de revisiones por palabras",

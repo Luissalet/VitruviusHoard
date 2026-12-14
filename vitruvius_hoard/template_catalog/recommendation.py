@@ -221,6 +221,7 @@ FEATURE_INTENT = {
     "aumento sincronizado de dos vistas": ("aumento sincronizado de dos vistas", "ampliar dos vistas a la vez", "ampliar dos muestras a la vez"),
     "separadores ajustables en tres paneles": ("separadores ajustables en tres paneles", "tres paneles con separadores ajustables", "repartir el ancho de tres paneles"),
     "paneles apilados con altura ajustable": ("paneles apilados con altura ajustable", "cambiar la altura de dos paneles apilados", "ajustar la altura de paneles apilados"),
+    "secuenciador de percusion": ("secuenciador de percusion", "caja de ritmos", "secuenciador de pasos", "crear ritmos"),
     "reproductor de onda con puntos de escucha": ("reproductor de onda con puntos de escucha", "saltar entre puntos de escucha del audio", "reproductor con marcas de escucha"),
     "seleccion de un fragmento de audio": ("seleccion de un fragmento de audio", "elegir un intervalo en la forma de onda", "marcar el inicio y fin de un fragmento de audio"),
     "comparador de revisiones por palabras": ("comparador de revisiones por palabras", "comparar dos versiones por palabras", "revisar palabras anadidas y retiradas"),

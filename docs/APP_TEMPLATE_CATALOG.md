@@ -31,6 +31,24 @@ Las muestras indican el acento aplicado y los contrastes del texto sobre el fond
 
 Por MCP consulta `app_template_catalog_get` con `{"id":"fase","color":"#f90"}`. En HTTP usa `GET /design/api/app-template-catalog/fase?color=%23f90`. Las dos entradas adicionales de `styles` incluyen `seed`, `mode`, `colors`, `adjusted`, `ratios` y ambas miniaturas. El campo `include_files` de la ficha sigue mostrando la plantilla original. Para generar la aplicación con el color elegido, envía `{"id":"fase","style":"color-ff9900-dark"}` a `app_template_catalog_create` o usa `POST /design/api/app-template-catalog/fase/projects` con `{"style":"color-ff9900-dark"}`. El identificador del estilo permite reproducir la elección sin conservar la referencia. Las plantillas importadas mantienen sus estilos de catálogo.
 
+### Pulso, caja de ritmos
+
+Busca «Pulso», «caja de ritmos» o «drum machine» en **Lienzo → Nueva aplicación**. Compara los estilos y abre el lienzo. En **Navegar**, pulsa **Reproducir** para escuchar un compás en bucle. La onda, la escucha y el archivo usan las mismas muestras de sonido. El sintetizador funciona sin descargar audio.
+
+- Elige **Andén**, **Bruma** o **Salitre**. Ajusta el tempo entre 60 y 180 BPM. El *swing* retrasa la segunda semicorchea de cada par hasta un 60 % de su duración.
+- Pulsa un paso para poner o quitar un golpe. Con **Acento** activo, púlsalo para destacarlo y vuelve a pulsar para dejarlo a intensidad normal. Las flechas mueven el foco entre pasos y pistas. Usa espacio para tocar el paso seleccionado.
+- Pulsa el nombre de una pista para silenciarla o volver a escucharla. **Vaciar** borra los golpes. Las flechas junto a **Acento** deshacen y rehacen los cambios del patrón en esta sesión.
+- **Guardar WAV** descarga un compás de audio PCM mono de 16 bits a 44,1 kHz. **Abrir WAV** recupera los ajustes y golpes del bloque `plso` que Pulso incluye tras el audio. Conserva el WAV original. Otros editores pueden eliminar ese bloque y los retoques externos del audio no se incorporan al patrón.
+- **Exportar** en la barra del lienzo crea el ZIP con el patrón inicial del proyecto. Para usar tu mezcla como patrón inicial, abre **Ver patrón en JSON**, copia los datos y sustituye el `{}` del bloque `<script type="application/json" id="pulso-v1">` en `layout.html` desde **Editar archivos**. Si los datos no son válidos, Pulso muestra un aviso y carga Andén.
+
+Por MCP crea con `app_template_catalog_create` e `id="pulso"`. Por HTTP usa `POST /design/api/app-template-catalog/pulso/projects`. En `app_project_patch` indica `file="layout.html"`, la revisión en `expected_revision` y el bloque de datos anterior y nuevo en `old` y `new`. Este ejemplo marca cuatro golpes de bombo por compás.
+
+```json
+{"bpm":120,"swing":0,"rows":["2000100010001000","0000000000000000","0000000000000000","0000000000000000"],"mute":"0000"}
+```
+
+Cada cadena de `rows` contiene 16 pasos para bombo, caja, charles y clave, en ese orden. Un 0 indica silencio, un 1 un golpe normal y un 2 un acento. Cada 1 en `mute` silencia la pista correspondiente.
+
 ### Estancia, planificador de interiores
 
 Busca «Estancia» o «interiorismo» en **Lienzo → Nueva aplicación**. Elige un estilo y crea la aplicación. La paleta cambia el editor y conserva los acabados de los muebles.
