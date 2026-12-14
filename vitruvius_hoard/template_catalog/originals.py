@@ -1,6 +1,6 @@
 """Original Spanish-language layouts for the editable canvas."""
 
-from . import cuenca, festival, oficio, veredas
+from . import cuenca, festival, oficio, pliego, veredas
 from .content_signals import describe_markup
 from .markup import annotate
 
@@ -17,6 +17,11 @@ def add(id, name, category, kind, tone, density, mode, preset, description, tags
                               "license_status": "verified", "url": None, "version": version})
     ORIGINALS[id] = record, body, css.strip()
 
+
+add(pliego.ID, "Pliego", "editor de carteles", "application", "gráfico", "media", "light", "field-notes",
+    "Taller de gráfica generativa con motivos geométricos, tintas, variaciones y carteles que puedes volver a editar.",
+    "carteles, cartel, póster, poster, diseño, gráfica, arte generativo, generative art, print, svg, png, tipografía",
+    pliego.studio())
 
 add(festival.ID, "Fase", "festival de música", "application", "gráfico", "media", "dark", "workshop",
     "Cartel de festival con programación por día, conciertos favoritos, avisos de solapes y descarga de la ruta.",

@@ -1,0 +1,134 @@
+* { box-sizing: border-box }
+:root {
+  --ink: var(--vt-fg);
+  --paper: var(--vt-panel);
+  --accent: var(--vt-primary);
+  --line: color-mix(in srgb, var(--ink) 18%, transparent);
+  --faint: color-mix(in srgb, var(--ink) 6%, transparent);
+  --top: 76px;
+}
+body { margin: 0; color: var(--ink); background: var(--paper); font: 1rem/1.35 var(--vt-body) }
+[hidden] { display: none !important }
+button, select, input { font: inherit; color: inherit; background: transparent; padding: 0; border: 0; min-width: 0 }
+button, select, input[type=range] { cursor: pointer }
+button, .brand, .history, .download, .heading, header, .setting, figcaption, .stepper {
+  display: flex; align-items: center;
+}
+button { justify-content: center; gap: .45rem; line-height: 1.15; font-weight: 600; min-height: 40px }
+button:disabled { opacity: .4; cursor: default }
+button:enabled:hover { background-color: var(--faint) }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+header {
+  gap: clamp(.5rem, 2vw, 2rem); padding: 0 clamp(1.25rem, 3vw, 4rem); min-height: var(--top);
+  border-bottom: 1px solid var(--line); font-size: .9rem;
+}
+h1, h2 { font: 700 1.16rem/1.2 var(--vt-heading); letter-spacing: -.035em; margin: 0 }
+h1 { font-size: 1.8rem; letter-spacing: -.06em }
+.brand { gap: .55rem; margin-right: auto }
+.brand span { margin-left: .55rem; border-left: 1px solid var(--line); padding-left: 1rem; color: var(--vt-muted) }
+.history { gap: .15rem }
+.history button, .stepper button { width: 40px; border-radius: var(--vt-radius) }
+#open { padding: .5rem; border-radius: var(--vt-radius) }
+.download { color: var(--paper); background: var(--ink); border-radius: var(--vt-radius) }
+#save { padding: .68rem 1rem }
+#format { padding: 0 .45rem; border-left: 1px solid color-mix(in srgb, currentColor 45%, transparent); height: 2rem }
+#format option { color: var(--ink); background: var(--paper) }
+#save:hover, #format:hover { background: color-mix(in srgb, var(--paper) 16%, transparent) }
+#format:focus-visible { outline-color: var(--paper); outline-offset: -2px }
+main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 450px) }
+figure {
+  position: sticky; top: 0; margin: 0; min-height: 430px; height: calc(100svh - var(--top));
+  padding: clamp(20px, 4vh, 60px) 7% 60px; display: grid; place-items: center;
+  grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr);
+  background: radial-gradient(circle, color-mix(in srgb, var(--ink) 12%, transparent) .8px, transparent .95px) center/18px 18px,
+    color-mix(in srgb, var(--vt-bg), var(--ink) 5%);
+}
+#proof {
+  display: block; width: auto; height: 100%; max-width: 100%; max-height: 100%;
+  aspect-ratio: 4/5; object-fit: contain;
+  filter: drop-shadow(0 2px 2px #17140e28) drop-shadow(0 12px 16px #211a111c);
+}
+#proof[data-shape=square] { aspect-ratio: 1 }
+figcaption {
+  position: absolute; inset: auto 5% 1.1rem; justify-content: center; gap: .65rem;
+  color: var(--vt-muted); font: 500 .78rem/1.3 var(--vt-mono);
+}
+#status:not(:empty) { font-family: var(--vt-body); color: var(--ink); font-weight: 650 }
+.controls { min-width: 0; padding: 0 clamp(1.25rem, 2.4vw, 2.25rem) 1rem; border-left: 1px solid var(--line) }
+.part { display: grid; gap: 1rem; padding: clamp(1.1rem, 2.8vh, 2rem) 0; border-bottom: 1px solid var(--line) }
+.heading, .setting { justify-content: space-between; gap: .75rem }
+#restore, #ink-name, .note { color: var(--vt-muted); font-size: .825rem }
+#restore { min-height: 32px; font-weight: 500; gap: .25rem; padding: 0 .25rem }
+#restore svg { width: 16px }
+#patterns, #palettes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .65rem }
+#patterns button {
+  flex-direction: column; font: 550 .8rem/1.25 var(--vt-body);
+  border: 1px solid var(--line); border-radius: var(--vt-radius); padding: .4rem .3rem .55rem;
+}
+#patterns img { width: min(100%,4.5rem); aspect-ratio: 1; display: block }
+#palettes { grid-template-columns: repeat(5,minmax(0,1fr)); gap: .5rem }
+#palettes span { display: flex; width: 100%; height: 2.4rem; overflow: hidden; border-radius: 2px }
+#palettes i { flex: 1 }
+#palettes button { padding: 3px; border: 1px solid var(--line); border-radius: var(--vt-radius) }
+#patterns [aria-pressed=true], #palettes [aria-pressed=true] {
+  border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background-color: var(--faint);
+}
+label { font-size: .9rem; font-weight: 550 }
+.stepper, #shape, input[type=text] {
+  border-radius: var(--vt-radius); border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper), var(--vt-bg) 40%); font-size: .95rem;
+}
+#version { text-align: center; width: 3rem; appearance: textfield; font-variant-numeric: tabular-nums }
+#version::-webkit-inner-spin-button, #version::-webkit-outer-spin-button { appearance: none }
+#density { width: 45%; margin-left: auto; accent-color: var(--accent); height: 28px }
+#reading { text-align: center; font-size: .875rem; width: 1.6rem; font-variant-numeric: tabular-nums }
+.typography label { display: grid; gap: .45rem; color: var(--vt-muted); font-size: .83rem }
+input[type=text], #shape { padding: .6rem .65rem; width: 100%; color: var(--ink); font-weight: 400 }
+#shape { width: auto; max-width: 70% }
+.part.setting { display: flex; border-bottom: none; padding-bottom: .5rem }
+.note { margin: .55rem 0 1rem; line-height: 1.5 }
+.collection-link { color: var(--accent); display: inline-flex; gap: .3rem; margin-block: .5rem;
+  font-size: .9rem; font-weight: 600; text-underline-offset: .18em }
+#collection { position: relative; z-index: 2; background: var(--paper); border-top: 1px solid var(--line);
+  padding: clamp(24px, 5vw, 72px); scroll-margin-top: 0 }
+#gallery-title { font-size: clamp(1.6rem, 3vw, 2.4rem); margin-bottom: 1.5rem }
+.examples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 3vw, 3rem) }
+.examples article { display: flex; flex-direction: column; align-items: flex-start; overflow-wrap: anywhere }
+.examples img { width: 100%; aspect-ratio: 4/5; background: var(--faint); box-shadow: 0 2px 6px #0001 }
+.examples h3 { font: 650 1.3rem/1.2 var(--vt-heading); margin: 1.25rem 0 .4rem; letter-spacing: -.025em }
+.examples p { color: var(--vt-muted); margin: 0 0 1rem; font-size: .9rem }
+.examples button { border: 1px solid var(--line); padding-inline: .8rem; border-radius: var(--vt-radius);
+  margin-top: auto; font-size: .9rem }
+@media (max-width: 880px) {
+  .brand span { display: none }
+  header { gap: .5rem; padding-inline: 1rem }
+  .controls { padding-inline: 1.1rem }
+  main { grid-template-columns: minmax(0,1fr) 308px }
+}
+@media (max-width: 700px) {
+  main { display: block }
+  .examples { grid-template-columns: 1fr; gap: 2rem; max-width: 26rem; margin: auto }
+  .examples img { max-width: 100% }
+  header { flex-wrap: wrap; padding: .6rem 1rem; gap: .35rem; font-size: .85rem }
+  h1 { font-size: 1.55rem }
+  .brand svg { width: 28px }
+  .history button { width: 36px }
+  #save { padding: .6rem .75rem }
+  figure { height: min(45svh, 29rem); min-height: 260px; padding: 16px 6% 40px; z-index: 1; border-bottom: 1px solid var(--line) }
+  figcaption { bottom: .55rem; font-size: .72rem }
+  #status:not(:empty) { text-align: center }
+  figcaption:has(#status:not(:empty)) #dimensions { display: none }
+  .controls { border: 0; max-width: 32rem; margin: auto }
+  .part { padding: 1rem 0; gap: .9rem }
+  input[type=text], #version, #shape { font-size: 1rem }
+  html { scroll-padding-top: min(47svh, 30rem) }
+}
+@media (max-width: 530px) {
+  header { display: grid; grid-template-columns: 1fr auto }
+  .history, .download { justify-self: end }
+  #open { justify-self: start; padding: 0; font-size: .83rem }
+}
+@media (max-height: 540px) {
+  figure { position: relative; min-height: 240px }
+  html { scroll-padding-top: 0 }
+}

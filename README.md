@@ -52,6 +52,8 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 
 ### Application projects and instruments
 
+In **Canvas → New application**, search for [Pliego](docs/APP_TEMPLATE_CATALOG.md#pliego-un-taller-de-carteles) to create a poster studio. Mix shapes, inks and type, then export a PNG or save an SVG you can reopen and edit. The studio also runs in the standalone ZIP.
+
 In **Canvas → New application**, search for [Cuenca](docs/APP_TEMPLATE_CATALOG.md#cuenca-un-panel-de-datos) to build a reservoir dashboard. Edit a measurement in the table to update the chart, terrain illustration and totals. The exported application includes a CSV download for one station or the entire basin.
 
 Choose **Canvas → New application → Illustrated cover** to make a field journal. Try a coastal or mountain scene, compare two variations, then open the version you prefer in Canvas. The SVG travels with the project. Use `app_cover_preview` to try the same designs without saving. [Variations, editing and export](docs/APP_CANVAS.md#illustrated-covers).

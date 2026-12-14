@@ -23,6 +23,20 @@ En **Lienzo → Elegir una plantilla**, selecciona una entrada disponible y puls
 
 Por HTTP y MCP, el detalle de una entrada con licencia verificada ofrece en cada elemento de `styles` las rutas `thumbnail` y `thumbnail_mobile` de la portada con ese estilo. En sitios con varias páginas también puedes añadir el parámetro `style` a las miniaturas de cada página. Usa el identificador de la variante elegida como valor de `style` al crear el proyecto.
 
+### Pliego, un taller de carteles
+
+Busca «Pliego» o «arte generativo» en **Lienzo → Nueva aplicación**. Puedes comparar el taller claro con Nocturno y elegir uno. Los estilos cambian el editor y conservan las tintas de las láminas.
+
+En **Navegar**, prueba Órbita, Oleaje o Mosaico. Elige una de las cinco combinaciones de tintas, una variación del 1 al 99 y un nivel de densidad del 1 al 9. Escribe el título y el pie, y elige formato vertical o cuadrado. El mismo conjunto de valores produce la misma geometría. **Usar cartel** carga un ejemplo. Las flechas de Pliego deshacen y rehacen los cambios de la sesión. **Restablecer** recupera el primer ejemplo.
+
+- **Descargar → SVG** conserva los parámetros en el archivo. Usa **Abrir SVG** en Pliego para reconstruirlo. Se leen únicamente los ajustes de Pliego, de modo que los cambios que hagas en otro editor sobre las formas no se importan. La tipografía puede variar según las fuentes disponibles.
+- **Descargar → PNG** genera una imagen de 1600 × 2000 píxeles o 1600 × 1600 en formato cuadrado. Para conservar una edición al cerrar la página, guarda también el SVG.
+- **Exportar** en la barra del lienzo empaqueta el taller y sus ejemplos en un ZIP independiente. Los ajustes de una sesión de Pliego viajan en el SVG.
+
+Para cambiar el cartel inicial del proyecto, activa **Seleccionar** y haz doble clic en «Resonancia» debajo de la primera lámina de **Carteles de ejemplo**. El lienzo guarda el nuevo título en la revisión. Si tenías una composición en curso, pulsa **Restablecer** para ver el nuevo original. Edita el pie de la misma manera. El taller usa hasta 24 caracteres de título y 58 de pie.
+
+Por MCP crea el proyecto con `app_template_catalog_create` e `id="pliego"`. Por HTTP usa `POST /design/api/app-template-catalog/pliego/projects`. En `pages/index.html`, cada ejemplo tiene un `h3`, un párrafo y los atributos `data-pattern`, `data-inks`, `data-version` y `data-density`. Para cambiar el primer título con `app_project_patch`, indica el identificador de proyecto, su revisión en `expected_revision`, el archivo en `file`, `old="Resonancia"` y `new="Armonía"`.
+
 ### Cuenca, un panel de datos
 
 Busca «Cuenca» o «embalses» y crea la aplicación desde la galería. En **Navegar**, elige una estación o toda la cuenca. Pulsa un mes de la gráfica para consultar el porcentaje de capacidad ocupada, el volumen y la lluvia acumulada desde enero. En móvil también puedes cambiar de mes junto a la tabla. El botón de giro cambia la orientación del relieve ilustrativo. Los datos son ficticios y el terreno se dibuja localmente.

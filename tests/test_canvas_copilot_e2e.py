@@ -992,6 +992,90 @@ def test_palette_rejects_an_overridden_root_in_the_live_preview(instance):
             browser.close()
 
 
+@pytest.mark.parametrize("width", [320, 1440])
+def test_pliego_reopens_its_svg_and_preserves_history_and_the_source_defaults(instance, tmp_path, width):
+    from xml.etree import ElementTree
+
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-template-catalog/pliego/projects", method="POST",
+                   body={"name": "Pliego", "lang": "es"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 900}, locale="en-GB", has_touch=width == 320)
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            title = frame.locator("#headline")
+            expect(title).to_have_value("Resonancia", timeout=25000)
+
+            def choice(name):
+                return frame.locator(f'[data-value="{name}"]')
+
+            def download(fmt):
+                frame.locator("#format").select_option(fmt)
+                with page.expect_download(timeout=12000) as action:
+                    frame.locator("#save").click()
+                destination = tmp_path / action.value.suggested_filename
+                action.value.save_as(destination)
+                return destination.read_bytes()
+
+            if width == 1440:
+                page.get_by_role("button", name="Select", exact=True).click()
+                heading = frame.locator(".examples h3").first
+                heading.scroll_into_view_if_needed()
+                box = heading.bounding_box()
+                page.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                expect(frame.locator("textarea:visible")).to_have_value("Resonancia")
+                page.keyboard.press("Control+a")
+                page.keyboard.insert_text("Armonía")
+                page.keyboard.press("Enter")
+                expect(title).to_have_value("Armonía", timeout=20000)
+                page.get_by_role("button", name="Navigate", exact=True).click()
+                assert "Armonía" in call(path)["files"][FILE]
+                page.get_by_role("button", name="Undo", exact=True).click()
+                expect(title).to_have_value("Resonancia", timeout=20000)
+            before = call(path)["revision"]
+            frame.locator(".examples button").nth(2).click()
+            expect(title).to_have_value("Modular")
+            frame.locator("#undo").click()
+            expect(title).to_have_value("Resonancia")
+            frame.locator("#redo").click()
+            expect(title).to_have_value("Modular")
+            choice("oleaje").click()
+            choice("noche").click()
+            frame.locator("#density").fill("9")
+            frame.locator("#version").fill("99")
+            frame.locator("#next").click()
+            expect(frame.locator("#version")).to_have_value("1")
+            frame.locator("#shape").select_option("square")
+            title.fill("Luz & sombra")
+            frame.locator("#caption").fill("Edición <azul>")
+            svg = download("SVG")
+            assert ElementTree.fromstring(svg).attrib["viewBox"] == "0 0 800 800"
+            assert b"Luz &amp; sombra" in svg and b"&lt;azul&gt;" in svg
+            png = download("PNG")
+            assert png.startswith(b"\x89PNG") and png[16:24] == (1600).to_bytes(4, "big") * 2
+            frame.locator("#restore").click()
+            expect(title).to_have_value("Resonancia")
+            upload = frame.locator("#source")
+            upload.set_input_files({"name": "edition.svg", "mimeType": "image/svg+xml", "buffer": svg})
+            expect(title).to_have_value("Luz & sombra")
+            assert download("SVG") == svg
+            assert download("PNG") == png
+            bad = svg.replace(b"oleaje", b"missing")
+            upload.set_input_files({"name": "other.svg", "mimeType": "image/svg+xml", "buffer": bad})
+            expect(frame.locator("#status")).to_contain_text("Elige un SVG")
+            assert download("SVG") == svg
+            assert call(path)["revision"] == before
+        finally:
+            browser.close()
+            call(path + "/preview", method="POST", body={"operation": "stop"})
+
+
 def test_cuenca_uses_the_edited_measurement_for_the_terrain_totals_and_csv(instance, tmp_path):
     import csv
 
