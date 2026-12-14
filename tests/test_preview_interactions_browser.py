@@ -158,6 +158,28 @@ def test_text_refresh_keeps_the_live_control_and_its_children(page):
         assert button.get_attribute("data-clicks") == clicks
 
 
+@pytest.mark.parametrize("prefix", ["text", "element"])
+def test_text_refresh_preserves_runtime_prefixes(page, prefix):
+    button = '<button id="save" data-vsrc="pages/index.html:8:1">Save</button>'
+    frame, refresh = preview_frame(page, extra=button)
+    control = frame.locator("#save")
+    control.evaluate("""(el, kind) => {
+      window.saved = el;
+      const prefix = kind === 'text' ? document.createTextNode('') : document.createElement('span');
+      prefix.textContent = '3: ';
+      el.prepend(prefix);
+      el.focus();
+      el.onclick = () => prefix.textContent = '4: ';
+    }""", prefix)
+    assert refresh("before", "after", extra=button.replace("Save", "Store"))["applied"]
+    assert control.text_content() == "3: Store"
+    assert control.evaluate("el => el === window.saved && el === document.activeElement")
+    control.click()
+    assert control.text_content() == "4: Store"
+    assert refresh("after", "undo", extra=button)["applied"]
+    assert control.text_content() == "4: Save"
+
+
 def test_text_refresh_keeps_a_button_when_the_label_is_cleared(page):
     empty = '<button aria-label="Save" data-vsrc="pages/index.html:8:1"></button>'
     frame, refresh = preview_frame(page, extra=empty)

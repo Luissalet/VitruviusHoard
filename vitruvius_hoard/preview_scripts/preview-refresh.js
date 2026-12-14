@@ -56,13 +56,23 @@
       if (!plain(before) || !plain(after) || !plain(node)) return null;
       return { node, label: next[0]?.[1] ?? "" };
     }
+    // A project may prepend a badge or a separate text node at runtime. Trust the
+    // order only if the authored text sequence still matches. Otherwise require
+    // a unique match in both the source and the control.
+    const live = [...node.childNodes].filter(child => child.nodeType === Node.TEXT_NODE);
+    const aligned = live.length === previous.length && live.every((child, i) => child.data === previous[i][1]);
     const edits = [];
     for (const [i, [index, value]] of next.entries()) {
-      if (previous[i][0] !== index) return null;
-      if (previous[i][1] === value) continue;
-      const child = node.childNodes[index];
-      if (child?.nodeType !== Node.TEXT_NODE) return null;
-      edits.push({ child, value });
+      const [oldIndex, old] = previous[i];
+      if (oldIndex !== index) return null;
+      if (old === value) continue;
+      let child = live[i];
+      if (!aligned) {
+        const matches = live.filter(item => item.data === old);
+        if (matches.length !== 1 || previous.filter(item => item[1] === old).length !== 1) return null;
+        child = matches[0];
+      }
+      edits.push({ child, old, value });
     }
     return { node, edits };
   }
@@ -597,7 +607,7 @@
       if (!stylesReady) return { applied: false, stylesheetFailed: true };
       if (location.href !== route || (pages.length && !html) || stages.some(({ node, next }) => !node.isConnected || !next.isConnected) ||
           html?.actions.some(({ node, edits }) => !node.isConnected ||
-            edits?.some(({ child }) => child.parentNode !== node))) return { applied: false };
+            edits?.some(({ child, old }) => child.parentNode !== node || child.data !== old))) return { applied: false };
 
       const selectors = applyStyles(stages);
       const targets = html ? applyHtml(html) : {};
