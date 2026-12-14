@@ -58,6 +58,8 @@ En **Lienzo → Nueva aplicación**, [Pulso](docs/APP_TEMPLATE_CATALOG.md#pulso-
 
 En **Lienzo → Nueva aplicación**, [Estancia](docs/APP_TEMPLATE_CATALOG.md#estancia-planificador-de-interiores) crea un planificador de interiores. Distribuye muebles en planta o en volumen, cambia los acabados y vuelve a abrir el SVG guardado. El ZIP incluye el editor completo.
 
+En proyectos nuevos de Pulso y Estancia, abre [Inicio de la app](docs/APP_TEMPLATE_CATALOG.md#inicio-de-la-app) junto a **Exportar** para comparar la sesión con el inicio guardado. **Usar sesión actual** guarda la mezcla o la sala en el proyecto y en los próximos ZIP. Puedes deshacerlo desde el lienzo.
+
 En **Lienzo → Nueva aplicación**, busca [Pliego](docs/APP_TEMPLATE_CATALOG.md#pliego-un-taller-de-carteles) para crear un taller de carteles. Combina formas, tintas y texto, descarga el PNG o guarda un SVG que puedes volver a editar. El taller funciona también en el ZIP exportado.
 
 En **Lienzo → Nueva aplicación**, busca [Cuenca](docs/APP_TEMPLATE_CATALOG.md#cuenca-un-panel-de-datos) para crear un panel de embalses. Edita una medición de la tabla para actualizar la gráfica, el relieve ilustrativo y los totales. La aplicación exportada permite descargar un CSV por estación o de toda la cuenca.

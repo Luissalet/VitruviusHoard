@@ -220,5 +220,7 @@
   } catch {
     notify("Patrón inicial no válido. Se ha cargado el primero.");
   }
+  const saved = song;
+  el("pulso-v1").vitruviusStart = () => ({ saved_settings: saved, start_settings: song });
   render();
 })();

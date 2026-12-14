@@ -1,0 +1,21 @@
+.canvas-defaults {
+  margin: auto; width: min(44rem, calc(100vw - 1rem)); max-width: none; max-height: 92dvh;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: .9rem;
+  padding: clamp(.85rem, 3vw, 1.4rem); font-size: .9rem; line-height: 1.5; overscroll-behavior: contain;
+}
+.canvas-defaults::backdrop { background: rgb(5 8 15 / .7); }
+.canvas-defaults h2 { font-size: 1.25rem; font-weight: 650; margin-bottom: .35rem; }
+.canvas-defaults > p { max-width: 62ch; }
+.canvas-defaults p[role] { margin-top: .75rem; }
+.defaults-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin-top: 1rem; }
+.defaults-pair section { min-width: 0; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.defaults-pair h3 { font-weight: 650; }
+.defaults-pair svg { width: 100%; height: 9.5rem; border-radius: .5rem; padding: .5rem; margin: .4rem 0; background: #101b24; }
+.defaults-actions { display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; margin-top: 1.2rem; }
+.defaults-actions button { min-height: 2.45rem; justify-content: center; }
+@media (max-width: 34rem) {
+  .defaults-pair { gap: .5rem; }
+  .defaults-pair section { font-size: .76rem; }
+  .defaults-pair svg { height: 7rem; padding: .25rem; }
+  .defaults-actions .btn { flex: 1 1 auto; }
+}

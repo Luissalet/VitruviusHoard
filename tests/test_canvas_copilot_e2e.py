@@ -1055,6 +1055,69 @@ def test_palette_rejects_an_overridden_root_in_the_live_preview(instance):
             browser.close()
 
 
+@pytest.mark.parametrize("template,width", [("estancia", 320), ("pulso", 1440)])
+def test_start_settings_comparison_session_undo_and_reset(instance, template, width):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-template-catalog/" + template + "/projects",
+                   method="POST", body={"name": "Taller", "lang": "es"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=["--mute-audio"])
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            node = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator
+            meta = node('meta[name="vitruvius-preview-revision"]')
+            expect(meta).to_have_attribute("content", project["revision"], timeout=30000)
+            if template == "pulso":
+                node("#pattern").select_option("2")
+                node(".mute").last.click()
+                node("#swing").press("End")
+            else:
+                node("#plan").click()
+                node("#grid").click()
+                node("#remove").click()
+                page.get_by_role("button", name="Project", exact=True).click()
+            button = page.get_by_role("button", name="Starting state")
+            dialog = page.get_by_role("dialog", name="Starting state")
+            use = dialog.get_by_role("button", name="Use current session")
+            button.click()
+            expect(use).to_be_enabled(timeout=10000)
+            expect(dialog.locator(".defaults-pair").get_by_role("img")).to_have_count(2)
+            assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
+            first = call(path + "/start-settings")
+            assert first["changed"] and first["uses_example"]
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden()
+            assert call(path)["revision"] == project["revision"]
+
+            button.click()
+            with page.expect_response(lambda r: r.url.endswith("/start-settings") and r.request.method == "POST") as action:
+                use.click()
+            new = action.value.json()
+            assert new["revision"] != project["revision"]
+            expect(meta).to_have_attribute("content", new["revision"], timeout=20000)
+            history = page.get_by_label("Canvas history")
+            history.get_by_role("button", name="Undo").click()
+            expect(meta).to_have_attribute("content", project["revision"], timeout=20000)
+            history.get_by_role("button", name="Redo").click()
+            expect(meta).to_have_attribute("content", new["revision"], timeout=20000)
+            button.click()
+            expect(use).to_be_disabled(timeout=10000)
+            saved = call(path + "/start-settings")
+            assert not saved["changed"] and saved["saved_settings"] == first["start_settings"]
+            assert not saved["uses_example"]
+            dialog.get_by_role("button", name="Restore example").click()
+            expect(meta).to_have_attribute("content", project["revision"], timeout=20000)
+            expect(node("#count")).to_have_text("18 golpes" if template == "pulso" else "6 / 18")
+        finally:
+            browser.close()
+            call(path + "/preview", method="POST", body={"operation": "stop"})
+
+
 @pytest.mark.parametrize("width", [320, 1440])
 def test_pulso_play_edit_wav_open_and_history(instance, tmp_path, width):
     import io

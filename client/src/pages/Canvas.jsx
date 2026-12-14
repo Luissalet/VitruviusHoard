@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import CanvasPalette from "../canvas/CanvasPalette.jsx";
 import { CanvasDesigner } from "../canvas/CanvasDesigner.jsx";
 import { CanvasResponsive, CanvasWidth } from "../canvas/CanvasResponsive.jsx";
+import CanvasDefaults from "../canvas/CanvasDefaults.jsx";
 import CanvasStart from "../canvas/CanvasStart.jsx";
 import { MaterialAppearanceStatus, PieceMenu, useCanvasOperations, useCanvasViewport } from "../canvas/canvasOperations.jsx";
 import "../canvas/builder.css";
@@ -472,6 +473,8 @@ export default function Canvas({ param }) {
       {project && <>
         {running && <button className="btn" disabled={!!busy} onClick={() => run("stop")}>{es ? "Detener vista previa" : "Stop preview"}</button>}
         <a className="btn" href={`#/projects/${project.id}`}>{es ? "Editar archivos" : "Edit files"}</a>
+        {hasFrame && visibleRevision === project.revision &&
+          <CanvasDefaults key={project.id + visibleRevision} project={project} es={es} notify={notify} onSaved={syncRevision}/>}
         <CanvasExport key={project.id} project={project} revision={visibleRevision || project.revision}
           es={es} notify={notify} disabled={!!busy} />
         <button className="btn canvas-focus-toggle" type="button" aria-pressed={focusMode} onClick={() => setFocusMode((held) => !held)}>

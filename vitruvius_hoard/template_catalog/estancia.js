@@ -230,5 +230,8 @@
       commit(data.room,data.room.items.length ? 0 : -1,"Distribución cargada.");
     } catch { status("Elige un SVG de Estancia con una distribución válida."); }
   };
+  $("estancia-v1").vitruviusStart = () => ({
+    saved_settings: start, start_settings: {room: room(), plan, grid}
+  });
   show(notice);
 })();

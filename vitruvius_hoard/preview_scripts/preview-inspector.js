@@ -1816,6 +1816,15 @@
       const message = snapshot(); lastRevision = message.revision;
       publishContext(message.selection); post('dock/inspector-ready', message);
     }
+    else if (data.type === 'inspect/read-start' && typeof data.id === 'string') {
+      const node = document.querySelector('script#pulso-v1, script#estancia-v1');
+      try {
+        const {saved_settings, start_settings} = node.vitruviusStart();
+        post('dock/result', {id: data.id, ok: true, result: {revision: revision(), saved_settings, start_settings}});
+      } catch {
+        post('dock/result', {id: data.id, ok: false, error: {code: 'no_start', message: 'No starting state.'}});
+      }
+    }
     else if (data.type === 'inspect/measure' && typeof data.id === 'string') {
       const selection = [];
       for (const selector of data.selectors || []) {

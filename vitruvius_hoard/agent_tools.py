@@ -434,6 +434,7 @@ class AppSourceEditToolArgs(AppSourceEditArgs, ExplicitFormRemovalArgs):
 
 
 class AppTemplateDataArgs(ExplicitFormRemovalArgs):
+    start_settings: dict | None = Field(None, description="Pulso or Estancia settings from canvas_view scope=start. Pass {} to reset. Send separately from name and description.")
     lang: Literal["en", "es"] = "en"
     id: str
     expected_revision: str
@@ -579,7 +580,7 @@ class AppCritiqueUndoArgs(AppCritiqueUndoBody):
 
 class CanvasViewArgs(BaseModel):
     id: str = Field(..., description="Application project ID.")
-    scope: Literal["screen", "page"] = "screen"
+    scope: Literal["screen", "page", "start"] = "screen"
     max_chars: int = Field(6000, ge=1, le=12000)
     actor: CanvasActor = Field(default_factory=CanvasActor, description="Agent identity used for the visible cursor.")
 
@@ -1063,6 +1064,15 @@ def run_app_project_edit_template_data(services: Services, args: AppTemplateData
                        "Para quitar un control, edita el HTML con app_project_patch."
                        if args.lang == "es" else "To remove a control, edit its HTML with app_project_patch.")
     fields = args.model_dump(include={"name", "description"}, exclude_none=True)
+    if args.start_settings is not None:
+        from .app_start_settings import save_start
+        if fields:
+            raise AppError("invalid_input", "Send start_settings separately. / Envía start_settings por separado.", status=400)
+        projects = services.app_projects
+        projects.canvas.wait_for_revision(args.id, args.expected_revision)
+        return save_start(projects, args.id, args.expected_revision, args.start_settings,
+                          actor=(args.actor or CanvasActor()).model_dump(exclude_none=True),
+                          author=project_tool_author(args.actor))
     if not fields or ("name" in fields and not fields["name"].strip()):
         raise AppError("invalid_input", "Supply a name or description. / Indica un nombre o una descripción.", status=400)
     projects = services.app_projects
@@ -1107,6 +1117,14 @@ def run_app_project_canvas_edit(services: Services, args: AppCanvasEditToolArgs)
     return projects.canvas_edit(**args.model_dump(exclude={"actor"}),
                                 actor=(args.actor or CanvasActor()).model_dump(exclude_none=True),
                                 author=project_tool_author(args.actor))
+
+
+def run_app_project_canvas_view(services: Services, args: CanvasViewArgs) -> dict:
+    if args.scope == "start":
+        from .app_start_settings import live_start
+        return live_start(services.app_projects, args.id)
+    return services.app_projects.canvas.call(
+        args.id, "app_read", {"scope": args.scope, "max_chars": args.max_chars}, args.actor.model_dump(exclude_none=True))
 
 
 def run_app_project_canvas_act(services: Services, args: CanvasActArgs) -> dict:
@@ -1270,7 +1288,9 @@ TOOLS: list[Tool] = [
         "Use the current file's vsrc, tag and expected_revision for text, attribute or class edits. "
         "Usa app_project_patch para insertar o eliminar etiquetas. Returns changed file metadata.\n"
         + REMOVE_CONTROLS_GUIDANCE, AppSourceEditToolArgs, ann(False, False, True), run_app_project_edit_source, capped=False),
-    Tool("app_project_edit_template_data", "Edit project template text with undo. Editar texto de plantilla con deshacer.\n"
+    Tool("app_project_edit_template_data", "Edit project template text or starting state with undo. Editar textos o inicio con deshacer.\n"
+        "To make a Pulso pattern or Estancia room the default for reloads and exports, send start_settings from "
+        "app_project_canvas_view scope=start with its revision as expected_revision. Send {} to restore the example.\n"
         "Pass name and/or description to change {{name}} and {{description}} as literal project data.\n"
         "Usa name o description y la revisión vigente; conserva el marcado de la plantilla.",
         AppTemplateDataArgs, ann(False, False, True), run_app_project_edit_template_data, capped=False),
@@ -1333,11 +1353,11 @@ TOOLS: list[Tool] = [
         Empty, ann(True), run_app_copilot_space_get),
     Tool("app_project_canvas_view",
         "Read live preview controls. Leer los controles de la vista previa.\n"
+        "Use scope=start on Pulso or Estancia to compare live start_settings with saved_settings before "
+        "app_project_edit_template_data. Lee el patrón o la distribución actual antes de fijar el inicio.\n"
         "Call only when app_project_get reports preview_open=true. For saved HTML, use app_project_get "
         "with file_paths. Lee los controles si el Lienzo está abierto. Para el HTML, usa app_project_get con file_paths.",
-        CanvasViewArgs, ann(True),
-        lambda services, args: services.app_projects.canvas.call(
-            args.id, "app_read", {"scope": args.scope, "max_chars": args.max_chars}, args.actor.model_dump(exclude_none=True))),
+        CanvasViewArgs, ann(True), run_app_project_canvas_view),
     Tool("app_project_canvas_act", "Act on the open preview with a named cursor. Actuar en el lienzo abierto.",
         CanvasActArgs, ann(False, True, False), run_app_project_canvas_act),
     Tool("app_project_comments",

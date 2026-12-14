@@ -2918,7 +2918,7 @@
   },
   {
     "name": "app_project_edit_template_data",
-    "description": "Edit project template text with undo. Editar texto de plantilla con deshacer.\nPass name and/or description to change {{name}} and {{description}} as literal project data.\nUsa name o description y la revisión vigente; conserva el marcado de la plantilla.",
+    "description": "Edit project template text or starting state with undo. Editar textos o inicio con deshacer.\nTo make a Pulso pattern or Estancia room the default for reloads and exports, send start_settings from app_project_canvas_view scope=start with its revision as expected_revision. Send {} to restore the example.\nPass name and/or description to change {{name}} and {{description}} as literal project data.\nUsa name o description y la revisión vigente; conserva el marcado de la plantilla.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3023,6 +3023,20 @@
           "default": null,
           "description": "Only when the person explicitly asks to remove a form control, remove it from the source and list it in remove_controls. Use the ID or name, or label: with the original form's unique associated label for an unnamed control. Preserve all other controls. Solo si la persona pide quitar un control, retíralo del código y decláralo en remove_controls. Usa el ID o el nombre, o label: seguido de la etiqueta asociada única en el formulario original si el control no tiene ID ni nombre. Conserva los demás controles.",
           "title": "Remove Controls"
+        },
+        "start_settings": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Pulso or Estancia settings from canvas_view scope=start. Pass {} to reset. Send separately from name and description.",
+          "title": "Start Settings"
         },
         "lang": {
           "default": "en",
@@ -4532,7 +4546,7 @@
   },
   {
     "name": "app_project_canvas_view",
-    "description": "Read the project's open preview and control refs. Leer el lienzo abierto.",
+    "description": "Read live preview controls. Leer los controles de la vista previa.\nUse scope=start on Pulso or Estancia to compare live start_settings with saved_settings before app_project_edit_template_data. Lee el patrón o la distribución actual antes de fijar el inicio.\nCall only when app_project_get reports preview_open=true. For saved HTML, use app_project_get with file_paths. Lee los controles si el Lienzo está abierto. Para el HTML, usa app_project_get con file_paths.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -4591,7 +4605,8 @@
           "default": "screen",
           "enum": [
             "screen",
-            "page"
+            "page",
+            "start"
           ],
           "title": "Scope",
           "type": "string"

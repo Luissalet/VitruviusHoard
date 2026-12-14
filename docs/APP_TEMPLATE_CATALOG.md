@@ -31,6 +31,21 @@ Las muestras indican el acento aplicado y los contrastes del texto sobre el fond
 
 Por MCP consulta `app_template_catalog_get` con `{"id":"fase","color":"#f90"}`. En HTTP usa `GET /design/api/app-template-catalog/fase?color=%23f90`. Las dos entradas adicionales de `styles` incluyen `seed`, `mode`, `colors`, `adjusted`, `ratios` y ambas miniaturas. El campo `include_files` de la ficha sigue mostrando la plantilla original. Para generar la aplicación con el color elegido, envía `{"id":"fase","style":"color-ff9900-dark"}` a `app_template_catalog_create` o usa `POST /design/api/app-template-catalog/fase/projects` con `{"style":"color-ff9900-dark"}`. El identificador del estilo permite reproducir la elección sin conservar la referencia. Las plantillas importadas mantienen sus estilos de catálogo.
 
+### Inicio de la app
+
+En aplicaciones nuevas de Pulso y Estancia puedes definir qué verá una persona al abrir el proyecto o el ZIP. En **Navegar**, modifica la mezcla o la sala. También puedes abrir un WAV de Pulso o un SVG de Estancia desde la propia aplicación.
+
+1. Abre **Inicio de la app** junto a **Exportar**. En móvil despliega antes **Proyecto**. Mantén una única vista previa del proyecto abierta.
+2. Compara los pasos y el tempo o las plantas de la habitación. **Cancelar** conserva la sesión sin cambiar el proyecto.
+3. Pulsa **Usar sesión actual**. El lienzo guarda una revisión y recarga la aplicación. La sesión nueva parte de la mezcla o la sala elegida. Se reinicia el historial interno de la aplicación.
+4. Usa **Deshacer** o **Rehacer** en la barra del lienzo para cambiar de revisión. **Restaurar ejemplo** vuelve a usar el inicio de la plantilla y conserva las demás ediciones del proyecto.
+
+La captura de sesión requiere una versión de la plantilla que la ofrezca. En proyectos anteriores puedes abrir el WAV o el SVG en un proyecto nuevo o editar el bloque de datos de `layout.html` como se indica más abajo.
+
+Por MCP llama a `app_project_canvas_view` con `id` y `scope="start"`. Compara `saved_settings` con `start_settings`. Para guardar, llama a `app_project_edit_template_data` con el mismo `id`, `expected_revision` igual a la `revision` leída y `start_settings` con los datos elegidos. Envía los cambios de nombre o descripción en una llamada separada. Puedes proporcionar los datos directamente sin tener el lienzo abierto. El objeto vacío `{}` restaura el ejemplo.
+
+Por HTTP, `GET /design/api/app-projects/{id}/start-settings` lee la sesión y `POST` sobre esa misma ruta guarda `expected_revision` y `start_settings`. El servidor valida las medidas y los solapes o los valores del patrón antes de guardar. Si la revisión ha cambiado, vuelve a comparar.
+
 ### Pulso, caja de ritmos
 
 Busca «Pulso», «caja de ritmos» o «drum machine» en **Lienzo → Nueva aplicación**. Compara los estilos y abre el lienzo. En **Navegar**, pulsa **Reproducir** para escuchar un compás en bucle. La onda, la escucha y el archivo usan las mismas muestras de sonido. El sintetizador funciona sin descargar audio.
@@ -39,7 +54,7 @@ Busca «Pulso», «caja de ritmos» o «drum machine» en **Lienzo → Nueva apl
 - Pulsa un paso para poner o quitar un golpe. Con **Acento** activo, púlsalo para destacarlo y vuelve a pulsar para dejarlo a intensidad normal. Las flechas mueven el foco entre pasos y pistas. Usa espacio para tocar el paso seleccionado.
 - Pulsa el nombre de una pista para silenciarla o volver a escucharla. **Vaciar** borra los golpes. Las flechas junto a **Acento** deshacen y rehacen los cambios del patrón en esta sesión.
 - **Guardar WAV** descarga un compás de audio PCM mono de 16 bits a 44,1 kHz. **Abrir WAV** recupera los ajustes y golpes del bloque `plso` que Pulso incluye tras el audio. Conserva el WAV original. Otros editores pueden eliminar ese bloque y los retoques externos del audio no se incorporan al patrón.
-- **Exportar** en la barra del lienzo crea el ZIP con el patrón inicial del proyecto. Para usar tu mezcla como patrón inicial, abre **Ver patrón en JSON**, copia los datos y sustituye el `{}` del bloque `<script type="application/json" id="pulso-v1">` en `layout.html` desde **Editar archivos**. Si los datos no son válidos, Pulso muestra un aviso y carga Andén.
+- **Exportar** en la barra del lienzo crea el ZIP con el patrón inicial del proyecto. Para usar tu mezcla, elige **Inicio de la app → Usar sesión actual** antes de exportar. Para editar el archivo a mano, abre **Ver patrón en JSON**, copia los datos y sustituye el `{}` del bloque `<script type="application/json" id="pulso-v1">` en `layout.html` desde **Editar archivos**. Si los datos no son válidos, Pulso muestra un aviso y carga Andén.
 
 Por MCP crea con `app_template_catalog_create` e `id="pulso"`. Por HTTP usa `POST /design/api/app-template-catalog/pulso/projects`. En `app_project_patch` indica `file="layout.html"`, la revisión en `expected_revision` y el bloque de datos anterior y nuevo en `old` y `new`. Este ejemplo marca cuatro golpes de bombo por compás.
 
@@ -61,7 +76,7 @@ En **Navegar**, alterna **Volumen** y **Planta** para ver la misma sala desde do
 - **Guardar SVG** descarga la vista elegida con sus medidas. **Abrir** recupera muebles, acabados, vista y cuadrícula desde los datos de Estancia incluidos en ese SVG. Los retoques externos del dibujo se descartan al importar.
 - **Exportar** en la barra del lienzo crea el ZIP del planificador con su distribución inicial. Guarda también el SVG para llevarte la sesión.
 
-Para personalizar la portada activa **Seleccionar** y haz doble clic en «Salón de lectura». Para iniciar el proyecto con una distribución guardada, abre el SVG como texto y copia solo el JSON de `<metadata id="estancia-v1">`. En **Editar archivos**, sustituye el `{}` del bloque `<script type="application/json" id="estancia-v1">` en `layout.html` por esos datos. Guarda y comprueba la distribución. Si las medidas o los muebles son incompatibles, se muestra un aviso y se carga el ejemplo.
+Para personalizar la portada activa **Seleccionar** y haz doble clic en «Salón de lectura». Para iniciar el proyecto con la distribución actual usa **Inicio de la app → Usar sesión actual**. Para editar el archivo a mano, abre el SVG como texto y copia solo el JSON de `<metadata id="estancia-v1">`. En **Editar archivos**, sustituye el `{}` del bloque `<script type="application/json" id="estancia-v1">` en `layout.html` por esos datos. Guarda y comprueba la distribución. Si las medidas o los muebles son incompatibles, se muestra un aviso y se carga el ejemplo.
 
 Por MCP crea el proyecto con `app_template_catalog_create` e `id="estancia"`. Por HTTP usa `POST /design/api/app-template-catalog/estancia/projects`. Para cambiar la distribución inicial con `app_project_patch`, usa `file="layout.html"`, la revisión en `expected_revision` y una sustitución literal del bloque de datos con `old` y `new`. Conserva solo los datos del plano, sin insertar el marcado SVG.
 

@@ -177,6 +177,9 @@ class CanvasSessions:
                 session.selection_sequence = sequence
                 session.snapshot = {**snapshot, "updated_ts": time.time()}
 
+    def start_settings(self, project: str):
+        return self._request(project, {"type": "inspect/read-start"}, 4)
+
     def measure(self, project: str, selectors: list[str]):
         return self._request(project, {"type": "inspect/measure", "selectors": selectors}, 3)
 

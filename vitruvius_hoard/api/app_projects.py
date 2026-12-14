@@ -180,6 +180,24 @@ def project_get(request: Request, id: str, revision: str | None = None):
     return execute(get)
 
 
+class StartBody(BaseModel):
+    expected_revision: str = Field(min_length=1, max_length=64)
+    start_settings: dict
+
+
+@router.get("/{id}/start-settings")
+def project_start(request: Request, id: str):
+    from ..app_start_settings import live_start
+    return execute(lambda: live_start(services(request).app_projects, id))
+
+
+@router.post("/{id}/start-settings")
+def project_start_save(request: Request, id: str, body: StartBody):
+    from ..app_start_settings import save_start
+    return execute(lambda: save_start(services(request).app_projects, id, body.expected_revision,
+                                      body.start_settings, author={"kind": "person"}))
+
+
 class PaletteBody(BaseModel):
     expected_revision: str = Field(min_length=1, max_length=64)
     choice: str = Field(min_length=1, max_length=64)
