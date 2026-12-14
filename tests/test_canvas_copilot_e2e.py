@@ -1173,6 +1173,90 @@ def test_start_settings_comparison_session_undo_and_reset(instance, template, wi
 
 
 @pytest.mark.parametrize("width", [320, 1440])
+def test_platea_groups_separate_shows_and_canvas_title_in_svg(instance, tmp_path, width):
+    from xml.etree import ElementTree
+
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-template-catalog/platea/projects", method="POST",
+                   body={"name": "Sala", "lang": "es"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 940}, locale="en-GB", has_touch=width == 320)
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            node = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator
+            expect(node("#total")).to_have_text("96 €", timeout=35000)
+            assert node("main").evaluate("el => el.ownerDocument.documentElement.scrollWidth <= el.ownerDocument.defaultView.innerWidth")
+
+            def download():
+                with page.expect_download(timeout=12000) as action:
+                    node("#save").click()
+                destination = tmp_path / action.value.suggested_filename
+                action.value.save_as(destination)
+                return destination.read_bytes()
+
+            expect(node("#A1")).to_be_disabled()
+            expect(node("#C5")).to_have_attribute("aria-pressed", "true")
+            original = download()
+            text = " ".join(ElementTree.fromstring(original).itertext())
+            assert "C5" in text and "96 €" in text and "Sin validez como entrada" in text
+            node("#clear").click()
+            expect(node("#save")).to_be_disabled()
+            if width == 320:
+                node("#A4").tap()
+            else:
+                node("#A4").press("Space")
+            expect(node("#total")).to_have_text("48 €")
+            node("#A4").press("ArrowRight")
+            expect(node("#A8")).to_be_focused()
+            page.keyboard.press("Space")
+            node("#group").select_option("6")
+            node("#zone").select_option("0")
+            node("#find").click()
+            expect(node("#status")).to_contain_text("No hay suficientes")
+            expect(node("#A8")).to_have_attribute("aria-pressed", "true")
+            node("#zone").select_option("1")
+            node("#find").click()
+            expect(node("#total")).to_have_text("210 €")
+            expect(node(".seat[aria-pressed=true]")).to_have_count(6)
+            node("#A2").click()
+            expect(node("#status")).to_contain_text("Máximo de seis")
+            node("#shows button").nth(1).click()
+            expect(node("#total")).to_have_text("0 €")
+            expect(node("#undo")).to_be_disabled()
+            node("#C1").click()
+            node("#shows button").first.click()
+            expect(node("#total")).to_have_text("210 €")
+            node("#undo").click()
+            expect(node("#A8")).to_have_attribute("aria-pressed", "true")
+            node("#redo").click()
+            selected = download()
+            assert "210 €" in " ".join(ElementTree.fromstring(selected).itertext())
+            assert call(path)["revision"] == project["revision"]
+            if width == 1440:
+                page.get_by_role("button", name="Select", exact=True).click()
+                title = node("h1")
+                title.dblclick()
+                expect(node("textarea:visible")).to_have_value("Eclipse")
+                page.keyboard.press("Control+a")
+                page.keyboard.insert_text("Luz & sombra")
+                page.keyboard.press("Enter")
+                expect(title).to_have_text("Luz & sombra", timeout=25000)
+                assert node(".poster").evaluate("el => el.scrollHeight <= el.clientHeight + 1")
+                page.get_by_role("button", name="Navigate", exact=True).click()
+                assert download() == selected.replace(b"Eclipse", b"Luz &amp; sombra")
+                page.get_by_role("button", name="Undo", exact=True).click()
+                expect(title).to_have_text("Eclipse", timeout=25000)
+                assert download() == selected
+        finally:
+            browser.close()
+
+
+@pytest.mark.parametrize("width", [320, 1440])
 def test_pulso_play_edit_wav_open_and_history(instance, tmp_path, width):
     import io
     import wave

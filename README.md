@@ -56,6 +56,8 @@ In **Describe what I want**, try “A drum machine in light mode with brand colo
 
 In the template gallery, choose an original template and enter a **Brand colour** or pick a swatch from **References**. **Use colour** generates light and dark variants. Check the applied accent and contrast, then compare phone and desktop previews before creating an editable project. [API and MCP example](docs/APP_TEMPLATE_CATALOG.md#color-de-marca).
 
+In **Canvas → New application**, [Platea](docs/APP_TEMPLATE_CATALOG.md#platea-selección-de-butacas) creates an 80-seat theatre. Edit the poster, programme and prices, find adjacent seats within an aisle block and save the seating chart as an SVG. This local simulation takes no bookings or payments.
+
 In **Canvas → New application**, [Pulso](docs/APP_TEMPLATE_CATALOG.md#pulso-caja-de-ritmos) creates a four-track drum machine. Edit 16 steps as the loop plays, then save a WAV you can reopen to keep composing. The ZIP includes the synthesizer and the project's starting pattern.
 
 In **Canvas → New application**, [Estancia](docs/APP_TEMPLATE_CATALOG.md#estancia-planificador-de-interiores) creates a room planner. Position furniture in a floor plan or an isometric view, change finishes and reopen a saved SVG. The standalone ZIP runs the complete editor.

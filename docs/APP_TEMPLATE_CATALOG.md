@@ -52,6 +52,29 @@ Por MCP llama a `app_project_canvas_view` con `id` y `scope="start"`. Compara `s
 
 Por HTTP, `GET /design/api/app-projects/{id}/start-settings` lee la sesión y `POST` sobre esa misma ruta guarda `expected_revision` y `start_settings`. El servidor valida las medidas y los solapes o los valores del patrón antes de guardar. Si la revisión ha cambiado, vuelve a comparar.
 
+### Platea, selección de butacas
+
+Busca «Platea», «selector de butacas» o «seat map» en **Lienzo → Nueva aplicación**. La aplicación muestra una obra de ejemplo con un cartel vectorial y una sala de 80 butacas. Cada función tiene su propia disponibilidad y su propio historial mientras la página esté abierta. Es una simulación local sin reservas ni cobros.
+
+- En la primera función, la propuesta inicial es C5 y C6, con un total de 96 €. Pulsa una butaca para añadirla o quitarla. Las flechas saltan las ocupadas y la barra espaciadora cambia la selección. Los botones de **Tu selección** también permiten retirar butacas.
+- En **Buscar juntas**, elige de una a seis personas y, si quieres, un tramo de filas. **Proponer butacas** sustituye la selección por un grupo contiguo en la misma fila. Respeta los pasillos entre las columnas 2 y 3 y entre la 8 y la 9. Pulsa de nuevo para recorrer las alternativas. Si no queda sitio suficiente, se mantiene la selección anterior.
+- Usa las flechas de **Butacas** para deshacer y rehacer dentro de la función. **Guardar plano SVG** descarga la sala, la obra, la función, las localidades elegidas y el total. La descarga refleja la selección actual. **Exportar** en el lienzo guarda en el ZIP la aplicación con los datos iniciales del proyecto.
+- En **Seleccionar**, haz doble clic en «Eclipse» o en «Teatro Arco · Sala principal» para cambiar los textos del cartel y del plano. El botón **Deshacer** del lienzo restaura la revisión del proyecto.
+
+Para editar la programación, abre **Editar archivos** y cambia el JSON de `platea-v1` en `layout.html`. Los tres enteros de `prices` son precios en euros entre 0 y 9999 para las filas A–C, D–F y G–H. Define de una a ocho funciones con un `label` único de hasta 48 caracteres. Escribe las butacas ocupadas en `taken`, separadas por espacios. Usa una cadena vacía para una sala libre.
+
+```json
+{
+  "prices": [40, 30, 18],
+  "performances": [
+    {"label": "Matinal · 12:00", "taken": "B3 B4 F10"},
+    {"label": "Tarde · 18:00", "taken": ""}
+  ]
+}
+```
+
+Por HTTP usa `POST /design/api/app-template-catalog/platea/projects`. Por MCP usa `app_template_catalog_create` con `id="platea"` y `include_files=true`. Para cambiar los precios o la programación, reemplaza el JSON en `layout.html` con `app_project_patch` y la revisión actual en `expected_revision`. La respuesta incluye la operación para deshacer el cambio.
+
 ### Pulso, caja de ritmos
 
 Busca «Pulso», «caja de ritmos» o «drum machine» en **Lienzo → Nueva aplicación**. Compara los estilos y abre el lienzo. En **Navegar**, pulsa **Reproducir** para escuchar un compás en bucle. La onda, la escucha y el archivo usan las mismas muestras de sonido. El sintetizador funciona sin descargar audio.

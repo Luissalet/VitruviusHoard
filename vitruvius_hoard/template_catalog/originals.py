@@ -1,6 +1,6 @@
 """Original Spanish-language layouts for the editable canvas."""
 
-from . import cuenca, estancia, festival, oficio, pliego, pulso, veredas
+from . import cuenca, estancia, festival, oficio, platea, pliego, pulso, veredas
 from .content_signals import describe_markup
 from .markup import annotate
 
@@ -17,6 +17,11 @@ def add(id, name, category, kind, tone, density, mode, preset, description, tags
                               "license_status": "verified", "url": None, "version": version})
     ORIGINALS[id] = record, body, css.strip()
 
+
+add(platea.ID, "Platea", "selector de butacas", "application", "editorial", "media", "dark", "harbor",
+    "Elige asientos en un teatro, busca grupos contiguos sin cruzar pasillos y descarga el plano con el precio de la selección.",
+    "teatro, entradas, sala, asientos, localidades, mapa de butacas, butacas juntas, teatro musical, seat map, seating chart, seat selector, theatre, theater, cinema",
+    platea.theatre())
 
 add(pulso.ID, "Pulso", "caja de ritmos", "application", "técnico", "compacta", "dark", "harbor",
     "Secuenciador de percusión con cuatro pistas, 16 pasos y acentos. Guarda el bucle de audio y vuelve a editar su WAV.",

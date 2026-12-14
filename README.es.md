@@ -56,6 +56,8 @@ En **Describir lo que quiero**, prueba «Una caja de ritmos en modo claro, con c
 
 En la galería, elige una plantilla original e introduce un **Color de marca** o selecciona una muestra de **Referencias**. **Usar color** genera dos variantes, clara y oscura. Revisa el acento aplicado y su contraste y compara las vistas de móvil y escritorio antes de crear el proyecto editable. [Ejemplo por API y MCP](docs/APP_TEMPLATE_CATALOG.md#color-de-marca).
 
+En **Lienzo → Nueva aplicación**, [Platea](docs/APP_TEMPLATE_CATALOG.md#platea-selección-de-butacas) genera un plano de teatro con 80 butacas. Edita el cartel, las funciones y las tarifas. Prueba la búsqueda de asientos juntos y guarda la selección en SVG. Es una simulación local sin reservas ni pagos.
+
 En **Lienzo → Nueva aplicación**, [Pulso](docs/APP_TEMPLATE_CATALOG.md#pulso-caja-de-ritmos) crea una caja de ritmos de cuatro pistas. Edita los 16 pasos mientras escuchas el bucle y guarda un WAV que puedes volver a abrir para seguir componiendo. El ZIP incluye el sintetizador y el patrón inicial del proyecto.
 
 En **Lienzo → Nueva aplicación**, [Estancia](docs/APP_TEMPLATE_CATALOG.md#estancia-planificador-de-interiores) crea un planificador de interiores. Distribuye muebles en planta o en volumen, cambia los acabados y vuelve a abrir el SVG guardado. El ZIP incluye el editor completo.
