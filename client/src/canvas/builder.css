@@ -463,6 +463,17 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
 }
 @media (max-width: 760px) {
   .canvas-start .template-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .canvas-start .template-choices:not(.template-recommendations) > .template-choice:only-child { grid-column: 1 / -1; }
+  .canvas-start .template-choices:not(.template-recommendations) > .template-choice:only-child img { aspect-ratio: 4 / 3; }
+}
+@media (min-width: 480px) and (max-width: 760px) {
+  .canvas-start .template-choices:not(.template-recommendations) > .template-choice:only-child {
+    display: grid;
+    grid-template-columns: min(45%, 16rem) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: .85rem;
+  }
+  .canvas-start .template-choices:not(.template-recommendations) > .template-choice:only-child picture { grid-row: 1 / span 4; }
 }
 .template-choice {
   display: flex;

@@ -917,7 +917,20 @@ def test_gallery_keeps_applied_styles_across_searches_and_drops_pending_requests
                 expect(colour).to_be_visible()
                 expect(style).to_have_value(expected)
 
+            grid = page.locator(".template-choices")
+            tiles = grid.locator(".template-choice")
+            expect(tiles.nth(1)).to_be_visible()
+            assert tiles.first.bounding_box()["width"] <= grid.bounding_box()["width"] / 2
             pick("Platea", "original")
+            expect(tiles).to_have_count(1)
+            assert tiles.first.bounding_box()["width"] == grid.bounding_box()["width"]
+            page.set_viewport_size({"width": 760, "height": 900})
+            assert tiles.first.bounding_box()["width"] == grid.bounding_box()["width"]
+            assert tiles.first.locator("img").bounding_box()["width"] < tiles.first.bounding_box()["width"] / 2
+            page.set_viewport_size({"width": 390, "height": 900})
+            query.clear()
+            expect(tiles.nth(1)).to_be_visible()
+            assert tiles.first.bounding_box()["width"] <= grid.bounding_box()["width"] / 2
             colour.fill("#e83")
             colour.press("Enter")
             expect(style).to_have_value("color-ee8833-dark")
