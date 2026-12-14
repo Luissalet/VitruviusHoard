@@ -451,6 +451,53 @@ def test_local_image_frame_cancel_save_and_undo(instance, width, lang):
             browser.close()
 
 
+def test_canvas_text_edit_undo_redo_keeps_project_actions(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    html = ('<main style="padding:60px"><button id="route">Mirador Alto</button><output id="selected"></output>'
+            '<script>const route = document.querySelector("#route"); let clicks = 0;'
+            'route.onclick = () => document.querySelector("#selected").textContent = '
+            'route.textContent + " " + ++clicks;</script></main>')
+    project = call(api, method="POST", body={"name": "Routes", "template": "static-page", "files": {FILE: html}})
+    path = f"{api}/{project['id']}"
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 940}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            route = frame.locator("#route")
+            output = frame.locator("#selected")
+
+            def click_action(name):
+                page.get_by_role("button", name=name, exact=True).click()
+
+            route.click()
+            expect(output).to_have_text("Mirador Alto 1")
+            click_action("Select")
+            box = route.bounding_box()
+            page.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            expect(frame.locator("input:visible, textarea:visible")).to_have_value("Mirador Alto")
+            page.keyboard.press("Control+a")
+            page.keyboard.insert_text("El Molino")
+            page.keyboard.press("Enter")
+            expect(route).to_have_text("El Molino", timeout=25000)
+            click_action("Navigate")
+            for action, label, count in [(None, "El Molino", 2), ("Undo", "Mirador Alto", 3), ("Redo", "El Molino", 4)]:
+                if action:
+                    click_action(action)
+                expect(route).to_have_text(label, timeout=25000)
+                route.click()
+                expect(output).to_have_text(f"{label} {count}")
+                assert call(path)["files"][FILE] == html.replace("Mirador Alto", label)
+        finally:
+            browser.close()
+            call(path + "/preview", method="POST", body={"operation": "stop"})
+
+
 def test_canvas_keeps_project_pins_separate_from_comment_pins(instance):
     from playwright.sync_api import expect, sync_playwright
 

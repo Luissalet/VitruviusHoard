@@ -129,6 +129,46 @@ def test_inserting_and_removing_a_top_level_piece_preserves_the_adjacent_form(pa
     assert draft.input_value() == "Top-level draft"
 
 
+def test_text_refresh_keeps_the_live_control_and_its_children(page):
+    original = ('<button id="save" data-vsrc="pages/index.html:8:1">Save '
+                '<span data-vsrc="pages/index.html:8:40">3</span> items</button>')
+    edited = original.replace("Save ", "Store ").replace("items", "tickets").replace(":8:40", ":8:41")
+    frame, refresh = preview_frame(page, extra=original)
+    button = frame.locator("#save")
+    button.evaluate("""el => {
+      window.saved = el;
+      window.count = el.firstElementChild;
+      window.count.textContent = '7';
+      el.focus();
+      el.onclick = () => el.dataset.label = el.textContent;
+      el.addEventListener('click', () => el.dataset.clicks = Number(el.dataset.clicks || 0) + 1);
+    }""")
+    for previous, revision, html, label, clicks in [
+        ("before", "after", edited, "Store 7 tickets", "1"),
+        ("after", "undo", original, "Save 7 items", "2"),
+        ("undo", "redo", edited, "Store 7 tickets", "3"),
+    ]:
+        result = refresh(previous, revision, extra=html)
+        assert result["applied"] and "#save" in result["targets"]["selectors"]
+        assert button.evaluate("""el => el === window.saved && el === document.activeElement &&
+          el.firstElementChild === window.count""")
+        assert button.locator("span").get_attribute("data-vsrc") in html
+        button.click()
+        assert button.get_attribute("data-label") == label
+        assert button.get_attribute("data-clicks") == clicks
+
+
+def test_text_refresh_keeps_a_button_when_the_label_is_cleared(page):
+    empty = '<button aria-label="Save" data-vsrc="pages/index.html:8:1"></button>'
+    frame, refresh = preview_frame(page, extra=empty)
+    button = frame.locator("button")
+    button.evaluate("el => window.saved = el")
+    assert refresh("before", "after", extra=empty.replace("</button>", "Save &amp; exit</button>"))["applied"]
+    assert button.text_content() == "Save & exit"
+    assert refresh("after", "undo", extra=empty)["applied"]
+    assert button.evaluate("el => el === window.saved && !el.hasChildNodes()")
+
+
 def test_styling_a_live_control_preserves_its_listener_value_and_runtime_style(page):
     frame, refresh = preview_frame(page, tail="<script>document.getElementById('draft').setAttribute('aria-invalid', 'false')</script>")
     field = frame.locator("#draft")

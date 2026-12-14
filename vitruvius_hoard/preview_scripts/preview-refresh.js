@@ -43,8 +43,29 @@
   const attributes = (node, identityAssigned) => [...node.attributes]
     .filter(({ name }) => name !== "data-vsrc" && name !== "style" && !(identityAssigned && name === "data-vid"))
     .map(({ name, value }) => [name, value]).sort();
-  const text = (node) => [...node.childNodes].filter(({ nodeType }) => nodeType === Node.TEXT_NODE)
-    .map(({ nodeValue }) => nodeValue);
+  const text = node => [...node.childNodes].flatMap((child, index) =>
+    child.nodeType === Node.TEXT_NODE ? [[index, child.data]] : []);
+
+  // Patch direct text only. Replacing the enclosing button would discard its listeners,
+  // focus and any live state in descendants, such as a script-driven counter.
+  function planText(node, before, after, previous, next) {
+    if (!node) return null;
+    if (previous.length !== next.length) {
+      // Clearing or restoring the sole label of a control.
+      const plain = el => !el.firstChild || (el.firstChild === el.lastChild && el.firstChild.nodeType === Node.TEXT_NODE);
+      if (!plain(before) || !plain(after) || !plain(node)) return null;
+      return { node, label: next[0]?.[1] ?? "" };
+    }
+    const edits = [];
+    for (const [i, [index, value]] of next.entries()) {
+      if (previous[i][0] !== index) return null;
+      if (previous[i][1] === value) continue;
+      const child = node.childNodes[index];
+      if (child?.nodeType !== Node.TEXT_NODE) return null;
+      edits.push({ child, value });
+    }
+    return { node, edits };
+  }
 
   function sameTemplateContents(before, after) {
     // Template contents live in separate fragments that isEqualNode does not compare.
@@ -315,8 +336,9 @@
       const layout = layouts?.get(before);
       const children = layout?.children || before.children;
       if (before.tagName !== after.tagName || children.length !== after.children.length ||
-          JSON.stringify(attributes(before, identityAssigned)) !== JSON.stringify(attributes(after, identityAssigned)) ||
-          (!layout && JSON.stringify(text(before)) !== JSON.stringify(text(after)))) return replace(before, after);
+          JSON.stringify(attributes(before, identityAssigned)) !== JSON.stringify(attributes(after, identityAssigned))) {
+        return replace(before, after);
+      }
       if (before.matches(unsafe) || after.matches(unsafe)) {
         const file = sourceFile(before);
         if (!node || !before.matches(sourceAssets) || !files.has(file) || sourceFile(after) !== file) return null;
@@ -324,6 +346,15 @@
         const moved = before.cloneNode(true);
         moved.setAttribute("data-vsrc", afterKey);
         return moved.isEqualNode(after) ? reanchor : null;
+      }
+      if (!layout) {
+        const previous = text(before), next = text(after);
+        if (JSON.stringify(previous) !== JSON.stringify(next)) {
+          const edit = files.has(sourceFile(before)) && sourceFile(before) === sourceFile(after) &&
+            planText(node || liveNode(before), before, after, previous, next);
+          if (!edit) return replace(before, after);
+          reanchor.push(edit);
+        }
       }
       if (identityAssigned || before.getAttribute("style") !== after.getAttribute("style")) {
         const target = node || liveNode(before);
@@ -427,6 +458,12 @@
       } else if (action.order) {
         applyLayout(action);
         touched.push(...(action.added.length ? action.added : [node]));
+      } else if (action.edits) {
+        for (const { child, value } of action.edits) child.data = value;
+        touched.push(node);
+      } else if (action.label !== undefined) {
+        node.textContent = action.label;
+        touched.push(node);
       } else if (style) {
         if (identityAssigned) {
           if (after.hasAttribute("data-vid")) node.setAttribute("data-vid", after.getAttribute("data-vid"));
@@ -559,7 +596,8 @@
       ]);
       if (!stylesReady) return { applied: false, stylesheetFailed: true };
       if (location.href !== route || (pages.length && !html) || stages.some(({ node, next }) => !node.isConnected || !next.isConnected) ||
-          html?.actions.some(({ node }) => !node.isConnected)) return { applied: false };
+          html?.actions.some(({ node, edits }) => !node.isConnected ||
+            edits?.some(({ child }) => child.parentNode !== node))) return { applied: false };
 
       const selectors = applyStyles(stages);
       const targets = html ? applyHtml(html) : {};
