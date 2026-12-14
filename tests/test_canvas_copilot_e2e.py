@@ -498,6 +498,100 @@ def test_canvas_text_edit_undo_redo_keeps_project_actions(instance):
             call(path + "/preview", method="POST", body={"operation": "stop"})
 
 
+@pytest.mark.parametrize("touch", [False, True])
+def test_style_brush_previews_a_snapshot_and_pastes_once_across_targets(instance, touch):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    html = """<style>
+main { padding:24px; display:grid; gap:28px; justify-items:start }
+button { width:164px; color:navy; background:white; padding:6px; border:1px solid; font:16px/1.5 Arial }
+#lake { width:190px; color:#fef4bd; background:#0b4e45; padding:12px 20px;
+        border:2px solid #22867c; border-radius:24px; box-shadow:0 3px 4px #130a0633;
+        font:italic 700 18px/22px Georgia; letter-spacing:1px }
+</style>
+<main><button id="lake">Lake</button>
+<button id="coast">Coast</button>
+<button id="hill">Hill</button>
+<output></output></main>
+<script>document.querySelector("#hill").onclick=()=>document.querySelector("output").textContent="Booked"</script>"""
+    if touch:
+        html = html.replace("</style>", "#hill { color: navy !important }\n</style>")
+    project = call(api, method="POST", body={"name": "Tours", "template": "static-page", "files": {FILE: html}})
+    path = f"{api}/{project['id']}"
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 390 if touch else 1440, "height": 900}, has_touch=touch,
+                                    locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            coast, hill = frame.locator("#coast"), frame.locator("#hill")
+
+            def button(label):
+                return page.get_by_role("button", name=label, exact=True)
+
+            def select_piece(name, add=False):
+                if touch:
+                    page.get_by_role("tab", name="Elements").tap()
+                    layers = page.locator(".canvas-layer-list")
+                    if add:
+                        page.get_by_role("checkbox", name="Select multiple layers").check()
+                    layers.get_by_role("button", name=name, exact=True).tap()
+                    page.get_by_role("tab", name="Design").tap()
+                else:
+                    frame.locator("#" + name.lower()).click(modifiers=["Shift"] if add else [])
+
+            button("Inspector" if touch else "Select").click()
+            select_piece("Lake")
+            button("Copy style").click()
+            brush = page.get_by_role("group", name="Style brush")
+            expect(brush).to_contain_text("Lake")
+            select_piece("Coast")
+            brush.get_by_label("Type", exact=True).check()
+            select_piece("Hill", add=True)
+            expect(brush.get_by_role("status")).to_contain_text("0/2")
+            trial = button("Hold to preview")
+            trial.focus()
+            page.keyboard.down("Space")
+            overlay = frame.locator("vitruvius-inspector-layer[data-vitruvius-inspector-layer]")
+            expect(overlay).to_have_css("display", "none")
+            for target in (coast, hill):
+                expect(target).to_have_css("background-color", "rgb(11, 78, 69)")
+                expect(target).to_have_css("font-style", "italic")
+                expect(target).to_have_css("padding", "6px")
+                expect(target).to_have_css("width", "164px")
+            page.keyboard.up("Space")
+            expect(overlay).to_have_css("display", "block")
+            expect(coast).to_have_css("background-color", "rgb(255, 255, 255)")
+            expect(hill).to_have_css("font-style", "normal")
+            assert call(path)["revision"] == project["revision"]
+            brush.get_by_label("Type", exact=True).uncheck()
+            button("Paste style × 2").click()
+            for target in (coast, hill):
+                expect(target).to_have_attribute("style", re.compile("border-radius:24px"), timeout=20000)
+                ink = "rgb(0, 0, 128)" if touch and target is hill else "rgb(254, 244, 189)"
+                expect(target).to_have_css("color", ink)
+                expect(target).to_have_css("font-style", "normal")
+                expect(target).to_have_css("padding", "6px")
+            assert [step["action"] for step in call(path)["history"]].count("edit") == 1
+            expect(brush.get_by_role("status")).to_contain_text("1/2" if touch else "2/2")
+            button("Discard").click()
+            expect(brush).to_be_hidden()
+            if not touch:
+                button("Navigate").click()
+                hill.click()
+                expect(frame.locator("output")).to_have_text("Booked")
+                button("Undo").click()
+                expect(hill).to_have_css("background-color", "rgb(255, 255, 255)", timeout=20000)
+                assert call(path)["files"][FILE] == html
+        finally:
+            browser.close()
+            call(path + "/preview", method="POST", body={"operation": "stop"})
+
+
 def test_canvas_keeps_project_pins_separate_from_comment_pins(instance):
     from playwright.sync_api import expect, sync_playwright
 

@@ -50,6 +50,22 @@ def test_selection_retains_the_measured_surface_and_existing_layout_properties()
     assert item["material_transitioning"]
 
 
+def test_style_brush_limits_values_and_leaves_out_layout_images_and_truncated_measurements():
+    groups = preview_inspector._style_groups({
+        "width": "350px", "opacity": "0", "position": "absolute", "margin": "1px", "padding": "1px 5px",
+        "color": "white", "backgroundColor": "navy", "backgroundImage": "url(cover.jpg)",
+        "fontSize": "17px", "lineHeight": "normal", "letterSpacing": "-0.2px", "fontStyle": "italic",
+        "borderRadius": "12px", "borderColor": "red;display:none", "boxShadow": "x" * 2048,
+        "fontFamily": "f" * 120, "textTransform": "url(cover.jpg)", "borderWidth": "2px!important",
+    })
+    assert groups == {
+        "colors": {"color": "white", "background-color": "navy"},
+        "edges": {"border-radius": "12px"},
+        "type": {"font-size": "17px", "font-style": "italic", "line-height": "normal", "letter-spacing": "-0.2px"},
+        "padding": {"padding": "1px 5px"},
+    }
+
+
 def test_selection_is_per_project_replaced_and_cleared():
     store = preview_inspector.PreviewSelections()
     assert store.get("a")["count"] == 0
@@ -84,6 +100,7 @@ def test_tool_is_read_only_and_reports_the_selection(services):
     found = call_tool(services, "app_project_selection", {"id": project["id"]})
     assert found["count"] == 1 and found["selection"][0]["line"] == 1 and found["revision"] == "rev1"
     assert found["selection"][0]["html"] == "<h1>x</h1>" and found["selection"][0]["own_vsrc"] is True and found["selection"][0]["revision"] == "rev1"
+    assert found["selection"][0]["style_groups"] == {"colors": {"color": "rgb(0, 0, 0)"}}
     assert "_session" not in found
     with pytest.raises(LookupError):
         preview_inspector.read_selection(services, "0" * 16)
@@ -186,6 +203,7 @@ def test_api_stores_the_selection_and_serves_the_script(client):
     stored = client.put(base, json={"selection": [element(), {"selector": ""}], "revision": "rev1"})
     assert stored.status_code == 200 and stored.json()["count"] == 1
     assert client.get(base).json()["selection"][0]["tag"] == "h1"
+    assert client.get(base).json()["selection"][0]["style_groups"] == {"colors": {"color": "rgb(0, 0, 0)"}}
     assert client.put(base, json={"selection": [element()], "revision": "other"}).status_code == 409
     assert client.put(base, json={"selection": "nope"}).status_code == 400
     assert client.put("/api/app-projects/" + "0" * 16 + "/selection", json={"selection": []}).status_code == 404

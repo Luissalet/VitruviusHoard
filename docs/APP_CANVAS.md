@@ -4,6 +4,25 @@ In **Applications**, choose **Open in Canvas** to select the project on the Canv
 selects the last active project created or opened in this browser. Use the project picker to switch or clear the selection.
 Choose **Open preview** to start the preview in either view. The preview runs on its own loopback origin and keeps the same address when the project switches revisions. Links, stylesheets and record actions use the project's own routes. Opening the preview in another tab is still available.
 
+## Style brush
+
+1. Open **Inspector → Design**, select the source piece and choose **Copy style**. The swatch and label identify the current sample. Copying leaves the project unchanged.
+2. Select another piece. Add more with Shift+click or use **Elements → Select multiple layers**. Each target needs its own editable source in the current revision. Leave the source out of the selection.
+3. **Colors** copies text and background colors. **Border & shadow** includes corner radii. **Type** and **Padding** start off because measured pixel values can replace flexible sizing. Enable them to repeat a specific treatment at the sampled size.
+4. Hold the preview button with the pointer or focus it and hold Space. The guides disappear during comparison. Release to restore the page. **Paste style** writes one edit for the selection. The match count compares each target’s measured properties with the checked groups. Check it after saving, especially on pieces with priority rules such as `!important`. **Undo** restores the whole batch. Reuse the sample on another selection or choose **Discard**.
+
+The sample stays in this project's open inspector. It uses the values measured at copy time. Editing the original later leaves the sample intact. Images, gradients, materials, dimensions, margins, positioning, content and actions stay with each target. Padding, borders and type can affect layout. Check sizes after applying.
+
+Read the source with `GET /design/api/app-projects/{id}/selection` or MCP `app_project_selection`. Merge the desired maps from `selection[0].style_groups` in order (`colors`, `edges`, `type`, `padding`). Only available properties appear. Skip incomplete measurements and expired sources. For example, with `colors` selected, send the following body to `POST /design/api/app-projects/{id}/canvas/operations` or add the project ID for MCP `app_project_canvas_operate`. Use the actual target revision, selectors and measured colors.
+
+```json
+{
+  "expected_revision": "current-target-revision",
+  "targets": ["#coast", "#hill"],
+  "operations": [{"op": "style", "styles": {"color": "rgb(254, 244, 189)", "background-color": "rgb(11, 78, 69)"}}]
+}
+```
+
 ## Background textures
 
 In the Canvas inspector, open Design and select a flat surface. Under Texture, choose Blueprint, Waves, Contours or Graphite. Light ink suits dark backgrounds. Start at the default 12% intensity and check the smallest type at narrow and wide sizes. Remove texture keeps the fill, text and borders. Undo restores the previous revision.

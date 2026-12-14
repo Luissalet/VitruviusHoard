@@ -1320,6 +1320,9 @@ TOOLS: list[Tool] = [
     Tool("app_project_selection",
         "Read the elements the person selected on the application preview. Leer la selección de la vista previa.\n"
         "Each item has its source position (file, line), generated-by marker, text, HTML, box, styles, revision and a clip of the element: it is what \"this\" means. "
+        "For a style brush, merge desired style_groups (colors, edges, type, padding) from a source item into "
+        "{op:'style',styles:...} for app_project_canvas_operate on other targets with expected_revision. "
+        "These are measured values. Type and padding can freeze responsive sizes. "
         "`expired` lists chosen elements the served revision no longer has: do not act on them. "
         "Sinónimos: elemento seleccionado, esto, lienzo.",
         AppSelectionArgs, ann(True), lambda services, args: read_selection(services, args.id, args.revision, args.clips), capped=False),

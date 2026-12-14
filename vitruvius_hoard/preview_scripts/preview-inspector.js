@@ -12,7 +12,8 @@
   const MAX_HTML = 1200;
   const COMPUTED = ['display', 'width', 'height', 'color', 'backgroundColor', 'fontFamily', 'fontSize', 'fontWeight',
     'lineHeight', 'margin', 'padding', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
-    'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderRadius', 'borderWidth', 'gap', 'position', 'overflowY', 'opacity', 'boxShadow', 'borderColor', 'borderStyle', 'backdropFilter'];
+    'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderRadius', 'borderWidth', 'gap', 'position', 'overflowY', 'opacity', 'boxShadow', 'borderColor', 'borderStyle', 'backdropFilter',
+    'fontStyle', 'letterSpacing', 'textTransform'];
 
   const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
   const escapeCss = value => (globalThis.CSS && CSS.escape ? CSS.escape(value)

@@ -4,6 +4,7 @@ import { usePaletteDrag } from "./paletteDrag.js";
 import { colorName } from "./projectColors.js";
 import { spacingValue } from "./spacing.js";
 import { autoPlacement, canContainPiece } from "./canvasPanel.js";
+import StyleBrush from "./StyleBrush.jsx";
 import CanvasImage from "./CanvasImage.jsx";
 import { MaterialPicker } from "./MaterialPicker.jsx";
 const PIECES = [
@@ -329,7 +330,7 @@ function ProjectColors({ es, selection, onApply }) {
   );
 }
 
-export function CanvasDesigner({ active, es, selection, operate, send, section, onSection, layers, frameRef, blankPage }) {
+export function CanvasDesigner({ active, revision, es, selection, operate, send, section, onSection, layers, frameRef, blankPage }) {
   const live = selection.filter((item) => !item.expired),
     item = live[0],
     css = item?.computed || {};
@@ -414,6 +415,7 @@ export function CanvasDesigner({ active, es, selection, operate, send, section, 
           )}
         </p>
       )}
+      <StyleBrush {...{ active, revision, es, selection, operate, send }} />
       {item && (
         <>
           {item.vgen && (

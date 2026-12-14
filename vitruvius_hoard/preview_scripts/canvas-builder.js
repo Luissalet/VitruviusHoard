@@ -78,6 +78,10 @@
       palette = null,
       awaiting = null;
     let previewSheet, layerTarget;
+    // Keep selection outlines and handles out of a held comparison, even if
+    // the trial changes the size or placement of the selected elements.
+    const comparisonMask = document.createElement("style");
+    comparisonMask.textContent = ":host { display: none !important }";
     let previewTargets = [], previewHeld = false;
     const touchSheet = new CSSStyleSheet();
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, touchSheet];
@@ -89,6 +93,7 @@
       touchSheet.replaceSync(selectors.length ? selectors.join(",") + "{touch-action:none!important}" : "");
     }
     function clearPreview() {
+      comparisonMask.remove();
       if (previewSheet)
         document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== previewSheet);
       previewSheet = null;
@@ -141,12 +146,13 @@
       for (const [k, v] of Object.entries(styles)) declarations.setProperty(k, v, "important");
       previewTargets = selected();
       if (!previewTargets.length) return;
-      previewHeld = phase === "hold";
+      previewHeld = phase === "hold" || phase === "brush";
       const selectors = previewTargets.map(el => describe(el).selector);
       previewSheet = new CSSStyleSheet();
       const rule = selectors.join(",") + "{" + declarations.cssText + "}";
       previewSheet.replaceSync(Number.isInteger(maxWidth) ? "@media (max-width:" + maxWidth + "px){" + rule + "}" : rule);
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, previewSheet];
+      if (phase === "brush") root.appendChild(comparisonMask);
       if (phase?.kind === "type") post("dock/type-check", {request: phase.request, allowed: true});
     }
     window.addEventListener("vitruvius:preview-updated", () => { if (!previewHeld) clearPreview(); });

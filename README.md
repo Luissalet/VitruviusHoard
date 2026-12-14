@@ -60,6 +60,8 @@ Select an image and open **Design → Image and framing** to [embed a local file
 
 Choose **Export** in Canvas or **Export application** in Applications to create a verified standalone ZIP. Repeat the export to check reproducibility or compare a local file without uploading it. [Export options and SHA-256 checks](docs/APP_PROJECTS.md#standalone-output).
 
+In the Canvas **Inspector**, select a piece and choose **Copy style**. Select one or more destinations, choose which groups to reuse and hold the preview button to compare. Release to see the originals. **Paste style** saves the whole selection in one undoable step. [Using the style brush](docs/APP_CANVAS.md#style-brush).
+
 Use **Canvas → Check sizes** to inspect the saved home page at 320, 390, 768 and 1440 px. Locate an affected element, try a change up to 480, 768 or 1024 px and apply it with undo. Check again to compare screenshots with a draggable divider. The exported ZIP keeps the responsive styles. [Workflow, API and MCP](docs/APP_CANVAS.md#check-layout-at-different-widths).
 
 Para elegir varias piezas a la vez, pulsa **Seleccionar → Selección rectangular** y rodéalas con el dedo o el ratón. Puedes alinearlas en Diseño o pedir al agente que edite esa selección.

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import threading
 import time
 from pathlib import Path
@@ -40,11 +41,33 @@ def _number(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
 
 
+_STYLE_GROUPS = json.loads(Path(__file__).with_name("style_groups.json").read_text(encoding="utf-8"))
+_STYLE_LIMITS = {"backgroundImage": 1024, "boxShadow": 2048}
+
+
+def _style_groups(computed):
+    """Offer the same small, reusable CSS snapshots as Design. Never echo a supplied operation."""
+    groups = {}
+    for group, properties in _STYLE_GROUPS.items():
+        styles = {}
+        for prop in properties:
+            first, *rest = prop.split("-")
+            key = first + "".join(word.capitalize() for word in rest)
+            value = computed.get(key, "")
+            # An inspector value at the reporting limit might be cut mid-token.
+            if (value and len(value) < _STYLE_LIMITS.get(key, 120)
+                    and not any(c in value for c in ";{}!\\") and "url(" not in value.lower()
+                    and "/*" not in value):
+                styles[prop] = value
+        if styles:
+            groups[group] = styles
+    return groups
+
+
 def _computed_styles(raw):
     if not isinstance(raw, dict):
         return {}
-    limits = {"backgroundImage": 1024, "boxShadow": 2048}
-    return {str(key)[:40]: str(value)[:limits.get(key, 120)] for key, value in list(raw.items())[:36]}
+    return {str(key)[:40]: str(value)[:_STYLE_LIMITS.get(key, 120)] for key, value in list(raw.items())[:40]}
 
 
 def _item(raw):
@@ -242,6 +265,9 @@ def _read(services, project_id, revision=None):
 def read_selection(services, project_id, revision=None, clips=False):
     """What the tool returns: `_read`, with each clip's pixels only when asked for (they are large)."""
     found = copy.deepcopy(_read(services, project_id, revision))  # the store's own items keep their pixels
+    for item in found.get("selection", []):
+        if not item.get("expired"):
+            item["style_groups"] = _style_groups(item.get("computed", {}))
     if not clips:
         for key in ("selection", "expired"):
             for item in found.get(key, []):
