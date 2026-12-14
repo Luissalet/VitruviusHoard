@@ -23,6 +23,18 @@ En **Lienzo → Elegir una plantilla**, selecciona una entrada disponible y puls
 
 Por HTTP y MCP, el detalle de una entrada con licencia verificada ofrece en cada elemento de `styles` las rutas `thumbnail` y `thumbnail_mobile` de la portada con ese estilo. En sitios con varias páginas también puedes añadir el parámetro `style` a las miniaturas de cada página. Usa el identificador de la variante elegida como valor de `style` al crear el proyecto.
 
+### Cuenca, un panel de datos
+
+Busca «Cuenca» o «embalses» y crea la aplicación desde la galería. En **Navegar**, elige una estación o toda la cuenca. Pulsa un mes de la gráfica para consultar el porcentaje de capacidad ocupada, el volumen y la lluvia acumulada desde enero. En móvil también puedes cambiar de mes junto a la tabla. El botón de giro cambia la orientación del relieve ilustrativo. Los datos son ficticios y el terreno se dibuja localmente.
+
+En **Seleccionar**, haz doble clic en una medición de la tabla. Al cambiar el nivel de junio de Arroyo Blanco de `72 %` a `80 %`, su reserva pasa de 180 a 200 hm³. La cuenca suma los volúmenes y los divide por la capacidad total. La lluvia de la cuenca es la media de los acumulados de sus estaciones. **Deshacer** recupera los datos anteriores.
+
+El proyecto conserva los datos en `pages/index.html`. Cada fila contiene nombre, capacidad en hm³, niveles mensuales y hora de lectura. Cada celda mensual guarda también la precipitación en milímetros en `data-rain`. Usa un porcentaje entre 0 y 100, una capacidad positiva, lluvia no negativa y la hora en formato de 24 horas. Los decimales admiten coma o punto. Si una fila contiene valores inválidos, la aplicación indica qué estación revisar y evita descargar resultados obsoletos.
+
+**Descargar CSV** guarda los seis meses de la estación seleccionada o de todas las estaciones. El archivo usa UTF-8, punto y coma como separador y coma decimal. Tanto el CSV como el gráfico y el relieve funcionan en el ZIP autónomo.
+
+En MCP usa `app_template_catalog_create` con `id="cuenca"` o en HTTP `POST /design/api/app-template-catalog/cuenca/projects`. Para editar por MCP, usa `app_project_patch` con la revisión actual y la coincidencia literal en la tabla. La ficha de la plantilla contiene los estilos y sus miniaturas.
+
 ### Veredas, un mapa de rutas
 
 Busca «Veredas» o «senderismo» en el lienzo. Compara los estilos y crea la guía. El valle es ficticio y el dibujo carece de escala. El proyecto guarda el paisaje en `assets/valle.svg`, los trazados en `pages/index.html` y la interacción en `assets/veredas.js`. Las guías ya creadas conservan sus propios archivos.

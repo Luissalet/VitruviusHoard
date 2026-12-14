@@ -890,6 +890,73 @@ def test_palette_rejects_an_overridden_root_in_the_live_preview(instance):
             browser.close()
 
 
+def test_cuenca_uses_the_edited_measurement_for_the_terrain_totals_and_csv(instance, tmp_path):
+    import csv
+
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    project = call(url + "/design/api/app-template-catalog/cuenca/projects", method="POST",
+                   body={"name": "Reservoirs", "style": "original"})
+    path = url + "/design/api/app-projects/" + project["id"]
+    call(path + "/preview", method="POST", body={"operation": "start"})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 940}, locale="en-GB")
+            page.goto(url + "/design/#/canvas/" + project["id"])
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            level = frame.locator("#level")
+            terrain = frame.locator("#terrain")
+            expect(level).to_have_text("68,4 %", timeout=35000)
+            expect(frame.locator("#rain")).to_have_text("186 mm")
+            frame.locator("#station").select_option("0")
+            expect(level).to_have_text("72 %")
+            original = terrain.evaluate("el => el.toDataURL()")
+            cell = frame.locator("tbody tr").first.locator("[data-rain] span").last
+
+            def change(old, new):
+                page.get_by_role("button", name="Select", exact=True).click()
+                cell.scroll_into_view_if_needed()
+                box = cell.bounding_box()
+                page.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                expect(frame.locator("input:visible, textarea:visible")).to_have_value(old)
+                page.keyboard.press("Control+a")
+                page.keyboard.insert_text(new)
+                page.keyboard.press("Enter")
+                expect(cell).to_have_text(new, timeout=25000)
+                page.get_by_role("button", name="Navigate", exact=True).click()
+
+            change("72 %", "80 %")
+            expect(level).to_have_text("80 %")
+            expect(frame.locator("#stored")).to_have_text("200 hm³")
+            assert terrain.evaluate("el => el.toDataURL()") != original
+            with page.expect_download() as save:
+                frame.locator("#download").click()
+            save.value.save_as(tmp_path / "cuenca.csv")
+            with (tmp_path / "cuenca.csv").open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.reader(stream, delimiter=";"))
+            assert len(rows) == 7 and rows[-1] == ["Arroyo Blanco", "06:00", "Junio", "250", "80", "200", "26"]
+            change("80 %", "108 %")
+            expect(frame.locator("#error")).to_be_visible()
+            expect(frame.locator("#download")).to_be_disabled()
+            undo = page.get_by_role("button", name="Undo", exact=True)
+            undo.click()
+            expect(level).to_have_text("80 %", timeout=25000)
+            expect(frame.locator("#download")).to_be_enabled()
+            undo.click()
+            expect(level).to_have_text("72 %", timeout=25000)
+            assert terrain.evaluate("el => el.toDataURL()") == original
+            page.set_viewport_size({"width": 390, "height": 920})
+            frame.locator("#when").select_option("0")
+            expect(level).to_have_text("48 %")
+            expect(frame.locator("#stored")).to_have_text("120 hm³")
+            assert frame.locator(".scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
+        finally:
+            browser.close()
+            call(path + "/preview", method="POST", body={"operation": "stop"})
+
+
 def test_typeface_switches_on_a_narrow_dashboard(instance):
     from playwright.sync_api import expect, sync_playwright
 

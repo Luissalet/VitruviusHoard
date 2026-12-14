@@ -58,6 +58,8 @@ Para anidar, usa `{"op":"relocate","to":"#barra","placement":"inside"}`. Tambié
 
 Usa `app_template_catalog_search`, `app_template_catalog_get`, `app_template_catalog_recommend` y `app_template_catalog_create` para buscar, comparar, recomendar y crear plantillas editables. El detalle de una plantilla con varias páginas incluye sus rutas, títulos y miniaturas en `pages`. Al crearla se conservan las páginas enlazadas. `POST /design/api/app-projects/{id}/canvas/operations` aplica las mismas operaciones desde la interfaz.
 
+La plantilla `cuenca` genera un panel con seis estaciones de ejemplo, una gráfica por meses, un relieve ilustrativo y una descarga CSV. Usa `app_template_catalog_create` con `id="cuenca"` y edita los valores de la tabla en `pages/index.html` mediante `app_project_patch`. Al cambiar un nivel, conserva el símbolo de porcentaje. La precipitación mensual se guarda en `data-rain`. La aplicación calcula los indicadores a partir de la tabla. Véase [Cuenca](docs/APP_TEMPLATE_CATALOG.md#cuenca-un-panel-de-datos).
+
 En `app_template_catalog_create`, pasa `lang` con `es` o `en` para fijar el idioma del proyecto y de sus páginas en la revisión inicial. Si se omite, se hereda de la plantilla. Los textos de ejemplo siguen disponibles en su idioma original.
 
 `app_project_preview` returns the current preview `url` and the stable `open_path` relative to the Design mount. Use `/design` plus `open_path` on the workbench host for a reusable browser link. Opening it reuses the running preview or starts the latest saved revision. The agent tool can also start a specific revision or stop the preview.

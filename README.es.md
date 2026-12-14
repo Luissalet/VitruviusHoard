@@ -52,6 +52,8 @@ La herramienta `render_preview` abre URL públicas o de bucle local y archivos H
 
 ### Proyectos de aplicación e instrumentos
 
+En **Lienzo → Nueva aplicación**, busca [Cuenca](docs/APP_TEMPLATE_CATALOG.md#cuenca-un-panel-de-datos) para crear un panel de embalses. Edita una medición de la tabla para actualizar la gráfica, el relieve ilustrativo y los totales. La aplicación exportada permite descargar un CSV por estación o de toda la cuenca.
+
 En **Lienzo → Nueva aplicación → Portada ilustrada** puedes crear un cuaderno de campo. Elige Costa o Cumbres, compara dos variaciones y abre la que prefieras en el lienzo. El proyecto incluye su propio SVG. Con `app_cover_preview` puedes probar los diseños sin guardar. [Variaciones, edición y exportación](docs/APP_CANVAS.md#illustrated-covers).
 
 Selecciona una imagen y abre **Diseño → Imagen y encuadre** para [incrustar un archivo local, escribir el texto alternativo y ajustar el encuadre](docs/APP_CANVAS.md#images-and-framing).

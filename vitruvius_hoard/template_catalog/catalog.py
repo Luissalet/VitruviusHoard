@@ -13,7 +13,7 @@ from .. import library
 from ..app_project_results import project_source
 from ..app_projects import _standalone_runtime
 from ..hoard_link.agentkit import AppError
-from . import festival, oficio, sample_es, veredas
+from . import cuenca, festival, oficio, sample_es, veredas
 from .block_names import distinct_names
 from .localization import FEATURES_EN, FEATURES_ES, english_reason, localized_features
 from .markup import annotate, slug
@@ -124,7 +124,9 @@ def content(root, record, style, sample="es"):
     Spanish; ``sample="original"`` keeps the copy as it was authored."""
     id = record["id"]
     style_css = css_for(record, style)
-    if id == festival.ID:
+    if id == cuenca.ID:
+        files = cuenca.files(ORIGINALS[id][1])
+    elif id == festival.ID:
         files = festival.files(record, style, ORIGINALS[id][1])
     elif id == oficio.ID:
         files = oficio.files(ORIGINALS[id][1])

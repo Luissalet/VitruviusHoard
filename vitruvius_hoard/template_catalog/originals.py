@@ -1,6 +1,6 @@
 """Original Spanish-language layouts for the editable canvas."""
 
-from . import festival, oficio, veredas
+from . import cuenca, festival, oficio, veredas
 from .content_signals import describe_markup
 from .markup import annotate
 
@@ -23,14 +23,10 @@ add(festival.ID, "Fase", "festival de música", "application", "gráfico", "medi
     "festival, música, music, conciertos, concerts, cartel, horario, lineup, favoritos, programa, agenda, schedule, eventos",
     festival.programme())
 
-add("cuenca", "Cuenca", "panel de datos", "application", "técnico", "compacta", "light", "harbor",
-    "Indicadores ambientales, series mensuales y estaciones de medida.",
-    "dashboard, analytics, datos, gráficas, indicadores, panel, medio ambiente", """
-<main><h1>Nivel de embalses</h1><p>Seguimiento de seis puntos de la cuenca sur.</p>
-<section class="metrics" aria-label="Indicadores"><p>Capacidad media<strong>68,4 %</strong></p><p>Reservas<strong>842 hm³</strong></p><p>Precipitación<strong>186 mm</strong></p></section>
-<section class="panel"><h2>Volumen acumulado</h2><div class="bars" aria-label="Volumen mensual de enero a junio: 52, 65, 77, 59, 72 y 83 por ciento" role="img"><i style="--level:52%">Ene</i><i style="--level:65%">Feb</i><i style="--level:77%">Mar</i><i style="--level:59%">Abr</i><i style="--level:72%">May</i><i style="--level:83%">Jun</i></div></section>
-<section id="stations"><h2>Estaciones</h2><table><thead><tr><th>Ubicación</th><th>Nivel</th><th>Lectura</th></tr></thead><tbody><tr><td>Arroyo Blanco</td><td>72 %</td><td>06:00</td></tr><tr><td>Puerto Chico</td><td>64 %</td><td>06:15</td></tr></tbody></table></section></main>
-""")
+add(cuenca.ID, "Cuenca", "panel de datos", "application", "técnico", "compacta", "light", "harbor",
+    "Nivel de seis embalses con relieve interactivo, evolución mensual, tabla editable y descarga CSV.",
+    "dashboard, analytics, datos, gráficas, indicadores, panel, medio ambiente, embalses, agua, csv, series temporales",
+    cuenca.dashboard(), version="2")
 
 add("margen", "Margen", "banca y finanzas", "application", "sobrio", "compacta", "light", "ledger-ink",
     "Cuenta bancaria ficticia con saldo, presupuesto y extracto filtrable.",
