@@ -24,8 +24,10 @@ def recommend(request: Request, body: tools.Recommend):
 
 @router.get("/{id}")
 def view(request: Request, id: str, include_files: bool = False,
-         color: Annotated[str | None, Query(max_length=16)] = None):
-    return execute(lambda: tools.view(services(request), tools.View(id=id, include_files=include_files, color=color)))
+         color: Annotated[str | None, Query(max_length=16)] = None,
+         compare_color: Annotated[str | None, Query(max_length=16)] = None):
+    return execute(lambda: tools.view(services(request), tools.View(
+        id=id, include_files=include_files, color=color, compare_color=compare_color)))
 
 
 @router.get("/{id}/thumbnail")

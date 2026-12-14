@@ -924,6 +924,74 @@ def test_description_colours_and_manual_choice_survive_tile_switch(instance):
             browser.close()
 
 
+def test_comparing_brand_colours_keeps_drafts_out_of_project_and_ignores_late_results(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    before = call(url + "/design/api/app-projects")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=["--mute-audio"])
+        try:
+            page = browser.new_page(viewport={"width": 1366, "height": 900}, locale="en-GB")
+            page.goto(url + "/design/#/canvas?new=1")
+            page.get_by_role("button", name="Describe what I want").click()
+            page.get_by_role("textbox", name="Description").fill(
+                "A drum machine in dark mode with brand colors #09f and #c21")
+            page.get_by_role("button", name="Choose from the description").click()
+            style = page.get_by_role("combobox", name="Template style", exact=True)
+            compare = page.get_by_role("button", name="Compare colours")
+            dialog = page.get_by_role("dialog", name="Compare colours")
+            held = []
+            page.route("**/app-template-catalog/pulso?color=*&compare_color=*", lambda r: held.append(r), times=1)
+            with page.expect_request(lambda r: "compare_color=" in r.url):
+                compare.click()
+            expect(dialog.get_by_label("Colour A")).to_have_value("#0099ff")
+            other = dialog.get_by_label("Colour B")
+            expect(other).to_have_value("#cc2211")
+            other.fill("#09F")
+            expect(dialog.get_by_role("status")).to_contain_text("two different")
+            expect(dialog.locator(".template-pair")).to_have_count(0)
+            other.fill("#69fbd3")
+            use = dialog.get_by_role("button", name="Use B · Dark · #69fbd3")
+            expect(use).to_be_enabled(timeout=65000)
+            with page.expect_response(lambda r: "compare_color=%23cc2211" in r.url):
+                held[0].continue_()
+            expect(use).to_be_enabled()
+            expect(dialog.locator(".template-accent-info").last).to_contain_text("#69fbd3")
+            page.keyboard.press("Escape")
+            expect(style).to_have_value("nocturne")
+            expect(page.locator(".template-colour-sample")).to_have_count(0)
+            page.set_viewport_size({"width": 320, "height": 844})
+            compare.click()
+            expect(other).to_have_value("#cc2211")
+            dialog.get_by_role("button", name="Light", exact=True).click()
+            dialog.get_by_role("button", name="Mobile").click()
+            dialog.get_by_role("button", name="B · Light · #cc2211", exact=True).click()
+            use = dialog.get_by_role("button", name="Use B · Light · #cc2211")
+            expect(use).to_be_enabled(timeout=65000)
+            assert dialog.evaluate("e => e.scrollWidth <= e.clientWidth")
+            expect(use).to_be_in_viewport(ratio=1)
+            y = other.bounding_box()["y"]
+            other.fill("#c2")
+            expect(dialog.locator(".template-pair")).to_have_count(0)
+            assert abs(other.bounding_box()["y"] - y) < 1
+            other.fill("#c21")
+            expect(use).to_be_enabled(timeout=65000)
+            src = dialog.locator("img:visible").get_attribute("src")
+            assert "width=390" in src and "style=color-cc2211-light" in src
+            use.click()
+            expect(style).to_have_value("color-cc2211-light")
+            expect(page.get_by_role("textbox", name="Hex colour")).to_have_value("#cc2211")
+            expect(page.locator(".template-colour-sample")).to_have_count(2)
+            assert call(url + "/design/api/app-projects") == before
+            page.get_by_role("button", name="Create and open canvas").click()
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            expect(frame.locator("#count")).to_have_text("18 golpes", timeout=35000)
+            expect(frame.locator("html")).to_have_css("--vt-primary", "#cc2211")
+        finally:
+            browser.close()
+
+
 def test_brand_colour_from_reference_compare_and_create(instance):
     from playwright.sync_api import expect, sync_playwright
 

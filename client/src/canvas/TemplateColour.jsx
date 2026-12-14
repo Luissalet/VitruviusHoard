@@ -1,13 +1,9 @@
 import React, { useRef, useState } from "react";
 import { api } from "../api.js";
 import { GalleryColors, hex } from "./PaletteSource.jsx";
+import TemplateComparison, { styleName } from "./TemplateComparison.jsx";
 import "./palette.css";
 import "./template-colour.css";
-
-export function styleName(style, es) {
-  if (es || !style.seed) return style.name;
-  return (style.mode === "light" ? "Light" : "Dark") + " · " + style.seed;
-}
 
 function Sample({ es, style, selected, choose }) {
   const { colors, ratios, adjusted } = style;
@@ -28,7 +24,7 @@ function Sample({ es, style, selected, choose }) {
   </button>;
 }
 
-export default function TemplateColour({ es, chosen, onChoose, briefColors = [] }) {
+export default function TemplateColour({ es, chosen, page, onChoose, briefColors = [] }) {
   const tr = (a, b) => es ? a : b;
   const pair = chosen.styles.filter(style => style.seed);
   const original = chosen.tokens["--vt-primary"];
@@ -39,6 +35,10 @@ export default function TemplateColour({ es, chosen, onChoose, briefColors = [] 
   const [source, setSource] = useState(null);
   const field = useRef(null);
   const seed = hex(color);
+  const applied = pair.find(item => item.id === chosen.style)?.seed;
+  const first = applied || briefColors[0] || hex(original);
+  const second = seed && seed !== first && (applied || seed !== hex(original)) ? seed
+    : briefColors.find(value => value !== first) || "";
   function edit(value) {
     setColor(value);
     setError("");
@@ -96,6 +96,11 @@ export default function TemplateColour({ es, chosen, onChoose, briefColors = [] 
         onClick={() => setGallery(!gallery)}>{tr("Referencias", "References")}</button>
       <button className="btn" type="button" disabled={!seed || pending}
         onClick={() => apply()}>{tr("Usar color", "Use colour")}</button>
+      <TemplateComparison {...{ es, chosen, page }} seeds={[first, second]} disabled={pending}
+        onChoose={next => {
+          edit(next.styles.find(item => item.id === next.style).seed);
+          onChoose(next);
+        }} />
     </div>
     {gallery ? <GalleryColors es={es} saving={pending} choose={row => {
       setSource(row);

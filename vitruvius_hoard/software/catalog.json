@@ -4043,7 +4043,7 @@
   },
   {
     "name": "app_template_catalog_get",
-    "description": "Ficha y miniaturas. En plantillas originales, color en HEX añade dos estilos de marca y su contraste.",
+    "description": "Template previews. Compara dos colores de marca en originales con color y compare_color en HEX.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -4074,6 +4074,20 @@
           "default": null,
           "description": "Brand hex, e.g. #ef8a55. Originals only. Adds light and dark entries in styles.",
           "title": "Color"
+        },
+        "compare_color": {
+          "anyOf": [
+            {
+              "maxLength": 16,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A second distinct HEX with color. Compare styles by seed and mode before creating.",
+          "title": "Compare Color"
         }
       },
       "required": [
@@ -4086,7 +4100,7 @@
   },
   {
     "name": "app_template_catalog_recommend",
-    "description": "Suggest up to three templates. Propone hasta tres plantillas según la descripción.\nIncluye «color de marca #f90» y el modo para personalizar originales. Use suggested_style as style when creating. With multiple brand_colors, choose one via app_template_catalog_get.",
+    "description": "Suggest up to three templates. Propone hasta tres plantillas según la descripción.\nIncluye «color de marca #f90» y el modo para personalizar originales. Use suggested_style as style when creating. Compare brand_colors via app_template_catalog_get with color and compare_color.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,

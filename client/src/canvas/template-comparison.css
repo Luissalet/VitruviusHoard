@@ -30,3 +30,28 @@
   .template-pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .template-pair [data-active=false] { display: none; }
 }
+/* Keep the inputs still while the two previews change height. */
+.template-compare[data-colours=true] { margin-block: 3dvh auto; }
+.template-compare-colours, .template-compare-colours [role=group], .template-compare-colours label,
+.template-accent-info { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.template-compare-colours { padding-top: .8rem; gap: .7rem 1.4rem; }
+.template-compare-colours label { font-weight: 600; }
+.template-compare-colours .field { font: .9rem monospace; width: 7rem; }
+.template-compare-colours i {
+  display: block; width: 1.45rem; height: 1.45rem; border-radius: 50%; border: 1px solid var(--line);
+}
+.template-compare-colours [role=group] { margin-left: auto; }
+.template-accent-info { font-variant-numeric: tabular-nums; }
+.template-accent-info strong, .template-accent-info span { font: 600 .85rem monospace; }
+.template-accent-info span { padding: .36rem .65rem; border-radius: .4rem; }
+.template-accent-info small { color: var(--muted); }
+@media (max-width: 700px) {
+  .template-compare[data-colours=true] .template-sample img:not([hidden]) {
+    max-height: clamp(10rem, 94dvh - 26rem, 450px);
+  }
+  .template-compare-colours { gap: .6rem; }
+  .template-compare-colours label { gap: .3rem; flex: 1 1 7.5rem; min-width: 0; }
+  .template-compare-colours .field { flex: 1; min-width: 0; padding-inline: .35rem; }
+  .template-compare-colours i { width: .9rem; height: .9rem; }
+  .template-compare-colours [role=group] { margin-inline: auto; }
+}

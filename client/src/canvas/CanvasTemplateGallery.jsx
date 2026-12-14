@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import TemplateColour, { styleName } from "./TemplateColour.jsx";
-import TemplateComparison from "./TemplateComparison.jsx";
+import TemplateColour from "./TemplateColour.jsx";
+import TemplateComparison, { styleName } from "./TemplateComparison.jsx";
 import { api } from "../api.js";
 import { preferredRecommendation } from "./templateRecommendations.js";
 import { originalSwatches } from "./projectColors.js";
@@ -315,7 +315,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
           )}
           <TemplateComparison key={"compare-" + chosen.id + (brand?.seed || "")} {...{es, chosen, page, onChoose}} />
           {chosen.origin === "original" && chosen.tokens?.["--vt-primary"] && chosen.provenance?.license_status === "verified" &&
-            <TemplateColour key={chosen.id} {...{es, chosen, onChoose, briefColors}} />}
+            <TemplateColour key={chosen.id} {...{es, chosen, page, onChoose, briefColors}} />}
           {chosen.provenance?.license_status !== "verified" && (
             <p className="help">{tr("Licencia pendiente de revisión.", "Licence under review.")}</p>
           )}

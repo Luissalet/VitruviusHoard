@@ -210,11 +210,19 @@ def document(files, page="pages/index.html"):
 
 
 
-def detail(root, id, include_files=False, color=None):
+def detail(root, id, include_files=False, color=None, compare_color=None):
     record = load_record(root, id)
     result = tile(record)
+    if compare_color is not None and color is None:
+        raise ValueError("Indica el primer color de marca para comparar.")
     if color is not None:
-        result["styles"].extend(color_options(record, color))
+        first = color_options(record, color)
+        result["styles"].extend(first)
+        if compare_color is not None:
+            second = color_options(record, compare_color)
+            if first[0]["seed"] == second[0]["seed"]:
+                raise ValueError("Elige dos colores de marca distintos.")
+            result["styles"].extend(second)
     result["quality"] = record.get("quality")
     if record["provenance"]["license_status"] == "verified":
         for style in result["styles"]:

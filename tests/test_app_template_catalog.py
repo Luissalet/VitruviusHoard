@@ -164,6 +164,29 @@ def test_imported_brief_retains_its_own_style_and_functional_match(client, servi
     assert not any(style.get("seed") for style in imported["styles"])
 
 
+def test_comparing_brand_colours_matches_independent_reads_without_choosing(client, services):
+    from vitruvius_hoard.agent_tools import call_tool
+
+    path = PATH + "/fase"
+    base = client.get(path).json()
+    projects = client.get("/api/app-projects").json()
+    args = {"color": "#69FbD3", "compare_color": "c21"}
+    paired = client.get(path, params=args).json()
+    assert paired == call_tool(services, "app_template_catalog_get", {"id": "fase", **args})
+    expected = list(base["styles"])
+    for value in args.values():
+        expected.extend(client.get(path, params={"color": value}).json()["styles"][-2:])
+    assert paired["styles"] == expected
+    assert [s["id"] for s in expected[-4:]] == [
+        "color-69fbd3-light", "color-69fbd3-dark", "color-cc2211-light", "color-cc2211-dark"]
+    assert paired["pages"] == base["pages"]
+    for invalid in ({"compare_color": "#123"}, {"color": "aBc", "compare_color": "#aabbcc"},
+                    {"color": "#123", "compare_color": "invalid"}):
+        assert client.get(path, params=invalid).status_code == 400
+    assert client.get(path).json() == base
+    assert client.get("/api/app-projects").json() == projects
+
+
 def test_brand_colour_options_reproduce_the_same_tokens_and_poster_before_creation(client, services):
     from vitruvius_hoard.agent_tools import call_tool
     from vitruvius_hoard.canvas_palette import palette_source

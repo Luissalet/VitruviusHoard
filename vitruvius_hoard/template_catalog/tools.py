@@ -22,6 +22,7 @@ class View(BaseModel):
     id: str
     include_files: bool = False
     color: str | None = Field(None, max_length=16, description="Brand hex, e.g. #ef8a55. Originals only. Adds light and dark entries in styles.")
+    compare_color: str | None = Field(None, max_length=16, description="A second distinct HEX with color. Compare styles by seed and mode before creating.")
 
 
 class Recommend(BaseModel):
@@ -55,8 +56,8 @@ def recommend(service, args):
 
 DECLARATIONS = [
     ("app_template_catalog_search", "Lista o busca por texto en el catálogo de aplicaciones, páginas y bloques.", Browse, browse),
-    ("app_template_catalog_get", "Ficha y miniaturas. En plantillas originales, color en HEX añade dos estilos de marca y su contraste.", View, view),
-    ("app_template_catalog_recommend", "Suggest up to three templates. Propone hasta tres plantillas según la descripción.\nIncluye «color de marca #f90» y el modo para personalizar originales. Use suggested_style as style when creating. With multiple brand_colors, choose one via app_template_catalog_get.", Recommend, recommend),
+    ("app_template_catalog_get", "Template previews. Compara dos colores de marca en originales con color y compare_color en HEX.", View, view),
+    ("app_template_catalog_recommend", "Suggest up to three templates. Propone hasta tres plantillas según la descripción.\nIncluye «color de marca #f90» y el modo para personalizar originales. Use suggested_style as style when creating. Compare brand_colors via app_template_catalog_get with color and compare_color.", Recommend, recommend),
     ("app_template_catalog_create", "Crea un proyecto editable. Usa en style el ID del estilo devuelto por app_template_catalog_get.", Create, None),
 ]
 
