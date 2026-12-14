@@ -43,10 +43,11 @@ DARK_TONE = re.compile(r"\b(?:oscur[oa]s?|dark)\b")
 EXCLUSION_END = (
     r"\s+(?:"
     r"(?:y\s+)?(?:con|en\s+(?:oscuro|claro|modo|estilo|tema)|s[íi](?=\s+))|"
-    r"(?:and\s+)?(?:with|in\s+(?:an?\s+)?(?:dark|light))|pero|but)\b|[,.;!?]|$"
+    r"(?:and\s+)?(?:with|in\s+(?:an?\s+)?(?:dark|light))|pero|but|"
+    r"(?:for|para)\s+(?:my|an?|the|mi|una?|el|la))\b|[,.;!?]|$"
 )
 EXCLUDES = re.compile(
-    rf"(?:[,;]\s*no(?!\s+(?:only|just|solo|sólo|solamente)\b)"
+    rf"(?:(?:^|[,;])\s*no(?!\s+(?:only|just|solo|sólo|solamente)\b)"
     rf"|\b(?:sin|without|evitar?|avoid|exclude|omit(?:e|ir)?|skip|leave\s+out|prescind(?:e|ir)\s+de(?:l\b)?|"
     rf"pero\s+no|no\s+(?:quiero|uses|utilices|necesito)|"
     rf"que\s+no\s+(?:tenga|incluya|lleve)|(?:with|and|but)\s+no|"
@@ -347,21 +348,39 @@ _NO_BRAND = re.compile(
     r"without|avoid|except|not|nor|instead\s+of|(?:don['’]t|do\s+not)\s+(?:use|want))\s+"
     r"(?:(?:usar|utilizar|using|el|la|los|un|una|the|a|an|como|as|light|dark)\s+)*$", re.I,
 )
+_BRAND_CONTINUATION = re.compile(r"(?:\s*,)?\s*(?:y|o|ni|and|or|nor)\s+(?:(?:el|la|the|an?)\s+)?", re.I)
+_BRAND_TARGET = re.compile(r"\s+(?:para|for)\b", re.I)
 
 
-_BRAND_CONTINUATION = re.compile(r"\s*,?\s*(?:y|o|and|or)\s+(?:(?:el|la|the)\s+)?", re.I)
+def negative_lists(description):
+    """Include explicit colours in the same negative lists as the controls they follow."""
+    for clause in EXCLUDES.finditer(description):
+        end = clause.end()
+        while tail := EXCLUSION_TAIL.match(description, end):
+            if not trailing_controls(tail[1]):
+                break
+            end = tail.end()
+        yield clause.start(1), end
 
 
 def brand_instructions(description):
     """Keep palette values out of the domain search. Offer distinct choices in written order."""
+    if "#" not in description:
+        return description, ()
     colors = {}
+    exclusions = list(negative_lists(description))
     negative_end = None
 
     def extract(match):
         nonlocal negative_end
         start = match.start()
+
+        def continues(end):
+            return end <= start and _BRAND_CONTINUATION.fullmatch(description, end, start)
+
         if (_NO_BRAND.search(description, 0, start)
-                or negative_end is not None and _BRAND_CONTINUATION.fullmatch(description, negative_end, start)):
+                or any(begin <= start < end or continues(end) for begin, end in exclusions)
+                or negative_end is not None and continues(negative_end)):
             negative_end = match.end()
         else:
             negative_end = None
@@ -369,7 +388,11 @@ def brand_instructions(description):
                 colors[to_hex(*parse_hex(value))] = None
         # A palette can also be the noun that identifies a theme ("light palette").
         label = match["label"].lower()
-        return label if label == "palette" or label.startswith("paleta ") else " "
+        theme = label if label == "palette" or label.startswith("paleta ") else " "
+        # In "without colour #abc for my drum machine", the target is still required.
+        if negative_end and _BRAND_TARGET.match(description, negative_end):
+            return theme + ", "
+        return theme
 
     query = _BRAND.sub(extract, description)
     return query, tuple(colors)

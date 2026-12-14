@@ -70,6 +70,33 @@ def test_brief_colors_have_explicit_cues_and_distinct_valid_values(description, 
         assert color not in brief.semantic_query.lower()
 
 
+@pytest.mark.parametrize(("description", "excluded", "colors"), [
+    ("Drum machine without charts or brand color #f00", ["grafica"], []),
+    ("A drum machine, no tables or color #abc", ["tabla"], []),
+    ("No tables or accent #fed for a drum machine", ["tabla"], []),
+    ("No tables for my drum machine", ["tabla"], []),
+    ("Sin color #ffe para caja de ritmos", [], []),
+    ("No quiero el color #f90 ni el acento #dfa para mi caja de ritmos", [], []),
+    ("Sin gráficos y sin acento #fa1 para mi caja de ritmos", ["grafica"], []),
+    ("Without charts nor brand color #f00 for my drum machine", ["grafica"], []),
+    ("A drum machine without tables, charts, or accent #fed", ["grafica", "tabla"], []),
+    ("A drum machine without tables or color #fed, brand color #abc", ["tabla"], ["#aabbcc"]),
+    ("Una caja de ritmos sin tablas ni diálogos con acento #abc", ["dialogo", "tabla"], ["#aabbcc"]),
+    ("A drum machine without tables or dialogs and with brand colour #09f", ["dialogo", "tabla"], ["#0099ff"]),
+])
+def test_brief_negative_lists_preserve_target_and_controls(client, services, description, excluded, colors):
+    from vitruvius_hoard.agent_tools import call_tool
+
+    body = {"description": description}
+    result = client.post(PATH + "/recommend", json=body).json()
+    assert result == call_tool(services, "app_template_catalog_recommend", body)
+    assert result["brand_colors"] == colors
+    assert result["excluded_features"] == excluded
+    row = result["recommendations"][0]
+    assert row["id"] == "pulso"
+    assert row["suggested_style"].startswith("color-") == bool(colors)
+
+
 def test_palette_description_also_preserves_the_mode_instruction():
     for text, mode in [("paleta clara #f90", "light"), ("paleta oscura #f90", "dark")]:
         result = interpret(text, None)
