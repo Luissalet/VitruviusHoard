@@ -96,11 +96,13 @@ def test_tool_is_read_only_and_reports_the_selection(services):
     preview = Preview(services)
     empty = call_tool(services, "app_project_selection", {"id": project["id"]})
     assert empty["selection"] == [] and "Nothing is selected" in empty["note"]
-    preview_inspector.write_selection(services, project["id"], [element(revision="rev1", html="<h1>x</h1>", own_vsrc=True)], "rev1")
+    preview_inspector.write_selection(services, project["id"], [element(revision="rev1", html="<h1>x</h1>", own_vsrc=True,
+                                                     style_locks=["colors", "colors", {}, "made-up", "type"])], "rev1")
     found = call_tool(services, "app_project_selection", {"id": project["id"]})
     assert found["count"] == 1 and found["selection"][0]["line"] == 1 and found["revision"] == "rev1"
     assert found["selection"][0]["html"] == "<h1>x</h1>" and found["selection"][0]["own_vsrc"] is True and found["selection"][0]["revision"] == "rev1"
     assert found["selection"][0]["style_groups"] == {"colors": {"color": "rgb(0, 0, 0)"}}
+    assert found["selection"][0]["style_locks"] == ["colors", "type"]
     assert "_session" not in found
     with pytest.raises(LookupError):
         preview_inspector.read_selection(services, "0" * 16)

@@ -88,6 +88,9 @@ def _item(raw):
         "expired": raw.get("expired") is True, "index": raw["index"] if isinstance(raw.get("index"), int) and not isinstance(raw.get("index"), bool) else 0,
         "parent": _text(raw.get("parent"), 120) or "",
     }
+    locks = raw.get("style_locks")
+    if isinstance(locks, list):
+        item["style_locks"] = [key for key in (*_STYLE_GROUPS, "all", "unknown") if key in locks[:6]]
     image = raw.get("image")
     if item["tag"] == "img" and isinstance(image, dict):
         item["image"] = {"alt": _text(image.get("alt"), 2000), "responsive": image.get("responsive") is True,

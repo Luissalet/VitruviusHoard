@@ -121,6 +121,50 @@
           .every(sheet => sheet.disabled || check(sheet.cssRules));
       } catch { return false; }
     }
+    // The brush trial sits above normal declarations. A pasted style can
+    // lose to an important rule. Check the selection together, including
+    // narrower breakpoints and logical longhands from shorthands.
+    function brushLocks(nodes) {
+      const locks = nodes.map(() => new Set());
+      let budget = 5000;
+      function group(name) {
+        if (name === "all") return "all";
+        if (name === "color" || name === "background-color") return "colors";
+        if (name.startsWith("border-") || name === "box-shadow") return "edges";
+        if (name.startsWith("padding-")) return "padding";
+        if (/^(font-(family|size|weight|style)|line-height|letter-spacing|text-transform)$/.test(name)) return "type";
+      }
+      function inspect(style, applies) {
+        if (!style.cssText.includes("!important")) return;
+        const blocked = new Set();
+        for (const prop of style) {
+          const key = group(prop);
+          if (key && style.getPropertyPriority(prop)) blocked.add(key);
+        }
+        if (blocked.size) nodes.forEach((node, i) => {
+          if (applies(node)) blocked.forEach(key => locks[i].add(key));
+        });
+      }
+      function scan(rules) {
+        for (const rule of rules) {
+          if (--budget < 0) throw new Error("Too many rules");
+          if (rule.selectorText && rule.style) {
+            inspect(rule.style, node => rule.selectorText.includes("&") || node.matches(rule.selectorText));
+          }
+          if (rule.cssRules) scan(rule.cssRules);
+          if (rule.styleSheet) scan(rule.styleSheet.cssRules);
+        }
+      }
+      try {
+        for (const node of nodes) inspect(node.style, target => node === target);
+        for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) {
+          if (!sheet.disabled && sheet !== previewSheet && sheet !== touchSheet) scan(sheet.cssRules);
+        }
+        return locks.map(set => [...set]);
+      } catch {
+        return nodes.map(() => ["unknown"]);
+      }
+    }
     function preview(styles, phase, maxWidth) {
       if (phase === "release") {
         previewHeld = false;
@@ -561,6 +605,7 @@
       pointer,
       shortcut,
       relative,
+      brushLocks,
       preview,
       nextDrop,
       pickDestination,

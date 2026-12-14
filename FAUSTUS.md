@@ -16,7 +16,7 @@ Read the current `id`, `revision`, `uri` and shape IDs with `diagram_document_ge
 
 ## App project canvas
 
-For the [style brush](docs/APP_CANVAS.md#style-brush), read the source with `app_project_selection`. Merge the requested `style_groups` maps from one live item into a single `style` operation on the other targets via `app_project_canvas_operate` with `expected_revision`. Default to `colors` and `edges`. Include `type` or `padding` only for measured sizes. Inspect `verified` and check the result across widths.
+For the [style brush](docs/APP_CANVAS.md#style-brush), read the source with `app_project_selection`. Merge the requested `style_groups` maps from one live item into a single `style` operation on the other targets via `app_project_canvas_operate` with `expected_revision`. Default to `colors` and `edges`. Check `style_locks` on each target and omit protected groups. Skip unchecked targets and those with `all` or `unknown`. Include `type` or `padding` only for measured sizes. Inspect `verified` and check the result across widths.
 
 For one authored `img`, use `app_project_canvas_operate` with `expected_revision` and an operation such as `{"op":"image","image":{"fit":"cover","x":35,"y":50,"ratio":"4/5","alt":"Blue vase"}}`. Only provide fields to change. To replace the source, supply `image.data_url` and `alt` together. The original bytes and metadata are embedded. Do not send local paths. For a new image, insert component `image` first in the same batch. Read `images` for the file digest and `verified` for measured properties when the image edit ends the batch. Verify the resulting crop with an isolated render.
 

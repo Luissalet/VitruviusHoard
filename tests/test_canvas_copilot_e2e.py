@@ -552,6 +552,11 @@ button { width:164px; color:navy; background:white; padding:6px; border:1px soli
             select_piece("Coast")
             brush.get_by_label("Type", exact=True).check()
             select_piece("Hill", add=True)
+            if touch:
+                expect(brush.get_by_role("status")).to_contain_text("!important. Uncheck Colors")
+                expect(button("Hold to preview")).to_have_count(0)
+                expect(button("Paste style × 2")).to_have_count(0)
+                brush.get_by_label("Colors", exact=True).uncheck()
             expect(brush.get_by_role("status")).to_contain_text("0/2")
             trial = button("Hold to preview")
             trial.focus()
@@ -559,7 +564,10 @@ button { width:164px; color:navy; background:white; padding:6px; border:1px soli
             overlay = frame.locator("vitruvius-inspector-layer[data-vitruvius-inspector-layer]")
             expect(overlay).to_have_css("display", "none")
             for target in (coast, hill):
-                expect(target).to_have_css("background-color", "rgb(11, 78, 69)")
+                ink = "rgb(0, 0, 128)" if touch else "rgb(254, 244, 189)"
+                surface = "rgb(255, 255, 255)" if touch else "rgb(11, 78, 69)"
+                expect(target).to_have_css("color", ink)
+                expect(target).to_have_css("background-color", surface)
                 expect(target).to_have_css("font-style", "italic")
                 expect(target).to_have_css("padding", "6px")
                 expect(target).to_have_css("width", "164px")
@@ -572,12 +580,12 @@ button { width:164px; color:navy; background:white; padding:6px; border:1px soli
             button("Paste style × 2").click()
             for target in (coast, hill):
                 expect(target).to_have_attribute("style", re.compile("border-radius:24px"), timeout=20000)
-                ink = "rgb(0, 0, 128)" if touch and target is hill else "rgb(254, 244, 189)"
+                expect(target).to_have_css("background-color", surface)
                 expect(target).to_have_css("color", ink)
                 expect(target).to_have_css("font-style", "normal")
                 expect(target).to_have_css("padding", "6px")
             assert [step["action"] for step in call(path)["history"]].count("edit") == 1
-            expect(brush.get_by_role("status")).to_contain_text("1/2" if touch else "2/2")
+            expect(brush.get_by_role("status")).to_contain_text("2/2")
             button("Discard").click()
             expect(brush).to_be_hidden()
             if not touch:

@@ -85,10 +85,16 @@ export default function StyleBrush({ active, revision, es, selection, operate, s
   const styles = Object.assign({}, ...enabled.map(name => sample.values[name]));
   const sourceSelected = selection.some(n => n.selector === sample.selector);
   const editable = current && selection.every(n => n.own_vsrc && !n.vgen && n.same_vsrc_count === 1);
+  const locks = new Set(selection.flatMap(n => n.style_locks || ["unknown"]));
+  const protectedNames = enabled.filter(key => locks.has("all") || locks.has(key)).map(key => names[key]);
   const hint = !current || sourceSelected
     ? tr("Selecciona otra pieza o varias para pegar el estilo.", "Select another piece or several to paste the style.")
     : !editable ? tr("Elige piezas editables que no se repitan.", "Choose editable pieces with a unique source.")
-    : !enabled.length ? tr("Elige qué copiar.", "Choose what to copy.") : "";
+    : !enabled.length ? tr("Elige qué copiar.", "Choose what to copy.")
+    : locks.has("unknown") ? tr("No se pudo comprobar la prioridad del CSS. Reabre la vista previa.",
+      "Could not check CSS priority. Reopen the preview.")
+    : protectedNames.length ? tr("Hay reglas !important. Desmarca ", "Protected by !important. Uncheck ") +
+      protectedNames.join(", ") + tr(" o cambia la selección.", " or change the selection.") : "";
   const paint = sample.values.colors || {};
   const matches = selection.filter(item => Object.entries(styles).every(([prop, value]) =>
     measured(item, prop) === value)).length;

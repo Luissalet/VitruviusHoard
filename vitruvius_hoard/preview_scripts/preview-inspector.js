@@ -501,8 +501,15 @@
   const exposesSelection = () => !canvasHost || active();
   const sourcePath = () => document.querySelector('[data-vsrc^="pages/"]')?.getAttribute('data-vsrc')
     ?.match(/^(pages\/.+\.html):\d+:\d+$/)?.[1] || null;
-  const snapshot = () => ({mode, comment_mode: commenting, page: pageId(), revision: revision(),
-    source_path: sourcePath(), selection_visible: exposesSelection(), selection: [...selected.map(describe), ...expired]});
+  function snapshot() {
+    const selection = selected.map(describe);
+    if (canvasHost && mode && selected.length && builder?.brushLocks) {
+      const locks = builder.brushLocks(selected);
+      selection.forEach((item, i) => { item.style_locks = locks[i]; });
+    }
+    return {mode, comment_mode: commenting, page: pageId(), revision: revision(),
+      source_path: sourcePath(), selection_visible: exposesSelection(), selection: [...selection, ...expired]};
+  }
   // A clip of the element (an SVG foreignObject drawn to a canvas), made once, off the report path; the list is reported again when it is ready.
   let clipTimer = 0;
   function wantClip(element) {
