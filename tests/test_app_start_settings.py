@@ -151,6 +151,17 @@ def test_platea_refuses_invalid_or_unrecognized_programme_data(client, services)
         project = services.app_projects.update(edited["id"], project["files"], edited["revision"])
 
 
+def test_platea_programme_is_independent_of_json_key_order(services):
+    data = {"prices": [15, 20, 25], "performances": [
+        {"label": "Tarde", "taken": "A1 H10"}, {"label": "Noche", "taken": "G7"},
+    ]}
+    reordered = {"performances": [dict(reversed(show.items())) for show in data["performances"]],
+                 "prices": data["prices"]}
+    first = change(services, create(services, "platea"), data)
+    second = change(services, create(services, "platea"), reordered)
+    assert first["revision"] == second["revision"]
+
+
 def test_start_settings_tool_schemas_match_the_cold_catalogue():
     for name in ("app_project_canvas_view", "app_project_edit_template_data"):
         native = next(row for row in tool_catalog() if row["name"] == name)

@@ -178,8 +178,13 @@ def save_start(projects, project_id, revision, settings, *, author, actor=None):
             settings = settings or SHOWS
             if previous == settings:
                 return source_summary(project, changed_paths=[])
-            # Match the template's formatting on reset. Keep HTML and runtime placeholders inert.
-            encoded = json.dumps(settings, ensure_ascii=False, indent=2)
+            # Keep the template's field order even if an MCP client reorders JSON keys.
+            programme = {
+                "prices": settings["prices"],
+                "performances": [{"label": show["label"], "taken": show["taken"]}
+                                 for show in settings["performances"]],
+            }
+            encoded = json.dumps(programme, ensure_ascii=False, indent=2)
             encoded = encoded.replace("<", r"\u003c").replace("{{", r"\u007b\u007b")
         else:
             encoded = json.dumps(settings, separators=(",", ":"), sort_keys=True)
