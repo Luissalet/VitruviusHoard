@@ -4461,7 +4461,7 @@
   },
   {
     "name": "app_project_selection",
-    "description": "Read the elements the person selected on the application preview. Leer la selección de la vista previa.\nEach item has its source position (file, line), generated-by marker, text, HTML, box, styles, revision and a clip of the element: it is what \"this\" means. `expired` lists chosen elements the served revision no longer has: do not act on them. Sinónimos: elemento seleccionado, esto, lienzo.",
+    "description": "Read the elements the person selected on the application preview. Leer la selección de la vista previa.\nEach item has its source position (file, line), generated-by marker, text, HTML, box, styles, revision and a clip of the element: it is what \"this\" means. For a style brush, merge desired style_groups (colors, edges, type, padding) from a source item into {op:'style',styles:...} for app_project_canvas_operate on other targets with expected_revision. Read each target's style_locks first. Omit those groups, skip targets with all or unknown. These are measured values. Type and padding can freeze responsive sizes. `expired` lists chosen elements the served revision no longer has: do not act on them. Sinónimos: elemento seleccionado, esto, lienzo.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,

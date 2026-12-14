@@ -225,6 +225,15 @@ def test_local_page_errors_are_clear(tmp_path):
         read_local_page(str(tmp_path / "notes.txt"))
 
 
+def test_software_catalog_explains_style_groups_and_target_locks():
+    from vitruvius_hoard.software.host import catalog
+
+    native = next(row for row in tool_catalog() if row["name"] == "app_project_selection")
+    bundled = next(row for row in catalog() if row["name"] == native["name"])
+    assert bundled == native
+    assert "style_groups" in bundled["description"] and "style_locks" in bundled["description"]
+
+
 def test_patch_catalog_explains_retry_for_the_whole_batch():
     from importlib.resources import files
     import json
