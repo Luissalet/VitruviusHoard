@@ -5,8 +5,10 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import catalog
+from .groups import GROUP_IDS
 
 Kind = Literal["application", "page", "block"]
+Group = Literal[GROUP_IDS]
 
 
 class Browse(BaseModel):
@@ -14,6 +16,7 @@ class Browse(BaseModel):
     kind: Kind | None = None
     mode: Literal["light", "dark"] | None = None
     origin: Literal["original", "imported"] | None = None
+    group: Group | None = Field(None, description="Everyday family such as dashboard, shop, account, forms or navigation. The reply lists every group with its count.")
     limit: int = Field(24, ge=1, le=100)
     offset: int = Field(0, ge=0)
 
@@ -55,7 +58,7 @@ def recommend(service, args):
 
 
 DECLARATIONS = [
-    ("app_template_catalog_search", "Lista o busca por texto en el catálogo de aplicaciones, páginas y bloques.", Browse, browse),
+    ("app_template_catalog_search", "Lista o busca por texto en el catálogo de aplicaciones, páginas y bloques.\nFiltra por group; groups devuelve los recuentos por grupo.", Browse, browse),
     ("app_template_catalog_get", "Template previews. Compara dos colores de marca en originales con color y compare_color en HEX.", View, view),
     ("app_template_catalog_recommend", "Suggest up to three templates. Propone hasta tres plantillas según la descripción.\nIncluye «color de marca #f90» y el modo para personalizar originales. Use suggested_style as style when creating. Compare brand_colors via app_template_catalog_get with color and compare_color.", Recommend, recommend),
     ("app_template_catalog_create", "Crea un proyecto editable. Usa en style el ID del estilo devuelto por app_template_catalog_get.", Create, None),

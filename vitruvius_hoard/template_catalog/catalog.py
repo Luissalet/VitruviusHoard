@@ -15,6 +15,7 @@ from ..app_projects import _standalone_runtime
 from ..hoard_link.agentkit import AppError
 from . import cuenca, estancia, festival, oficio, platea, pliego, pulso, sample_es, veredas
 from .block_names import distinct_names
+from .groups import GROUPS, clean_category, group_of
 from .localization import FEATURES_EN, FEATURES_ES, english_reason, localized_features
 from .markup import annotate, slug
 from .originals import ORIGINALS
@@ -74,6 +75,8 @@ def display_names(root):
 
 def load_record(root, id):
     record = _stored_record(root, id)
+    if clean_category(record["category"]) != record["category"]:
+        record = {**record, "category": clean_category(record["category"])}
     name = display_names(root).get(id) if record.get("origin") == "imported" else None
     if not name and record.get("origin") == "imported":
         name = sample_es.table().get(record["name"])      # an English name ("Sticky footer") reads in Spanish too
@@ -113,7 +116,7 @@ def tile(record):
     keys = ("id", "name", "category", "kind", "tone", "density", "mode", "description", "tags", "origin", "provenance")
     quality = record.get("quality")
     thumbnail = f"{PREFIX}/{record['id']}/thumbnail"
-    return {**{key: record[key] for key in keys}, "quality": {"score": quality["score"]} if quality else None,
+    return {**{key: record[key] for key in keys}, "group": group_of(record), "quality": {"score": quality["score"]} if quality else None,
             "thumbnail": thumbnail, "thumbnail_mobile": thumbnail + "?width=390",
             "page_count": len(record.get("pages") or ["/"]), "features": record.get("features", []),
             "features_en": localized_features(record.get("features", [])), "styles": options(record)}
@@ -303,7 +306,19 @@ def lexical(rows, query):
     return list(dict.fromkeys(exact + broad)), set(exact)
 
 
-def browse(root, q="", kind=None, mode=None, origin=None, limit=24, offset=0):
+def _mixed(rows):
+    """Originals and best-scored first, taking turns between groups so the first screen is not one family."""
+    def rank(row):
+        return (-(row.get("quality") or {}).get("score", 0), row["name"])
+    seen, keyed = {}, []
+    for row in sorted(rows, key=rank):
+        slot = (row["origin"] == "original", group_of(row))
+        position = seen[slot] = seen.get(slot, -1) + 1
+        keyed.append((row["origin"] != "original", position, [g[0] for g in GROUPS].index(slot[1]), rank(row), row))
+    return [item[-1] for item in sorted(keyed, key=lambda item: item[:-1])]
+
+
+def browse(root, q="", kind=None, mode=None, origin=None, limit=24, offset=0, group=None):
     rows = [row for row in records(root) if all(not value or row[key] == value for key, value in (
         ("kind", kind), ("mode", mode), ("origin", origin)))]
     if q.strip():
@@ -311,9 +326,15 @@ def browse(root, q="", kind=None, mode=None, origin=None, limit=24, offset=0):
         by_id = {row["id"]: row for row in rows}
         rows = [by_id[id] for id in order]
     else:
-        rows.sort(key=lambda row: (row["origin"] != "original", row["category"], row["name"]))
+        rows = _mixed(rows)
+    counts = {}
+    for row in rows:
+        counts[group_of(row)] = counts.get(group_of(row), 0) + 1
+    if group:
+        rows = [row for row in rows if group_of(row) == group]
     return {"templates": [tile(row) for row in rows[offset:offset + limit]], "total": len(rows),
-            "offset": offset, "limit": limit}
+            "offset": offset, "limit": limit,
+            "groups": [{"id": id, "name": es, "name_en": en, "count": counts[id]} for id, es, en in GROUPS if counts.get(id)]}
 
 
 @lru_cache(maxsize=4)
