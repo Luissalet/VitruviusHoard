@@ -3,7 +3,8 @@
 The shared relay (``hoard_link.copilot.make_copilot_router``) hands every streamed answer to ``stream_hook``. On the
 panel's own turn streams (``/api/chat_stream`` and its resumes) this module keeps only well-formed edit shapes, records
 the first round's tool report and edit shapes on the project the run was started for, and credits the panel with the
-controls an app-project tool removed (``removal_receipt``). Everything else passes through untouched."""
+controls an app-project tool removed (``removal_receipt``). While the stream is open, the pieces selected when the person
+sent the turn stay the target of the agent's calls that name none. Everything else passes through untouched."""
 import json
 import logging
 import math
@@ -113,5 +114,13 @@ async def stream_hook(chunks, turn):
     project = turn.project if projects is not None and isinstance(turn.project, str) \
         and re.fullmatch(r"[a-f0-9]{16}", turn.project) else None
     diagnose = turn.method == "POST" and not turn.replay  # the report belongs to the stream that opens a run
-    async for chunk in observe_removals(chunks, projects, project, diagnose=diagnose):
-        yield chunk
+    from .canvas_intents import hold, release
+
+    held, finished = project and hold(project, resumed=turn.resume), False
+    try:
+        async for chunk in observe_removals(chunks, projects, project, diagnose=diagnose):
+            yield chunk
+        finished = True
+    finally:
+        if held:
+            release(project, held, finished=finished)

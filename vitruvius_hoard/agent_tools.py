@@ -1378,7 +1378,7 @@ TOOLS: list[Tool] = [
         "Usa name o description y la revisión vigente; conserva el marcado de la plantilla.",
         AppTemplateDataArgs, ann(False, False, True), run_app_project_edit_template_data, capped=False),
     Tool("app_project_canvas_operate", "Edit selected elements or stable selectors. Cambia las piezas del lienzo con deshacer.\n"
-         "Omit targets for the current selection. Each operation uses the preceding result in one undoable change. "
+         "Omit targets for the current selection (during a Conversation turn, what was selected when it was sent). Each operation uses the preceding result in one undoable change. "
          "Responsive: {op:'responsive',value:'fit',max_width:480}. Use fit, wrap (text), grow (height), "
          "stack or flow (wrapping row), up to 480, 768 or 1024 px. enabled:false removes that preset. "
          "Set expected_revision from app_project_render and render again with isolated:true to check. "

@@ -848,19 +848,41 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None, blo
         }
 
 
+def agent_selection(services, project_id):
+    """What «this» is for an agent: the pieces selected when the turn under way was sent, whatever the person selects
+    meanwhile. With no such turn, the live selection; out of Select mode, the one pinned with the last turn."""
+    from .canvas_intents import selection_now, turn_selection
+
+    held = turn_selection(project_id)
+    return _as_served(services, project_id, held) if held else selection_now(services, project_id, pin_it=False)
+
+
+def _as_served(services, project_id, held):
+    """A turn's selection on the revision served now: the turn's first edit already named its pieces in the source."""
+    projects = services.app_projects
+    with projects.lock:
+        current = projects.get(project_id)
+        if held["revision"] == current["revision"]:
+            return held
+        page = SourcePage(current["files"], lambda revision: projects.get(project_id, revision)["files"])
+        try:
+            nodes = [page.bind(ElementRef.model_validate({**item, "revision": item.get("revision") or held["revision"]}))
+                     for item in held["selection"]]
+        except (ValueError, LookupError):
+            return held         # the operation itself says why the piece cannot be found
+    projects.canvas.wait_for_revision(project_id, current["revision"], timeout=3)
+    reply = projects.canvas.measure(project_id, [node.selector for node in nodes])
+    found = reply["result"]["selection"] if reply["ok"] else []
+    fresh = len(found) == len(nodes) and all(item.get("revision") == current["revision"] for item in found)
+    return {"selection": found, "revision": current["revision"]} if fresh else held
+
+
 def selected_refs(services, project_id, author=None):
     """What is selected in the open preview, as targets."""
     from .preview_inspector import read_selection
 
-    snapshot = read_selection(services, project_id)
-    if (author or {}).get("kind") != "person" and not any(
-        not item.get("expired") for item in snapshot.get("selection", [])
-    ):
-        # Out of Select mode the preview hides its selection; the agent's turn still means what was selected
-        # when the person sent the order (pinned by the Conversation tab).
-        from .canvas_intents import pinned
-
-        snapshot = pinned(project_id) or snapshot
+    person = (author or {}).get("kind") == "person"
+    snapshot = read_selection(services, project_id) if person else agent_selection(services, project_id)
     return [
         ElementRef.model_validate({**item, "revision": item.get("revision") or snapshot.get("revision"),
                                    "fill": (item.get("computed") or {}).get("backgroundColor"),

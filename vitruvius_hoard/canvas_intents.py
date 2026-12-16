@@ -17,8 +17,12 @@ import unicodedata
 import uuid
 from dataclasses import dataclass, field
 
+from . import canvas_replies as english
+
 PIN_SECONDS = 900
+SEND_SECONDS = 60       # between pinning the selection and the first byte of the answer
 _pins: dict[str, dict] = {}
+_turns: dict[str, dict] = {}        # project -> {turn under way: its pin}
 _pins_lock = threading.Lock()
 
 
@@ -28,8 +32,9 @@ def pin(project_id: str, snapshot: dict | None) -> None:
     items = [item for item in (snapshot or {}).get("selection", []) if not item.get("expired")]
     with _pins_lock:
         if items:
-            _pins[project_id] = {"selection": items, "revision": (snapshot or {}).get("revision"),
-                                 "until": time.monotonic() + PIN_SECONDS}
+            now = time.monotonic()
+            _pins[project_id] = {"selection": items, "revision": (snapshot or {}).get("revision"), "at": now,
+                                 "until": now + PIN_SECONDS}
         else:
             _pins.pop(project_id, None)
 
@@ -40,6 +45,40 @@ def pinned(project_id: str) -> dict | None:
         if entry and entry["until"] > time.monotonic():
             return {"selection": entry["selection"], "revision": entry["revision"]}
         _pins.pop(project_id, None)
+        return None
+
+
+def hold(project_id: str, *, resumed=False) -> str | None:
+    """A turn starts (or its stream is picked up again): until `release`, «this» is what was pinned when it was sent,
+    whatever the person selects meanwhile. Returns the turn to release, or None when it pinned nothing."""
+    with _pins_lock:
+        entry = _pins.get(project_id)
+        now = time.monotonic()
+        if not entry or entry["until"] <= now or (not resumed and entry["at"] + SEND_SECONDS < now):
+            return None
+        turn = uuid.uuid4().hex
+        _turns.setdefault(project_id, {})[turn] = entry
+        return turn
+
+
+def release(project_id: str, turn: str, *, finished=False) -> None:
+    """The stream closed. `finished`: the turn itself ended, so what it pinned is nobody's «this» any more; a stream that
+    was cut keeps it, because the run goes on without the panel."""
+    with _pins_lock:
+        turns = _turns.get(project_id, {})
+        entry = turns.pop(turn, None)
+        if not turns:
+            _turns.pop(project_id, None)
+        if finished and entry and _pins.get(project_id) is entry:
+            del _pins[project_id]
+
+
+def turn_selection(project_id: str) -> dict | None:
+    """What was selected when the turn under way was sent (the last one, if several), or None."""
+    with _pins_lock:
+        for entry in reversed(_turns.get(project_id, {}).values()):
+            if entry["until"] > time.monotonic():
+                return {"selection": entry["selection"], "revision": entry["revision"]}
         return None
 
 
@@ -68,7 +107,7 @@ GLASS_VARIANTS = [
      r"|deform\w*(?: en| de)? (?:los )?bordes", "lens"),
     (GLASS + r"(?:con )?(?:reflejos?|destellos?)\b", "glare"),
     (GLASS + r"transparente\b|(?:cristal|vidrio) (?:claro|limpio)\b", "clear"),
-    (GLASS + r"(?:tintad\w*|tenid\w*)", "tinted"),
+    (GLASS + r"\b(?:tintad\w*|tenid\w*)", "tinted"),
 ]
 GLASS_VARIANT_ES = {"frosted": "esmerilado", "lens": "tipo lente", "glare": "con reflejos", "clear": "transparente",
                     "tinted": "tintado"}
@@ -253,7 +292,7 @@ def _label(raw: str):
     quoted = re.search(r"[«\"“'‘]([^»\"”'’]{1,80})[»\"”'’]", raw)
     if quoted:
         return quoted.group(1).strip(), quoted.span()
-    said = re.search(r"\bque (?:diga|ponga)\s+(.{1,60})$", raw, re.I)
+    said = re.search(r"\b(?:que (?:diga|ponga)|that (?:says|reads)|saying)\s+(.{1,60})$", raw, re.I)
     if said:
         return said.group(1).strip(), said.span()
     return None, None
@@ -302,6 +341,12 @@ def parse(raw: str) -> Plan:
     block = _block_order(text)
     if block:
         return block
+    spanish = english.in_spanish(text)
+    plan = _read(spanish, label) if spanish != text else Plan()
+    return plan if plan.handled else _read(text, label)
+
+
+def _read(text: str, label: str | None) -> Plan:
     t = _Text(text)
     plan = Plan()
     steps: list[tuple[int, dict, tuple, str]] = []   # (position, operation, check, phrase)
@@ -326,8 +371,9 @@ def parse(raw: str) -> Plan:
             steps.append((match.start() + index, operation, ("insert", kind), "añadí " + COMPONENT_ES[kind]))
 
     # Rows, columns and moving pieces into or next to the last selected one.
-    row = t.search(r"\ben (?:una )?(?:fila|linea|horizontal)\b|\buno al lado del otro\b|\buna al lado de la otra\b|\ben paralelo\b")
-    column = None if row else t.search(r"\ben (?:una )?(?:columna|vertical)\b|\buno debajo del otro\b|\buna debajo de la otra\b|\bapilad\w*")
+    spreading = re.search(r"\b(?:distribu|reparte|espacia)", text)      # «repártelos en horizontal» names the axis, not a row
+    row = None if spreading else t.search(r"\ben (?:una )?(?:fila|linea|horizontal)\b|\buno al lado del otro\b|\buna al lado de la otra\b|\ben paralelo\b")
+    column = None if row or spreading else t.search(r"\ben (?:una )?(?:columna|vertical)\b|\buno debajo del otro\b|\buna debajo de la otra\b|\bapilad\w*")
     move = t.search(r"\b(?:pon|ponlos|ponlas|ponlo|ponla|mete|metelos|metelas|metelo|metela|mueve\w*|lleva\w*|coloca\w*|"
                     r"pasa(?:lo|la|los|las)?|junta\w*|agrupa\w*|pega(?:lo|la|los|las)?|reubica\w*)\b")
     inside = t.search(r"\bdentro\b(?: de (?:aquello|aquel|aquella|eso|ese|esa|lo ultimo|el ultimo|la ultima))?|"
@@ -541,10 +587,14 @@ _KINDS = {**dict.fromkeys(("h1", "h2", "h3", "h4", "h5", "h6"), "el título"), *
           "label": "la etiqueta", "div": "el contenedor", "aside": "el panel", "figure": "la figura", "video": "el vídeo"}
 
 
-def _name(item: dict) -> str:
+def _name(item: dict, es=True) -> str:
     text = re.sub(r"\s+", " ", item.get("text") or "").strip()
-    kind = item.get("called") or _KINDS.get(item.get("tag"), "la pieza")
-    return f"{kind} «{text[:32]}{'…' if len(text) > 32 else ''}»" if text else kind
+    text = text[:32] + ("…" if len(text) > 32 else "")
+    if es:
+        kind = item.get("called") or _KINDS.get(item.get("tag"), "la pieza")
+        return f"{kind} «{text}»" if text else kind
+    kind = english.AROUND.get(item.get("around")) or english.PIECES.get(item.get("tag"), "the piece")
+    return f"{kind} “{text}”" if text else kind
 
 
 # «Esta tarjeta» said with its title selected means the card around the title.
@@ -590,7 +640,7 @@ def _around(services, project_id, item, revision, text):
         if value and len(page.matching(attr, value, [node.file])) == 1:
             measured = services.app_projects.canvas.measure(project_id, [f'[{attr}="{value}"]'])
             items = measured["result"].get("selection", []) if measured.get("ok") else []
-            return {**items[0], "called": kind[1]} if items else None
+            return {**items[0], "called": kind[1], "around": kind[0]} if items else None
     return None
 
 
@@ -604,7 +654,9 @@ def _measure(services, project_id, selectors, revision, wait=8.0, reveal=False):
         reply = canvas.measure(project_id, list(selectors), **({"reveal": True} if reveal else {}))
         if reply.get("ok"):
             items = reply["result"].get("selection", [])
-            fresh = bool(items) and all(item.get("revision") == revision for item in items)
+            # A colour or shadow still on its way says nothing yet about where it ends.
+            moving = time.monotonic() < deadline - 2 and any(item.get("moving") for item in items)
+            fresh = bool(items) and not moving and all(item.get("revision") == revision for item in items)
             # Nothing measurable stays empty once the preview had time to load the new revision (a deleted piece).
             if fresh or (not items and time.monotonic() > deadline - 4):
                 return {item["selector"]: item for item in items}
@@ -613,18 +665,39 @@ def _measure(services, project_id, selectors, revision, wait=8.0, reveal=False):
         time.sleep(0.4)
 
 
+_PAINT = re.compile(r"(?:-webkit-)?(?:color|background|border|box-shadow|filter|backdrop-filter|opacity|text-shadow|font|"
+                    r"letter-spacing|line-height|text-transform|text-decoration)\b")
+
+
+def _paints(op) -> bool:
+    """The operation can only show in the piece's own paint or lettering, which is what `look` sums up."""
+    return op.op == "material" or (op.op == "style" and bool(op.styles) and all(map(_PAINT.match, op.styles)))
+
+
+def _unchanged_look(operations, before: list[dict], after: dict) -> list[str]:
+    """Selectors that look exactly as before although the batch was about their look: a page rule (`!important`) beats
+    the saved style, or the piece already looked like that."""
+    if not any(map(_paints, operations)):
+        return []
+    old = {item.get("selector"): item.get("look") for item in before}
+    order = [item.get("look") for item in before] if len(before) == len(after) else []
+    return [selector for index, (selector, item) in enumerate(after.items())
+            if item.get("look") and item["look"] == (old.get(selector) or (order[index] if order else None))]
+
+
 def _px(value):
     return f"{round(value)} px"
 
 
-def _verify(checks, before: dict, after: dict | None, removed: bool):
-    """Facts measured in the preview and problems found (each a Spanish sentence)."""
+def _verify(checks, before: dict, after: dict | None, removed: bool, es=True):
+    """Facts measured in the preview and problems found (each a sentence)."""
     if after is None:
-        return [], ["no pude medirlo en la vista previa (¿está abierta?), así que no lo he comprobado"]
+        return [], ["no pude medirlo en la vista previa (¿está abierta?), así que no lo he comprobado" if es
+                    else "I could not measure it in the preview (is it open?), so it is not checked"]
     if removed:
-        return ([], []) if not after else ([], ["la pieza sigue en la vista previa"])
+        return ([], []) if not after else ([], ["la pieza sigue en la vista previa" if es else "the piece is still in the preview"])
     if not after:
-        return [], ["la pieza ya no aparece en la vista previa"]
+        return [], ["la pieza ya no aparece en la vista previa" if es else "the piece is no longer in the preview"]
     first = next(iter(after.values()))
     old_box, new_box = (before.get("box") or {}), (first.get("box") or {})
     old, new = (before.get("computed") or {}), (first.get("computed") or {})
@@ -632,7 +705,7 @@ def _verify(checks, before: dict, after: dict | None, removed: bool):
     for kind, detail in checks:
         if kind in {"width", "relative", "height"}:
             axis = "h" if kind == "height" or (kind == "relative" and detail[0] == "height") else "w"
-            label = "alto" if axis == "h" else "ancho"
+            label = ("alto" if axis == "h" else "ancho") if es else ("height" if axis == "h" else "width")
             o, n = old_box.get(axis), new_box.get(axis)
             if o is None or n is None:
                 continue
@@ -640,36 +713,44 @@ def _verify(checks, before: dict, after: dict | None, removed: bool):
             grow = detail == "fill" or (kind == "relative" and detail[1] > 1)
             shrink = kind == "relative" and detail[1] < 1
             if isinstance(detail, float) and abs(n - detail) > 2:
-                problems.append(f"pedí {_px(detail)} de {label} pero mide {_px(n)}: su contenedor lo limita")
+                problems.append(f"pedí {_px(detail)} de {label} pero mide {_px(n)}: su contenedor lo limita" if es
+                                else f"its {label} is {_px(n)}, not {_px(detail)}: its container limits it")
             elif grow and n <= o + 1:
-                problems.append(f"el {label} no ha crecido (sigue en {_px(n)}): su contenedor no le deja más sitio")
+                problems.append(f"el {label} no ha crecido (sigue en {_px(n)}): su contenedor no le deja más sitio" if es
+                                else f"its {label} has not grown (still {_px(n)}): its container leaves no more room")
             elif shrink and n >= o - 1:
-                problems.append(f"el {label} no ha bajado (sigue en {_px(n)}): su contenido o su contenedor lo impide")
+                problems.append(f"el {label} no ha bajado (sigue en {_px(n)}): su contenido o su contenedor lo impide" if es
+                                else f"its {label} has not shrunk (still {_px(n)}): its content or its container prevents it")
             if kind == "relative" and detail[0] == "both":
-                facts.append(f"alto {_px(old_box.get('h', 0))} → {_px(new_box.get('h', 0))}")
+                facts.append(f"{'alto' if es else 'height'} {_px(old_box.get('h', 0))} → {_px(new_box.get('h', 0))}")
         elif kind == "scroll":
             value = new.get("overflowY")
             if detail == "auto" and value not in {"auto", "scroll"}:
-                problems.append(f"el desplazamiento interno no se aplica (overflow sigue en {value})")
+                problems.append(f"el desplazamiento interno no se aplica (overflow sigue en {value})" if es
+                                else f"the inner scrolling does not apply (overflow is still {value})")
             elif detail == "auto":
-                facts.append(f"alto visible {_px(new_box.get('h', 0))}; desplaza por dentro si el contenido no cabe")
+                facts.append(f"alto visible {_px(new_box.get('h', 0))}; desplaza por dentro si el contenido no cabe" if es
+                             else f"visible height {_px(new_box.get('h', 0))}; it scrolls when the content does not fit")
         elif kind == "font":
             measured = re.match(r"([\d.]+)px", new.get("fontSize") or "")
             if measured and abs(float(measured.group(1)) - detail) > 1:
-                problems.append(f"la letra mide {measured.group(1)} px y no {detail} px: una regla de la página la fija")
+                problems.append(f"la letra mide {measured.group(1)} px y no {detail} px: una regla de la página la fija" if es
+                                else f"the lettering is {measured.group(1)} px, not {detail} px: a page rule sets it")
         elif kind == "position":
             if new.get("position") != detail:
-                problems.append(f"la posición sigue en {new.get('position')} y no en {detail}")
+                problems.append(f"la posición sigue en {new.get('position')} y no en {detail}" if es
+                                else f"its position is still {new.get('position')}, not {detail}")
             else:
-                facts.append(f"posición {detail}")
+                facts.append(f"posición {detail}" if es else f"position {detail}")
         elif kind == "motion" and detail is not None:
             now = first.get("motion") or {}
             if (not detail and now) or any(now.get(key) != value for key, value in detail.items()):
-                problems.append("la pieza no muestra ese movimiento")
+                problems.append("la pieza no muestra ese movimiento" if es else "the piece does not show that motion")
         elif kind == "shape":
             # Materials act on layers the card does not measure (blur, shadows, gradients); a shape shows in the radius.
             if old and old.get("borderRadius") == new.get("borderRadius"):
-                problems.append(f"el radio de las esquinas sigue en {new.get('borderRadius')}: una regla de la página lo fija")
+                problems.append(f"el radio de las esquinas sigue en {new.get('borderRadius')}: una regla de la página lo fija" if es
+                                else f"the corner radius is still {new.get('borderRadius')}: a page rule sets it")
     return facts, problems
 
 
@@ -699,6 +780,7 @@ def _group(services, project_id, refs, group, lang):
 
         page = SourcePage(current["files"], baseline)
         nodes = list(dict.fromkeys(page.bind(ref) for ref in refs))
+        es = lang == "es"
         target, note = None, ""
         if group["destination"] == "last":
             nodes, target = nodes[:-1], nodes[-1]
@@ -707,17 +789,19 @@ def _group(services, project_id, refs, group, lang):
             headings = [tag for tag in page.parse(nodes[0].file).tags
                         if tag.name in {"h1", "h2", "h3", "h4"} and tag.start < first.start]
             if not headings:
-                raise ValueError("No encuentro ningún título antes de lo seleccionado. Selecciona también el título (con Mayús).")
+                raise ValueError("No encuentro ningún título antes de lo seleccionado: selecciona también el título (con Mayús)"
+                                 " / There is no heading before the selection: select the heading too (with Shift)")
             heading = headings[-1]
             target = Node(nodes[0].file, *_alias(page, nodes[0].file, heading))
             title = re.sub(r"<[^>]+>", "", page.files[nodes[0].file][heading.start:heading.end or heading.start])
             title = re.sub(r"\s+", " ", title).strip()[:40]
-            note = f" junto al título «{title}»"
+            note = f" junto al título «{title}»" if es else f" next to the heading “{title}”"
             if target in nodes:
                 nodes.remove(target)
         nodes = page.outermost(nodes)
         if not nodes:
-            raise ValueError("Selecciona lo que quieres mover y, con Mayús, al final el sitio donde va.")
+            raise ValueError("Selecciona lo que quieres mover y, con Mayús, al final el sitio donde va"
+                             " / Select what you want to move and, with Shift, the place it goes to last")
         nodes.sort(key=lambda node: (node.file, page.locate(node).start))
         # Containers the canvas inserted (data-vid="v-…") that only held the moved pieces are removed afterwards.
         emptied = []
@@ -735,7 +819,8 @@ def _group(services, project_id, refs, group, lang):
                 placement = "inside" if page.locate(target).name in CONTAINERS else "after"
             nodes = page.relocate(nodes, target, placement)
             summary = {"inside": "dentro de", "after": "después de", "before": "antes de"}[placement]
-            phrase = f"moví {len(nodes)} {'pieza' if len(nodes) == 1 else 'piezas'} {summary} la última seleccionada"
+            phrase = f"moví {len(nodes)} {'pieza' if len(nodes) == 1 else 'piezas'} {summary} la última seleccionada" if es \
+                else f"moved {len(nodes)} {'piece' if len(nodes) == 1 else 'pieces'} {placement} the last selected one"
         else:
             style = ROW if group["mode"] == "row" else COLUMN
             wrapper = Node(nodes[0].file, "data-vid", "v-" + uuid.uuid4().hex[:12])
@@ -755,8 +840,9 @@ def _group(services, project_id, refs, group, lang):
             else:
                 page.insert(nodes[0], "before", markup)
             nodes = page.relocate(nodes, wrapper, "inside")
-            phrase = ("puse en fila" if group["mode"] == "row" else "puse en columna") + \
-                     f" {len(nodes)} {'pieza' if len(nodes) == 1 else 'piezas'}" + note
+            many, way = len(nodes) != 1, group["mode"]
+            phrase = (f"puse en {'fila' if way == 'row' else 'columna'} {len(nodes)} {'piezas' if many else 'pieza'}" if es
+                      else f"set {len(nodes)} {'pieces' if many else 'piece'} in a {way}") + note
         for parent in dict.fromkeys(emptied):
             try:
                 tag = page.locate(parent)
@@ -818,11 +904,14 @@ def apply_order(services, project_id, text, lang="es") -> dict:
     """Run one recognised order on the pinned selection and say, in one or two sentences, what is now on the canvas."""
     from .canvas_operations import ElementRef, Operation, OperationsBody, apply_operations
     started = time.monotonic()
+    es = lang == "es"
     plan = parse(text)
     if not plan.handled:
         return {"ok": False, "handled": False}
     if plan.clarify:
-        return {"ok": True, "handled": True, "changed": False, "reply": plan.clarify}
+        return {"ok": True, "handled": True, "changed": False, "reply": plan.clarify if es else english.WHICH_SIZE}
+    if not es:
+        plan.phrases = [english.step(op) for op in plan.operations]
     found = selection_now(services, project_id, pin_it=False)
     selection = found["selection"]
     inserting = plan.operations and all(op["op"] == "insert" for op in plan.operations[:1])
@@ -833,8 +922,13 @@ def apply_order(services, project_id, text, lang="es") -> dict:
             why = ("Para moverlo necesito saber adónde: selecciona lo que quieres mover y, con Mayús, al final la pieza "
                    "de destino. Luego repite la orden.") if plan.group else \
                   f"Para eso hacen falta al menos {plan.needs} piezas seleccionadas (usa Mayús para añadir)."
+            if not es:
+                why = ("To move it I need to know where: select what you want to move and, with Shift, the destination last. "
+                       "Then repeat the order.") if plan.group else \
+                      f"That needs at least {plan.needs} selected pieces (use Shift to add)."
         else:
-            why = "No hay nada seleccionado en el lienzo. Pasa a Seleccionar, elige la pieza y repite la orden."
+            why = "No hay nada seleccionado en el lienzo. Pasa a Seleccionar, elige la pieza y repite la orden." if es \
+                else "Nothing is selected on the canvas. Switch to Select, pick the piece and repeat the order."
         return {"ok": False, "handled": True, "changed": False, "reply": why}
     if len(selection) == 1 and not inserting and not plan.group:
         try:
@@ -844,6 +938,8 @@ def apply_order(services, project_id, text, lang="es") -> dict:
         selection = [wider] if wider else selection
     refs = [ElementRef.model_validate({**item, "revision": item.get("revision") or found.get("revision")})
             for item in selection]
+    looks = _measured_now(services, project_id, [item["selector"] for item in selection[:4] if item.get("selector")]) \
+        if any(op["op"] in {"material", "style"} for op in plan.operations) else []
     first = selection[0]
     extra = []
     scrolling = any(op["op"] == "scroll" and op.get("value") == "auto" for op in plan.operations)
@@ -853,14 +949,15 @@ def apply_order(services, project_id, text, lang="es") -> dict:
         # A table does not scroll by itself: its container does.
         refs = [ElementRef(selector="", vsrc=parent[1], tag=parent[0],
                            revision=first.get("revision") or found.get("revision"))]
-        extra.append("se lo puse a su contenedor, porque una tabla no desplaza por sí sola")
+        extra.append("se lo puse a su contenedor, porque una tabla no desplaza por sí sola" if es
+                     else "set on its container, because a table does not scroll by itself")
+    operations = []
     try:
         if plan.group:
             result, phrase = _group(services, project_id, refs, plan.group, lang)
             phrases = [phrase]
         else:
             box = first.get("box") or {}
-            operations = []
             font = re.match(r"([\d.]+)px", (first.get("computed") or {}).get("fontSize") or "")
             for index, op in enumerate(plan.operations):
                 if "relative" in op and op["relative"][0] == "both" and first.get("tag") in TEXT_TAGS and font:
@@ -868,7 +965,8 @@ def apply_order(services, project_id, text, lang="es") -> dict:
                     size = max(8, round(float(font.group(1)) * op["relative"][1]))
                     op = {"op": "style", "styles": {"font-size": f"{size}px"}}
                     plan.checks[index] = ("font", size)
-                    plan.phrases[index] = f"la letra pasa de {round(float(font.group(1)))} px a {size} px"
+                    plan.phrases[index] = f"la letra pasa de {round(float(font.group(1)))} px a {size} px" if es \
+                        else f"lettering from {round(float(font.group(1)))} px to {size} px"
                 elif "relative" in op:
                     axis, factor = op["relative"]
                     sized = {"op": "resize"}
@@ -882,21 +980,32 @@ def apply_order(services, project_id, text, lang="es") -> dict:
             result = apply_operations(services.app_projects, project_id, body, actor=None, author=AUTHOR)
             phrases = plan.phrases + extra
     except (ValueError, LookupError) as error:
-        message = str(error).split(" / ")[0]
+        message = str(error).split(" / ")[0 if es else -1]
         return {"ok": False, "handled": True, "changed": False,
-                "reply": f"No lo he cambiado: {message[:1].lower() + message[1:]}."}
-    target = _name(first)
+                "reply": f"{'No lo he cambiado' if es else 'Not changed'}: {message[:1].lower() + message[1:]}."}
+    target = _name(first, es)
     if not result.get("changed"):
         return {"ok": True, "handled": True, "changed": False, "revision": result.get("revision"),
-                "reply": f"{target[:1].upper()}{target[1:]} ya estaba así; no he creado ninguna versión nueva."}
+                "reply": f"{target[:1].upper()}{target[1:]} " + ("ya estaba así; no he creado ninguna versión nueva." if es
+                                                                  else "was already like that; no new version was made.")}
     removed = any(op["op"] == "delete" for op in plan.operations)
     selectors = [item["selector"] for item in selection if item.get("selector")] if removed else result["targets"][:4]
     after = _measure(services, project_id, selectors, result["revision"],
                      reveal=any(op["op"] in {"insert", "duplicate"} for op in plan.operations))
-    facts, problems = _verify(plan.checks, first, after, removed)
+    facts, problems = _verify(plan.checks, first, after, removed, es)
+    if after and not removed and (same := _unchanged_look(operations, looks, after)):
+        one, count = len(after) == 1, f"{len(same)} {'de' if es else 'of'} {len(after)}"
+        problems.append(("se ve igual que antes" if one else f"{count} piezas se ven igual que antes") +
+                        ": ya tenía ese aspecto o una regla de la página lo fija" if es else
+                        ("it looks the same as before" if one else f"{count} pieces look the same as before") +
+                        ": it already looked like that or a page rule sets it")
     seconds = time.monotonic() - started
-    sentence = "; ".join(phrase for phrase in phrases if phrase) or "apliqué el cambio"
-    if problems:
+    sentence = "; ".join(phrase for phrase in phrases if phrase) or ("apliqué el cambio" if es else "applied the change")
+    if not es:
+        reply = f"Applied to {target} ({sentence}), but in the preview {problems[0]}. It is a new version: Ctrl+Z undoes it." \
+            if problems else f"Done on {target}: {sentence}" + (f" ({', '.join(facts)})" if facts else "") + \
+            ". It is a new version: carry on with the handles or undo it with Ctrl+Z."
+    elif problems:
         reply = (f"Lo apliqué a {target} ({sentence}), pero al medirlo en la vista previa {problems[0]}. "
                  "Queda como versión nueva: Ctrl+Z la deshace.")
     else:
@@ -910,9 +1019,15 @@ def apply_order(services, project_id, text, lang="es") -> dict:
 def pieces_before(services, project_id, targets) -> list[dict]:
     """The pieces an agent's batch is about to change, as the preview shows them now (for `verified`)."""
     if not targets:
-        return selection_now(services, project_id, pin_it=False)["selection"]
+        from .canvas_operations import agent_selection
+
+        selected = agent_selection(services, project_id)["selection"]
+        return _measured_now(services, project_id, [item["selector"] for item in selected if item.get("selector")]) or selected
     selectors = [ref if isinstance(ref, str) else getattr(ref, "selector", "") for ref in targets]
-    selectors = [selector for selector in selectors if selector]
+    return _measured_now(services, project_id, [selector for selector in selectors if selector])
+
+
+def _measured_now(services, project_id, selectors) -> list[dict]:
     canvas = services.app_projects.canvas
     if not selectors or not canvas.has_preview(project_id):
         return []
@@ -984,7 +1099,9 @@ def agent_verification(services, project_id, operations, result, before: list[di
     if removed:
         return {"measured": True, "note": "Borrado." if not after else "La pieza sigue apareciendo en la vista previa."}
     old = {item.get("selector"): item for item in before}
-    pieces, notes = [], []
+    pieces = []
+    notes = [f"{selector} se ve igual que antes: el estilo está guardado, pero ya tenía ese aspecto o una regla de la "
+             "página lo fija (por ejemplo con !important)." for selector in _unchanged_look(operations, before, after)]
     for selector, item in list(after.items())[:4]:
         prior = old.get(selector) or (before[0] if len(before) == 1 and len(after) == 1 else {})
         box, prior_box = item.get("box") or {}, prior.get("box") or {}

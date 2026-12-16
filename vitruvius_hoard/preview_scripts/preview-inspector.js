@@ -474,6 +474,17 @@
     }
     return [];
   }
+  // How a piece is painted, as one short value: equal before and after an edit means that the edit does not show.
+  const LOOK = ['color', 'backgroundColor', 'backgroundImage', 'backgroundSize', 'borderWidth', 'borderStyle', 'borderColor', 'borderRadius',
+    'boxShadow', 'filter', 'backdropFilter', 'opacity', 'textShadow', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle',
+    'letterSpacing', 'lineHeight', 'textTransform', 'textDecoration'];
+  function lookOf(element) {
+    const styles = getComputedStyle(element);
+    let hash = 0;
+    for (const char of LOOK.map(key => styles[key]).join('|')) hash = Math.imul(hash, 31) + char.codePointAt(0) | 0;
+    const moving = element.getAnimations?.().some(animation => animation.transitionProperty && animation.playState === 'running');
+    return {look: (hash >>> 0).toString(36), ...(moving ? {moving: true} : {})};
+  }
   const surfaceTransition = name => name === 'backdrop-filter' || name === 'box-shadow' || name?.startsWith('border');
   const projectColorRoles = [
     '--vt-primary', '--vt-on-primary', '--vt-bg', '--vt-panel', '--vt-fg', '--vt-muted', '--vt-line', '--vt-soft',
@@ -2034,7 +2045,7 @@
         let matches;
         try { matches = all(selector); } catch { continue; }
         if (matches.length === 1 && matches[0].getClientRects().length) {
-          selection.push({...describeElement(matches[0], env), selector, revision: revision()});
+          selection.push({...describeElement(matches[0], env), ...lookOf(matches[0]), selector, revision: revision()});
         }
       }
       if (data.reveal === true && performance.now() - lastTouch > 4000) bringIntoView(selection[0] && all(selection[0].selector)[0]);

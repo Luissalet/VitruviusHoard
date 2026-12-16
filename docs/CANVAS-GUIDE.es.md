@@ -68,7 +68,7 @@ En **Conversación**, las órdenes frecuentes sobre lo seleccionado se aplican a
 - piezas: «añade un botón dentro que diga Pagar», «añade una sección de precios debajo», «duplica esto», «bórralo»
 - movimiento: «que aparezca al hacer scroll», «que entren en cascada», «que se levante al pasar el ratón», «más lento», «quítale el movimiento»
 
-La respuesta dice lo que ha cambiado, por ejemplo «ancho 365 px → 754 px». El resto de peticiones va al agente con la selección que tenías al enviarlas. Su cursor, con nombre, se desplaza hasta lo que edita y los cambios de los dos aparecen en el mismo historial. Si los dos cambiáis la misma medida a la vez, al soltar puedes quedarte con la tuya o con la suya.
+La respuesta dice lo que ha cambiado, por ejemplo «ancho 365 px → 754 px». Si el estilo se guarda pero no se nota, porque una regla de la página lo fija o la pieza ya estaba así, también lo dice. El resto de peticiones va al agente con la selección que tenías al enviarlas, y puedes seguir eligiendo otras piezas mientras trabaja: «esto» sigue siendo lo de antes. Su cursor, con nombre, se desplaza hasta lo que edita y los cambios de los dos aparecen en el mismo historial. Si los dos cambiáis la misma medida a la vez, al soltar puedes quedarte con la tuya o con la suya.
 
 ## Guardar y llevarse el resultado
 

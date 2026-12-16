@@ -81,6 +81,10 @@ The panel adapts four patterns from the ten recipes in the [craft library](CRAFT
 
 Send the same operation to `POST /design/api/app-projects/{id}/canvas/operations` or to `app_project_canvas_operate` with the project `id` added. Omit targets for the current selection.
 
+While a turn of the Conversation is under way, an agent's call without targets edits what was selected when the person sent it, on every revision the turn saves. Otherwise it edits the live selection, and fails when nothing is selected.
+
+`verified` in the MCP answer is measured in the open preview. For materials, colours, borders, shadows and lettering, `changed_on_screen` is false when the piece looks exactly as before, for example because the page uses `!important`. Its `note` gives the reason. `POST /design/api/app-projects/{id}/canvas/order` runs the same check on plain-language orders, in Spanish or English (`lang`).
+
 ```json
 {"targets":["#cover"],"operations":[{"op":"texture","value":"contour","variant":"light","params":{"opacity":14}}]}
 ```

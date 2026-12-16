@@ -68,7 +68,7 @@ In **Conversation**, common orders about the selection apply at once and without
 - pieces: “add a button inside that says Pay”, “add a pricing section below”, “duplicate this”, “delete it”
 - motion: “lift on hover”, “slower”, “remove the motion”
 
-The reply says what changed, for example “width 365 px → 754 px”. Other requests go to the agent with the selection you had when you sent them. Its named cursor travels to what it edits, and the changes of both appear in the same history. If both of you change the same measure at once, you can keep yours or take the agent's when you let go.
+The reply says what changed, for example “width 365 px → 754 px”. If the style is saved but does not show, because a page rule sets it or the piece already looked like that, the reply says so. Orders and replies work in English and Spanish. Other requests go to the agent with the selection you had when you sent them, and you can keep selecting other pieces while it works: “this” still means what it meant. Its named cursor travels to what it edits, and the changes of both appear in the same history. If both of you change the same measure at once, you can keep yours or take the agent's when you let go.
 
 ## Save and take it with you
 
