@@ -534,9 +534,64 @@ def plan_order(services, project_id, text) -> dict:
     return {"handled": any(_find_block(services, words)) if words else plan.handled, "count": count}
 
 
+_KINDS = {**dict.fromkeys(("h1", "h2", "h3", "h4", "h5", "h6"), "el título"), **dict.fromkeys(("p", "span", "strong", "em", "small"), "el texto"),
+          "a": "el enlace", "button": "el botón", "img": "la imagen", "svg": "el dibujo", "article": "la tarjeta", "section": "la sección",
+          "header": "la cabecera", "footer": "el pie", "nav": "el menú", "main": "la página", "table": "la tabla", "ul": "la lista",
+          "ol": "la lista", "li": "el elemento", "input": "el campo", "select": "el campo", "textarea": "el campo", "form": "el formulario",
+          "label": "la etiqueta", "div": "el contenedor", "aside": "el panel", "figure": "la figura", "video": "el vídeo"}
+
+
 def _name(item: dict) -> str:
     text = re.sub(r"\s+", " ", item.get("text") or "").strip()
-    return f"{item.get('tag', 'pieza')} «{text[:32]}{'…' if len(text) > 32 else ''}»" if text else item.get("tag", "pieza")
+    kind = item.get("called") or _KINDS.get(item.get("tag"), "la pieza")
+    return f"{kind} «{text[:32]}{'…' if len(text) > 32 else ''}»" if text else kind
+
+
+# «Esta tarjeta» said with its title selected means the card around the title.
+_AROUND = (
+    (r"tarjetas?|fichas?|cajas?|paneles|panel|cards?|panels?|box", "card", "la tarjeta"),
+    (r"seccion|apartado|section", "section", "la sección"),
+    (r"bloque|block", "block", "el bloque"),
+    (r"boton|button", "button", "el botón"),
+)
+_CARD = re.compile(r"(^|[-_\s])(card|tarjeta|panel|tile|box|caja|ficha)([-_\s]|$)", re.I)
+_SECTIONS = {"section", "header", "footer", "article", "aside", "form", "nav"}
+
+
+def _around(services, project_id, item, revision, text):
+    """The selected piece, or the container the order names when the selection is something inside it."""
+    from .canvas_operations import ElementRef, SourcePage
+
+    kind = next(((kind, called) for words, kind, called in _AROUND
+                 if re.search(rf"\b(?:est[ae]|toda? (?:la|el)|la|el|al|this|the|whole) (?:{words})\b", _norm(text))), None)
+    if kind is None:
+        return None
+    projects = services.app_projects
+    current = projects.get(project_id)
+    page = SourcePage(current["files"], lambda wanted: projects.get(project_id, wanted)["files"])
+    node = page.bind(ElementRef.model_validate({**item, "revision": item.get("revision") or revision}))
+    own = page.locate(node)
+    chain = sorted((tag for tag in page.parse(node.file).tags if tag.end and tag.start < own.start and tag.end >= (own.end or own.start)
+                    and tag.name not in {"html", "body", "main"}), key=lambda tag: -tag.start)
+
+    def fits(tag):
+        attrs = dict(tag.attrs)
+        return {"card": tag.name == "article" or bool(_CARD.search(attrs.get("class") or "")), "section": tag.name in _SECTIONS,
+                "block": "data-block" in attrs, "button": tag.name in {"button", "a"}}[kind[0]]
+    if fits(own):
+        return None
+    found = next((tag for tag in chain if fits(tag)), None)
+    if found is None and kind[0] == "card" and own.name not in CONTAINERS and chain:
+        found = chain[0]
+    if found is None:
+        return None
+    for attr in ("data-vid", "id"):
+        value = dict(found.attrs).get(attr)
+        if value and len(page.matching(attr, value, [node.file])) == 1:
+            measured = services.app_projects.canvas.measure(project_id, [f'[{attr}="{value}"]'])
+            items = measured["result"].get("selection", []) if measured.get("ok") else []
+            return {**items[0], "called": kind[1]} if items else None
+    return None
 
 
 def _measure(services, project_id, selectors, revision, wait=8.0, reveal=False):
@@ -781,6 +836,12 @@ def apply_order(services, project_id, text, lang="es") -> dict:
         else:
             why = "No hay nada seleccionado en el lienzo. Pasa a Seleccionar, elige la pieza y repite la orden."
         return {"ok": False, "handled": True, "changed": False, "reply": why}
+    if len(selection) == 1 and not inserting and not plan.group:
+        try:
+            wider = _around(services, project_id, selection[0], found.get("revision"), text)
+        except (ValueError, LookupError):
+            wider = None
+        selection = [wider] if wider else selection
     refs = [ElementRef.model_validate({**item, "revision": item.get("revision") or found.get("revision")})
             for item in selection]
     first = selection[0]
@@ -827,7 +888,7 @@ def apply_order(services, project_id, text, lang="es") -> dict:
     target = _name(first)
     if not result.get("changed"):
         return {"ok": True, "handled": True, "changed": False, "revision": result.get("revision"),
-                "reply": f"{target} ya estaba así; no he creado ninguna versión nueva."}
+                "reply": f"{target[:1].upper()}{target[1:]} ya estaba así; no he creado ninguna versión nueva."}
     removed = any(op["op"] == "delete" for op in plan.operations)
     selectors = [item["selector"] for item in selection if item.get("selector")] if removed else result["targets"][:4]
     after = _measure(services, project_id, selectors, result["revision"],

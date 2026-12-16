@@ -106,3 +106,25 @@ GLASS = {"op": "material", "value": "glass"}
 ])
 def test_glass_variants_and_effects(text, expected):
     assert ops(text) == expected
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("que esta tarjeta se levante al pasar el ratón", ("card", "la tarjeta")),
+    ("pon la sección de cristal", ("zone", "la sección")),
+    ("make this button a pill", None),          # the title is not inside one
+    ("de cristal", None),
+])
+def test_an_order_that_names_the_container_climbs_to_it(tmp_path, monkeypatch, text, expected):
+    from types import SimpleNamespace
+
+    from vitruvius_hoard import canvas_intents
+    from vitruvius_hoard.app_projects import AppProjects
+
+    store = AppProjects(tmp_path)
+    project = store.create("Orden", files={"pages/index.html": (
+        '<main><section data-vid="zone"><div data-vid="card"><h2 data-vid="title">Plan</h2><p>Texto</p></div></section></main>')})
+    monkeypatch.setattr(store.canvas, "measure", lambda id, selectors, **_: {
+        "ok": True, "result": {"selection": [{"selector": selectors[0], "tag": "div", "box": {"w": 10, "h": 10}}]}})
+    item = {"selector": '[data-vid="title"]', "tag": "h2", "text": "Plan"}
+    found = canvas_intents._around(SimpleNamespace(app_projects=store), project["id"], item, project["revision"], text)
+    assert (found and (found["selector"], found["called"])) == (expected and (f'[data-vid="{expected[0]}"]', expected[1]))
