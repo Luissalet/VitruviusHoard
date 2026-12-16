@@ -706,7 +706,7 @@ export default function Canvas({ param }) {
               </div>
               <MaterialAppearanceStatus projectId={project.id} selection={selection} es={es} />
               <div id="canvas-pane-activity" role="tabpanel" aria-labelledby="canvas-tab-activity" hidden={rail !== "activity"}>
-                <CanvasConversation es={es} projectId={project.id} />
+                <CanvasConversation es={es} projectId={project.id} active={rail === "activity" && panelOpen && (desk || mobileTools)} />
                 <CanvasTimeline steps={liveSteps.filter((step) => step.projectId === param
                   && (step.kind !== "edit" || step.revision === visible?.revision))} es={es} />
                 <ProjectCritiqueLoop key={project.id} project={project} visibleRevision={visible?.revision}

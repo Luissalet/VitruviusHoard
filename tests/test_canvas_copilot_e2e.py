@@ -3231,8 +3231,7 @@ def test_canvas_assistant_end_to_end(instance):
               window.hoardCopilot.onDestination = value => __e2e.destinations.push('hook:' + value);
               window.hoardCopilot.onTurn = fields => { __e2e.turns.push(fields.message); };
             }""")
-            page.get_by_role("tab", name="Conversación").click()
-            page.get_by_role("button", name="Abrir conversación").click()
+            page.get_by_role("tab", name="Conversación").click()      # the panel opens with the tab
             panel = page.locator("#canvas-conversation .hoard-copilot")
             # Both simulated endpoints listen on this computer, so the relay names either «PC» (a placed address on the
             # loopback is this computer); which one answered is checked on the endpoints themselves below.
@@ -3300,8 +3299,7 @@ def test_canvas_assistant_end_to_end(instance):
             assert world.long_run["endpoint"] == "spark"
             spark.available, pc.available = False, True  # a new check now picks the configured endpoint
             page.reload(wait_until="domcontentloaded")
-            page.get_by_role("tab", name="Conversación").click()
-            page.get_by_role("button", name="Abrir conversación").click()
+            page.get_by_role("tab", name="Conversación").click()      # the panel opens with the tab
             chat = page.locator("#canvas-conversation faustus-chat")
             expect(chat).to_have_attribute("data-state", "running", timeout=20000)
             deadline = time.monotonic() + 15

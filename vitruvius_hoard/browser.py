@@ -1111,6 +1111,7 @@ class BrowserWorker:
         self._queue: "queue.Queue[Job]" = queue.Queue()
         self._thread: Optional[threading.Thread] = None
         self._stop = threading.Event()
+        self._starting = threading.Lock()
         self._pw = None
         self._browser = None
         self._launch_error: Optional[str] = None
@@ -1118,16 +1119,23 @@ class BrowserWorker:
 
     # -- lifecycle -----------------------------------------------------
     def start(self) -> None:
-        if self._thread is not None:
-            return
-        self._thread = threading.Thread(target=self._run, name="vitruvius-browser", daemon=True)
-        self._thread.start()
+        with self._starting:            # a background render can ask for it while the app is closing
+            if self._thread is not None or self._stop.is_set():
+                return
+            thread = threading.Thread(target=self._run, name="vitruvius-browser", daemon=True)
+            thread.start()
+            self._thread = thread
 
     def stop(self) -> None:
-        self._stop.set()
-        self._queue.put(Job("_stop", {}))
+        with self._starting:
+            self._stop.set()
+            self._queue.put(Job("_stop", {}))
         if self._thread is not None:
             self._thread.join()
+
+    @property
+    def stopping(self) -> bool:
+        return self._stop.is_set()
 
     def _ensure_browser(self):
         if self._browser is not None:
@@ -1211,6 +1219,8 @@ class BrowserWorker:
 
     def _submit(self, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
         self.start()
+        if self.stopping:
+            return {"error": "stopped", "hint": "the app is closing"}
         job = Job(kind, payload)
         self._queue.put(job)
         timeout = (max(self.timeout_s, 600) if kind == "remake_capture" else max(self.timeout_s, 300) if kind in ("motion", "parity", "fetch")

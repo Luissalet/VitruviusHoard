@@ -527,6 +527,30 @@ PAGE_JS = r"""
     else ui.destination.hidden = true;
   }
 
+  // In the canvas's narrow column the conversation gets the room: its tools take one line and the writing box starts small.
+  const inlineCss = `
+    :host([data-canvas-inline]) .fc-context{display:none}
+    :host([data-canvas-inline]) .fc-conversations{flex-wrap:nowrap;align-items:center;gap:5px;padding:7px 10px;overflow-x:auto;scrollbar-width:none}
+    :host([data-canvas-inline]) .fc-conversations select{flex:1 0 8rem;padding:4px 6px}
+    :host([data-canvas-inline]) .fc-conversations .fc-btn{flex:none;padding:4px 8px;font-size:12px}
+    :host([data-canvas-inline]) :is(.fc-header,.fc-footer):not(:has(slot:not(:empty))){padding-block:0;border-block:0}
+    :host([data-canvas-inline]) .fc-transcript{padding:10px}
+    :host([data-canvas-inline]) .fc-composer{padding:8px 10px;gap:6px}
+    :host([data-canvas-inline]) .fc-composer textarea{min-height:60px}
+    :host([data-canvas-inline]) .fc-composer button{min-height:34px;padding-block:4px}`;
+  function fitInline(element, inline) {
+    if (!element) return;
+    element.toggleAttribute('data-canvas-inline', inline);
+    const root = element.shadowRoot;
+    if (!inline || !root || root.__canvasInline) return;
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(inlineCss);
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      root.__canvasInline = true;
+    } catch { /* older browser: the chat keeps its own measures */ }
+  }
+
   // Each panel the launcher builds: the canvas source context joins its turns.
   const wired = new WeakSet();
   function wire(element) {
@@ -599,6 +623,7 @@ PAGE_JS = r"""
     launcher = api;
     if (!build(api)) return;
     const change = state.change;
+    if (api.panel) fitInline(api.panel, Boolean(state.inline));
     if (change === 'status' && state.status === 'searching') {
       discovery += 1;   // an earlier read no longer speaks for the panel
       showDestination('searching');

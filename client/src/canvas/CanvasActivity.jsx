@@ -1,12 +1,16 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { groupCanvasActivity } from "./canvasConversation.js";
 
-export function CanvasConversation({ es, projectId }) {
+/** The assistant's panel in the Conversation tab. It opens with the tab; closing it leaves a button to open it again. */
+export function CanvasConversation({ es, projectId, active }) {
   const slot = useRef(null);
+  const opened = useRef(false);
+  const button = useRef(null);
   const [open, setOpen] = useState(false);
 
   useLayoutEffect(() => {
     const container = slot.current;
+    opened.current = false;
     setOpen(false);
     const update = (event) => {
       if (event.detail?.container === container) setOpen(Boolean(event.detail.visible));
@@ -18,16 +22,20 @@ export function CanvasConversation({ es, projectId }) {
     };
   }, [projectId]);
 
-  const show = (event) => {
+  const show = (trigger) => {
+    opened.current = true;
     if (!open) window.dispatchEvent(new CustomEvent("hoard:copilot-open", {
-      detail: { container: slot.current, trigger: event.currentTarget },
+      detail: { container: slot.current, trigger },
     }));
-    slot.current?.querySelector(".hoard-copilot")?.focus();
   };
+  useEffect(() => { if (active && !opened.current) show(button.current); }, [active, projectId]);
 
   return <section className="canvas-inspector-section">
-    <button type="button" className="btn btn-sm" aria-controls="canvas-conversation"
-      aria-expanded={open} onClick={show}>{es ? "Abrir conversación" : "Open conversation"}</button>
+    <button type="button" ref={button} className="btn btn-sm" hidden={open} aria-controls="canvas-conversation"
+      aria-expanded={open} onClick={(event) => {
+        show(event.currentTarget);
+        slot.current?.querySelector(".hoard-copilot")?.focus();
+      }}>{es ? "Abrir conversación" : "Open conversation"}</button>
     <div id="canvas-conversation" ref={slot} data-hoard-copilot-inline-slot />
   </section>;
 }

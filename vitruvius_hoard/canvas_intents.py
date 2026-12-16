@@ -539,14 +539,14 @@ def _name(item: dict) -> str:
     return f"{item.get('tag', 'pieza')} «{text[:32]}{'…' if len(text) > 32 else ''}»" if text else item.get("tag", "pieza")
 
 
-def _measure(services, project_id, selectors, revision, wait=8.0):
+def _measure(services, project_id, selectors, revision, wait=8.0, reveal=False):
     canvas = services.app_projects.canvas
     if not selectors or not canvas.has_preview(project_id):
         return None
     canvas.wait_for_revision(project_id, revision, timeout=min(4.0, wait))
     deadline = time.monotonic() + wait
     while True:
-        reply = canvas.measure(project_id, list(selectors))
+        reply = canvas.measure(project_id, list(selectors), **({"reveal": True} if reveal else {}))
         if reply.get("ok"):
             items = reply["result"].get("selection", [])
             fresh = bool(items) and all(item.get("revision") == revision for item in items)
@@ -749,7 +749,7 @@ def _insert_block(services, project_id, order, found, lang, started) -> dict:
     except (ValueError, LookupError, AppError) as error:
         message = str(error).split(" / ")[0 if es else -1]
         return {"ok": False, "handled": True, "changed": False, "reply": (f"No lo he añadido: {message}" if es else f"Not added: {message}")}
-    after = _measure(services, project_id, result["targets"][:1], result["revision"])
+    after = _measure(services, project_id, result["targets"][:1], result["revision"], reveal=True)
     others = ", ".join(f"«{row['name']}»" if es else f"“{row['name']}”" for row in options[1:])
     reply = (f"He añadido «{chosen['name']}» con los colores del proyecto." if es
              else f"Added “{chosen['name']}” in the project's colours.")
@@ -830,7 +830,8 @@ def apply_order(services, project_id, text, lang="es") -> dict:
                 "reply": f"{target} ya estaba así; no he creado ninguna versión nueva."}
     removed = any(op["op"] == "delete" for op in plan.operations)
     selectors = [item["selector"] for item in selection if item.get("selector")] if removed else result["targets"][:4]
-    after = _measure(services, project_id, selectors, result["revision"])
+    after = _measure(services, project_id, selectors, result["revision"],
+                     reveal=any(op["op"] in {"insert", "duplicate"} for op in plan.operations))
     facts, problems = _verify(plan.checks, first, after, removed)
     seconds = time.monotonic() - started
     sentence = "; ".join(phrase for phrase in phrases if phrase) or "apliqué el cambio"
@@ -890,7 +891,8 @@ def agent_verification(services, project_id, operations, result, before: list[di
         return {"measured": False, "note": "Guardado. Comprueba los anchos afectados y escritorio con app_project_render (isolated=true)."}
     removed = any(getattr(op, "op", None) == "delete" for op in operations)
     selectors = [item.get("selector") for item in before if item.get("selector")] if removed else result.get("targets", [])[:4]
-    after = _measure(services, project_id, selectors, result["revision"], wait=6.0)
+    added = any(getattr(op, "op", None) in {"insert", "duplicate"} for op in operations)
+    after = _measure(services, project_id, selectors, result["revision"], wait=6.0, reveal=added and not removed)
     if after is None:
         return {"measured": False, "note": "No hay vista previa abierta que medir; el cambio está guardado."}
     texture = next((op for op in reversed(operations) if op.op == "texture"), None)

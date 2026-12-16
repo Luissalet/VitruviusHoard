@@ -658,7 +658,7 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
 .piece-gradient-stops .piece-field { flex: 1 1 7rem; }
 .piece-gradient .btn-link { justify-self: start; }
 
-#canvas-conversation { --hoard-copilot-inline-height: clamp(22rem, 63dvh, 40rem); }
+#canvas-conversation { --hoard-copilot-inline-height: max(22rem, 100dvh - 13.5rem); }
 @media (max-width: 760px) {
   .canvas-workspace[data-tools-open="true"] .canvas-rail-slot:has(#canvas-pane-activity:not([hidden]) .hoard-copilot[data-inline]:not([hidden])) {
     max-height: 72dvh;

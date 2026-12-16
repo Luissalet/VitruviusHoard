@@ -1831,6 +1831,19 @@
     if (mode && waitingRecall) recall(waitingRecall);
   }
 
+  function bringIntoView(node) {
+    const landed = node?.getBoundingClientRect();
+    if (landed && (landed.bottom < 24 || landed.top > innerHeight - Math.min(landed.height, innerHeight / 3))) {
+      node.scrollIntoView({block: landed.height > innerHeight * .8 ? 'start' : 'center', behavior: reduced() ? 'auto' : 'smooth'});
+    }
+  }
+
+  // The agent's new pieces come into view too, unless the person is doing something on the page.
+  let lastTouch = -Infinity;
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
+    addEventListener(type, () => { lastTouch = performance.now(); }, {capture: true, passive: true});
+  }
+
   // The pieces an edit left behind: selected, and in sight. A page that has just loaded gets its mode after the request.
   let waitingRecall = null;
   function recall(data) {
@@ -1838,10 +1851,7 @@
     if (data.revision !== revision()) return;
     const nodes = data.selectors.flatMap(selector => { try { return all(selector).slice(0, 1); } catch { return []; } });
     selected = nodes; expired = []; schedule(); report();
-    const landed = nodes[0]?.getBoundingClientRect();
-    if (landed && (landed.bottom < 24 || landed.top > innerHeight - Math.min(landed.height, innerHeight / 3))) {
-      nodes[0].scrollIntoView({block: landed.height > innerHeight * .8 ? 'start' : 'center', behavior: reduced() ? 'auto' : 'smooth'});
-    }
+    bringIntoView(nodes[0]);
   }
 
   // A mirror never reports a selection of its own and has no handles. A phone's scroll bar takes no width.
@@ -2027,6 +2037,7 @@
           selection.push({...describeElement(matches[0], env), selector, revision: revision()});
         }
       }
+      if (data.reveal === true && performance.now() - lastTouch > 4000) bringIntoView(selection[0] && all(selection[0].selector)[0]);
       post('dock/result', {id: data.id, ok: true, result: {selection}});
     }
     else if (data.type === 'inspect/read-selection' && typeof data.id === 'string') {

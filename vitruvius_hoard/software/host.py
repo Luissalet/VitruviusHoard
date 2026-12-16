@@ -142,7 +142,7 @@ def create_app(runtime=None):
     async def call(request:Request):
         if request.url.path=='/api/agent/call':
             import secrets
-            paths=[token_path()]+[profile()/name/'mcp-token' for name in runtime.modules]
+            paths=[token_path(),profile()/'mcp-token']+[profile()/name/'mcp-token' for name in runtime.modules]
             tokens=[p.read_text(encoding='utf8').strip() for p in paths if p.is_file()]
             if not any(secrets.compare_digest(request.headers.get('authorization',''),'Bearer '+token) for token in tokens):
                 raise HTTPException(401,'Invalid bridge token')

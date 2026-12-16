@@ -180,8 +180,9 @@ class CanvasSessions:
     def start_settings(self, project: str):
         return self._request(project, {"type": "inspect/read-start"}, 4)
 
-    def measure(self, project: str, selectors: list[str]):
-        return self._request(project, {"type": "inspect/measure", "selectors": selectors}, 3)
+    def measure(self, project: str, selectors: list[str], *, reveal: bool = False):
+        """Geometry and styles in the open preview. `reveal` brings the first one into view unless the person is busy there."""
+        return self._request(project, {"type": "inspect/measure", "selectors": selectors, **({"reveal": True} if reveal else {})}, 3)
 
     def _request(self, project: str, payload: dict, timeout: float):
         id = uuid.uuid4().hex

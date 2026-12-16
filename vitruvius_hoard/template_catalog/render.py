@@ -124,6 +124,8 @@ def warm_originals(services):
     def work():
         for width in (DEFAULT_THUMBNAIL_WIDTH, 390):
             for id in sorted(ORIGINALS):
+                if getattr(services.browser, "stopping", False):
+                    return
                 try:
                     thumbnail(services, root, id, "original", width)
                 except Exception:  # noqa: BLE001 - warming never matters more than the request that follows

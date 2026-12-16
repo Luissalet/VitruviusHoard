@@ -75,8 +75,9 @@ def display_names(root):
 
 def load_record(root, id):
     record = _stored_record(root, id)
-    if clean_category(record["category"]) != record["category"]:
-        record = {**record, "category": clean_category(record["category"]), "description": clean_text(record["description"])}
+    category = clean_category(record.get("category"))
+    if category != (record.get("category") or ""):
+        record = {**record, "category": category, "description": clean_text(record.get("description"))}
     name = display_names(root).get(id) if record.get("origin") == "imported" else None
     if not name and record.get("origin") == "imported":
         name = sample_es.table().get(record["name"])      # an English name ("Sticky footer") reads in Spanish too

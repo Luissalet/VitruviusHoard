@@ -9,7 +9,7 @@ Choose **Open preview** to start the preview in either view. The preview runs on
 From 768 px wide, an open project fills the window. The heading holds the project picker, the version on screen, **Export** and a **Project** menu. One row of tools sits under it, and the line at the bottom explains the current mode. The page never scrolls: the preview takes the remaining height and the side panels scroll on their own. The app's sections fold to icons while a project is open. The first button of the heading unfolds them, and the browser remembers that choice.
 
 - **Modes.** A preview opens in **Select** with the **Design** panel. Press **N** to navigate and **V** to select when the focus is outside a text field and outside the assistant. Inside the page, **N** leaves Select or Comment. Alt+Shift+S, Alt+Shift+C and Esc work from both documents. On a phone the preview opens in Navigate and the panels are bottom sheets.
-- **Pieces.** The first tool opens a drawer at the left with the component palette. Drag a piece onto the page, or select a place first and click the piece. Below 1600 px the drawer and the phone view take turns.
+- **Pieces.** The first tool opens a drawer at the left with the basic components, the [library blocks](#library-blocks) and the [saved pieces](#saved-pieces-and-clipboard). Drag a piece onto the page, or select a place first and click the piece. Below 1600 px the drawer and the phone view take turns.
 - **Inspector.** The last tool shows or hides the right panel.
 
 ### Zoom
@@ -57,7 +57,7 @@ An insert operation can bring a whole block of the template library into an open
 - Inline scripts move to `assets/blocks/<block>.js` and receive a `document` that only sees their own block, so two copies on one page work apart from each other. Framework files go to `assets/blocks/<framework>/` and the licence to `licenses/<framework>.txt`.
 - Ids are renamed when they clash, together with the labels and references that point at them. Deleting the last copy of a block removes its rules from the sheet.
 
-The block is an ordinary element afterwards: select inside it, move pieces out, restyle it or delete it.
+The block is an ordinary element afterwards: select inside it, move pieces out, restyle it or delete it. It starts 1.5rem below what precedes it. What the agent adds scrolls into view, unless the person has touched the page in the last four seconds.
 
 ## Saved pieces and clipboard
 
