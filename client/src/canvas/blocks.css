@@ -3,16 +3,12 @@
 .block-tabs button { min-height: 34px; padding: .2rem .3rem; white-space: nowrap; }
 .block-tabs button + button { border-inline-start: 1px solid var(--line); }
 .block-tabs button[aria-pressed="true"] { background: var(--accent-soft); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
-.block-tabs button:focus-visible, .block-groups button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-.block-search { width: 100%; }
+.block-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.block-find { display: grid; gap: .4rem; }
+.block-find > * { width: 100%; min-width: 0; }
 .block-colours { display: flex; align-items: center; gap: .45rem; }
-.block-groups { display: flex; flex-wrap: wrap; gap: .25rem; }
-.block-groups button { padding: .2rem .5rem; border: 1px solid var(--line); border-radius: 1rem; font-size: .76rem; line-height: 1.4; }
-.block-groups button:hover { border-color: var(--accent); }
-.block-groups button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
-.block-groups small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .block-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-.block-tile { min-width: 0; display: grid; align-content: start; gap: .15rem; content-visibility: auto; contain-intrinsic-size: auto 118px; }
+.block-tile { min-width: 0; display: grid; align-content: start; gap: .15rem; }
 .block-choice { position: relative; display: grid; gap: .3rem; width: 100%; min-width: 0; padding: .3rem; border: 1px solid var(--line);
   border-radius: .45rem; background: var(--surface); text-align: start; cursor: grab; user-select: none; touch-action: pan-y; }
 .block-choice:hover { border-color: var(--accent); background: var(--accent-soft); }
@@ -26,6 +22,5 @@ html[data-canvas-palette-drag] .block-choice { cursor: grabbing; }
 .block-more { justify-self: center; }
 @media (max-width: 760px) {
   .block-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .block-groups { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .block-groups button { flex: none; }
+  .block-find { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

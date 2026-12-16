@@ -3,7 +3,7 @@ import { Icon } from "../components/ui.jsx";
 import { usePaletteDrag } from "./paletteDrag.js";
 import { colorName } from "./projectColors.js";
 import { spacingValue } from "./spacing.js";
-import { autoPlacement, canContainPiece } from "./canvasPanel.js";
+import { canContainPiece, insertEdit } from "./canvasPanel.js";
 import StyleBrush from "./StyleBrush.jsx";
 import CanvasImage from "./CanvasImage.jsx";
 import { MaterialPicker } from "./MaterialPicker.jsx";
@@ -350,15 +350,9 @@ export function CanvasDesigner({ active, revision, es, selection, operate, send,
   const open = (name) => section === name;
   const change = (name) => onSection(section === name ? "" : name);
   const insert = (component, placement) => {
-    if (!item && blankPage) {
-      operate([{ op: "insert", component, placement: "inside", to: '[data-vid="canvas"]' }], []);
-      return;
-    }
-    if (!item) {
-      send({ type: "inspect/place-component", component });
-      return;
-    }
-    operate([{ op: "insert", component, ...(placement === "auto" ? autoPlacement(component, item) : { placement }) }]);
+    const edit = insertEdit(component, placement, item, blankPage);
+    if (edit) operate(edit.operations, edit.targets);
+    else send({ type: "inspect/place-component", component });
   };
   const button = (label, fn) => (
     <button key={label} type="button" className="piece-button" onClick={fn}>

@@ -64,14 +64,15 @@ function Library({ es, drag, onInsert, original }) {
     return () => observer.disconnect();
   }, [data, shown, more]);
   return <>
-    <input type="search" className="field block-search" value={text} onChange={event => setText(event.target.value)}
-      placeholder={es ? "Buscar: precios, pie, formulario…" : "Search: pricing, footer, form…"}
-      aria-label={es ? "Buscar bloques" : "Search blocks"}/>
-    {data?.groups.length > 0 && <div className="block-groups" role="group" aria-label={es ? "Tipo de bloque" : "Block type"}>
-      <button type="button" aria-pressed={!group} onClick={() => setGroup("")}>{es ? "Todos" : "All"}</button>
-      {data.groups.map(row => <button type="button" key={row.id} aria-pressed={group === row.id}
-        onClick={() => setGroup(group === row.id ? "" : row.id)}>{es ? row.name : row.name_en} <small>{row.count}</small></button>)}
-    </div>}
+    <div className="block-find">
+      <input type="search" className="field block-search" value={text} onChange={event => setText(event.target.value)}
+        placeholder={es ? "Buscar: precios, pie, formulario…" : "Search: pricing, footer, form…"}
+        aria-label={es ? "Buscar bloques" : "Search blocks"}/>
+      <select className="field" value={group} aria-label={es ? "Tipo de bloque" : "Block type"} onChange={event => setGroup(event.target.value)}>
+        <option value="">{es ? "Todos los tipos" : "All types"}</option>
+        {(data?.groups || []).map(row => <option key={row.id} value={row.id}>{es ? row.name : row.name_en} ({row.count})</option>)}
+      </select>
+    </div>
     {error && <p role="alert" className="canvas-empty">{error} <button type="button" className="btn-link" onClick={() => load(0)}>{es ? "Reintentar" : "Retry"}</button></p>}
     {data && !data.total && <p className="canvas-empty" role="status">{es ? "Ningún bloque coincide. Prueba con otra palabra." : "No blocks match. Try another word."}</p>}
     <div className="block-grid">

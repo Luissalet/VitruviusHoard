@@ -28,6 +28,7 @@ _HEADER = (
     ":root,body{--block-paper:var(--vt-panel,var(--panel,var(--surface)));--block-ink:var(--vt-fg,var(--fg,var(--ink)));"
     "--block-accent:var(--vt-primary,var(--primary,var(--accent)))}\n"
     "[data-block]{container-type:inline-size;box-sizing:border-box;min-inline-size:min(100%,12rem);flex:1 1 auto}\n"
+    "*+[data-block],:where([data-block]+*){margin-block-start:1.5rem}\n"
 )
 _REFERENCES = {"for", "aria-labelledby", "aria-describedby", "aria-controls", "aria-owns", "aria-activedescendant",
                "commandfor", "list", "form", "popovertarget", "headers", "aria-errormessage"}
@@ -463,9 +464,13 @@ class BlockSource:
 
 
 _listing = {}
-# Plain sections first; widgets that came as a demonstration page of their own after them.
-_FIRST = ("landing", "cards", "shop", "navigation", "account", "dashboard", "forms", "editorial", "feedback", "media",
-          "schedule", "tools", "other")
+# What a page is usually made of comes first; the small parts and empty frames come last.
+_FIRST = ("secciones de portada", "funciones destacadas", "tarjetas de producto", "testimonios", "llamadas a la accion",
+          "precios", "equipo", "estadisticas", "pie", "preguntas frecuentes", "colecciones de productos",
+          "tarjetas de articulos", "acceso", "formulario", "tabla", "tarjetas", "cabecera", "navegacion", "reservas",
+          "calendario", "mapa", "reproductor", "estudio creativo", "galeria", "dialogo", "cronologias")
+_LAST = {"cuadriculas", "separadores", "indicadores de carga", "barras de progreso", "avatares", "casillas", "etiquetas",
+         "seleccion exclusiva", "interruptores", "grupos de botones", "galeria de marcas", "bloques de codigo"}
 _ALIASES = (
     (r"pies? de paginas?|footers?", "pie"), (r"opiniones|resenas|testimonials?|reviews?", "testimonios"),
     (r"hero|portada", "secciones de portada"), (r"planes|tarifas|pricing", "precios"), (r"faqs?", "preguntas frecuentes"),
@@ -489,7 +494,7 @@ def _plain(query):
 def _cards(root):
     """Every verified catalogue block as a small card, best of each family first. Cached per edition of the catalogue."""
     from .template_catalog import catalog
-    from .template_catalog.groups import clean_category, group_of
+    from .template_catalog.groups import clean_category, fold, group_of
 
     try:
         stamp = (str(root), (root / "entries").stat().st_mtime_ns)
@@ -500,13 +505,13 @@ def _cards(root):
                 if row["kind"] == "block" and row["provenance"]["license_status"] == "verified"]
         rows.sort(key=lambda row: (row.get("framework") != "tailwind", -((row.get("quality") or {}).get("score") or 0),
                                    row["name"]))
-        turns = {}
-        ordered = []
+        turns, ordered = {}, []
         for row in rows:
-            group = group_of(row)
-            turns[group] = turns.get(group, 0) + 1
-            ordered.append((turns[group], row, group))
-        ordered.sort(key=lambda item: (item[0], _FIRST.index(item[2]) if item[2] in _FIRST else len(_FIRST)))
+            category = fold(clean_category(row["category"]))
+            turns[category] = turns.get(category, 0) + 1
+            rank = _FIRST.index(category) if category in _FIRST else len(_FIRST)
+            ordered.append(((category in _LAST, turns[category], rank), row, group_of(row)))
+        ordered.sort(key=lambda item: item[0])
         _listing.update(stamp=stamp, rows=[row for _, row, _ in ordered], cards={
             row["id"]: {"id": row["id"], "name": row["name"], "group": group, "category": clean_category(row["category"]),
                         "description": row["description"], "features": row.get("features", []),
