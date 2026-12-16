@@ -12,6 +12,7 @@ import uuid
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, Callable, Optional
+from urllib.parse import urlsplit
 
 from . import SERVICE, __version__
 from . import assay as assay_mod
@@ -655,6 +656,7 @@ class Services:
                     deadline = time.monotonic() + timeout_s
                     try:
                         preview_url = cleanup.enter_context(self.app_projects.assay_preview(project_id, revision, deadline=deadline))
+                        preview_url = preview_url.rstrip("/") + project.get("path", "/")
                     except (LookupError, FileNotFoundError) as error:
                         raise LookupError(f"Render '{render_id}' refers to unavailable project '{project_id}' revision '{revision}'.") from error
                     url, path, html = preview_url, None, None
@@ -926,11 +928,32 @@ class Services:
         return render
 
     # ---------------- application projects ----------------
-    def app_project_render(self, id, revision=None, widths=None, *, isolated=False, repeat=False,
+    @staticmethod
+    def _project_page(url, path):
+        """Address of one page of a running preview, checked so a capture never shows an error body as if it were the app."""
+        import urllib.error
+        import urllib.request
+
+        try:
+            with urllib.request.urlopen(url + path, timeout=10) as response:
+                if response.headers.get_content_type() == "text/html":
+                    return url + path
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise ValueError(f"The page {path} answered with status {error.code}.") from error
+        with urllib.request.urlopen(url + "/api/routes", timeout=10) as response:
+            pages = [row["path"] for row in json.loads(response.read())["routes"]]
+        raise ValueError(f"{path} is not a page of this application. Its pages are: {', '.join(pages)}. "
+                         "Replace a [segment] with a record id.")
+
+    def app_project_render(self, id, revision=None, widths=None, *, path="/", dark=False, isolated=False, repeat=False,
                            _expected_updated_ts=None, _lang="en"):
         from .app_project_results import compare_loads, layout_report
 
         isolated = isolated or repeat
+        target_page = urlsplit(path)
+        if not path.startswith("/") or path.startswith("//") or target_page.netloc or target_page.fragment:
+            raise ValueError("Provide a page path of this application, such as /records?q=search.")
         with self.app_projects.lock:
             project = self.app_projects.get(id, revision)
             if (_expected_updated_ts is not None
@@ -941,6 +964,10 @@ class Services:
             if not isolated:
                 _, url = self.app_projects.preview_runtime(id, selected)
         context = {"id": id, "revision": selected, "source_sha256": project["source_sha256"]}
+        if path != "/":
+            context["path"] = path
+        if dark:
+            context["dark"] = True
         if isolated:
             widths = widths or [320, 390, 768, 1440]
             if len(widths) > 8 or len(set(widths)) != len(widths) or not all(240 <= w <= 3840 for w in widths):
@@ -951,7 +978,10 @@ class Services:
             with ExitStack() as run:
                 target = run.enter_context(self.app_projects.assay_preview(
                     id, selected, deadline=time.monotonic() + 20)) if isolated else url
-                result = self.render(url=target, widths=widths or [390, 1440], title=project["name"],
+                if path != "/":
+                    target = self._project_page(target.rstrip("/"), path)
+                result = self.render(url=target, widths=widths or [390, 1440], dark=dark,
+                                     title=project["name"] + (f" · {path}" if path != "/" else ""),
                                      _browser=browser, _app_project=context, local_preview=isolated)
             result["app_project"] = context
             result["layout"] = layout_report(result)

@@ -558,7 +558,9 @@ class AppExportArgs(AppIdArgs):
 
 
 class AppRenderArgs(AppIdArgs):
-    isolated: StrictBool = Field(False, description="Measure the saved home page on a temporary database copy without switching the editor. Loads each width separately.")
+    path: str = Field("/", max_length=500, description="Page of the application to capture, such as /cuentas/cuenta-diaria or /records?q=search. Página que se captura.")
+    dark: StrictBool = Field(False, description="Capture with prefers-color-scheme: dark. Captura en tema oscuro.")
+    isolated: StrictBool = Field(False, description="Measure the saved page on a temporary database copy without switching the editor. Loads each width separately.")
     repeat: StrictBool = Field(False, description="Compare two isolated loads of the same revision using software rendering. Implies isolated=true.")
     widths: Optional[list[int]] = None
 
@@ -1100,7 +1102,9 @@ def run_app_project_edit_template_data(services: Services, args: AppTemplateData
 
 
 def run_app_project_render(services: Services, args: AppProjectRenderToolArgs) -> dict:
-    options = {key: True for key in ("isolated", "repeat") if getattr(args, key)}
+    options = {key: True for key in ("isolated", "repeat", "dark") if getattr(args, key)}
+    if args.path != "/":
+        options["path"] = args.path
     render = services.app_project_render(args.id, args.revision, args.widths, **options)
     return render if args.detail else render_summary(render)
 
@@ -1448,7 +1452,7 @@ TOOLS: list[Tool] = [
         AppCritiqueUndoArgs, ann(False, False, False), lambda services, args: services.app_projects.undo_critique_round(**args.model_dump()),
         capped=False),
     Tool("app_project_render", "Capture an application preview for critique. Capturar la vista previa de una aplicación.\n"
-        "Returns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. "
+        "Set path for another page and dark=true for the dark scheme. Returns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. "
         "Use repeat=true to compare two isolated loads in fresh browser contexts. Check repeatability.checks by width "
         "for identical pixels, changes below threshold, changed regions or incomplete captures. "
         "Pass an issue target to app_project_canvas_operate with expected_revision, then remeasure. "

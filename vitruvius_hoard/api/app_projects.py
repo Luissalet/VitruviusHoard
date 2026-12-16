@@ -481,7 +481,7 @@ def project_critique_undo(request: Request, id: str, body: AppCritiqueUndoBody):
 def project_render(request: Request, id: str, body: AppRenderArgs):
     def capture():
         result = services(request).app_project_render(
-            id, body.revision, body.widths, isolated=body.isolated, repeat=body.repeat)
+            id, body.revision, body.widths, path=body.path, dark=body.dark, isolated=body.isolated, repeat=body.repeat)
         if body.isolated or body.repeat:
             from ..app_project_results import render_summary
             return render_summary(result)

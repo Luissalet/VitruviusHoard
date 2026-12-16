@@ -3,6 +3,7 @@
 from hashlib import sha256
 
 from .app_source_map import BOOKING_PUBLIC_PAGE
+from .app_template_markers import unknown_markers
 from .transfer_assistant import ASSET_ROOT, ASSETS, FORM_ROOT, FORM_ASSETS
 
 
@@ -17,6 +18,10 @@ def source_summary(project, *, changed_paths=None):
             "preview", "preview_warning", "undo", "quotes_normalized")
     summary = {key: project[key] for key in keys if key in project}
     files = project["files"]
+    markers = unknown_markers(files)
+    if markers:
+        # The runtime serves these literally. A marker for a [segment] page is {{param_<segment>}}.
+        summary["unknown_markers"] = markers[:12]
     paths = sorted(files) if changed_paths is None else changed_paths
     entries = []
     for path in paths:

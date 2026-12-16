@@ -23,10 +23,18 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 
 class ActionError(ValueError):
-    def __init__(self, message, code="invalid_input", status=400):
+    def __init__(self, message, code="invalid_input", status=400, fields=None):
         super().__init__(message)
         self.code = code
         self.status = status
+        self.fields = fields
+
+
+class FieldError(ValueError):
+    """Input that fails on one named field, so a client can point at it without reading the sentence."""
+    def __init__(self, message, *fields):
+        super().__init__(message)
+        self.fields = list(fields)
 
 
 def validate_request_key(key):
@@ -88,11 +96,34 @@ def _validate_fields(fields, collections=None):
         if kind == "ref" and (not _identifier(field.get("collection")) or field["collection"] not in collections):
             raise ValueError(f"Unknown referenced collection for {name}")
         for bound in ("min", "max"):
-            if bound in field and (kind != "integer" or not _integer(field[bound])):
-                raise ValueError(f"{bound} must be an integer bound for {name}")
-        if "min" in field and "max" in field and field["min"] > field["max"]:
+            if bound in field and (kind != "integer" or not (_integer(field[bound]) or _bound_field(field[bound]))):
+                raise ValueError(f"{bound} must be an integer or another integer field of the record for {name}")
+        if _integer(field.get("min")) and _integer(field.get("max")) and field["min"] > field["max"]:
             raise ValueError(f"Invalid bounds for {name}")
-    return {field["name"]: field for field in fields}
+    declared = {field["name"]: field for field in fields}
+    for field in fields if collections is not None else ():
+        for bound in ("min", "max"):
+            source = _bound_field(field.get(bound))
+            if source and (source == field["name"] or declared.get(source, {}).get("type") != "integer"):
+                raise ValueError(f"{bound} of {field['name']} must read another integer field of the same record")
+    return declared
+
+
+def _bound_field(bound):
+    """The sibling a bound reads: {"field": "limit"} or {"negate": {"field": "limit"}}."""
+    if isinstance(bound, dict) and set(bound) == {"negate"}:
+        bound = bound["negate"]
+    return bound["field"] if isinstance(bound, dict) and set(bound) == {"field"} and _identifier(bound["field"]) else None
+
+
+def _bound_value(bound, record):
+    """A fixed bound, or the value of the sibling field it reads. A sibling without a value counts as 0."""
+    source = _bound_field(bound)
+    if source is None:
+        return bound
+    value = record.get(source)
+    value = value if _integer(value) else 0
+    return -value if "negate" in bound else value
 
 
 def validate_spec(spec):
@@ -110,21 +141,21 @@ def validate_input(spec, values, *, partial=False, typed=False):
         raise ValueError("Input must be an object")
     fields = {field["name"]: field for field in spec["fields"]}
     if set(values) - set(fields):
-        raise ValueError("Unknown fields: " + ", ".join(sorted(set(values) - set(fields))))
+        raise FieldError("Unknown fields: " + ", ".join(sorted(set(values) - set(fields))), *sorted(set(values) - set(fields)))
     result = {}
     for name, field in fields.items():
         if name not in values:
             if partial:
                 continue
             if field.get("required", True):
-                raise ValueError(f"Missing field: {name}")
+                raise FieldError(f"Missing field: {name}", name)
             continue
         value = values[name]
         kind = field["type"]
         if kind in ("text", "choice") and not isinstance(value, str):
-            raise ValueError(f"{name} must be text")
+            raise FieldError(f"{name} must be text", name)
         if kind == "number" and (isinstance(value, bool) or not isinstance(value, (int, float))):
-            raise ValueError(f"{name} must be a number")
+            raise FieldError(f"{name} must be a number", name)
         if kind == "number":
             import math
             try:
@@ -132,24 +163,43 @@ def validate_input(spec, values, *, partial=False, typed=False):
             except OverflowError:
                 finite = False
             if not finite:
-                raise ValueError(f"{name} must be finite")
+                raise FieldError(f"{name} must be finite", name)
         if kind == "boolean" and not isinstance(value, bool):
-            raise ValueError(f"{name} must be a boolean")
+            raise FieldError(f"{name} must be a boolean", name)
         if kind == "choice" and value not in field["choices"]:
-            raise ValueError(f"Unknown choice for {name}")
+            raise FieldError(f"Unknown choice for {name}", name)
         if field.get("required", True) and kind == "text" and not value.strip():
-            raise ValueError(f"{name} is required")
+            raise FieldError(f"{name} is required", name)
         if typed and kind == "ref" and not _record_id(value):
-            raise ValueError(f"{name} must be a record id")
+            raise FieldError(f"{name} must be a record id", name)
         if typed and kind == "integer":
             if not _integer(value):
-                raise ValueError(f"{name} must be an integer in the supported range")
-            if ("min" in field and value < field["min"]) or ("max" in field and value > field["max"]):
-                raise ValueError(f"{name} is outside its bounds")
+                raise FieldError(f"{name} must be an integer in the supported range", name)
         if typed and kind == "text" and field.get("format") == "iban":
-            value = _iban(value, name)
+            try:
+                value = _iban(value, name)
+            except ValueError as error:
+                raise FieldError(str(error), name) from error
         result[name] = value
+    if typed:
+        for name, value in result.items():
+            field = fields[name]
+            if field["type"] == "integer" and (("min" in field and value < _bound_value(field["min"], result))
+                                               or ("max" in field and value > _bound_value(field["max"], result))):
+                raise FieldError(f"{name} is outside its bounds", name)
     return result
+
+
+def _operand_inputs(expr, lookups):
+    """The action inputs an expression depends on, following the lookups it reads."""
+    if not isinstance(expr, dict):
+        return []
+    if "input" in expr:
+        return [expr["input"]]
+    if "record" in expr:
+        return _operand_inputs(lookups.get(expr["record"], {}).get("equals"), lookups)
+    operands = expr.get("coalesce", [expr.get("negate")])
+    return list(dict.fromkeys(name for operand in operands for name in _operand_inputs(operand, lookups)))
 
 
 def _validate_expression(expr, inputs, lookups):
@@ -439,7 +489,7 @@ class Collections(_Database):
             raise ActionError(f"The stored value of {field} must be an integer", "invalid_record", 409)
         body[field] += amount
         definition = next(item for item in schema["fields"] if item["name"] == field)
-        if "min" in definition and body[field] < definition["min"]:
+        if "min" in definition and body[field] < _bound_value(definition["min"], body):
             raise ActionError(f"Adjustment would put {field} below its minimum", "insufficient_balance", 409)
         body = validate_input(schema, body, typed=True)
         self._check_references(conn, schema["fields"], body)
@@ -453,8 +503,11 @@ class Collections(_Database):
             raise ActionError("Action not found", "action_not_found", 404)
         validate_request_key(request_key)
         inputs = validate_input({"fields": action["input"]}, values, typed=True)
-        if "exactly_one" in action and len(set(inputs).intersection(action["exactly_one"])) != 1:
-            raise ValueError("Supply exactly one of: " + ", ".join(action["exactly_one"]))
+        if "exactly_one" in action:
+            given = [key for key in action["exactly_one"] if key in inputs]
+            if len(given) != 1:
+                raise ActionError("Supply exactly one of: " + ", ".join(action["exactly_one"]), "exactly_one",
+                                  fields=given or list(action["exactly_one"]))
         signature = json.dumps([name, inputs], sort_keys=True, ensure_ascii=False)
         with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -476,7 +529,9 @@ class Collections(_Database):
             if "different" in action:
                 left, right = map(evaluate, action["different"])
                 if left is not _MISSING and right is not _MISSING and left == right:
-                    raise ValueError("Action requires different values")
+                    declared = action.get("lookups", {})
+                    raise ActionError("Action requires different values", "same_value", fields=list(dict.fromkeys(
+                        name for expr in action["different"] for name in _operand_inputs(expr, declared) if name in inputs)))
             token = uuid.uuid4().hex
             changes, previous = [], {}
             for effect in action["effects"]:
@@ -696,6 +751,8 @@ def make_server(root, database, *, host="127.0.0.1", port=0, revision="", render
             payload = {"error": str(error)}
             if typed:
                 payload["code"] = code
+                if getattr(error, "fields", None):
+                    payload["fields"] = error.fields
             return self.send(status, payload)
 
         def do_GET(self):
@@ -775,14 +832,14 @@ def make_server(root, database, *, host="127.0.0.1", port=0, revision="", render
                     action = path.removeprefix("/actions/")
                     if action == "create":
                         return self.send(201, store.create(validate_input(spec, payload)))
+                    if action not in ("update", "delete"):
+                        raise LookupError("Action not found")
                     if not isinstance(payload, dict) or not isinstance(payload.get("id"), str):
                         raise ValueError("Action needs a record id")
                     id = payload["id"]
                     if action == "update":
                         return self.send(200, store.update(id, validate_input(spec, {k: v for k, v in payload.items() if k != "id"}, partial=True)))
-                    if action == "delete":
-                        store.delete(id); return self.send(200, {"ok": True})
-                    raise LookupError("Action not found")
+                    store.delete(id); return self.send(200, {"ok": True})
                 if path == "/api/records" and method == "POST":
                     return self.send(201, store.create(validate_input(spec, payload)))
                 if path.startswith("/api/records/"):
