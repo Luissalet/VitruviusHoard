@@ -748,7 +748,10 @@ def test_gallery_oficio_edit_price_basket_and_download(instance, tmp_path):
             cup = frame.locator('[data-piece="cal"]')
             price = cup.locator(".price")
             expect(price).to_have_text("22 €", timeout=35000)
-            assert frame.locator("img").evaluate_all("imgs => imgs.length === 4 && imgs.every(img => img.naturalWidth)")
+            assert frame.locator("img").evaluate_all("""async imgs => {
+              await Promise.all(imgs.map(img => img.decode()));
+              return imgs.length === 4 && imgs.every(img => img.naturalWidth);
+            }""")
 
             def edit_price(old, new):
                 page.get_by_role("button", name="Select", exact=True).click()
@@ -3208,6 +3211,16 @@ def test_canvas_assistant_end_to_end(instance):
             context = browser.new_context(locale="es-ES", viewport={"width": 1440, "height": 900}, service_workers="block")
             context.add_init_script("localStorage.setItem('vitruvius-lang', 'es')")
             context.add_init_script(CURSOR_RECORDER)
+            # The conversation is the tab in view until the preview opens, so the panel is there from the start.
+            context.add_init_script("""if (window.top === window) {
+              window.__e2e = {turns: [], destinations: []};
+              addEventListener('hoard:copilot-destination', event => __e2e.destinations.push(event.detail.destination));
+              let host;
+              Object.defineProperty(window, 'hoardCopilot', {get: () => host, set: value => {
+                host = Object.assign(value, {onDestination: value => __e2e.destinations.push('hook:' + value),
+                                             onTurn: fields => { __e2e.turns.push(fields.message); }});
+              }});
+            }""")
             page = context.new_page()
             page.on("console", lambda message: message.type == "error" and errors.append(message.text))
             page.on("pageerror", lambda error: errors.append(str(error)))
@@ -3225,12 +3238,6 @@ def test_canvas_assistant_end_to_end(instance):
             assert preview.locator("[data-vsrc]").count() > 0
 
             # 2. The assistant panel shows which assistant answers (and the page's own hooks hear it).
-            page.evaluate("""() => {
-              window.__e2e = {turns: [], destinations: []};
-              addEventListener('hoard:copilot-destination', event => __e2e.destinations.push(event.detail.destination));
-              window.hoardCopilot.onDestination = value => __e2e.destinations.push('hook:' + value);
-              window.hoardCopilot.onTurn = fields => { __e2e.turns.push(fields.message); };
-            }""")
             page.get_by_role("tab", name="Conversación").click()      # the panel opens with the tab
             panel = page.locator("#canvas-conversation .hoard-copilot")
             # Both simulated endpoints listen on this computer, so the relay names either «PC» (a placed address on the
