@@ -24,17 +24,18 @@ export default function CanvasStart({ lang, notify }) {
   const covers = useCoverDrafts(lang);
   const creating = useRef(false);
 
-  const create = async (blank, cover) => {
-    if (creating.current || (!blank && !cover && (choice?.pendingColor || choice?.provenance?.license_status !== "verified"))) return;
+  const create = async (blank, cover, picked) => {
+    const target = picked || choice;
+    if (creating.current || (!blank && !cover && (target?.pendingColor || target?.provenance?.license_status !== "verified"))) return;
     creating.current = true;
     setBusy(true);
     setError("");
     const route = window.location.hash;
     try {
       const project = cover ? await api.appProjectCreate(cover, lang) : await createCanvasProject({
-        choice: blank ? null : choice, lang: languageOverride || lang, uiLang: lang,
+        choice: blank ? null : target, lang: languageOverride || lang, uiLang: lang,
         description: !blank && mode === "recommend" ? description : "",
-        name: name.trim() || (!blank && choice.name) || (es ? "Aplicación sin título" : "Untitled application"),
+        name: (!picked && name.trim()) || (!blank && target.name) || (es ? "Aplicación sin título" : "Untitled application"),
       });
       await openCreatedCanvas(project.id, route, notify);
     } catch (issue) {
@@ -68,25 +69,27 @@ export default function CanvasStart({ lang, notify }) {
     <fieldset disabled={busy} className="canvas-start-content">
       {mode === "cover" ? <CanvasCover es={es} state={covers} onCreate={args => create(false, args)}/> :
         <CanvasTemplateGallery key={mode} mode={mode} es={es} chosen={choice} onChoose={setChoice}
-        description={description} onDescriptionChange={setDescription}/>}
-      {choice && <form id="canvas-start-create" className="canvas-start-create" onSubmit={(event) => {
-        event.preventDefault(); void create(false);
-      }}>
-        <label className="label">{es ? "Nombre de la aplicación" : "Application name"}
-          <input className="field" placeholder={choice.name} value={name} onChange={(event) => setName(event.target.value)} />
-        </label>
-        <label className="label">{es ? "Idioma de la aplicación" : "Application language"}
-          <select className="field" value={languageOverride || lang} onChange={(event) => setLanguageOverride(event.target.value)}>
-            <option value="es" lang="es">Español</option><option value="en" lang="en">English</option>
-          </select>
-        </label>
-      </form>}
-      {choice && <div className="canvas-start-confirm">
-        <strong>{choice.name}</strong>
-        <button type="submit" form="canvas-start-create" className="btn btn-primary" disabled={!!choice.pendingColor || choice.provenance?.license_status !== "verified"}>
-          {busy ? (es ? "Abriendo…" : "Opening…") : (es ? "Crear y abrir en el lienzo" : "Create and open canvas")}
-        </button>
-      </div>}
+        onOpen={picked => void create(false, null, picked)}
+        description={description} onDescriptionChange={setDescription}
+        footer={choice && <div className="canvas-start-confirm">
+          <strong>{choice.name}</strong>
+          <button type="submit" form="canvas-start-create" className="btn btn-primary" disabled={!!choice.pendingColor || choice.provenance?.license_status !== "verified"}>
+            {busy ? (es ? "Abriendo…" : "Opening…") : (es ? "Crear y abrir en el lienzo" : "Create and open canvas")}
+          </button>
+        </div>}>
+        {choice && <form id="canvas-start-create" className="canvas-start-create" onSubmit={(event) => {
+          event.preventDefault(); void create(false);
+        }}>
+          <label className="label">{es ? "Nombre de la aplicación" : "Application name"}
+            <input className="field" placeholder={choice.name} value={name} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <label className="label">{es ? "Idioma de la aplicación" : "Application language"}
+            <select className="field" value={languageOverride || lang} onChange={(event) => setLanguageOverride(event.target.value)}>
+              <option value="es" lang="es">Español</option><option value="en" lang="en">English</option>
+            </select>
+          </label>
+        </form>}
+      </CanvasTemplateGallery>}
     </fieldset>
     {busy && <p role="status" className="help">{es ? "Abriendo la aplicación…" : "Opening the application…"}</p>}
     {error && <p role="alert">{error}</p>}

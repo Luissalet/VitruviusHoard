@@ -2,18 +2,25 @@
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import logging
 import os
+import threading
 
 from PIL import Image, ImageChops
 
 from ..app_markup import validate_revision_markup
 from ..lint import run_lint
-from .catalog import content, document, load_record, sample_localized, thumbnail_key
+from .catalog import catalog_dir, content, document, load_record, sample_localized, thumbnail_key
+from .originals import ORIGINALS
 from .styles import mode_for
 
 QUALITY_MINIMUM = 5.5
 THUMBNAIL_WIDTHS = (390, 1180)
 DEFAULT_THUMBNAIL_WIDTH = 1180
+log = logging.getLogger("vitruvius.templates")
+_guard = threading.Lock()
+_busy = {}
+_warmed = set()
 
 
 def thumbnail_path(root, html, kind, width):
@@ -98,6 +105,34 @@ def render(browser, root, files, *, inspect=False, kind="page", width=DEFAULT_TH
 
 
 def thumbnail(services, root, id, style, width=DEFAULT_THUMBNAIL_WIDTH, page="/"):
+    """One render per picture at a time: a visitor and the background warm-up asking for the same one share it."""
+    with _guard:
+        lock = _busy.setdefault((str(root), id, style, width, page), threading.Lock())
+    with lock:
+        return _thumbnail(services, root, id, style, width, page)
+
+
+def warm_originals(services):
+    """Render the original templates' thumbnails in the background, once per process and catalogue.
+    The stored pictures belong to an edition; after a new one nothing is cached until somebody renders it."""
+    root = catalog_dir(services.config.data_dir)
+    with _guard:
+        if str(root) in _warmed:
+            return False
+        _warmed.add(str(root))
+
+    def work():
+        for width in (DEFAULT_THUMBNAIL_WIDTH, 390):
+            for id in sorted(ORIGINALS):
+                try:
+                    thumbnail(services, root, id, "original", width)
+                except Exception:  # noqa: BLE001 - warming never matters more than the request that follows
+                    log.info("could not warm the thumbnail of %s", id, exc_info=True)
+    threading.Thread(target=work, name="template-thumbnails", daemon=True).start()
+    return True
+
+
+def _thumbnail(services, root, id, style, width=DEFAULT_THUMBNAIL_WIDTH, page="/"):
     if width not in THUMBNAIL_WIDTHS:
         raise ValueError("La miniatura admite anchuras de 390 y 1180 píxeles.")
     record = load_record(root, id)

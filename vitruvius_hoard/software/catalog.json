@@ -11513,7 +11513,7 @@
   },
   {
     "name": "app_template_catalog_search",
-    "description": "Lista o busca por texto en el catálogo de aplicaciones, páginas y bloques.",
+    "description": "Lista o busca por texto en el catálogo de aplicaciones, páginas y bloques.\nFiltra por group; groups devuelve los recuentos por grupo.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -11576,6 +11576,34 @@
           ],
           "default": null,
           "title": "Origin"
+        },
+        "group": {
+          "anyOf": [
+            {
+              "enum": [
+                "dashboard",
+                "shop",
+                "account",
+                "editorial",
+                "landing",
+                "forms",
+                "navigation",
+                "cards",
+                "media",
+                "feedback",
+                "schedule",
+                "tools",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Everyday family such as dashboard, shop, account, forms or navigation. The reply lists every group with its count.",
+          "title": "Group"
         },
         "limit": {
           "default": 24,

@@ -917,7 +917,20 @@ def test_gallery_keeps_applied_styles_across_searches_and_drops_pending_requests
                 expect(colour).to_be_visible()
                 expect(style).to_have_value(expected)
 
+            grid = page.locator(".template-choices")
+            tiles = grid.locator(".template-choice")
+            expect(tiles.nth(1)).to_be_visible()
+            assert tiles.first.bounding_box()["width"] <= grid.bounding_box()["width"] / 2
             pick("Platea", "original")
+            expect(tiles).to_have_count(1)
+            assert tiles.first.bounding_box()["width"] == grid.bounding_box()["width"]
+            page.set_viewport_size({"width": 760, "height": 900})
+            assert tiles.first.bounding_box()["width"] == grid.bounding_box()["width"]
+            assert tiles.first.locator("img").bounding_box()["width"] < tiles.first.bounding_box()["width"] / 2
+            page.set_viewport_size({"width": 390, "height": 900})
+            query.clear()
+            expect(tiles.nth(1)).to_be_visible()
+            assert tiles.first.bounding_box()["width"] <= grid.bounding_box()["width"] / 2
             colour.fill("#e83")
             colour.press("Enter")
             expect(style).to_have_value("color-ee8833-dark")
@@ -944,6 +957,49 @@ def test_gallery_keeps_applied_styles_across_searches_and_drops_pending_requests
             frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
             expect(frame.locator("#total")).to_have_text("96 €", timeout=35000)
             expect(frame.locator("html")).to_have_css("--vt-primary", "#ee8833")
+        finally:
+            browser.close()
+
+
+def test_gallery_filters_by_group_loads_continuously_and_opens_on_double_click(instance):
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=["--mute-audio"])
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-GB")
+            page.goto(instance["url"] + "/design/#/canvas?new=1")
+            tiles = page.locator(".template-choice")
+            groups = page.get_by_role("group", name="Categories").get_by_role("button")
+            expect(tiles.first).to_be_visible()
+            assert groups.count() > 3
+            expect(groups.first).to_have_attribute("aria-pressed", "true")
+            total = int(groups.first.locator("small").inner_text())
+            assert total > 24
+            expect(tiles).to_have_count(24)
+            page.get_by_role("button", name="Show more").click()
+            expect(tiles).to_have_count(min(48, total))
+            shop = page.get_by_role("button", name=re.compile("^Shop"))
+            count = int(shop.locator("small").inner_text())
+            shop.click()
+            expect(tiles).to_have_count(min(count, 24))
+            page.get_by_role("button", name=re.compile("^All")).click()
+            tile = tiles.filter(has_text="Pulso").first
+            page.get_by_label("Find templates").fill("Pulso")
+            tile.click()
+            panel = page.get_by_role("complementary", name="Chosen template")
+            expect(panel.get_by_role("combobox", name="Template style", exact=True)).to_be_visible()
+            expect(page.get_by_role("button", name="Create and open canvas")).to_be_in_viewport(ratio=1)
+            page.get_by_label("Find templates").fill("")
+            shop.click()
+            expect(panel.get_by_role("combobox", name="Template style", exact=True)).to_be_visible()
+            page.get_by_role("button", name=re.compile("^All")).click()
+            page.get_by_label("Find templates").fill("Pulso")
+            expect(tiles).to_have_count(1)
+            tiles.first.dblclick()
+            page.wait_for_url(re.compile(r"#/canvas/[0-9a-f]+$"), timeout=35000)
+            frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            expect(frame.locator("#count")).to_be_visible(timeout=35000)
         finally:
             browser.close()
 

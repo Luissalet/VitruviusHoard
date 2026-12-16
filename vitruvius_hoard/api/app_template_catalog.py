@@ -17,6 +17,12 @@ def browse(request: Request, query: Annotated[tools.Browse, Query()]):
     return execute(lambda: tools.browse(services(request), query))
 
 
+@router.post("/warm", status_code=202)
+def warm(request: Request):
+    """Start rendering the original templates' thumbnails in the background; answers at once."""
+    return {"started": render.warm_originals(services(request))}
+
+
 @router.post("/recommend")
 def recommend(request: Request, body: tools.Recommend):
     return execute(lambda: tools.recommend(services(request), body))
