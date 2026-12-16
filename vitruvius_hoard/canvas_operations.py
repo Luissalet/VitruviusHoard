@@ -17,6 +17,7 @@ from typing import Literal
 from .app_source_map import _HTML, _VOID, _attribute_edit, source_position, source_tag
 from .canvas_components import component_markup, material_plan, shape_style
 from .canvas_glass import effects_head, lens_filter_id, lens_head, lens_markup
+from .canvas_motion import apply_motion
 from .canvas_responsive import adapt
 from .canvas_textures import texture_style
 from .canvas_images import ImageEdit, apply_image
@@ -46,6 +47,7 @@ class Operation(BaseModel):
         "material",
         "texture",
         "light",
+        "motion",
         "shape",
         "scroll",
         "position",
@@ -610,6 +612,9 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                     page.attribute(node, "data-canvas-light", "pointer" if op.value == "pointer" else None)
                     if op.value == "pointer":
                         page.ensure_effects(node)
+            elif op.op == "motion":
+                for node in nodes:
+                    apply_motion(page, node, op)
             elif op.op == "texture":
                 for node in nodes:
                     tag = page.locate(node)
