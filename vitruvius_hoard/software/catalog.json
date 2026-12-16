@@ -1605,7 +1605,7 @@
   },
   {
     "name": "app_project_get",
-    "description": "Read an application revision and file manifest. Leer revisión y lista de archivos.\nFor a local edit, request only the current preview source via file_paths (e.g. ['pages/index.html']). Pide solo el archivo actual con file_paths. include_files=true sends editable sources. include_all_files=true sends the complete package if file_paths is absent. omitted_files lists paths, byte sizes and SHA-256 hashes of sources left out.",
+    "description": "Read an application revision and file manifest. Leer revisión y lista de archivos.\nFor a local edit, request only the current preview source via file_paths (e.g. ['pages/index.html']). Pide solo el archivo actual con file_paths. include_files=true sends editable sources. include_all_files=true sends the complete package if file_paths is absent. omitted_files lists paths, byte sizes and SHA-256 hashes of sources left out. preview_open reports whether the project has a live Canvas tab. Indica si el Lienzo está abierto.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -1694,30 +1694,6 @@
     "module": "design"
   },
   {
-    "name": "app_project_publish",
-    "description": "Publish a saved project card to central memory. Publicar ficha del proyecto.",
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": true
-    },
-    "inputSchema": {
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "title": "AppProjectPublishArgs",
-      "type": "object"
-    },
-    "module": "design"
-  },
-  {
     "name": "app_project_workspace",
     "description": "Read the shared workspace link or create and link it with link=true. Consultar o crear proyecto compartido.",
     "annotations": {
@@ -1742,6 +1718,30 @@
         "id"
       ],
       "title": "AppProjectLinkWorkspaceArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "app_project_publish",
+    "description": "Publish a saved project card to central memory. Publicar ficha del proyecto.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "AppProjectPublishArgs",
       "type": "object"
     },
     "module": "design"
@@ -3107,6 +3107,831 @@
     "module": "design"
   },
   {
+    "name": "app_project_canvas_operate",
+    "description": "Edit selected elements or stable selectors. Cambia las piezas del lienzo con deshacer.\nOmit targets for the current selection. Each operation uses the preceding result in one undoable change. Responsive: {op:'responsive',value:'fit',max_width:480}. Use fit, wrap (text), grow (height), stack or flow (wrapping row), up to 480, 768 or 1024 px. enabled:false removes that preset. Set expected_revision from app_project_render and render again with isolated:true to check. For one img use {op:'image',image:{alt:'Coast',fit:'cover',x:75,y:50,ratio:'4/3'}}. Pass image.data_url plus alt to embed a PNG, JPEG or WebP. For a new image first insert component:'image'. Flat fills only: {op:'texture',value:'blueprint',variant:'light',params:{opacity:12}}. Choose blueprint, waves, contour, graphite or none. Ink dark (default) or light, opacity 1-25. Check selection.texture.active and text contrast. Avoid existing background images and gradients. Shapes: square, rounded, pill, circle (op:shape, value). Materials: glass, matte, metal, paper, neon, soft, outline, aurora (animated background). Use value:'none' to remove the preset. Glass takes variant: frosted, clear, lens, glare or tinted, and params: blur 0-40, opacity 0-95, refraction 0-100, glare 0-100, angle, tint (colour); a string like '+8' moves the current value. Glass keeps the piece's own colour and 'none' restores it exactly. {op:'light',value:'pointer'|'none'} toggles a highlight that follows the pointer. Example: operations=[{op:'material',value:'glass'},{op:'resize',width:'flexible'}]. Insert or relocate with to and placement=inside, before or after. Whole sections: find one with app_canvas_blocks, then {op:'insert',block:'<id>',placement:'section'} adds it after the selected section (or last) in the project's colours; colors:'original' keeps its own. Anchor to an edge or another element. Use {op:'scroll'} for internal scrolling, {op:'position',value:'sticky',edge:'top'} to pin while scrolling, or value:'fixed' to pin to the viewport. Use style for custom radii, colour and typography. Full width in a grid: [{op:'resize',width:'fill'},{op:'style',styles:{'grid-column':'1 / -1'}}]. Prefer this tool over HTML patches for any layout or appearance change on the canvas. The result's `verified` is measured in the open preview: if it says nothing changed on screen, report that reason instead of saying it is done. Usa esta herramienta y no parches de HTML; lee `verified` antes de decir «hecho».",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "CanvasActor": {
+          "properties": {
+            "id": {
+              "default": "agent",
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Name"
+            },
+            "color": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Color"
+            }
+          },
+          "title": "CanvasActor",
+          "type": "object"
+        },
+        "ElementRef": {
+          "properties": {
+            "selector": {
+              "default": "",
+              "title": "Selector",
+              "type": "string"
+            },
+            "vsrc": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Vsrc"
+            },
+            "tag": {
+              "default": "",
+              "title": "Tag",
+              "type": "string"
+            },
+            "revision": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Revision"
+            },
+            "box": {
+              "anyOf": [
+                {
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Box"
+            },
+            "vgen": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Vgen"
+            },
+            "expired": {
+              "default": false,
+              "title": "Expired",
+              "type": "boolean"
+            },
+            "fill": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Fill"
+            },
+            "radius": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Radius"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Label"
+            }
+          },
+          "title": "ElementRef",
+          "type": "object"
+        },
+        "ImageEdit": {
+          "additionalProperties": false,
+          "properties": {
+            "data_url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Embed the original PNG, JPEG or WebP data URL, up to 2 MiB. Include alt.",
+              "title": "Data Url"
+            },
+            "alt": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Literal alternative text. Use an empty string for decorative images.",
+              "title": "Alt"
+            },
+            "fit": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "cover",
+                    "contain",
+                    "fill",
+                    "none",
+                    "scale-down"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Fit"
+            },
+            "x": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Horizontal object-position percentage. Set together with y.",
+              "title": "X"
+            },
+            "y": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Vertical object-position percentage. Set together with x.",
+              "title": "Y"
+            },
+            "ratio": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "1/1",
+                    "4/3",
+                    "3/2",
+                    "16/9",
+                    "4/5",
+                    "9/16"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Set the frame's aspect-ratio and height:auto while retaining its width.",
+              "title": "Ratio"
+            }
+          },
+          "title": "ImageEdit",
+          "type": "object"
+        },
+        "Operation": {
+          "properties": {
+            "op": {
+              "enum": [
+                "style",
+                "responsive",
+                "image",
+                "material",
+                "texture",
+                "light",
+                "shape",
+                "scroll",
+                "position",
+                "move",
+                "resize",
+                "insert",
+                "relocate",
+                "duplicate",
+                "delete",
+                "anchor",
+                "align",
+                "distribute"
+              ],
+              "title": "Op",
+              "type": "string"
+            },
+            "image": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ImageEdit"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "max_width": {
+              "anyOf": [
+                {
+                  "enum": [
+                    480,
+                    768,
+                    1024
+                  ],
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Inclusive breakpoint in px for responsive.",
+              "title": "Max Width"
+            },
+            "enabled": {
+              "default": true,
+              "description": "Set false to remove a responsive preset at this width.",
+              "title": "Enabled",
+              "type": "boolean"
+            },
+            "styles": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "title": "Styles",
+              "type": "object"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Value"
+            },
+            "variant": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Variant"
+            },
+            "params": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "title": "Params",
+              "type": "object"
+            },
+            "x": {
+              "default": 0,
+              "title": "X",
+              "type": "number"
+            },
+            "y": {
+              "default": 0,
+              "title": "Y",
+              "type": "number"
+            },
+            "width": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "flexible",
+                    "fill",
+                    "content"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Width"
+            },
+            "height": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "flexible",
+                    "fill",
+                    "content"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Height"
+            },
+            "component": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Component"
+            },
+            "block": {
+              "anyOf": [
+                {
+                  "maxLength": 160,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "For insert: library block ID, mine:<piece ID> or clip.",
+              "title": "Block"
+            },
+            "colors": {
+              "default": "project",
+              "enum": [
+                "project",
+                "original"
+              ],
+              "title": "Colors",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Label"
+            },
+            "to": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ElementRef"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "To"
+            },
+            "placement": {
+              "default": "inside",
+              "description": "section: after the page section that holds the target (insert only).",
+              "enum": [
+                "before",
+                "after",
+                "inside",
+                "section"
+              ],
+              "title": "Placement",
+              "type": "string"
+            },
+            "edge": {
+              "default": "top",
+              "enum": [
+                "left",
+                "right",
+                "top",
+                "bottom",
+                "center-x",
+                "center-y"
+              ],
+              "title": "Edge",
+              "type": "string"
+            },
+            "axis": {
+              "default": "x",
+              "enum": [
+                "x",
+                "y"
+              ],
+              "title": "Axis",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "title": "Operation",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "expected_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reject the whole batch when the saved source has changed.",
+          "title": "Expected Revision"
+        },
+        "targets": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/ElementRef"
+              }
+            ]
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "minItems": 1,
+          "title": "Operations",
+          "type": "array"
+        },
+        "lang": {
+          "default": "en",
+          "enum": [
+            "es",
+            "en"
+          ],
+          "title": "Lang",
+          "type": "string"
+        },
+        "id": {
+          "description": "Application project ID.",
+          "title": "Id",
+          "type": "string"
+        },
+        "actor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CanvasActor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Agent identity shown at the edited element."
+        }
+      },
+      "required": [
+        "operations",
+        "id"
+      ],
+      "title": "CanvasOperationArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "app_canvas_blocks",
+    "description": "Find ready-made blocks for the canvas. Bloques para insertar: precios, pie, formularios, tablas, tarjetas…\nSearch the library, or the person's own pieces with mine:true. Pass a result's block to app_project_canvas_operate as {op:'insert',block:'…',placement:'section'}. Colours, fonts and width follow the project.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "q": {
+          "default": "",
+          "description": "Words such as pricing, pie de página, testimonios.",
+          "maxLength": 200,
+          "title": "Q",
+          "type": "string"
+        },
+        "group": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A group ID from a previous result.",
+          "title": "Group"
+        },
+        "mine": {
+          "default": false,
+          "description": "List the person's saved pieces instead of the library.",
+          "title": "Mine",
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 12,
+          "maximum": 40,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        }
+      },
+      "title": "CanvasBlocksArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "app_canvas_piece_save",
+    "description": "Save selected canvas pieces for reuse in any application. Guardar la selección en Mis piezas.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "draftSafeHint": true
+    },
+    "inputSchema": {
+      "$defs": {
+        "ElementRef": {
+          "properties": {
+            "selector": {
+              "default": "",
+              "title": "Selector",
+              "type": "string"
+            },
+            "vsrc": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Vsrc"
+            },
+            "tag": {
+              "default": "",
+              "title": "Tag",
+              "type": "string"
+            },
+            "revision": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Revision"
+            },
+            "box": {
+              "anyOf": [
+                {
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Box"
+            },
+            "vgen": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Vgen"
+            },
+            "expired": {
+              "default": false,
+              "title": "Expired",
+              "type": "boolean"
+            },
+            "fill": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Fill"
+            },
+            "radius": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Radius"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Label"
+            }
+          },
+          "title": "ElementRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "id": {
+          "description": "Application project ID.",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name shown in My pieces.",
+          "title": "Name"
+        },
+        "targets": {
+          "description": "Omit to save the current selection.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/ElementRef"
+              }
+            ]
+          },
+          "title": "Targets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "CanvasPieceArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "app_project_canvas_edit",
     "description": "Edit preview size, spacing or text with undo. Editar tamaño, espaciado o texto.",
     "annotations": {
@@ -3393,833 +4218,6 @@
     "module": "design"
   },
   {
-    "name": "app_project_canvas_operate",
-    "description": "Edit selected elements or stable selectors. Cambia las piezas del lienzo con deshacer.\nOmit targets for the current selection. Each operation uses the preceding result in one undoable change. Responsive: {op:'responsive',value:'fit',max_width:480}. Use fit, wrap (text), grow (height), stack or flow (wrapping row), up to 480, 768 or 1024 px. enabled:false removes that preset. Set expected_revision from app_project_render and render again with isolated:true to check. For one img use {op:'image',image:{alt:'Coast',fit:'cover',x:75,y:50,ratio:'4/3'}}. Pass image.data_url plus alt to embed a PNG, JPEG or WebP. For a new image first insert component:'image'. Flat fills only: {op:'texture',value:'blueprint',variant:'light',params:{opacity:12}}. Choose blueprint, waves, contour, graphite or none. Ink dark (default) or light, opacity 1-25. Check selection.texture.active and text contrast. Avoid existing background images and gradients. Shapes: square, rounded, pill, circle (op:shape, value). Materials: glass, matte, metal, paper, neon, soft, outline, aurora (animated background). Use value:'none' to remove the preset. Glass takes variant: frosted, clear, lens, glare or tinted, and params: blur 0-40, opacity 0-95, refraction 0-100, glare 0-100, angle, tint (colour); a string like '+8' moves the current value. Glass keeps the piece's own colour and 'none' restores it exactly. {op:'light',value:'pointer'|'none'} toggles a highlight that follows the pointer. Example: operations=[{op:'material',value:'glass'},{op:'resize',width:'flexible'}]. Insert or relocate with to and placement=inside, before or after. Anchor to an edge or another element. Use {op:'scroll'} for internal scrolling, {op:'position',value:'sticky',edge:'top'} to pin while scrolling, or value:'fixed' to pin to the viewport. Use style for custom radii, colour and typography. Full width in a grid: [{op:'resize',width:'fill'},{op:'style',styles:{'grid-column':'1 / -1'}}]. Prefer this tool over HTML patches for any layout or appearance change on the canvas. The result's `verified` is measured in the open preview: if it says nothing changed on screen, report that reason instead of saying it is done. Usa esta herramienta y no parches de HTML; lee `verified` antes de decir «hecho».",
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "idempotentHint": false,
-      "openWorldHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "CanvasActor": {
-          "properties": {
-            "id": {
-              "default": "agent",
-              "maxLength": 80,
-              "minLength": 1,
-              "title": "Id",
-              "type": "string"
-            },
-            "name": {
-              "anyOf": [
-                {
-                  "maxLength": 80,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Name"
-            },
-            "color": {
-              "anyOf": [
-                {
-                  "maxLength": 64,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Color"
-            }
-          },
-          "title": "CanvasActor",
-          "type": "object"
-        },
-        "ElementRef": {
-          "properties": {
-            "selector": {
-              "default": "",
-              "title": "Selector",
-              "type": "string"
-            },
-            "vsrc": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Vsrc"
-            },
-            "tag": {
-              "default": "",
-              "title": "Tag",
-              "type": "string"
-            },
-            "revision": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Revision"
-            },
-            "box": {
-              "anyOf": [
-                {
-                  "additionalProperties": {
-                    "type": "number"
-                  },
-                  "type": "object"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Box"
-            },
-            "vgen": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Vgen"
-            },
-            "expired": {
-              "default": false,
-              "title": "Expired",
-              "type": "boolean"
-            },
-            "fill": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Fill"
-            },
-            "radius": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Radius"
-            }
-          },
-          "title": "ElementRef",
-          "type": "object"
-        },
-        "ImageEdit": {
-          "additionalProperties": false,
-          "properties": {
-            "data_url": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "description": "Embed the original PNG, JPEG or WebP data URL, up to 2 MiB. Include alt.",
-              "title": "Data Url"
-            },
-            "alt": {
-              "anyOf": [
-                {
-                  "maxLength": 2000,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "description": "Literal alternative text. Use an empty string for decorative images.",
-              "title": "Alt"
-            },
-            "fit": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "cover",
-                    "contain",
-                    "fill",
-                    "none",
-                    "scale-down"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Fit"
-            },
-            "x": {
-              "anyOf": [
-                {
-                  "maximum": 100,
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "description": "Horizontal object-position percentage. Set together with y.",
-              "title": "X"
-            },
-            "y": {
-              "anyOf": [
-                {
-                  "maximum": 100,
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "description": "Vertical object-position percentage. Set together with x.",
-              "title": "Y"
-            },
-            "ratio": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "1/1",
-                    "4/3",
-                    "3/2",
-                    "16/9",
-                    "4/5",
-                    "9/16"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "description": "Set the frame's aspect-ratio and height:auto while retaining its width.",
-              "title": "Ratio"
-            }
-          },
-          "title": "ImageEdit",
-          "type": "object"
-        },
-        "Operation": {
-          "properties": {
-            "op": {
-              "enum": [
-                "style",
-                "responsive",
-                "image",
-                "material",
-                "texture",
-                "light",
-                "shape",
-                "scroll",
-                "position",
-                "move",
-                "resize",
-                "insert",
-                "relocate",
-                "duplicate",
-                "delete",
-                "anchor",
-                "align",
-                "distribute"
-              ],
-              "title": "Op",
-              "type": "string"
-            },
-            "image": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/ImageEdit"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
-            },
-            "max_width": {
-              "anyOf": [
-                {
-                  "enum": [
-                    480,
-                    768,
-                    1024
-                  ],
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "description": "Inclusive breakpoint in px for responsive.",
-              "title": "Max Width"
-            },
-            "enabled": {
-              "default": true,
-              "description": "Set false to remove a responsive preset at this width.",
-              "title": "Enabled",
-              "type": "boolean"
-            },
-            "styles": {
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "title": "Styles",
-              "type": "object"
-            },
-            "value": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Value"
-            },
-            "variant": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Variant"
-            },
-            "params": {
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "title": "Params",
-              "type": "object"
-            },
-            "x": {
-              "default": 0,
-              "title": "X",
-              "type": "number"
-            },
-            "y": {
-              "default": 0,
-              "title": "Y",
-              "type": "number"
-            },
-            "width": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "enum": [
-                    "flexible",
-                    "fill",
-                    "content"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Width"
-            },
-            "height": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "enum": [
-                    "flexible",
-                    "fill",
-                    "content"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Height"
-            },
-            "component": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Component"
-            },
-            "label": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Label"
-            },
-            "to": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "$ref": "#/$defs/ElementRef"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "To"
-            },
-            "placement": {
-              "default": "inside",
-              "enum": [
-                "before",
-                "after",
-                "inside"
-              ],
-              "title": "Placement",
-              "type": "string"
-            },
-            "edge": {
-              "default": "top",
-              "enum": [
-                "left",
-                "right",
-                "top",
-                "bottom",
-                "center-x",
-                "center-y"
-              ],
-              "title": "Edge",
-              "type": "string"
-            },
-            "axis": {
-              "default": "x",
-              "enum": [
-                "x",
-                "y"
-              ],
-              "title": "Axis",
-              "type": "string"
-            }
-          },
-          "required": [
-            "op"
-          ],
-          "title": "Operation",
-          "type": "object"
-        }
-      },
-      "properties": {
-        "expected_revision": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Reject the whole batch when the saved source has changed.",
-          "title": "Expected Revision"
-        },
-        "targets": {
-          "items": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "$ref": "#/$defs/ElementRef"
-              }
-            ]
-          },
-          "title": "Targets",
-          "type": "array"
-        },
-        "operations": {
-          "items": {
-            "$ref": "#/$defs/Operation"
-          },
-          "minItems": 1,
-          "title": "Operations",
-          "type": "array"
-        },
-        "lang": {
-          "default": "en",
-          "enum": [
-            "es",
-            "en"
-          ],
-          "title": "Lang",
-          "type": "string"
-        },
-        "id": {
-          "description": "Application project ID.",
-          "title": "Id",
-          "type": "string"
-        },
-        "actor": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/CanvasActor"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Agent identity shown at the edited element."
-        }
-      },
-      "required": [
-        "operations",
-        "id"
-      ],
-      "title": "CanvasOperationArgs",
-      "type": "object"
-    },
-    "module": "design"
-  },
-  {
-    "name": "app_template_catalog_search",
-    "description": "Lista o busca por texto en el catálogo de aplicaciones, páginas y bloques.",
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false
-    },
-    "inputSchema": {
-      "properties": {
-        "q": {
-          "default": "",
-          "maxLength": 400,
-          "title": "Q",
-          "type": "string"
-        },
-        "kind": {
-          "anyOf": [
-            {
-              "enum": [
-                "application",
-                "page",
-                "block"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Kind"
-        },
-        "mode": {
-          "anyOf": [
-            {
-              "enum": [
-                "light",
-                "dark"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Mode"
-        },
-        "origin": {
-          "anyOf": [
-            {
-              "enum": [
-                "original",
-                "imported"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Origin"
-        },
-        "limit": {
-          "default": 24,
-          "maximum": 100,
-          "minimum": 1,
-          "title": "Limit",
-          "type": "integer"
-        },
-        "offset": {
-          "default": 0,
-          "minimum": 0,
-          "title": "Offset",
-          "type": "integer"
-        }
-      },
-      "title": "Browse",
-      "type": "object"
-    },
-    "module": "design"
-  },
-  {
-    "name": "app_template_catalog_get",
-    "description": "Template previews. Compara dos colores de marca en originales con color y compare_color en HEX.",
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false
-    },
-    "inputSchema": {
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "include_files": {
-          "default": false,
-          "title": "Include Files",
-          "type": "boolean"
-        },
-        "color": {
-          "anyOf": [
-            {
-              "maxLength": 16,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Brand hex, e.g. #ef8a55. Originals only. Adds light and dark entries in styles.",
-          "title": "Color"
-        },
-        "compare_color": {
-          "anyOf": [
-            {
-              "maxLength": 16,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "A second distinct HEX with color. Compare styles by seed and mode before creating.",
-          "title": "Compare Color"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "title": "View",
-      "type": "object"
-    },
-    "module": "design"
-  },
-  {
-    "name": "app_template_catalog_recommend",
-    "description": "Suggest up to three templates. Propone hasta tres plantillas según la descripción.\nIncluye «color de marca #f90» y el modo para personalizar originales. Use suggested_style as style when creating. Compare brand_colors via app_template_catalog_get with color and compare_color.",
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false
-    },
-    "inputSchema": {
-      "properties": {
-        "description": {
-          "maxLength": 1000,
-          "minLength": 1,
-          "title": "Description",
-          "type": "string"
-        },
-        "kind": {
-          "anyOf": [
-            {
-              "enum": [
-                "application",
-                "page",
-                "block"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Kind"
-        }
-      },
-      "required": [
-        "description"
-      ],
-      "title": "Recommend",
-      "type": "object"
-    },
-    "module": "design"
-  },
-  {
-    "name": "app_template_catalog_create",
-    "description": "Crea un proyecto editable. Usa en style el ID del estilo devuelto por app_template_catalog_get.",
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "idempotentHint": false,
-      "openWorldHint": false,
-      "draftSafeHint": true
-    },
-    "inputSchema": {
-      "properties": {
-        "name": {
-          "anyOf": [
-            {
-              "maxLength": 160,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Name"
-        },
-        "style": {
-          "default": "original",
-          "title": "Style",
-          "type": "string"
-        },
-        "description": {
-          "anyOf": [
-            {
-              "maxLength": 2000,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Description"
-        },
-        "lang": {
-          "anyOf": [
-            {
-              "enum": [
-                "en",
-                "es"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Language of the created document. Defaults to the template language.",
-          "title": "Lang"
-        },
-        "include_files": {
-          "default": false,
-          "title": "Include Files",
-          "type": "boolean"
-        },
-        "id": {
-          "title": "Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "title": "Create",
-      "type": "object"
-    },
-    "module": "design"
-  },
-  {
     "name": "app_project_source_count",
     "description": "Count elements at a source position in a running preview page. Contar elementos que comparten origen.",
     "annotations": {
@@ -4447,6 +4445,12 @@
         "expected_updated_ts": {
           "title": "Expected Updated Ts",
           "type": "number"
+        },
+        "redo": {
+          "default": false,
+          "description": "True when restoring the revision the last undo left (redo).",
+          "title": "Redo",
+          "type": "boolean"
         }
       },
       "required": [
@@ -11503,6 +11507,269 @@
         "id"
       ],
       "title": "Id",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "app_template_catalog_search",
+    "description": "Lista o busca por texto en el catálogo de aplicaciones, páginas y bloques.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "q": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Q",
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "application",
+                "page",
+                "block"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "light",
+                "dark"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "enum": [
+                "original",
+                "imported"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Origin"
+        },
+        "limit": {
+          "default": 24,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        }
+      },
+      "title": "Browse",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "app_template_catalog_get",
+    "description": "Template previews. Compara dos colores de marca en originales con color y compare_color en HEX.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "include_files": {
+          "default": false,
+          "title": "Include Files",
+          "type": "boolean"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "maxLength": 16,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Brand hex, e.g. #ef8a55. Originals only. Adds light and dark entries in styles.",
+          "title": "Color"
+        },
+        "compare_color": {
+          "anyOf": [
+            {
+              "maxLength": 16,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A second distinct HEX with color. Compare styles by seed and mode before creating.",
+          "title": "Compare Color"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "View",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "app_template_catalog_recommend",
+    "description": "Suggest up to three templates. Propone hasta tres plantillas según la descripción.\nIncluye «color de marca #f90» y el modo para personalizar originales. Use suggested_style as style when creating. Compare brand_colors via app_template_catalog_get with color and compare_color.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "description": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "application",
+                "page",
+                "block"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        }
+      },
+      "required": [
+        "description"
+      ],
+      "title": "Recommend",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "app_template_catalog_create",
+    "description": "Crea un proyecto editable. Usa en style el ID del estilo devuelto por app_template_catalog_get.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "draftSafeHint": true
+    },
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "style": {
+          "default": "original",
+          "title": "Style",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "en",
+                "es"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Language of the created document. Defaults to the template language.",
+          "title": "Lang"
+        },
+        "include_files": {
+          "default": false,
+          "title": "Include Files",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Create",
       "type": "object"
     },
     "module": "design"

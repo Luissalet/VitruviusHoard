@@ -194,6 +194,38 @@ def _label(raw: str):
     return None, None
 
 
+BLOCK_WORDS = (r"precios|planes|testimonios|opiniones|preguntas frecuentes|faq|pie de pagina|footer|hero|portada|equipo|"
+               r"galeria|logos|marcas|blog|newsletter|boletin|contacto|caracteristicas|funciones|estadisticas|cronologia|"
+               r"calendario|inicio de sesion|registro|pricing|testimonials|team|contact|features|stats|timeline|login|"
+               r"(?:formulario|tabla|tarjetas?|menu|lista) (?:de|para) (?!texto\b)[a-z]+")
+BLOCK_ORDER = re.compile(
+    r"^(?:quiero |necesito |me )?(?:anade\w*|agrega\w*|pon\w*|mete\w*|inserta\w*|coloca\w*|incluye|add|insert|put)\s+"
+    r"(?:(?:me|aqui|here)\s+)?(?:(?:un|una|otro|otra|el|la|los|las|a|an|another|the)\s+)?"
+    rf"(?:(?:bloque|seccion|apartado|block|section)\s+(?:de|con|para|of|for|with)\s+(?P<kind>.+?)|(?P<known>(?:{BLOCK_WORDS})(?:\s+de\s+\w+)?)"
+    rf"|(?P<english>[a-z ]+?)\s+(?:block|section))"
+    r"(?:\s+(?P<place>(?:al|en el) final(?: de la pagina)?|debajo(?: de (?:esto|este|esta))?|abajo|despues|a continuacion|aqui|ahi|"
+    r"encima(?: de (?:esto|este|esta))?|arriba|antes(?: de (?:esto|este|esta))?|dentro|below|above|inside|here|at the end))?$")
+
+
+def _block_order(text: str):
+    """«Añade una sección de precios debajo»: a library block, chosen by its words when the order runs."""
+    match = BLOCK_ORDER.match(text)
+    if not match:
+        return None
+    words = (match["kind"] or match["known"] or match["english"] or "").strip()
+    if not words or len(words) > 60 or re.search(r"\b(?:y|and|que|pero|sin)\b", words):
+        return None
+    place = match["place"] or ""
+    plan = Plan()
+    plan.operations = [{"op": "insert", "block_query": words,
+                        "placement": "before" if re.match(r"encima|arriba|antes|above", place)
+                        else "inside" if re.match(r"dentro|inside", place) else "end" if "final" in place or "end" in place
+                        else "section"}]
+    plan.checks = [("insert", "block")]
+    plan.phrases = ["añadí el bloque"]
+    return plan
+
+
 def parse(raw: str) -> Plan:
     """Map one order to operations. An order with words it does not recognise returns an empty plan (the agent's)."""
     label, span = _label(raw)
@@ -202,6 +234,9 @@ def parse(raw: str) -> Plan:
     text = _norm(raw)
     if not text or len(text) > 220:
         return Plan()
+    block = _block_order(text)
+    if block:
+        return block
     t = _Text(text)
     plan = Plan()
     steps: list[tuple[int, dict, tuple, str]] = []   # (position, operation, check, phrase)
@@ -427,7 +462,8 @@ def turn_context(services, project_id) -> dict:
 def plan_order(services, project_id, text) -> dict:
     plan = parse(text)
     count = len(selection_now(services, project_id)["selection"])   # pins it for the agent's turn too
-    return {"handled": plan.handled, "count": count}
+    words = next((op["block_query"] for op in plan.operations if "block_query" in op), None)
+    return {"handled": any(_find_block(services, words)) if words else plan.handled, "count": count}
 
 
 def _name(item: dict) -> str:
@@ -612,6 +648,45 @@ def _group(services, project_id, refs, group, lang):
                 "undo": saved.get("undo")}, phrase
 
 
+def _find_block(services, words):
+    """(the person's piece with that very name, library blocks that fit the words)"""
+    from .canvas_blocks import BlockSource, browse
+
+    source = BlockSource(services.config.data_dir)
+    own = next((row for row in source.pieces.list() if _norm(row["name"]) == words), None)
+    return own, [] if own else browse(source.catalog, words, limit=3)["blocks"]
+
+
+def _insert_block(services, project_id, order, found, lang, started) -> dict:
+    from .canvas_operations import ElementRef, Operation, OperationsBody, apply_operations
+    from .hoard_link.agentkit import AppError
+
+    es = lang == "es"
+    own, options = _find_block(services, order["block_query"])
+    if not own and not options:
+        return {"ok": False, "handled": False}          # the agent can still write it
+    chosen = {"block": "mine:" + own["id"], "name": own["name"]} if own else {"block": options[0]["id"], "name": options[0]["name"]}
+    placement = order["placement"]
+    refs = [] if placement == "end" else [
+        ElementRef.model_validate({**item, "revision": item.get("revision") or found.get("revision")})
+        for item in found["selection"][:1]]
+    body = OperationsBody(targets=refs, lang=lang, operations=[Operation(
+        op="insert", block=chosen["block"], placement=placement if refs and placement != "end" else "section")])
+    try:
+        result = apply_operations(services.app_projects, project_id, body, actor=None, author=AUTHOR)
+    except (ValueError, LookupError, AppError) as error:
+        message = str(error).split(" / ")[0 if es else -1]
+        return {"ok": False, "handled": True, "changed": False, "reply": (f"No lo he añadido: {message}" if es else f"Not added: {message}")}
+    after = _measure(services, project_id, result["targets"][:1], result["revision"])
+    others = ", ".join(f"«{row['name']}»" if es else f"“{row['name']}”" for row in options[1:])
+    reply = (f"He añadido «{chosen['name']}» con los colores del proyecto." if es
+             else f"Added “{chosen['name']}” in the project's colours.")
+    if others:
+        reply += f" También encajan {others}: están en Piezas." if es else f" {others} would fit too: see Pieces."
+    return {"ok": True, "handled": True, "changed": True, "revision": result["revision"], "undo": result.get("undo"),
+            "reply": reply, "verified": after is not None, "problems": [], "seconds": round(time.monotonic() - started, 2)}
+
+
 def apply_order(services, project_id, text, lang="es") -> dict:
     """Run one recognised order on the pinned selection and say, in one or two sentences, what is now on the canvas."""
     from .canvas_operations import ElementRef, Operation, OperationsBody, apply_operations
@@ -624,6 +699,8 @@ def apply_order(services, project_id, text, lang="es") -> dict:
     found = selection_now(services, project_id, pin_it=False)
     selection = found["selection"]
     inserting = plan.operations and all(op["op"] == "insert" for op in plan.operations[:1])
+    if inserting and "block_query" in plan.operations[0]:
+        return _insert_block(services, project_id, plan.operations[0], found, lang, started)
     if len(selection) < plan.needs or (not selection and not inserting):
         if plan.needs >= 2 and selection:
             why = ("Para moverlo necesito saber adónde: selecciona lo que quieres mover y, con Mayús, al final la pieza "

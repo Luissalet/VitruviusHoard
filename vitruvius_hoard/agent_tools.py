@@ -15,7 +15,8 @@ from .assay import DEFAULT_TIMEOUT_S as PAGE_CHECK_TIMEOUT_S
 from .critique import DEFAULT_TIMEOUT_S as CRITIQUE_TIMEOUT_S, TIMEOUT_DESCRIPTION as CRITIQUE_TIMEOUT_DESCRIPTION
 from .transfer_assistant import assistant_assets
 from .app_canvas import project_tool_caller
-from .canvas_operations import OperationsBody, operate
+from .canvas_blocks import BlockSource, browse as browse_blocks
+from .canvas_operations import OperationsBody, Reference, copy_piece, operate
 from .app_project_results import project_source, render_summary, source_summary
 from .app_projects import templates as app_templates
 from .app_creation import ProjectCreationError
@@ -251,6 +252,20 @@ class CanvasActor(BaseModel):
 class CanvasOperationArgs(OperationsBody):
     id: str = Field(description="Application project ID.")
     actor: CanvasActor | None = Field(None, description="Agent identity shown at the edited element.")
+
+
+class CanvasBlocksArgs(BaseModel):
+    q: str = Field("", max_length=200, description="Words such as pricing, pie de página, testimonios.")
+    group: str | None = Field(None, max_length=40, description="A group ID from a previous result.")
+    mine: bool = Field(False, description="List the person's saved pieces instead of the library.")
+    limit: int = Field(12, ge=1, le=40)
+    offset: int = Field(0, ge=0)
+
+
+class CanvasPieceArgs(BaseModel):
+    id: str = Field(description="Application project ID.")
+    name: str | None = Field(None, max_length=120, description="Name shown in My pieces.")
+    targets: list[Reference] = Field(default_factory=list, description="Omit to save the current selection.")
 
 
 class CanvasBox(BaseModel):
@@ -1110,6 +1125,22 @@ def run_app_project_canvas_operate(services: Services, args: CanvasOperationArgs
     return {**result, "verified": agent_verification(services, args.id, args.operations, result, before)}
 
 
+def run_app_canvas_blocks(services: Services, args: CanvasBlocksArgs) -> dict:
+    source = BlockSource(services.config.data_dir)
+    if args.mine:
+        rows = [{"block": "mine:" + row["id"], "name": row["name"], "from": row["project_name"]}
+                for row in source.pieces.list() if args.q.lower() in row["name"].lower()]
+        return {"blocks": rows[args.offset:args.offset + args.limit], "total": len(rows)}
+    found = browse_blocks(source.catalog, args.q, args.group, args.limit, args.offset)
+    return {"blocks": [{"block": row["id"], **{k: row[k] for k in ("name", "group", "description")}} for row in found["blocks"]],
+            "total": found["total"], "groups": found["groups"]}
+
+
+def run_app_canvas_piece_save(services: Services, args: CanvasPieceArgs) -> dict:
+    piece = copy_piece(services, args.id, args.targets, name=args.name, author=project_tool_author())
+    return {"block": "mine:" + piece["id"], "name": piece["name"]}
+
+
 def run_app_project_canvas_edit(services: Services, args: AppCanvasEditToolArgs) -> dict:
     projects = services.app_projects
     if args.operation == "apply":
@@ -1313,7 +1344,9 @@ TOOLS: list[Tool] = [
          "moves the current value. Glass keeps the piece's own colour and 'none' restores it exactly. "
          "{op:'light',value:'pointer'|'none'} toggles a highlight that follows the pointer. "
          "Example: operations=[{op:'material',value:'glass'},{op:'resize',width:'flexible'}]. "
-         "Insert or relocate with to and placement=inside, before or after. Anchor to an edge or another element. "
+         "Insert or relocate with to and placement=inside, before or after. "
+         "Whole sections: find one with app_canvas_blocks, then {op:'insert',block:'<id>',placement:'section'} adds it "
+         "after the selected section (or last) in the project's colours; colors:'original' keeps its own. Anchor to an edge or another element. "
          "Use {op:'scroll'} for internal scrolling, {op:'position',value:'sticky',edge:'top'} to pin while scrolling, "
          "or value:'fixed' to pin to the viewport. Use style for custom radii, colour and typography. "
          "Full width in a grid: [{op:'resize',width:'fill'},{op:'style',styles:{'grid-column':'1 / -1'}}]. "
@@ -1322,6 +1355,12 @@ TOOLS: list[Tool] = [
          "reason instead of saying it is done. Usa esta herramienta y no parches de HTML; lee `verified` antes de "
          "decir «hecho».",
          CanvasOperationArgs, ann(False, False, False), run_app_project_canvas_operate),
+    Tool("app_canvas_blocks", "Find ready-made blocks for the canvas. Bloques para insertar: precios, pie, formularios, tablas, tarjetas…\n"
+         "Search the library, or the person's own pieces with mine:true. Pass a result's block to app_project_canvas_operate as "
+         "{op:'insert',block:'…',placement:'section'}. Colours, fonts and width follow the project.",
+         CanvasBlocksArgs, ann(True), run_app_canvas_blocks),
+    Tool("app_canvas_piece_save", "Save selected canvas pieces for reuse in any application. Guardar la selección en Mis piezas.",
+         CanvasPieceArgs, ann(draft_safe=True), run_app_canvas_piece_save),
     Tool("app_project_canvas_edit", "Edit preview size, spacing or text with undo. Editar tamaño, espaciado o texto.",
         AppCanvasEditToolArgs, ann(False, False, True), run_app_project_canvas_edit),
     Tool("app_project_source_count", "Count elements at a source position in a running preview page. Contar elementos que comparten origen.",

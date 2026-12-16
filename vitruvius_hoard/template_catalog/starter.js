@@ -1,5 +1,7 @@
-const select = (query) => document.querySelector(query);
-const all = (query) => [...document.querySelectorAll(query)];
+// Blocks added on the canvas bring their own behaviour.
+const own = (node) => !node.closest('[data-block]:not([data-block^="pieza-"])');
+const all = (query) => [...document.querySelectorAll(query)].filter(own);
+const select = (query) => all(query)[0] ?? null;
 const byId = (id) => document.getElementById(id);
 let cartCount = 0;
 

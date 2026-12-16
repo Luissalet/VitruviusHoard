@@ -14,6 +14,7 @@ import tinycss2
 from pydantic import BaseModel, Field
 from typing import Literal
 
+from . import canvas_blocks
 from .app_source_map import _HTML, _VOID, _attribute_edit, source_position, source_tag
 from .canvas_components import component_markup, material_plan, shape_style
 from .canvas_glass import effects_head, lens_filter_id, lens_head, lens_markup
@@ -33,9 +34,13 @@ class ElementRef(BaseModel):
     expired: bool = False
     fill: str | None = None
     radius: str | None = None
+    label: str | None = Field(None, max_length=200)
 
 
 Reference = str | ElementRef
+# Elements that cannot hold a whole block.
+_TIGHT = frozenset("p h1 h2 h3 h4 h5 h6 a button label span strong em b i small code select option textarea svg ul ol dl "
+                   "table thead tbody tfoot tr summary legend caption figcaption".split())
 
 
 class Operation(BaseModel):
@@ -71,9 +76,12 @@ class Operation(BaseModel):
     width: float | Literal["flexible", "fill", "content"] | None = None
     height: float | Literal["flexible", "fill", "content"] | None = None
     component: str | None = None
+    block: str | None = Field(None, max_length=160, description="For insert: library block ID, mine:<piece ID> or clip.")
+    colors: Literal["project", "original"] = "project"
     label: str | None = None
     to: Reference | None = None
-    placement: Literal["before", "after", "inside"] = "inside"
+    placement: Literal["before", "after", "inside", "section"] = Field(
+        "inside", description="section: after the page section that holds the target (insert only).")
     edge: Literal["left", "right", "top", "bottom", "center-x", "center-y"] = "top"
     axis: Literal["x", "y"] = "x"
 
@@ -161,6 +169,8 @@ class SourcePage:
 
     def __init__(self, files, baseline):
         self.files = {name: content for name, content in files.items() if name.endswith(".html")}
+        self.shared = dict(files)
+        self.assets = {}
         self.baseline = baseline
         self.cache = {}
 
@@ -382,6 +392,84 @@ class SourcePage:
             offset = tag.start if placement == "before" else _node_end(tag)
         self.files[destination.file] = source[:offset] + fragment + source[offset:]
 
+    def named(self, filename, tag):
+        """A stable reference to a parsed tag, giving it an identity when it has none."""
+        attrs = dict(tag.attrs)
+        for attr in ("data-vid", "id"):
+            if attrs.get(attr) and len(self.matching(attr, attrs[attr], list(self.files))) == 1:
+                return Node(filename, attr, attrs[attr])
+        identity = "v-" + uuid4().hex[:12]
+        self.files[filename] = _attribute(self.files[filename], tag, "data-vid", identity)
+        return Node(filename, "data-vid", identity)
+
+    def section(self, node=None):
+        """Where a new section goes: after the one that holds `node`, or last in the page."""
+        filename = node.file if node else "pages/index.html"
+        tags = [tag for tag in self.parse(filename).tags if tag.name not in {"script", "style", "link", "meta", "title", "head"}]
+
+        def is_page(tag):
+            return tag.name in {"html", "body", "main"} or "data-canvas-page" in dict(tag.attrs)
+
+        if node:
+            tag = self.locate(node)
+            chain = [item for item in tags if item.end and item.start <= tag.start and item.end >= _node_end(tag)]
+            for index in range(len(chain) - 1, -1, -1):
+                if is_page(chain[index]):
+                    chain = chain[index + 1:]
+                    break
+            if chain:
+                return self.named(filename, chain[0]), "after"
+        pages = [tag for tag in tags if is_page(tag) and tag.end]
+        if pages:
+            return self.named(filename, pages[-1]), "inside"
+        last = [tag for tag in tags if tag.top_level and (tag.end or tag.name in _VOID)]
+        if not last:
+            raise ValueError("Selecciona el destino / Select a destination")
+        return self.named(filename, last[-1]), "after"
+
+    def open_ground(self, node, placement):
+        """The nearest spot that can hold a division: never in a paragraph, a control, a list or a table row."""
+        tag = self.locate(node)
+        if placement == "inside" and tag.name not in _TIGHT and tag.name not in _VOID:
+            return node, placement
+        tags = self.parse(node.file).tags
+        parents = {(item.name, item.start): item for item in tags}
+        chain = [tag]
+        while chain[-1].parent:
+            chain.append(parents[chain[-1].parent])
+        tight = [index for index, item in enumerate(chain[1:], 1) if item.name in _TIGHT]
+        if placement == "inside":
+            placement = "after"
+        return (self.named(node.file, chain[tight[-1]]) if tight else node), placement
+
+    def insert_block(self, destination, placement, prepared):
+        """A library block or a saved piece, with the sheet and scripts it needs. Returns the inserted elements."""
+        taken = {value for name in self.files for tag in self.parse(name).tags
+                 for attr, value in tag.attrs if attr == "id" and value}
+        html, changes = canvas_blocks.install({**self.shared, **self.assets}, prepared, taken)
+        self.assets.update(changes)
+        tags = [tag for tag in _HTML(html).tags if tag.top_level]
+        nodes = []
+        for tag in tags:
+            attrs = dict(tag.attrs)
+            attr = next((name for name in ("data-vid", "id") if attrs.get(name)), None)
+            if attr is None:
+                identity = "v-" + uuid4().hex[:12]
+                html = html.replace(tag.raw, _attribute(tag.raw, _HTML(tag.raw).tags[0], "data-vid", identity), 1)
+                nodes.append(Node(destination.file, "data-vid", identity))
+            else:
+                nodes.append(Node(destination.file, attr, attrs[attr]))
+        if not prepared.plain:
+            destination, placement = self.open_ground(destination, placement)
+        elif placement == "inside" and self.locate(destination).name in _TIGHT:
+            placement = "after"
+        self.insert(destination, placement, html)
+        if not prepared.plain:
+            host = destination.file if destination.file.startswith("public/") else "layout.html"
+            host = host if host in self.files else destination.file
+            self.files[host] = canvas_blocks.link(self.files[host])
+        return nodes
+
     def remove(self, node):
         tag = self.locate(node)
         if tag.name in {"body", "html", "head"}:
@@ -509,8 +597,9 @@ def _arrange(page, nodes, boxes, op):
             shift(node, positions[0] - position)
 
 
-def apply_operations(projects, project_id, body, *, actor=None, author=None):
+def apply_operations(projects, project_id, body, *, actor=None, author=None, blocks=None):
     """Plan a batch against the current files, then use the normal revision writer exactly once."""
+    blocks = blocks or canvas_blocks.BlockSource(projects.root.parent)
     with projects.lock:
         current = projects.get(project_id)
         expected = [body.expected_revision]
@@ -543,10 +632,17 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                 nodes = page.outermost(nodes)
             if op.op == "insert":
                 target = destination or (nodes[0] if nodes else None)
+                placement = op.placement
+                if placement == "section" or (target is None and op.block):
+                    target, placement = page.section(target)
                 if target is None:
                     raise ValueError("Selecciona el destino / Select a destination")
+                if op.block:
+                    prepared = blocks.prepare(op.block, current, colours=op.colors, lang=body.lang)
+                    nodes = page.insert_block(target, placement, prepared)
+                    continue
                 identity, fragment = component_markup(op.component, body.lang, op.label)
-                page.insert(target, op.placement, fragment)
+                page.insert(target, placement, fragment)
                 nodes = [Node(target.file, "data-vid", identity)]
                 continue
             if not nodes:
@@ -554,6 +650,8 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
             if op.op == "relocate":
                 if destination is None:
                     raise ValueError("Elige el destino / Choose a destination")
+                if op.placement == "section":
+                    raise ValueError("Usa before, after o inside para mover / Use before, after or inside to move")
                 nodes = page.relocate(nodes, destination, op.placement)
             elif op.op == "delete":
                 for node in nodes:
@@ -698,7 +796,9 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
                             node_changes[old_edge] = None
                         node_changes.update(changes)
                     page.styles(node, node_changes)
-        files = {path: value for path, value in page.files.items() if current["files"][path] != value}
+        files = {path: value for path, value in {**page.files, **page.assets}.items() if current["files"].get(path) != value}
+        if any(op.op in {"delete", "insert"} for op in body.operations):
+            files.update(canvas_blocks.prune(current["files"], files))
         target = {"selector": first.selector} if first else {}
         if body.targets and isinstance(body.targets[0], ElementRef):
             ref = body.targets[0]
@@ -727,27 +827,56 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None):
         }
 
 
-def operate(services, project_id, body, *, actor=None, author=None):
-    """Resolve the live selection and its geometry before entering the source transaction."""
+def selected_refs(services, project_id, author=None):
+    """What is selected in the open preview, as targets."""
     from .preview_inspector import read_selection
 
-    targets = body.targets
-    if not targets and not (body.operations[0].op == "insert" and body.operations[0].to):
-        snapshot = read_selection(services, project_id)
-        if (author or {}).get("kind") != "person" and not any(
-            not item.get("expired") for item in snapshot.get("selection", [])
-        ):
-            # Out of Select mode the preview hides its selection; the agent's turn still means what was selected
-            # when the person sent the order (pinned by the Conversation tab).
-            from .canvas_intents import pinned
+    snapshot = read_selection(services, project_id)
+    if (author or {}).get("kind") != "person" and not any(
+        not item.get("expired") for item in snapshot.get("selection", [])
+    ):
+        # Out of Select mode the preview hides its selection; the agent's turn still means what was selected
+        # when the person sent the order (pinned by the Conversation tab).
+        from .canvas_intents import pinned
 
-            snapshot = pinned(project_id) or snapshot
-        targets = [
-            ElementRef.model_validate({**item, "revision": item.get("revision") or snapshot.get("revision"),
-                                       "fill": (item.get("computed") or {}).get("backgroundColor"),
-                                       "radius": (item.get("computed") or {}).get("borderRadius")})
-            for item in snapshot["selection"]
-        ]
+        snapshot = pinned(project_id) or snapshot
+    return [
+        ElementRef.model_validate({**item, "revision": item.get("revision") or snapshot.get("revision"),
+                                   "fill": (item.get("computed") or {}).get("backgroundColor"),
+                                   "radius": (item.get("computed") or {}).get("borderRadius")})
+        for item in snapshot["selection"]
+    ]
+
+
+def copy_piece(services, project_id, targets, *, name=None, clipboard=False, author=None):
+    """Cut the targets out of the current source into the person's pieces, or into the canvas clipboard."""
+    projects = services.app_projects
+    targets = targets or selected_refs(services, project_id, author)
+    with projects.lock:
+        current = projects.get(project_id)
+        revisions = {current["revision"]: current["files"]}
+
+        def baseline(revision):
+            if revision not in revisions:
+                revisions[revision] = projects.get(project_id, revision)["files"]
+            return revisions[revision]
+
+        page = SourcePage(current["files"], baseline)
+        nodes = page.outermost(list(dict.fromkeys(page.bind(ref) for ref in targets)))
+        if not nodes:
+            raise ValueError("Selecciona un elemento / Select an element")
+        label = name or next((ref.label for ref in targets if isinstance(ref, ElementRef) and ref.label), None)
+        piece = canvas_blocks.cut(current, page, nodes, name=label,
+                                  identifier=canvas_blocks.CLIPBOARD if clipboard else None)
+    return canvas_blocks.BlockSource(services.config.data_dir).pieces.save(piece)
+
+
+def operate(services, project_id, body, *, actor=None, author=None):
+    """Resolve the live selection and its geometry before entering the source transaction."""
+    targets = body.targets
+    if not targets and not (body.operations[0].op == "insert" and (
+            body.operations[0].to or (body.operations[0].block and (author or {}).get("kind") == "person"))):
+        targets = selected_refs(services, project_id, author)
     arrange = any(op.op in {"align", "distribute"} for op in body.operations)
     if arrange:
         missing = [

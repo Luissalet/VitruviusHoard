@@ -53,7 +53,8 @@ def test_read_only_hints_correct():
     write_names.add("app_project_refresh_voice_assistant")
     write_names.update({"app_project_edit_source", "app_project_edit_template_data",
                         "app_project_canvas_edit", "app_project_change_undo"})
-    read_only_names.update({"app_template_catalog_search", "app_template_catalog_get", "app_template_catalog_recommend"})
+    read_only_names.update({"app_template_catalog_search", "app_template_catalog_get", "app_template_catalog_recommend", "app_canvas_blocks"})
+    write_names.add("app_canvas_piece_save")
     write_names.update({"app_project_add_voice_assistant", "app_project_canvas_operate", "app_template_catalog_create"})
     read_only_names.update({"app_project_critique_loop", "app_project_compare", "family_memory_search"})
     write_names.update({"app_project_variant", "app_project_publish", "app_project_workspace"})

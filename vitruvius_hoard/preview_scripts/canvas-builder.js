@@ -233,6 +233,12 @@
     const authored = (node) =>
       node?.closest("[data-vsrc]")?.closest("[data-vgen]") ? null : node?.closest("[data-vsrc]");
     const selected = () => getSelection().filter((el) => el.isConnected);
+    // A palette entry is a component name, or block:<id> (|original keeps the block's own colours).
+    const piece = (entry) => {
+      if (!entry.startsWith("block:")) return { component: entry };
+      const [block, colors] = entry.slice(6).split("|");
+      return { block, ...(colors ? { colors } : {}) };
+    };
     const commit = (operations, targets) => post("dock/operate", { operations, targets });
     function menu(point) {
       post("dock/piece-menu", { x: point.x, y: point.y });
@@ -538,6 +544,10 @@
         return true;
       }
       const targets = selected().map(ref);
+      if (mod && !event.altKey && !event.shiftKey && ["c", "x", "v"].includes(key)) {
+        if (key === "v" || targets.length) post("dock/clipboard", { action: { c: "copy", x: "cut", v: "paste" }[key] });
+        return key === "v" || Boolean(targets.length);
+      }
       if (!targets.length) return false;
       if (key === "delete" || key === "backspace") {
         commit([{ op: "delete" }], targets);
@@ -581,7 +591,7 @@
         else hideFeedback();
       } else {
         if (drop)
-          commit([{ op: "insert", component: palette, to: ref(drop.el), placement: drop.placement }], []);
+          commit([{ op: "insert", ...piece(palette), to: ref(drop.el), placement: drop.placement }], []);
         palette = null;
         hideFeedback();
       }
@@ -610,7 +620,7 @@
           component
             ? {
                 op: "insert",
-                component,
+                ...piece(component),
                 to: ref(node),
                 placement: LEAVES.has(node.localName) ? "after" : "inside",
               }
@@ -620,7 +630,16 @@
       );
       return true;
     }
+    // No selection: the piece goes after the last section of the page.
+    function append(entry) {
+      const page = document.querySelector("[data-canvas-page]") || document.querySelector("main[data-vsrc]") || document.body;
+      const last = [...page.children].reverse().find((child) => child.hasAttribute("data-vsrc") && !child.closest("[data-vgen]") &&
+        !child.matches("script,style,link") && child.getClientRects().length);
+      const target = last || (page.hasAttribute("data-vsrc") && page);
+      if (target) commit([{ op: "insert", ...piece(entry), to: ref(target), placement: last ? "after" : "inside" }], []);
+    }
     return {
+      append,
       paint,
       pointer,
       shortcut,
@@ -649,7 +668,7 @@
         const drop = value && point && destination(point, []);
         if (phase === "move" && drop) { hint(drop.el, drop.placement); return; }
         if (phase === "drop" && drop) {
-          commit([{ op: "insert", component: value, to: ref(drop.el), placement: drop.placement }], []);
+          commit([{ op: "insert", ...piece(value), to: ref(drop.el), placement: drop.placement }], []);
         }
         if (phase !== "move") palette = null;
         hideFeedback();

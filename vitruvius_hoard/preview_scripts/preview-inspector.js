@@ -73,7 +73,7 @@
       const first = element.firstElementChild;
       if (first?.matches('legend,summary,p,small,strong,h1,h2,h3,h4,h5,h6') && textOf(first).length <= 64) caption = first;
     }
-    return compact(names || attrOf(element, 'aria-label') || labels || attrOf(element, 'alt')
+    return compact(attrOf(element, 'data-canvas-name') || names || attrOf(element, 'aria-label') || labels || attrOf(element, 'alt')
       || (caption && textOf(caption))).slice(0, MAX_TEXT);
   }
 
@@ -1801,9 +1801,17 @@
       if (data.component && !mode && data.phase !== 'cancel') setMode(true);
       builder?.setPalette(data.component, data.point, data.phase);
     }
+    if (data.type === 'inspect/append-piece') {
+      if (!mode) setMode(true);
+      builder?.append(data.component);
+    }
     if (data.type === 'inspect/recall' && mode && data.revision === revision() && Array.isArray(data.selectors)) {
       const nodes = data.selectors.flatMap(selector => { try { return all(selector).slice(0, 1); } catch { return []; } });
       selected = nodes; expired = []; schedule(); report();
+      const landed = nodes[0]?.getBoundingClientRect();
+      if (landed && (landed.bottom < 24 || landed.top > innerHeight - 24)) {
+        nodes[0].scrollIntoView({block: landed.height > innerHeight ? 'start' : 'center', behavior: reduced() ? 'auto' : 'smooth'});
+      }
     }
     if (data.type === 'inspect/edits-config') {
       hostLanguage = data.lang;
