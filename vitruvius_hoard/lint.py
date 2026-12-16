@@ -9,7 +9,7 @@ the rest.
 from __future__ import annotations
 
 import re
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 Finding = dict[str, Any]
 CheckFn = Callable[[dict, str], list[Finding]]
@@ -147,9 +147,11 @@ def _is_indigo_blue(rgb):
 def check_color_generic_ai_palette_1(probe: dict, html: str) -> list[Finding]:
     colors = _colors_flat(probe)
     if any(_is_near_black(c) for c in colors) and any(_is_acid_green(c) for c in colors):
+        seen = _samples(probe, ("near-black", "background", _is_near_black), ("near-black", "color", _is_near_black),
+                        ("acid green", "color", _is_acid_green), ("acid green", "background", _is_acid_green))
         return [_finding("color.generic-ai-palette-1", "color", "warn", "Generic AI palette: near-black + acid green",
-                         "Near-black text/background combined with an acid-green accent is a common model default.",
-                         None, "Choose a palette derived from the brief's hue instead of a stock dark+neon combo.")]
+                         f"Near-black text/background combined with an acid-green accent is a common model default: {_named(seen)}.",
+                         seen, "Choose a palette derived from the brief's hue instead of a stock dark+neon combo.")]
     return []
 
 
@@ -162,6 +164,32 @@ def _backgrounds(probe: dict) -> list[tuple[int, int, int]]:
     return out
 
 
+def _samples(probe: dict, *tests: tuple[str, str, Callable]) -> list[dict]:
+    """The measured elements behind a palette warning: colour, where it is used and one element that wears it."""
+    out, seen = [], set()
+    for c in probe.get("colors") or []:
+        for role, key, matches in tests:
+            rgb = _parse_rgb(c.get(key))
+            if rgb and matches(rgb) and (role, rgb) not in seen:
+                seen.add((role, rgb))
+                out.append({"role": role, "color": _to_hex(rgb), "used_as": "text" if key == "color" else "background",
+                            "elements": c.get("els") or []})
+    return out
+
+
+def _named(samples: list[dict]) -> str:
+    rows = [f"{s['color']} ({', '.join(s['elements'][:2]) or s['used_as']})" for s in samples[:4]]
+    return ", ".join(rows)
+
+
+def _page_surfaces(probe: dict) -> Optional[list[tuple[int, int, int]]]:
+    """What the page is painted on, when the capture measured it: the body (or root) and the largest fills."""
+    rows = probe.get("surfaces")
+    if not isinstance(rows, list):
+        return None
+    return [rgb for rgb in (_parse_rgb(r.get("background")) for r in rows) if rgb]
+
+
 def _serif_heading(probe: dict) -> bool:
     fam = (((probe.get("fonts") or {}).get("h1")) or "").lower()
     parts = [p.strip().strip("'\"") for p in fam.split(",")]
@@ -171,10 +199,14 @@ def _serif_heading(probe: dict) -> bool:
 
 def check_color_generic_ai_palette_2(probe: dict, html: str) -> list[Finding]:
     colors = _colors_flat(probe)
-    if any(_is_cream(c) for c in _backgrounds(probe)) and any(_is_terracotta(c) for c in colors) and _serif_heading(probe):
+    surfaces = _page_surfaces(probe)
+    # A cream notice on a white or green page is not a cream page: the page itself has to be painted cream.
+    cream = any(_is_cream(c) for c in (_backgrounds(probe) if surfaces is None else surfaces))
+    if cream and any(_is_terracotta(c) for c in colors) and _serif_heading(probe):
+        seen = _samples(probe, ("cream", "background", _is_cream), ("terracotta", "color", _is_terracotta), ("terracotta", "background", _is_terracotta))
         return [_finding("color.generic-ai-palette-2", "color", "warn", "Generic AI palette: cream + terracotta + serif",
-                         "Cream background with a terracotta accent is a common generic 'editorial' default.",
-                         None, "Vary the palette; do not default to cream+terracotta unless the brief asks for it.")]
+                         f"Cream background with a terracotta accent is a common generic 'editorial' default: {_named(seen)}.",
+                         seen, "Vary the palette; do not default to cream+terracotta unless the brief asks for it.")]
     return []
 
 
@@ -184,9 +216,10 @@ def check_color_generic_ai_palette_3(probe: dict, html: str) -> list[Finding]:
     indigo = [c for c in colors if _is_indigo_blue(c)]
     non_gray = [c for c in colors if not _is_grayscale(c)]
     if len(gray) >= 3 and indigo and len(non_gray) <= 2:
+        seen = _samples(probe, ("indigo", "color", _is_indigo_blue), ("indigo", "background", _is_indigo_blue))
         return [_finding("color.generic-ai-palette-3", "color", "warn", "Generic AI palette: gray + one indigo accent",
-                         "Grayscale UI with a single indigo/blue accent is the default 'SaaS starter' look.",
-                         None, "Use a palette generated from the brief's hue across the whole ramp, not just an accent.")]
+                         f"Grayscale UI with a single indigo/blue accent is the default 'SaaS starter' look: {_named(seen)}.",
+                         seen, "Use a palette generated from the brief's hue across the whole ramp, not just an accent.")]
     return []
 
 
@@ -297,6 +330,16 @@ def check_layout_text_overlap(probe: dict, html: str) -> list[Finding]:
     out = []
     for key, o in list(first.items())[:8]:
         at = ", ".join(str(w) for w in widths[key])
+        if o.get("covers_end"):
+            found = _finding("layout.text-overlap", "layout", "warn", "The fixed bar hides the end of the page",
+                             f"{o.get('a')} stays over \"{o.get('b_text')}\" ({o.get('b')}) when the page is scrolled to the end, at {at}px.",
+                             {"widths": widths[key], "a": o.get("a"), "b": o.get("b"), "bar_px": o.get("bar_px"), "covers_end": True, "at": o.get("at")},
+                             f"Leave at least {o.get('bar_px')}px of bottom padding on the scrolling content (plus env(safe-area-inset-bottom)).")
+            found.update(title_es="La barra fija tapa el final de la página",
+                         detail_es=f"{o.get('a')} queda sobre «{o.get('b_text')}» ({o.get('b')}) con la página desplazada hasta el final, a {at} px.",
+                         fix_es=f"Deja al menos {o.get('bar_px')} px de relleno inferior en el contenido (más env(safe-area-inset-bottom)).")
+            out.append(found)
+            continue
         out.append(_finding("layout.text-overlap", "layout", "warn", "Text drawn over text",
                             f"\"{o.get('a_text')}\" ({o.get('a')}) and \"{o.get('b_text')}\" ({o.get('b')}) cover "
                             f"{o.get('share')}% of the smaller one, at {at}px.",

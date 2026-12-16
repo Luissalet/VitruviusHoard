@@ -242,6 +242,18 @@ _SYNONYMS = {
     "saas": ["saas", "dashboard", "product", "b2b"], "juego": ["gaming", "game"], "gaming": ["gaming", "game"],
     "cripto": ["crypto", "web3"], "crypto": ["crypto", "web3"], "educación": ["education", "learning"],
     "education": ["education", "learning"], "glass": ["glass", "glassmorphism", "frosted"],
+    "bank": ["finance", "fintech", "banking"], "banking": ["finance", "fintech", "payments"], "banca": ["finance", "fintech", "banking"],
+    "banco": ["finance", "fintech", "banking"], "bancaria": ["finance", "fintech", "banking"], "pagos": ["payments", "finance"],
+    "facturas": ["invoices", "invoicing", "accounting"], "contabilidad": ["accounting", "bookkeeping", "finance"],
+    "presupuesto": ["budget", "finance"], "ahorro": ["budget", "finance"], "inversiones": ["finance", "fintech"],
+    "clínica": ["clinic", "health", "care"], "clinica": ["clinic", "health", "care"], "restaurante": ["restaurant", "food", "menu"],
+    "comida": ["food", "recipes"], "viajes": ["travel", "maps", "guides"], "mapa": ["maps", "routes"], "rutas": ["routes", "outdoor"],
+    "música": ["music", "audio"], "musica": ["music", "audio"], "noticias": ["news", "journalism"], "periódico": ["news", "journalism"],
+    "colegio": ["school", "education"], "escuela": ["school", "education"], "niños": ["kids", "family"], "familia": ["family"],
+    "museo": ["museum", "archive"], "biblioteca": ["library", "archive"], "panel": ["dashboard", "operations"],
+    "cuadro": ["dashboard"], "inventario": ["operations", "internal tool"], "envíos": ["shipping", "logistics", "tracking"],
+    "logística": ["logistics", "shipping"], "ayuntamiento": ["council", "government"], "trámites": ["forms", "public service"],
+    "vino": ["wine", "winery"], "cerámica": ["ceramics", "pottery"], "transporte": ["transit", "metro"], "deporte": ["sport", "outdoor"],
     "retro": ["retro", "vintage", "nostalgic"], "neón": ["neon", "cyberpunk"], "neon": ["neon", "cyberpunk"],
 }
 
@@ -279,10 +291,36 @@ def _rank(rows: list[dict], tokens: list[str], fields: list[str], weights: Optio
     return (hits or [r for _, _, r in scored])[:limit]
 
 
+BUNDLED = "bundled-design-library"
+
+
+def _presets_for(*parts: Any) -> list[dict]:
+    """The packaged presets whose keywords name what the brief asks for, best first (empty when none does)."""
+    from . import presets
+    return [p for _, p, hits in presets.keyword_rank(" ".join(_tokens(*parts))) if hits]
+
+
+def _with_preset_words(rows: list[dict], column: str) -> list[dict]:
+    """Rows written by the packaged library name a preset but not its subjects: add them so a brief can match «finance»."""
+    if not any(r.get("source_id") == BUNDLED for r in rows):
+        return rows
+    from . import presets
+    words = {p["title"]: " ".join(p["keywords"]) for p in presets.catalogue()}
+    return [{**r, "_words": words.get(r.get(column) or "", "")} if r.get("source_id") == BUNDLED else r for r in rows]
+
+
+def _public(row: dict) -> dict:
+    return {k: v for k, v in row.items() if not k.startswith("_")}
+
+
 def _find_styles(db: Database, subject: str, vibe: Optional[str], limit: int = 3,
                  product_type: Optional[str] = None) -> list[dict]:
     rows = [dict(r) for r in db.query("SELECT * FROM styles ORDER BY id")]
     tokens = _tokens(vibe, subject, product_type)
+    if not rows:
+        return [{"id": None, "source_id": BUNDLED, "name": p["title"], "slug": p["name"], "description": p["character"],
+                 "keywords": p["keywords"], "colors": [], "typography": p["tokens"]["fonts"]["families"], "raw": "{}"}
+                for p in _presets_for(subject, product_type, vibe)[:limit]]
     return _rank(rows, tokens, ["name", "keywords", "description", "best_for", "raw"], [3, 2, 1, 2, 0.5], limit)
 
 
@@ -293,12 +331,20 @@ def _find_palette(db: Database, product_type: Optional[str], subject: str, vibe:
                 "notes": "Colours requested in the brief.",
                 "colors": [{"role": "primary", "hex": "#18364d"}, {"role": "background", "hex": "#f7f4eb"},
                            {"role": "foreground", "hex": "#162c3e"}]}
-    rows = [dict(r) for r in db.query("SELECT * FROM palettes ORDER BY id")]
+    rows = _with_preset_words([dict(r) for r in db.query("SELECT * FROM palettes ORDER BY id")], "name")
     tokens = _tokens(product_type, subject, vibe)
     if rows:
-        ranked = _rank(rows, tokens, ["product_type", "name", "notes"], [3, 3, 1], 1)
-        if ranked and _score(tokens, ranked[0].get("product_type", ""), ranked[0].get("name", ""), ranked[0].get("notes", "")) > 0:
-            return ranked[0]
+        ranked = _rank(rows, tokens, ["product_type", "name", "_words", "notes"], [3, 3, 3, 1], 1)
+        if ranked and _score(tokens, ranked[0].get("product_type", ""), ranked[0].get("name", ""), ranked[0].get("_words", ""),
+                             ranked[0].get("notes", "")) > 0:
+            return _public(ranked[0])
+    near = _presets_for(subject, product_type, vibe)
+    if near:
+        mode = "dark" if near[0]["dark_first"] else "light"
+        colours = near[0]["tokens"]["colors"][mode]
+        return {"id": None, "source_id": BUNDLED, "name": near[0]["title"], "product_type": product_type or "",
+                "notes": f"Packaged preset {near[0]['name']} ({mode}): {near[0]['character']}",
+                "colors": [{"role": role, "hex": colours[role]} for role in ("primary", "background", "card", "muted", "foreground")]}
     from . import tokens as T
     hue = _hue_from_text(subject)
     ramp = T.make_ramp(hue, 0.16)
@@ -309,11 +355,20 @@ def _find_palette(db: Database, product_type: Optional[str], subject: str, vibe:
 
 def _find_font_pairing(db: Database, vibe: Optional[str], subject: Optional[str] = None,
                        product_type: Optional[str] = None) -> dict:
-    rows = [dict(r) for r in db.query("SELECT * FROM font_pairings ORDER BY id")]
+    from .rules.dom_rules import overused
+
+    rows = _with_preset_words([dict(r) for r in db.query("SELECT * FROM font_pairings ORDER BY id")], "notes")
+    # Never recommend a pair the lint then marks as overused while the catalogue holds another one.
+    rows = [r for r in rows if not overused(r["heading"]) and not overused(r["body"])] or rows
     tokens = _tokens(vibe, product_type, subject)
     if rows:
-        return _rank(rows, tokens, ["mood", "notes", "category", "heading", "body"], [3, 2, 1, 1, 1], 1)[0]
-    return {"id": None, "heading": "Fraunces", "body": "Inter", "mono": "IBM Plex Mono", "category": "serif+sans",
+        return _public(_rank(rows, tokens, ["mood", "_words", "notes", "category", "heading", "body"], [3, 3, 2, 1, 1, 1], 1)[0])
+    for preset in _presets_for(subject, product_type, vibe):
+        faces = preset["tokens"]["fonts"]["families"]
+        if not overused(faces["heading"]) and not overused(faces["body"]):
+            return {"id": None, "source_id": BUNDLED, "heading": faces["heading"], "body": faces["body"], "mono": faces["mono"],
+                    "category": preset["genre"], "mood": vibe or "", "google_fonts_url": "", "notes": f"Packaged preset {preset['name']}"}
+    return {"id": None, "heading": "Newsreader", "body": "Hanken Grotesk", "mono": "IBM Plex Mono", "category": "serif+sans",
             "mood": vibe or "", "google_fonts_url": "", "notes": "generated (no catalog font pairing available)"}
 
 

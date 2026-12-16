@@ -157,10 +157,27 @@ PROBE_JS = r"""
     for (const { el } of sized) {
       const cs = getComputedStyle(el);
       const key = cs.color + "|" + cs.backgroundColor;
-      if (!seen.has(key)) seen.set(key, { color: cs.color, background: cs.backgroundColor, count: 0 });
-      seen.get(key).count += 1;
+      if (!seen.has(key)) seen.set(key, { color: cs.color, background: cs.backgroundColor, count: 0, els: [] });
+      const row = seen.get(key);
+      row.count += 1;
+      if (row.els.length < 3) {
+        const c = (typeof el.className === "string" ? el.className : "").trim().split(/\s+/).filter(Boolean).slice(0, 2);
+        const name = el.localName + (el.id ? "#" + el.id : "") + (c.length ? "." + c.join(".") : "");
+        if (!row.els.includes(name)) row.els.push(name);
+      }
     }
     return Array.from(seen.values()).slice(0, 40);
+  });
+  // What the page is painted on: the root and body fills plus any block that covers half of the document.
+  safe("surfaces", () => {
+    const page = Math.max(1, document.documentElement.scrollWidth * document.documentElement.scrollHeight);
+    const rows = [];
+    for (const el of [document.documentElement, ...Array.from(document.querySelectorAll("body, body *")).slice(0, 400)]) {
+      const r = el.getBoundingClientRect(), bg = getComputedStyle(el).backgroundColor;
+      if (bg === "rgba(0, 0, 0, 0)" || (el !== document.body && el !== document.documentElement && r.width * r.height < page * 0.5)) continue;
+      rows.push({ el: el.localName, background: bg });
+    }
+    return rows.length ? rows.slice(0, 8) : [{ el: "html", background: "rgb(255, 255, 255)" }];
   });
 
   safe("heading_order", () => {
@@ -584,17 +601,49 @@ projectChecks => {
     return area;
   };
   const inkArea = (A) => A.rects.reduce((s, q) => s + q.width * q.height, 0);
+  // A bar or button pinned to the bottom edge is a layer of its own: the page scrolls behind it. It only hides text for
+  // good when the document ends underneath it, so text counts as covered there and nowhere else.
+  const pinned = new Map();
+  const pinnedBar = (el) => {
+    if (!el || el === document.documentElement) return null;
+    if (pinned.has(el)) return pinned.get(el);
+    const cs = getComputedStyle(el);
+    let bar = null;
+    if ((cs.position === 'fixed' || cs.position === 'sticky') && cs.bottom !== 'auto') {
+      const r = el.getBoundingClientRect();
+      if (window.innerHeight - r.bottom <= 40 && r.bottom - window.innerHeight <= 40 && r.height < window.innerHeight * 0.5) bar = el;
+    }
+    bar = bar || pinnedBar(el.parentElement);
+    pinned.set(el, bar);
+    return bar;
+  };
+  const toEnd = Math.max(0, doc.scrollHeight - window.innerHeight - window.scrollY);
+  const endsUnder = (bar, bottom) => getComputedStyle(bar).position === 'fixed' && bottom - toEnd > bar.getBoundingClientRect().top + 2;
   for (let i = 0; i < leaves.length && out.overlaps.length < 10; i++) {
     for (let j = i + 1; j < leaves.length && out.overlaps.length < 10; j++) {
       const A = leaves[i], B = leaves[j];
       if (A.r <= B.l || B.r <= A.l || A.b <= B.t || B.b <= A.t) continue;
       if (A.el.contains(B.el) || B.el.contains(A.el)) continue;
+      const barA = pinnedBar(A.el), barB = pinnedBar(B.el);
+      if (!barA !== !barB && !endsUnder(barA || barB, barA ? B.b : A.b)) continue;
       const shared = inkOverlap(A, B);
       const share = shared / Math.max(1, Math.min(inkArea(A), inkArea(B)));
       if (share < 0.2) continue;
       out.overlaps.push({a_target: target(A.el), b_target: target(B.el), a: label(A.el), a_text: words(A.el), b: label(B.el), b_text: words(B.el), share: Math.round(share * 100),
         at: [Math.round(Math.max(A.l, B.l) + sx), Math.round(Math.max(A.t, B.t) + sy)]});
     }
+  }
+  // The last lines of the document under a filled fixed bar can never be scrolled into view.
+  const filled = (el) => { const m = (getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]*)\)/) || [null, ''])[1].split(',').map(Number); return m.length === 3 || m[3] > 0.5; };
+  for (const bar of new Set(leaves.map(q => pinnedBar(q.el)).filter(Boolean))) {
+    if (out.overlaps.length >= 10 || !filled(bar) || out.overlaps.some(o => o.b === label(bar) || o.a === label(bar))) continue;
+    const box = bar.getBoundingClientRect();
+    const under = leaves.filter(q => !pinnedBar(q.el) && q.r > box.left && q.l < box.right && endsUnder(bar, q.b)).sort((p, q) => q.b - p.b)[0];
+    if (!under) continue;
+    const covered = Math.min(under.b - toEnd, box.bottom) - Math.max(under.t - toEnd, box.top);
+    out.overlaps.push({a_target: target(bar), b_target: target(under.el), a: label(bar), a_text: words(bar), b: label(under.el), b_text: words(under.el),
+      share: Math.round(100 * Math.min(1, covered / Math.max(1, under.b - under.t))), covers_end: true, bar_px: Math.round(window.innerHeight - box.top),
+      at: [Math.round(under.l + sx), Math.round(under.t + sy)]});
   }
   // 4. In an isolated project render, measure headings and check text on plain colours.
   // Never infer a backdrop from the first stop of a gradient or a photo.
@@ -841,6 +890,24 @@ DOM_JS = r"""
         && (q.left >= line.right - 0.5 || q.right <= line.left + 0.5);
     }
   };
+  // A bar or button pinned to the bottom edge is a layer of its own: the page scrolls behind it. It only hides text for
+  // good when the document ends underneath it, so text counts as covered there and nowhere else.
+  const pinned = new Map();
+  const pinnedBar = (el) => {
+    if (!el || el === document.documentElement) return null;
+    if (pinned.has(el)) return pinned.get(el);
+    const cs = getComputedStyle(el);
+    let bar = null;
+    if ((cs.position === 'fixed' || cs.position === 'sticky') && cs.bottom !== 'auto') {
+      const r = el.getBoundingClientRect();
+      if (window.innerHeight - r.bottom <= 40 && r.bottom - window.innerHeight <= 40 && r.height < window.innerHeight * 0.5) bar = el;
+    }
+    bar = bar || pinnedBar(el.parentElement);
+    pinned.set(el, bar);
+    return bar;
+  };
+  const toEnd = Math.max(0, doc.scrollHeight - window.innerHeight - window.scrollY);
+  const endsUnder = (bar, bottom) => getComputedStyle(bar).position === 'fixed' && bottom - toEnd > bar.getBoundingClientRect().top + 2;
   for (const [at, el] of all.entries()) {
     if (out.els.length >= CAP) { out.truncated = true; break; }
     if (SKIP.has(el.tagName) || SVG_INNER(el)) continue;
@@ -866,7 +933,11 @@ DOM_JS = r"""
       rec.tl = text.length;
       rec.wc = text.split(' ').length;
       rec.ty = Math.round(rects[0].top + sy);
+      rec.tx = [Math.round(Math.min(...rects.map(q => q.left)) + sx), Math.round(Math.max(...rects.map(q => q.right)) + sx)];
     }
+    const current = el.getAttribute('aria-current');
+    if (current && current !== 'false') rec.cur = true;
+    put(rec, 'role', el.getAttribute('role'), '');
     const s = {};
     put(s, 'color', cs.color, '');
     put(s, 'bg', cs.backgroundColor, 'rgba(0, 0, 0, 0)');
@@ -954,6 +1025,8 @@ DOM_JS = r"""
       const m = (tcs.backgroundColor.match(/rgba?\(([^)]*)\)/) || [null, ''])[1].split(',').map(Number);
       const opaque = ['IMG', 'VIDEO', 'CANVAS', 'PICTURE'].includes(top.tagName) || (m.length >= 3 && (m.length < 4 || m[3] > 0.9));
       if (!opaque || parseFloat(tcs.opacity) < 0.9) continue;
+      const bar = pinnedBar(top);
+      if (bar && !bar.contains(mine) && !endsUnder(bar, rec.r[1] - sy + rec.r[3])) continue;
       out.occluded.push({el: rec.tag + ': ' + rec.t.slice(0, 40), by: top.localName + ((typeof top.className === 'string' && top.className) ? '.' + top.className.trim().split(/\s+/)[0] : '')});
     }
   } catch (e) {}

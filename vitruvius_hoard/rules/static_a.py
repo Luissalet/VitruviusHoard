@@ -199,13 +199,15 @@ def zero_chroma_neutrals(page: Page, probe):
         if prop in ("color", "background", "background-color", "border-color", "--bg", "--text") or prop.startswith("--"):
             for c in colors_in(val):
                 if c[3] > 0.5:
-                    colours.append(c)
+                    colours.append((c, sel, prop))
     if len(colours) < 4:
         return []
-    chromatic = [c for c in colours if spread(c) >= 40]
-    grays = [c for c in colours if spread(c) <= 3 and 8 < c[0] < 247]
+    chromatic = [c for c, _, _ in colours if spread(c) >= 40]
+    grays = [row for row in colours if spread(row[0]) <= 3 and 8 < row[0][0] < 247]
     if chromatic and len(grays) >= 3:
-        return [F("craft/zero-chroma-neutrals", f"{len(grays)} pure-gray neutral(s) on a page with an accent colour.", len(grays))]
+        where = uniq([{"color": "#{:02x}{:02x}{:02x}".format(*(int(v) for v in c[:3])), "selector": short(sel, 60), "property": prop} for c, sel, prop in grays])
+        return [F("craft/zero-chroma-neutrals", f"{len(grays)} pure-gray neutral(s) on a page with an accent colour: "
+                  + ", ".join(f"{w['color']} in {w['selector']} {{{w['property']}}}" for w in where[:3]) + ".", where[:12])]
 
 
 # ---------------------------------------------------------------------------

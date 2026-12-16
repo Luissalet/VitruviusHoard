@@ -312,8 +312,8 @@ def generate(brief: dict[str, Any]) -> dict[str, Any]:
 
     fonts = brief.get("fonts") or {}
     typography = {
-        "heading": fonts.get("heading") or "Fraunces, ui-serif, Georgia, serif",
-        "body": fonts.get("body") or "Inter, ui-sans-serif, system-ui, sans-serif",
+        "heading": fonts.get("heading") or "Newsreader, ui-serif, Georgia, serif",
+        "body": fonts.get("body") or "Hanken Grotesk, ui-sans-serif, system-ui, sans-serif",
         "mono": fonts.get("mono") or "IBM Plex Mono, ui-monospace, monospace",
         "scale": type_scale(ratio=ratio),
     }

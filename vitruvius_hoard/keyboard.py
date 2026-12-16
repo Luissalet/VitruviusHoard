@@ -50,6 +50,9 @@ _PREPARE_JS = r"""
   };
   const list = [];
   const segmented = {};
+  // Tab enters a radio group once; the arrow keys move inside it. Every radio of a group shares one key.
+  const radios = {};
+  const forms = Array.from(document.forms);
   document.querySelectorAll(NATIVE).forEach((el) => {
     const ti = el.getAttribute('tabindex');
     if (el.disabled || (ti !== null && parseInt(ti, 10) < 0) || !visible(el)) return;
@@ -58,6 +61,7 @@ _PREPARE_JS = r"""
     if (el.tagName === 'INPUT' && /^(date|datetime-local|month|time|week)$/.test(el.type)) {
       segmented[list.length] = sig(el);
     }
+    if (el.tagName === 'INPUT' && el.type === 'radio' && el.name) radios[list.length] = forms.indexOf(el.form) + '|' + el.name;
   });
   // pointer-only: the outermost visible element with a pointer cursor that nothing focusable contains or is inside
   const INTERACTIVE = 'a[href],button,input,select,textarea,summary,label,[tabindex],[role=button],[role=link],[role=tab],[role=checkbox],[role=switch],[role=menuitem],[role=option],[contenteditable]';
@@ -72,7 +76,7 @@ _PREPARE_JS = r"""
     if (!visible(n)) continue;
     pointer.push({ label: label(n), text: (n.textContent || '').trim().slice(0, 40) });
   }
-  return { count: list.length, expected: list, pointer_only: pointer, segmented };
+  return { count: list.length, expected: list, pointer_only: pointer, segmented, radios };
 }
 """
 
@@ -132,7 +136,10 @@ def walk(page: Any, limit: int = MAX_STOPS) -> dict[str, Any]:
             stops.append(stop)
         reached = {s.get("mark") for s in stops if s.get("mark")}
         expected = prep.get("expected") or []
-        unreached = [{"label": row.split("|", 1)[0], "text": row.split("|", 1)[1]} for i, row in enumerate(expected, 1) if str(i) not in reached]
+        radios = prep.get("radios") or {}
+        groups = {radios[mark] for mark in reached if mark in radios}
+        unreached = [{"label": row.split("|", 1)[0], "text": row.split("|", 1)[1]} for i, row in enumerate(expected, 1)
+                     if str(i) not in reached and radios.get(str(i)) not in groups]
         # an element inside a shadow root or one the page moved focus past counts as reached by its host's stop
         return {"stops": stops, "complete": complete, "tab_stops": len(stops), "focusable": prep.get("count", 0), "unreached": unreached,
                 "pointer_only": prep.get("pointer_only") or []}

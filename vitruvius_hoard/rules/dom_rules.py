@@ -106,6 +106,17 @@ _OVERUSED = {"inter", "roboto", "open sans", "montserrat", "fraunces", "geist", 
              "inter tight", "geist sans", "source sans pro", "source sans 3"}
 
 
+# Faces to propose instead, by the place the overused one holds. None of them is in the list above.
+_FRESH_SERIF = ("Newsreader", "Literata", "Vollkorn")
+_FRESH_HEAD = ("Bricolage Grotesque", "Hanken Grotesk", "Schibsted Grotesk")
+_FRESH_BODY = ("Hanken Grotesk", "Public Sans", "Figtree")
+
+
+def overused(stack: str) -> bool:
+    """Does this family (or the first family of this stack) trip ``slop/overused-font``?"""
+    return next(iter(_family_names(stack)), "") in _OVERUSED
+
+
 @drule("slop/overused-font")
 def overused_font(cx: Ctx):
     d = cx.wide
@@ -126,7 +137,15 @@ def overused_font(cx: Ctx):
     hf, bf = fam("heading", heads), fam("body", body)
     named = [(role, f) for role, f in (("heading", hf), ("body", bf)) if f in _OVERUSED]
     if named:
-        return [F("slop/overused-font", "The " + " and ".join(f"{role} face is {f.title()}" for role, f in named) + ".", {role: f for role, f in named})]
+        options = {role: list(_FRESH_BODY if role == "body" else _FRESH_SERIF if _SERIF.search(f) else _FRESH_HEAD) for role, f in named}
+        found = F("slop/overused-font", "The " + " and ".join(f"{role} face is {f.title()}" for role, f in named) + ".",
+                  {**{role: f for role, f in named}, "alternatives": options},
+                  "Choose a face that gives the interface personality; pair it with a quiet body face. "
+                  + " ".join(f"For the {role}: {', '.join(faces)}." for role, faces in options.items()))
+        place = {"heading": "titulares", "body": "texto"}
+        found["fix_es"] = ("Elige una tipografía que dé personalidad a la interfaz y emparéjala con una de texto discreta. "
+                           + " ".join(f"Para {place[role]}: {', '.join(faces)}." for role, faces in options.items()))
+        return [found]
 
 
 _SERIF = re.compile(r"serif|georgia|times|garamond|cormorant|playfair|fraunces|lora|merriweather|newsreader|baskerville|bodoni|didot|spectral|crimson|gloock|libre caslon|source serif|dm serif|instrument serif|young serif|literata|cardo|tiempos|canela", re.I)
@@ -156,6 +175,17 @@ def _small_label(e: El, head: El) -> bool:
     return small and (tracked or chip or accent)
 
 
+def _navigation(e: El, head: El) -> bool:
+    """The page's own navigation (a menu, its current item, a top bar with links) is not a label for the heading under it."""
+    chain = (e, *e.ancestors())
+    if any(a.tag == "nav" or a.d.get("cur") or a.d.get("role") in ("navigation", "menubar", "tablist") for a in chain):
+        return True
+    bar = next((a for a in chain if a.tag == "header" or a.d.get("role") == "banner"), None)
+    if bar is None or bar in head.ancestors():
+        return False
+    return e.tag in ("a", "button") or e.in_tag("a", "button") or sum(c.tag == "a" for c in bar.descendants()) >= 2
+
+
 def _label_above(d: Dom, head: El) -> Optional[El]:
     best = None
     for e in d.els:
@@ -167,7 +197,7 @@ def _label_above(d: Dom, head: El) -> Optional[El]:
             continue
         if e.tag in ("h1", "h2", "h3", "h4", "p") and e.fs > 16:
             continue
-        if _small_label(e, head) and (best is None or e.bottom > best.bottom):
+        if _small_label(e, head) and (best is None or e.bottom > best.bottom) and not _navigation(e, head):
             best = e
     return best
 
@@ -499,8 +529,11 @@ def cramped_padding(cx: Ctx):
         need = max(8, 0.5 * e.fs)
         bw = e.borders
         left, right = e.pad[3] + bw[3], e.pad[1] + bw[1]
+        ink = e.d.get("tx")  # where the text really starts and ends: a centred badge has room without any padding
+        if ink:
+            left, right = max(left, ink[0] - e.x), max(right, e.right - ink[1])
         if min(left, right) < need - 0.5 and e.w < d.width * 0.9:
-            hits.append(f"{e.snippet(24)} pad {left:g}/{right:g}px < {need:g}px")
+            hits.append(f"{e.snippet(24)} gap {left:g}/{right:g}px < {need:g}px")
     hits = uniq(hits)
     if hits:
         return [F("quality/cramped-padding", f"{len(hits)} filled or bordered box(es) with text closer than max(8px, 0.5em) to the side.", hits[:6])]

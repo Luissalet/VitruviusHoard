@@ -63,7 +63,9 @@ def _saturated(c, s_min: float = 0.45, l_lo: float = 0.22, l_hi: float = 0.82) -
 
 
 def _visible(e: El) -> bool:
-    return e.w > 0 and e.h > 0 and (e.st("op") is None or float(e.st("op")) >= 0.3) and e.st("vis") != "hidden"
+    # A skip link parked left of or above the page only appears on focus: nobody sees it on the first screen.
+    return (e.w > 0 and e.h > 0 and e.right > 0 and e.bottom > 0 and (e.st("op") is None or float(e.st("op")) >= 0.3)
+            and e.st("vis") != "hidden")
 
 
 def _texty(d: Dom, n: int = 1) -> list[El]:
@@ -375,7 +377,7 @@ def _button_like(e: El) -> bool:
 @drule("unslop/too-many-ctas")
 def too_many_ctas(cx: Ctx):
     def fn(d: Dom):
-        hero = [e for e in d.els if _button_like(e) and _visible(e) and e.y < d.vh and not e.in_tag("nav", "header", "form")]
+        hero = [e for e in d.els if _button_like(e) and _visible(e) and e.y < d.vh and e.x < d.width and not e.in_tag("nav", "header", "form")]
         return hero if len(hero) >= 3 else []
     return emit("unslop/too-many-ctas", cx, fn, lambda h: f"The first screen offers {len(h)} buttons.")
 
