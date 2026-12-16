@@ -17,6 +17,7 @@ from uuid import uuid4
 
 from .app_source_map import _HTML, _VOID, _attribute_edit
 from .block_css import Palette, Uses, drawn_ink, portable_css, recolour_declarations
+from .canvas_glass import lens_filter_id
 from .hoard_link.agentkit import AppError
 
 CSS_FILE = "assets/blocks.css"
@@ -110,7 +111,21 @@ def fresh(fragment, suffix, *, ids=True):
             elif name == "href" and value.startswith("#") and value[1:] in known:
                 edits[name] = value + suffix
         return edits
-    return edit_tags(fragment, change)
+    copy = edit_tags(fragment, change)
+    # A lens filter belongs to one piece: the copy's filter points at the copy, under its own name.
+    for tag in tags:
+        key = dict(tag.attrs).get("data-canvas-lens")
+        owner = key and next((attr for other in tags for attr, value in other.attrs
+                              if value == key and (attr == "data-vid" or attr == "id" and ids)), None)
+        if not owner:
+            continue
+        filter_id = lens_filter_id(key)
+        copy = copy.replace(f'data-canvas-lens="{key}"', f'data-canvas-lens="{key}{suffix}"')
+        copy = re.sub(rf"(?<=url\(#){filter_id}(?=\))", filter_id + suffix, copy)
+        copy = re.sub(rf'(?<=id="){filter_id}(?=")', filter_id + suffix, copy)
+        for spelled in (f'[{owner}="{key}"]', f"#{key}"):
+            copy = copy.replace(f"{spelled} {{", f"{spelled.replace(key, key + suffix)} {{")
+    return copy
 
 
 def _rename_main(fragment):

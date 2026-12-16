@@ -121,6 +121,34 @@ def test_piece_travels_to_another_application_with_the_rules_it_needed(canvas):
     assert home["pages/index.html"].count('class="price"') == 2 and "assets/blocks.css" not in home
 
 
+def test_glass_light_and_motion_travel_with_a_piece(canvas):
+    store, project, apply = canvas
+    apply([{"op": "material", "value": "glass", "variant": "lens"}, {"op": "light", "value": "pointer"},
+           {"op": "motion", "value": "rise"}], [{"selector": "#one", "box": {"x": 0, "y": 0, "w": 300, "h": 120}}])
+    saved = store.get(project["id"])
+    page = SourcePage(saved["files"], lambda revision: saved["files"])
+    piece = canvas_blocks.cut(saved, page, [page.bind("#one")], name="Cristal")
+    source = canvas_blocks.BlockSource(store.root.parent)
+    source.pieces.save(piece)
+    other = store.create("Otra", files={"pages/index.html": "<main><p id='p'>Hola</p></main>"})
+    made = apply([{"op": "insert", "block": "mine:" + piece["id"]}], ["#p"], id=other["id"])
+    apply([{"op": "insert", "block": "mine:" + piece["id"]}], ["#p"], id=other["id"])
+    files = store.get(other["id"])["files"]
+    layout, html = files["layout.html"], files["pages/index.html"]
+    assert all(mark in layout for mark in ("data-canvas-effects", "data-canvas-lens-runtime", "data-canvas-motion-runtime"))
+    tags = _HTML(html).tags
+    filters = [dict(tag.attrs)["id"] for tag in tags if tag.name == "filter"]
+    owners = [dict(tag.attrs)["data-canvas-lens"] for tag in tags if "data-canvas-lens" in dict(tag.attrs)]
+    assert len(set(filters)) == 2 and len(set(owners)) == 2
+    assert all(html.count(f"url(#{name})") >= 2 for name in filters)
+    assert all(any(owner in (dict(tag.attrs).get("data-vid"), dict(tag.attrs).get("id")) for tag in tags) for owner in owners)
+    apply([{"op": "delete"}], made["targets"], id=other["id"])
+    assert "data-canvas-motion-runtime" in store.get(other["id"])["files"]["layout.html"]
+    rest = next(tag for tag in _HTML(store.get(other["id"])["files"]["pages/index.html"]).tags if "data-block" in dict(tag.attrs))
+    apply([{"op": "delete"}], [f'[data-vid="{dict(rest.attrs)["data-vid"]}"]'], id=other["id"])
+    assert "data-canvas-motion-runtime" not in store.get(other["id"])["files"]["layout.html"]
+
+
 @pytest.mark.parametrize("text, words, placement", [
     ("Añade una sección de precios debajo", "precios", "section"),
     ("pon un pie de página al final", "pie de pagina", "end"),

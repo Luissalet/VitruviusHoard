@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .canvas_components import MATERIAL_NAMES as MATERIALS
 from .canvas_glass import PARAMS, VARIANTS
+from .canvas_motion import reported as reported_motion
 from .canvas_textures import texture_settings
 
 MAX_SELECTION = 24
@@ -118,6 +119,8 @@ def _item(raw):
                                            if k in PARAMS and isinstance(v, (int, float)) and not isinstance(v, bool)}
     if raw.get("light") is True:
         item["light"] = True
+    if motion := reported_motion(raw.get("motion")):
+        item["motion"] = motion
     tokens = raw.get("color_tokens")
     if isinstance(tokens, dict) and tokens:
         item["color_tokens"] = {name: value for name, value in list(tokens.items())[:12]

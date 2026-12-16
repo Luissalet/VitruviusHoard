@@ -37,6 +37,35 @@ Send the same operation to `POST /design/api/app-projects/{id}/canvas/operations
 
 Use `blueprint`, `waves`, `contour`, `graphite` or `none`. The ink is `dark` by default in the API. Opacity is an integer from 1 to 25. The selection reports `texture` with the name, ink, opacity and whether the computed background includes that tile. This checks the CSS applied in the open preview. Verify actual contrast in the rendered output before publishing.
 
+## Motion
+
+Select one or more pieces and open **Design → Motion**. Point at a tile to see the effect, click it to apply it. The piece plays the motion in the preview at once and the outline comes back when it ends. **Play** repeats it. A piece keeps one effect of each family, and clicking the marked tile removes it. **Remove motion** takes everything away and gives the source back as it was, including the block in the page head once no other piece moves.
+
+| Family | Effects | Settings |
+| --- | --- | --- |
+| On entrance | `fade`, `rise`, `from-left`, `from-right`, `zoom`, `focus`, `wipe` | duration, delay, intensity |
+| On hover or keyboard focus | `lift`, `tilt`, `shine`, `press`, `underline` | duration, intensity |
+| Continuous | `float`, `pulse`, `marquee`, `drift` (moving gradient) | cycle length, intensity |
+| With the scroll | `parallax`, `grow`, `progress` (a bar that fills) | intensity |
+
+**Cascade** works on a container: its direct children enter one after another with the chosen entrance. **Between pieces** sets the gap. Pieces already in view play on load. The rest play as they come into view while scrolling down. A marquee moves the children of a row, or a text as one line, and stops under the pointer. For a reading bar, apply **Progress** to a thin piece and pin it with **Size and position → Position → Sticky**.
+
+In Select and Comment mode the page is still, so outlines, handles and measurements match the saved layout. Switch to **Navigate** to see it as a visitor would. Clicking the preview stops a rehearsal.
+
+The Conversation tab understands short orders without a model, such as «que aparezca al hacer scroll», «que entren en cascada», «que se levante al pasar el ratón», «hazlo flotar», «más lento», «quítale el movimiento», `lift on hover`, `slower` or `remove the motion`. Use the `motion` operation from the API or `app_project_canvas_operate`.
+
+```json
+{"targets":["#cards"],"operations":[{"op":"motion","value":"rise","variant":"cascade","params":{"duration":700,"stagger":90}}]}
+```
+
+- `value` names the effect and its family follows from it. `value: "cascade"` turns the current entrance, or `rise`, into a cascade. `variant: "single"` goes back to the whole piece.
+- `params` takes `duration`, `delay` and `stagger` in ms and `intensity` from 0 to 100. A string such as `"+35%"` or `"-200"` moves the current value. Without `value` it adjusts the motion that the piece already has, in one family when `variant` names it.
+- `value: "none"` removes everything, or one family with `variant` set to `enter`, `hover`, `loop` or `scroll`.
+
+The selection reports `motion` with the effect of each family, `cascade` and the current settings.
+
+The piece stores the names in `data-canvas-motion` and the values in a block of its style attribute. One style and script pair in the page head plays them, with no dependency, so they travel in the ZIP. Durations and curves come from the motion rules of the [craft library](CRAFT-LIBRARY.md). The animations only touch transform, opacity, filter and clip-path, and they add to the transform of the piece, so a moved or rotated piece stays where it was saved. The saved page is always the finished state: without JavaScript, with reduced motion and in print every piece is in place. Below the fold nothing is hidden until the page scrolls, so full-page captures show it. Vitruvius holds the motion still before it measures or captures a page. Scroll effects use view and scroll timelines and stay still in browsers without them.
+
 ## Images and framing
 
 Select a single image in the preview and open **Design → Image and framing**. To start from an empty page, insert the **Image** component first. Choose a local PNG, JPEG or WebP (still images up to 2 MiB and 24 megapixels). Describe the new image or mark it decorative. The original bytes, including any file metadata, are embedded in the HTML and travel with the project and exported ZIP. The page needs no access to the original file.

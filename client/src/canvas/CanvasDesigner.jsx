@@ -7,6 +7,7 @@ import { autoPlacement, canContainPiece } from "./canvasPanel.js";
 import StyleBrush from "./StyleBrush.jsx";
 import CanvasImage from "./CanvasImage.jsx";
 import { MaterialPicker } from "./MaterialPicker.jsx";
+import { MotionPicker, useMotionReplay } from "./MotionPicker.jsx";
 const PIECES = [
   ["button", "Botón", "Button"],
   ["button-group", "Grupo de botones", "Button group"],
@@ -44,7 +45,7 @@ const SIZES = [
   ["content", "Contenido", "Content"],
 ];
 
-function Range({ name, initial, min = 0, max, unit = "px", reading, onPreview, endPreview, onCommit }) {
+function Range({ name, initial, min = 0, max, step = 1, unit = "px", reading, onPreview, endPreview, onCommit }) {
   const [value, setValue] = useState(initial);
   const [editing, setEditing] = useState(false);
   const draft = useRef(null);
@@ -83,6 +84,7 @@ function Range({ name, initial, min = 0, max, unit = "px", reading, onPreview, e
         aria-valuetext={display}
         min={Math.min(min, initial)}
         max={Math.max(max, initial)}
+        step={step}
         value={value}
         onChange={(event) => {
           const n = Number(event.target.value);
@@ -340,6 +342,7 @@ export function CanvasDesigner({ active, revision, es, selection, operate, send,
     ix = es ? 1 : 2;
   const style = (styles) => operate([{ op: "style", styles }]);
   const materials = new Set(live.map(piece => piece.material || null));
+  const expectReplay = useMotionReplay(live, send);
   const preview = styles => send({ type: "inspect/style-preview", styles, phase: "hold" });
   const endPreview = cancel => send({ type: "inspect/style-preview", phase: cancel ? "cancel" : "release" });
   const dims = item?.box || {};
@@ -479,6 +482,11 @@ export function CanvasDesigner({ active, revision, es, selection, operate, send,
                 onCommit={(n) => style({ opacity: String(n / 100) })}
               />
             </>,
+          )}
+          {group(
+            "motion",
+            tr("Movimiento", "Motion"),
+            <MotionPicker {...{ es, live, operate, send, expectReplay, Range }} />,
           )}
           {group(
             "layout",

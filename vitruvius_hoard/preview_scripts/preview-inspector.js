@@ -213,8 +213,10 @@
       const active = !!image?.includes('vt-' + name + '-' + ink + '-' + opacity + '%22');
       texture = {name, ink, opacity, active};
     }
+    const motion = motionOf(element);
     return {
       ...(texture ? {texture} : {}),
+      ...(motion ? {motion} : {}),
       ...(tag === 'img' ? {image: {
         alt: attrOf(element, 'alt'), width: element.naturalWidth, height: element.naturalHeight,
         responsive: attrOf(element, 'srcset') !== null || tagOf(element.parentElement || {}) === 'picture',
@@ -236,6 +238,26 @@
       anchor: anchorOf(element),
       same_vsrc_count: vsrc ? count(`[data-vsrc="${String(vsrc).replace(/["\\]/g, '\\$&')}"]`) : 0,
     };
+  }
+
+  // The saved motion of a piece: {enter, cascade, hover, loop, scroll} and the values of each one.
+  function motionOf(element) {
+    const names = (attrOf(element, 'data-canvas-motion') || '').split(/\s+/).filter(Boolean);
+    const read = name => element.style?.getPropertyValue?.('--canvas-motion-' + name).trim();
+    if (!names.length) return null;
+    const motion = {params: {}};
+    for (const family of ['enter', 'hover', 'loop', 'scroll']) {
+      const name = read(family);
+      if (!name || !names.includes(name)) continue;
+      motion[family] = name;
+      motion.params[family] = {};
+      for (const key of ['duration', 'delay', 'intensity', 'stagger']) {
+        const value = parseFloat(read(family + '-' + key));
+        if (Number.isFinite(value)) motion.params[family][key] = value;
+      }
+    }
+    if (motion.enter && names.includes('cascade')) motion.cascade = true;
+    return motion;
   }
 
   const textOf = element => compact(element.innerText ?? element.textContent).slice(0, MAX_TEXT);
@@ -1668,6 +1690,7 @@
       if (target && !selected.includes(target)) { selected = [target]; expired = []; schedule(); report(); }
       builder.menu({x:event.clientX, y:event.clientY}); swallow(event); return;
     }
+    if (active() && event.type === 'pointerdown') window.__canvasMotionPreview?.hold(true);   // work on a still page
     if (mode && builder?.pointer(event)) { swallow(event); return; }
     const hitOverlay = edits?.hit(event) || builder?.hit(event);
     if (!active() && !hitOverlay) return;
@@ -1711,6 +1734,7 @@
     if (!mode) edits?.leaveMode();
     if (!commenting) draft = null;
     setCursor(active());
+    window.__canvasMotionPreview?.hold(active());
     schedule(); report(modeRequest);
   }
 
@@ -1793,6 +1817,18 @@
         post('dock/image-thumbnail', { selector: data.selector, revision: revision(), url: canvas.toDataURL() });
       } catch { /* The position controls still work with the grid. */ }
     }
+    if (data.type === 'inspect/motion-play' && canvasHost && !commenting) {
+      const moving = selected.filter(element => element.isConnected);
+      moving[0]?.scrollIntoView?.({block: 'nearest', inline: 'nearest', behavior: 'instant'});
+      // The outline and the handles would hide the effect: they come back when it ends or the person clicks.
+      const mask = document.createElement('style');
+      mask.textContent = ':host{display:none!important}';
+      const playing = window.__canvasMotionPreview?.play(moving, data.family);
+      if (playing && root && mode) {
+        root.append(mask);
+        playing.finally(() => { mask.remove(); schedule(); });
+      }
+    }
     if (data.type === 'inspect/style-preview' && mode) {
       builder?.preview(data.styles, data.phase, data.maxWidth);
       if (data.phase === 'cancel') { schedule(); report(); }
@@ -1821,6 +1857,7 @@
       schedule();
     } else if (data.type === 'inspect/hello') {
       canvasHost = data.canvas === true;
+      window.__canvasMotionPreview?.settle(active());
       const message = snapshot(); lastRevision = message.revision;
       publishContext(message.selection); post('dock/inspector-ready', message);
     }

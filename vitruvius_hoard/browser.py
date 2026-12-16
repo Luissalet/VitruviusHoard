@@ -1582,6 +1582,8 @@ class BrowserWorker:
                     page.wait_for_timeout(wait_ms)
                     page.evaluate("Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(() => true)")
                 try:
+                    # Pieces moved by the canvas are measured and painted in their place, not halfway through an entrance.
+                    page.evaluate("() => { window.__canvasMotion?.hold?.(true); }")
                     page.wait_for_timeout(120)
                     layout[str(w)] = page.evaluate(LAYOUT_JS, True) if fresh else page.evaluate(LAYOUT_JS)
                     if fresh and len(script_errors) > errors_before:

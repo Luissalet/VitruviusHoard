@@ -18,6 +18,7 @@ from . import canvas_blocks
 from .app_source_map import _HTML, _VOID, _attribute_edit, source_position, source_tag
 from .canvas_components import component_markup, material_plan, shape_style
 from .canvas_glass import effects_head, lens_filter_id, lens_head, lens_markup
+from .canvas_motion import ATTRIBUTE, apply_motion, sync_head
 from .canvas_responsive import adapt
 from .canvas_textures import texture_style
 from .canvas_images import ImageEdit, apply_image
@@ -51,6 +52,7 @@ class Operation(BaseModel):
         "material",
         "texture",
         "light",
+        "motion",
         "shape",
         "scroll",
         "position",
@@ -468,7 +470,21 @@ class SourcePage:
             host = destination.file if destination.file.startswith("public/") else "layout.html"
             host = host if host in self.files else destination.file
             self.files[host] = canvas_blocks.link(self.files[host])
+        for node in nodes:
+            self.carry(node)
         return nodes
+
+    def carry(self, node):
+        """The page head gets the small runtimes that the materials, light and motion of a new piece rely on."""
+        tag = self.locate(node)
+        inner = _HTML(self.files[node.file][tag.start:_node_end(tag)]).tags
+        attrs = [dict(item.attrs) for item in inner]
+        if any("data-canvas-light" in item or "canvas-aurora" in (item.get("style") or "") for item in attrs):
+            self.ensure_effects(node)
+        if any("data-canvas-lens" in item for item in attrs):
+            self.ensure_head(node, "data-canvas-lens-runtime", lens_head())
+        if any(ATTRIBUTE in item for item in attrs):
+            sync_head(self, node)
 
     def remove(self, node):
         tag = self.locate(node)
@@ -656,6 +672,8 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None, blo
             elif op.op == "delete":
                 for node in nodes:
                     page.remove(node)
+                for node in {node.file: node for node in nodes}.values():
+                    sync_head(page, node)
                 nodes = []
             elif op.op == "duplicate":
                 nodes = [page.duplicate(node) for node in nodes]
@@ -708,6 +726,9 @@ def apply_operations(projects, project_id, body, *, actor=None, author=None, blo
                     page.attribute(node, "data-canvas-light", "pointer" if op.value == "pointer" else None)
                     if op.value == "pointer":
                         page.ensure_effects(node)
+            elif op.op == "motion":
+                for node in nodes:
+                    apply_motion(page, node, op)
             elif op.op == "texture":
                 for node in nodes:
                     tag = page.locate(node)
