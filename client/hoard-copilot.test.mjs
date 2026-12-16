@@ -23,6 +23,8 @@ const makeApi = (calls = []) => {
   };
 };
 const noForms = () => {};
+// The module reads the launcher address from the built page when it loads.
+globalThis.document = { documentElement: { dataset: {} } };
 
 test("isNoObjectId treats new/blank placeholders as no object", () => {
   for (const id of [undefined, null, "", " ", "new", "NEW", "undefined", "null"]) assert.equal(isNoObjectId(id), true);
