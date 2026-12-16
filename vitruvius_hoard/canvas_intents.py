@@ -106,6 +106,35 @@ COMPONENT_ES = {"button": "un botón", "button-group": "un grupo de botones", "t
                 "table": "una tabla", "form": "un formulario", "field": "un campo", "image": "una imagen",
                 "icon": "un icono", "text": "un texto", "scroll": "una zona con scroll", "modal": "un diálogo",
                 "divider": "un separador"}
+# Motion orders, in Spanish and English: (pattern, operation, what it now does). They are read before anything else, so
+# «al hacer scroll» is not taken for a scroll area nor «flotar» for a pinned piece.
+MOTION = [
+    (r"\b(?:en cascada|un[oa]? (?:a un[oa]?|tras otr[oa]|detras de otr[oa]|despues de otr[oa])|por turnos|escalonad[oa]s?|stagger(?:ed)?|one by one|one after (?:another|the other))\b",
+     {"value": "cascade"}, "lo de dentro entra pieza a pieza"),
+    (r"\b(?:desde|entr\w+ por) la izquierda\b|\bfrom the left\b", {"value": "from-left"}, "entra desde la izquierda"),
+    (r"\b(?:desde|entr\w+ por) la derecha\b|\bfrom the right\b", {"value": "from-right"}, "entra desde la derecha"),
+    (r"\b(?:(?:entr\w+|aparezc\w+) )?(?:subiendo|desde abajo)\b|\b(?:rise|slide) (?:up|in)\b|\bfrom below\b", {"value": "rise"}, "entra subiendo"),
+    (r"\b(?:(?:entr\w+|aparezc\w+) )?(?:acercandose|creciendo|con zoom)\b|\bzoom in\b", {"value": "zoom"}, "entra creciendo"),
+    (r"\b(?:que )?(?:se )?(?:enfoque\w*|entre\w* (?:desenfocad[oa]s?|borros[oa]s?))\b|\bcome into focus\b", {"value": "focus"}, "entra enfocándose"),
+    (r"\b(?:que )?se (?:destape\w*|descubra\w*|revele\w*)\b|\b(?:uncover|wipe in|reveal)\b", {"value": "wipe"}, "se destapa al entrar"),
+    (r"\b(?:aparezc\w+|aparec(?:er|iendo)|fade in|appears?)\b", {"value": "fade"}, "aparece al entrar en pantalla"),
+    (r"\b(?:levant\w+|elev[ae]\w*)\b|\blifts?\b", {"value": "lift"}, "se levanta al pasar el ratón"),
+    (r"\b(?:inclin\w+|tilts?)\b(?: en 3d| in 3d)?", {"value": "tilt"}, "se inclina hacia el puntero"),
+    (r"\b(?:(?:un )?brillo que (?:la |lo )?cruce|que (?:le |la |lo )?(?:cruce|pase) un brillo|shine on hover)\b|\bque brille(?= al pasar| con el raton)",
+     {"value": "shine"}, "un brillo la cruza al pasar el ratón"),
+    (r"\b(?:hund\w+)\b(?: al (?:pulsar\w*|hacer clic|clicar))?|\bsinks? (?:on|when) (?:press\w*|click\w*)\b", {"value": "press"}, "se hunde al pulsarla"),
+    (r"\bsubrayado (?:que crezca|que crece|animado)\b|\b(?:se )?subray\w+(?= al pasar| con el raton)|\bunderline (?:grows?|on hover)\b",
+     {"value": "underline"}, "el subrayado crece al pasar el ratón"),
+    (r"\bflot(?:ar|ando|e|en)\b|\bfloat(?:s|ing)?\b", {"value": "float"}, "flota sin parar"),
+    (r"\b(?:latido|(?:que|hazl[oa]s?) (?:lat[ae]n?|latir)|palpit\w+|latiendo|pulse|heartbeat)\b", {"value": "pulse"}, "late sin parar"),
+    (r"\b(?:marquesina|carrusel continuo|marquee|ticker)\b", {"value": "marquee"}, "pasa en marquesina"),
+    (r"\b(?:degradado (?:animado|vivo|que se mueva|en movimiento)|(?:mueve|anima) el degradado|(?:animated|moving) gradient)\b", {"value": "drift"}, "su degradado se desplaza"),
+    (r"\b(?:paralaje|parallax)\b", {"value": "parallax"}, "tiene paralaje al bajar"),
+    (r"\b(?:crezca\w*|crecer|grows?)(?= al (?:bajar|hacer scroll|entrar)| con el scroll| (?:on|with) scroll)", {"value": "grow"}, "crece al entrar en pantalla"),
+    (r"\b(?:barra de (?:progreso|avance|lectura)|(?:reading )?progress bar)(?: de lectura| de la pagina)?\b", {"value": "progress"}, "se llena según baja la página"),
+]
+MOTION_WHEN = (r"\b(?:al|cuando (?:se |yo )?|con el|on|with|when|as you) ?(?:hac(?:er|es|emos) |haga\w* |the )?(?:scroll(?:ing)?|bajar|baje\w*|desplaz\w+|hover(?:ing|ed)?|load|"
+               r"carg(?:ar|ue)(?: la pagina)?|entr(?:ar|e)(?: en (?:la )?pantalla)?|llegar a (?:ella|el|ello)|pas(?:ar|e|es|o)(?: por encima)?(?: con)?(?: el| the)?(?: raton| cursor| puntero| mouse)?(?: por encima| encima)?|pulsar\w*|press\w*)\b")
 TEXT_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "span", "a", "label", "strong", "em", "small", "b", "i",
              "blockquote", "figcaption", "caption", "dt", "dd", "li"}
 CONTAINERS = {"div", "section", "header", "footer", "nav", "aside", "main", "article", "form", "ul", "ol", "fieldset",
@@ -140,6 +169,42 @@ class Plan:
     @property
     def handled(self):
         return bool(self.operations or self.group or self.clarify)
+
+
+def _motion(t) -> list[tuple]:
+    """Steps of the motion orders in the text, consuming the words that only say when it happens."""
+    from .canvas_motion import EFFECTS
+    steps = []
+
+    def add(match, operation, check, phrase):
+        steps.append((match.start(), {"op": "motion", **operation}, ("motion", check), phrase))
+
+    nouns = r"(?:movimiento|animacion(?:es)?|efecto (?:de|al) \w+|motion|animations?)"
+    for match in t.find(rf"\b(?:quita\w*|sin|elimina\w*|retira\w*|fuera|para|remove|no|stop|without)\b (?:(?:todo|toda|el|la|las|los|le|the|all|any|su|of) )*{nouns}\b"
+                        r"|\b(?:que )?deje de moverse\b|\bstop moving\b"):
+        add(match, {"value": "none"}, {}, "le quité el movimiento")
+    for match in t.find(r"\b(?:que )?(?:no|deje de|stop) (?:flot\w+|lata|latir|float\w*|puls\w+)\b"):
+        add(match, {"value": "none", "variant": "loop"}, {"loop": None}, "ya no se mueve sin parar")
+    for pattern, operation, phrase in MOTION:
+        for match in t.find(pattern):
+            if re.search(r"\b(?:no|nunca|sin que|not|never|don t)(?: se| lo| la)? $", t.text[:match.start()]):
+                t.used.remove(match.span())   # «que no aparezca» is another request: leave it to the agent
+                continue
+            name = operation["value"]
+            add(match, dict(operation), {"cascade": True} if name == "cascade" else {EFFECTS[name]["family"]: name}, "ahora " + phrase)
+            break
+    for match in t.find(r"\b(?:mas (?:lent[oa]s?|despacio|pausad[oa]s?)|slower|more slowly)\b"):
+        add(match, {"params": {"duration": "+35%"}}, None, "lo hice más lento")
+    for match in t.find(r"\b(?:mas (?:rapid[oa]s?|deprisa|agil(?:es)?)|menos lent[oa]s?|faster|quicker)\b"):
+        add(match, {"params": {"duration": "-25%"}}, None, "lo hice más rápido")
+    for match in t.find(r"\b(?:mas (?:exagerad[oa]s?|marcad[oa]s?|intens[oa]s?|notable)|con mas (?:fuerza|movimiento)|mas movimiento|stronger|more intense)\b"):
+        add(match, {"params": {"intensity": "+20"}}, None, "le di más intensidad al movimiento")
+    for match in t.find(r"\b(?:mas (?:sutil(?:es)?|discret[oa]s?)|menos (?:exagerad[oa]s?|marcad[oa]s?|intens[oa]s?|movimiento)|movimiento mas suave|mas suave el movimiento|subtler|more subtle)\b"):
+        add(match, {"params": {"intensity": "-20"}}, None, "le quité intensidad al movimiento")
+    if steps:
+        t.find(MOTION_WHEN)
+        t.find(r"\b(?:entr(?:e|en|ar)|salg\w+|muev\w+|anima\w*|movimiento|animacion|efecto|raton|cards?|pieces?|button|title|image|section|and|fade|with|piece|them|they|move|animate|motion|animation|sin parar|hacia el (?:raton|puntero|cursor)|towards? the (?:pointer|cursor|mouse))\b")
+    return steps
 
 
 class _Text:
@@ -205,6 +270,7 @@ def parse(raw: str) -> Plan:
     t = _Text(text)
     plan = Plan()
     steps: list[tuple[int, dict, tuple, str]] = []   # (position, operation, check, phrase)
+    motion = _motion(t)
 
     # Inserting a new piece: "añade un botón al lado", "mete una tarjeta dentro".
     comp = "|".join(f"(?:{pattern})" for pattern, _ in COMPONENTS)
@@ -368,6 +434,7 @@ def parse(raw: str) -> Plan:
     if deleting and not steps and not plan.group:
         steps.append((deleting.start(), {"op": "delete"}, ("delete", None), "lo borré"))
 
+    steps += motion
     if t.leftover():
         return Plan()
     if plan.clarify and not steps:
@@ -396,6 +463,7 @@ def compact(item: dict) -> dict:
         "vsrc": item.get("vsrc"),
         "style": {key: computed.get(key) for key in ("display", "position", "overflowY", "width", "height",
                                                      "backgroundColor", "borderRadius") if computed.get(key)},
+        **({"motion": item["motion"]} if item.get("motion") else {}),
         "html": (item.get("html") or "")[:600],
     }
 
@@ -503,6 +571,10 @@ def _verify(checks, before: dict, after: dict | None, removed: bool):
                 problems.append(f"la posición sigue en {new.get('position')} y no en {detail}")
             else:
                 facts.append(f"posición {detail}")
+        elif kind == "motion" and detail is not None:
+            now = first.get("motion") or {}
+            if (not detail and now) or any(now.get(key) != value for key, value in detail.items()):
+                problems.append("la pieza no muestra ese movimiento")
         elif kind == "shape":
             # Materials act on layers the card does not measure (blur, shadows, gradients); a shape shows in the radius.
             if old and old.get("borderRadius") == new.get("borderRadius"):
@@ -756,6 +828,17 @@ def agent_verification(services, project_id, operations, result, before: list[di
                 "textures": {key: item.get("texture") for key, item in after.items()},
                 "note": "La textura calculada coincide. Comprueba el contraste con app_project_render."
                         if matches else "No se ha podido confirmar la textura en todas las piezas."}
+    moved = [op for op in operations if op.op == "motion"]
+    if moved and not removed and len(moved) == len(operations):
+        pieces = {key: item.get("motion") for key, item in after.items()}
+        wanted = moved[-1].value
+        ok = bool(pieces) and (wanted is None or all(
+            (motion is None) if wanted == "none" and not moved[-1].variant else wanted == "none" or wanted in {
+                *((motion or {}).get(k) for k in ("enter", "hover", "loop", "scroll")), "cascade" if (motion or {}).get("cascade") else None}
+            for motion in pieces.values()))
+        return {"measured": True, "matches": ok, "motion": pieces,
+                "note": "El movimiento está en la pieza. En modo Seleccionar la página está quieta: se ve con «Reproducir» o navegando."
+                        if ok else "No se ha podido confirmar el movimiento en todas las piezas."}
     if not removed and operations and operations[-1].op == "image":
         return _image_measurement(after, operations[-1].image)
     if removed:
