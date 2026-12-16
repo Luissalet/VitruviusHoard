@@ -29,7 +29,7 @@ def test_injection_preserves_html_and_script_order():
     scripts = ("app-bridge.js", *PREVIEW_SCRIPTS)
     inspector = f'<script src="{SCRIPT_ROOT}{INSPECTOR_SCRIPT}"></script>'
     deferred = "".join(f'<script defer src="{SCRIPT_ROOT}{name}"></script>'
-                       for name in ("app-bridge.js", "canvas-builder.js", "preview-refresh.js"))
+                       for name in ("app-bridge.js", "canvas-builder.js", "canvas-motion-preview.js", "preview-refresh.js"))
     assert inject_scripts(source, scripts) == source.replace(
         "<body>", inspector + "<body>",
     ).replace("</BODY>", deferred + "</BODY>")

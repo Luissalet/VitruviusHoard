@@ -39,9 +39,10 @@
   }
 
   const sourceAssets = "script, style, link";
+  const motion = "data-canvas-motion";   // patched in place like the style attribute: the piece keeps its listeners
   const unsafe = sourceAssets + ", template[shadowrootmode], [data-vgen]";
   const attributes = (node, identityAssigned) => [...node.attributes]
-    .filter(({ name }) => name !== "data-vsrc" && name !== "style" && !(identityAssigned && name === "data-vid"))
+    .filter(({ name }) => name !== "data-vsrc" && name !== "style" && name !== motion && !(identityAssigned && name === "data-vid"))
     .map(({ name, value }) => [name, value]).sort();
   const text = node => [...node.childNodes].flatMap((child, index) =>
     child.nodeType === Node.TEXT_NODE ? [[index, child.data]] : []);
@@ -366,7 +367,8 @@
           reanchor.push(edit);
         }
       }
-      if (identityAssigned || before.getAttribute("style") !== after.getAttribute("style")) {
+      if (identityAssigned || before.getAttribute("style") !== after.getAttribute("style") ||
+          before.getAttribute(motion) !== after.getAttribute(motion)) {
         const target = node || liveNode(before);
         if (!target?.style || !before.style || !after.style) return null;
         reanchor.push({ node: target, before, after, style: true, identityAssigned });
@@ -479,6 +481,8 @@
           if (after.hasAttribute("data-vid")) node.setAttribute("data-vid", after.getAttribute("data-vid"));
           else node.removeAttribute("data-vid");
         }
+        if (after.hasAttribute(motion)) node.setAttribute(motion, after.getAttribute(motion));
+        else node.removeAttribute(motion);
         patchStyle(node, before, after);
         node.dispatchEvent(new CustomEvent("vitruvius:source-style", {
           bubbles: true, detail: { before: before.style, after: after.style },
