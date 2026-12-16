@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
-import { canvasHistoryEntries, latestUndoableEdit } from "./canvasPanel.js";
+import { autoPlacement, canvasHistoryEntries, latestUndoableEdit, pieceFields } from "./canvasPanel.js";
 
-const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired, computed }) => ({
+const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired, computed, label }) => ({
   selector,
   vsrc,
   tag,
@@ -10,6 +10,7 @@ const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired, compute
   box,
   vgen,
   expired,
+  ...(label ? { label: String(label).slice(0, 200) } : {}),
   // Glass starts from the colour the piece shows and a lens follows its corners.
   ...(computed?.backgroundColor ? { fill: computed.backgroundColor } : {}),
   ...(computed?.borderRadius ? { radius: computed.borderRadius } : {}),
@@ -222,8 +223,46 @@ export function useCanvasOperations({
     };
     queue.current = queue.current.then(task, task);
   };
+  const live = () => latest.current.selection.filter((item) => !item.expired);
+  /** Adds a palette entry next to the selection, or at the end of the page when nothing is selected. */
+  const insert = (entry, placement = "auto") => {
+    const item = live()[0];
+    if (!item) return latest.current.send({ type: "inspect/append-piece", component: entry });
+    return operate([{ op: "insert", ...pieceFields(entry), ...(placement === "auto" ? autoPlacement(entry, item) : { placement }) }]);
+  };
+  const keep = async (name) => {
+    const ctx = latest.current, id = getId(), targets = live().map(compactRef);
+    if (!id || !targets.length) return null;
+    const es = ctx.lang === "es";
+    await queue.current.catch(() => {});
+    try {
+      const piece = await api.saveCanvasPiece(id, { targets, ...(name ? { name } : {}) });
+      ctx.notify(es ? `«${piece.name}» está en Mis piezas.` : `“${piece.name}” is in My pieces.`);
+      window.dispatchEvent(new CustomEvent("vitruvius:pieces"));
+      return piece;
+    } catch (error) { ctx.notify(error.message); return null; }
+  };
+  const clipboard = async (action) => {
+    const ctx = latest.current, id = getId();
+    if (!id) return;
+    const es = ctx.lang === "es";
+    if (action === "paste") {
+      const item = live()[0];
+      if (!item) ctx.send({ type: "inspect/append-piece", component: "block:clip" });
+      else void operate([{ op: "insert", block: "clip", placement: item.tag === "main" ? "inside" : "after" }]);
+      return;
+    }
+    const targets = live();
+    if (!targets.length) return;
+    await queue.current.catch(() => {});
+    try {
+      const piece = await api.copyCanvasPiece(id, { targets: targets.map(compactRef) });
+      setStatus(es ? `Copiado: ${piece.name}` : `Copied: ${piece.name}`);
+      if (action === "cut") void operate([{ op: "delete" }], targets);
+    } catch (error) { ctx.notify(error.message); }
+  };
   const methods = useRef(null);
-  methods.current = { operate, history };
+  methods.current = { operate, history, clipboard };
   useEffect(() => {
     const r = recall.current;
     if (r && r.revision === visibleRevision && r.seq === interaction.current) {
@@ -247,6 +286,7 @@ export function useCanvasOperations({
         setMenu(null);
       }
       if (data.type === "dock/operate") void methods.current.operate(data.operations, data.targets, data.overlap);
+      if (data.type === "dock/clipboard") void methods.current.clipboard(data.action);
       if (data.type === "dock/piece-history") methods.current.history(data.redo === true);
       if (data.type === "dock/piece-menu") {
         const rect = frame.getBoundingClientRect();
@@ -276,6 +316,14 @@ export function useCanvasOperations({
         methods.current.history(key === "y" || event.shiftKey);
         return;
       }
+      const board = { c: "copy", x: "cut", v: "paste" }[key];
+      const onCanvas = target === document.body || target.closest?.(".canvas-layer-list");
+      if (mod && !event.altKey && !event.shiftKey && board && onCanvas && getId() && !String(window.getSelection() || "") &&
+          (board === "paste" || selection.some((item) => !item.expired))) {
+        event.preventDefault();
+        void methods.current.clipboard(board);
+        return;
+      }
       if (!selection.some((item) => !item.expired) || target.closest?.("[role=menu]")) return;
       if (event.altKey && event.key === "Enter") {
         event.preventDefault();
@@ -297,7 +345,7 @@ export function useCanvasOperations({
     };
   }, [frameRef]);
   const entries = useMemo(() => project ? canvasHistoryEntries(project) : [], [project]);
-  return { operate, history, menu, close: () => setMenu(null), status, overlap,
+  return { operate, history, insert, keep, clipboard, menu, close: () => setMenu(null), status, overlap,
     keepSize: () => setOverlap(null),
     restoreSize: () => {
       if (!overlap) return;
@@ -309,7 +357,7 @@ export function useCanvasOperations({
     canRedo: Boolean(entries[0]?.redoRevision) };
 }
 
-export function PieceMenu({ at, onClose, show, operate, history, send, es, multiple }) {
+export function PieceMenu({ at, onClose, show, operate, history, clipboard, keep, send, es, multiple }) {
   const ref = useRef(null);
   const [point, setPoint] = useState(at);
   useEffect(() => {
@@ -353,7 +401,11 @@ export function PieceMenu({ at, onClose, show, operate, history, send, es, multi
       : []),
     [tr("Subir al padre", "Select parent"), () => send({ type: "inspect/relative", direction: "parent" })],
     [tr("Bajar al hijo", "Select child"), () => send({ type: "inspect/relative", direction: "child" })],
+    [tr("Copiar", "Copy"), () => clipboard("copy"), "Ctrl C"],
+    [tr("Cortar", "Cut"), () => clipboard("cut"), "Ctrl X"],
+    [tr("Pegar", "Paste"), () => clipboard("paste"), "Ctrl V"],
     [tr("Duplicar", "Duplicate"), () => operate([{ op: "duplicate" }]), "Ctrl D"],
+    [tr("Guardar en Mis piezas", "Save to My pieces"), () => keep()],
     [tr("Borrar", "Delete"), () => operate([{ op: "delete" }]), tr("Supr", "Del")],
     [tr("Deshacer", "Undo"), () => history(false), "Ctrl Z"],
     [tr("Rehacer", "Redo"), () => history(true), "Ctrl ⇧ Z"],

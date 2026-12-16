@@ -4,6 +4,14 @@
 export const MODES = ["navigate", "select", "comment", "handles"];
 
 const leafTags = new Set("area base br col embed hr img input link meta param source track wbr button a label select option textarea svg path h1 h2 h3 h4 h5 h6 p".split(" "));
+
+/** The insert fields of a palette entry: a component name, or block:<id> (|original keeps the block's own colours). */
+export function pieceFields(entry) {
+  if (!entry.startsWith("block:")) return { component: entry };
+  const [block, colors] = entry.slice(6).split("|");
+  return { block, ...(colors ? { colors } : {}) };
+}
+
 export const canContainPiece = (tag) => Boolean(tag) && !leafTags.has(tag);
 
 const INLINE_PIECES = new Set(["button", "button-group", "field", "icon", "text"]);
@@ -14,6 +22,11 @@ const BLOCK_HOLDERS = new Set(["main", "body", "dialog", "form"]);
  * only goes inside the page itself, a dialog, a form or a scroll area; a card next to a card is a sibling. */
 export function autoPlacement(component, item) {
   const to = ref => ({ ...ref, revision: item.revision });
+  if (component.startsWith("block:")) {
+    // A whole block is a section of the page, unless the selection is a page or an empty box waiting for something.
+    if (item.tag === "main" || (canContainPiece(item.tag) && !item.text && item.box?.h > 24)) return { placement: "inside" };
+    return { placement: "section" };
+  }
   if (component === "topbar" && item.page_start) return { placement: "before", to: to(item.page_start) };
   const inline = INLINE_PIECES.has(component);
   if (!inline && item.block_host) return { placement: "after", to: to(item.block_host) };
