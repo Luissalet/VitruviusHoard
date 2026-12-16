@@ -23,6 +23,36 @@ Read the source with `GET /design/api/app-projects/{id}/selection` or MCP `app_p
 }
 ```
 
+## Library blocks
+
+An insert operation can bring a whole block of the template library into an open page. Find one with `GET /design/api/canvas-blocks` (`q`, `group`, `limit`, `offset`) or MCP `app_canvas_blocks`. The answer lists the blocks and the size of each group for the search. Blocks whose licence has not been verified are left out.
+
+```json
+{"targets":["#intro"],"operations":[{"op":"insert","block":"hyperui-marketing-pricing-1","placement":"section"}]}
+```
+
+- `placement: "section"` puts the block after the section that holds the target, or last in the page. `before`, `after` and `inside` work as with components. A target inside a paragraph, a link or a button moves out to valid ground.
+- `colors: "project"` (the default) spells the block's neutral colours as mixes of the project's paper and ink, and its main hue as the project's accent. Red, green and amber keep their meaning and have a dark version. `colors: "original"` keeps the block's own colours.
+- The block's sheet is cut down to the rules its markup can match and written to `assets/blocks.css` inside `@scope ([data-block~="…"])`, so nothing leaks in either direction. Width queries become container queries, and page rules such as viewport heights stay out. A block with a natural width of its own keeps its width queries.
+- Inline scripts move to `assets/blocks/<block>.js` and receive a `document` that only sees their own block, so two copies on one page work apart from each other. Framework files go to `assets/blocks/<framework>/` and the licence to `licenses/<framework>.txt`.
+- Ids are renamed when they clash, together with the labels and references that point at them. Deleting the last copy of a block removes its rules from the sheet.
+
+The block is an ordinary element afterwards: select inside it, move pieces out, restyle it or delete it.
+
+## Saved pieces and clipboard
+
+**Save to My pieces** in the menu of a selection keeps it for any project. Ctrl+C, Ctrl+X and Ctrl+V use the same path through a separate slot, so a piece copied in one project pastes into another.
+
+| Action | HTTP | MCP |
+| --- | --- | --- |
+| List | `GET /design/api/canvas-pieces` | `app_canvas_blocks` with `mine: true` |
+| Save the selection or `targets` | `POST /design/api/app-projects/{id}/canvas/pieces` | `app_canvas_piece_save` |
+| Copy to the clipboard | `POST /design/api/app-projects/{id}/canvas/copy` | |
+| Rename, delete | `PATCH`, `DELETE /design/api/canvas-pieces/{piece}` | |
+| Insert | `{"op":"insert","block":"mine:<piece>"}`, or `mine:clip` for the clipboard | same operation |
+
+A piece stores its markup, the chain of elements around it and the sheets of its project. In the same project it is inserted as a plain copy. In another one it travels like a library block, with the rules that reached it through its old ancestors. Glass, pointer light and motion bring the small runtime they need. Text bound to the project name or description is written out. Markup generated from project data cannot be copied elsewhere.
+
 ## Background textures
 
 In the Canvas inspector, open Design and select a flat surface. Under Texture, choose Blueprint, Waves, Contours or Graphite. Light ink suits dark backgrounds. Start at the default 12% intensity and check the smallest type at narrow and wide sizes. Remove texture keeps the fill, text and borders. Undo restores the previous revision.
