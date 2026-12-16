@@ -1,6 +1,6 @@
 # Software workspace API/MCP
 
-`GET /api/agent/tools` exposes a cold catalogue. The [native manifest](../vitruvius_hoard/software/catalog.json) lists 218 tools across Design (147), API documentation (11) and reverse engineering (60). The host adds its workspace, showcase, web guide and craft tools. POST /api/agent/call accepts {name,arguments} with the existing root or migrated native bearer; POST /api/ui/call uses identical handlers. HTTP discovery uses the running host and preserves module states. Stdio also lists the catalogue before the host is running. Native operations require the corresponding module to be active. Manage modules from the workbench at `/`. The native routes and editors are under `/design/`, `/babel/` and `/theseus/`.
+`GET /api/agent/tools` exposes a cold catalogue. The [native manifest](../vitruvius_hoard/software/catalog.json) lists 235 tools across Design (164), API documentation (11) and reverse engineering (60). The host adds its workspace, showcase, web guide and craft tools. POST /api/agent/call accepts {name,arguments} with the existing root or migrated native bearer; POST /api/ui/call uses identical handlers. HTTP discovery uses the running host and preserves module states. Stdio also lists the catalogue before the host is running. Native operations require the corresponding module to be active. Manage modules from the workbench at `/`. The native routes and editors are under `/design/`, `/babel/` and `/theseus/`.
 
 Native schemas/annotations are retained in vitruvius_hoard/software/catalog.json. Theseus HTTP/MCP keeps its {ok,result} envelope and artifact-image MCP ImageContent. Babel keeps its native result/error shape and explicit environment IDs. Native API/format behavior remains authoritative; do not infer that a catalogue operation means its optional engine is installed.
 
@@ -65,6 +65,7 @@ References append immutable revisions; expected_revision prevents stale edits. C
 | `app_project_preview` | design |
 | `app_project_export` | design |
 | `app_project_render` | design |
+| `app_project_fonts` | design |
 | `app_project_call` | design |
 | `reference_collections` | design |
 | `reference_import_collection` | design |

@@ -5235,7 +5235,7 @@
   },
   {
     "name": "app_project_render",
-    "description": "Capture an application preview for critique. Capturar la vista previa de una aplicación.\nReturns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. Use repeat=true to compare two isolated loads in fresh browser contexts. Check repeatability.checks by width for identical pixels, changes below threshold, changed regions or incomplete captures. Pass an issue target to app_project_canvas_operate with expected_revision, then remeasure. For isolated layout[].headings[], line_px and ratio_pct measure the shortest vs longest lines. When balance is present, preview its line_px and ratio_pct, then apply balance.styles as a style operation to that heading target to improve wrapping without shrinking type. Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
+    "description": "Capture an application preview for critique. Capturar la vista previa de una aplicación.\nSet path for another page and dark=true for the dark scheme. Returns screenshots, lint and layout issues by width. Use isolated=true for 320, 390, 768 and 1440 px by default. Use repeat=true to compare two isolated loads in fresh browser contexts. Check repeatability.checks by width for identical pixels, changes below threshold, changed regions or incomplete captures. Pass an issue target to app_project_canvas_operate with expected_revision, then remeasure. For isolated layout[].headings[], line_px and ratio_pct measure the shortest vs longest lines. When balance is present, preview its line_px and ratio_pct, then apply balance.styles as a style operation to that heading target to improve wrapping without shrinking type. Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -5261,9 +5261,22 @@
           "default": null,
           "title": "Revision"
         },
+        "path": {
+          "default": "/",
+          "description": "Page of the application to capture, such as /cuentas/cuenta-diaria or /records?q=search. Página que se captura.",
+          "maxLength": 500,
+          "title": "Path",
+          "type": "string"
+        },
+        "dark": {
+          "default": false,
+          "description": "Capture with prefers-color-scheme: dark. Captura en tema oscuro.",
+          "title": "Dark",
+          "type": "boolean"
+        },
         "isolated": {
           "default": false,
-          "description": "Measure the saved home page on a temporary database copy without switching the editor. Loads each width separately.",
+          "description": "Measure the saved page on a temporary database copy without switching the editor. Loads each width separately.",
           "title": "Isolated",
           "type": "boolean"
         },
@@ -5298,6 +5311,256 @@
       "title": "AppProjectRenderToolArgs",
       "type": "object"
     },
+    "module": "design"
+  },
+  {
+    "name": "app_project_fonts",
+    "description": "Put typefaces inside an application project. Incluir tipografías en la aplicación.\nWithout expected_revision it lists the faces the project carries and the ones it loads from a font service. With it, families (open catalogue, kept locally after the first time), files from this computer and every family found in a service link are written as @font-face data in assets/project-fonts.css with their licences, and the links are removed, so the ZIP needs no network. heading and body point the project's own font variables at a family. Returns an undo action.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "CanvasActor": {
+          "properties": {
+            "id": {
+              "default": "agent",
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Name"
+            },
+            "color": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Color"
+            }
+          },
+          "title": "CanvasActor",
+          "type": "object"
+        },
+        "FontFamilyArgs": {
+          "properties": {
+            "family": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Family",
+              "type": "string"
+            },
+            "weights": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 9,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Cuts for a family without a variable file. Defaults to 400 and 600.",
+              "title": "Weights"
+            },
+            "styles": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "normal",
+                      "italic"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Styles"
+            }
+          },
+          "required": [
+            "family"
+          ],
+          "title": "FontFamilyArgs",
+          "type": "object"
+        },
+        "FontFileArgs": {
+          "properties": {
+            "family": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Family",
+              "type": "string"
+            },
+            "path": {
+              "description": "Absolute path of a WOFF2, WOFF, TTF or OTF file on this computer.",
+              "title": "Path",
+              "type": "string"
+            },
+            "weight": {
+              "default": "400",
+              "pattern": "^[1-9]00( [1-9]00)?$",
+              "title": "Weight",
+              "type": "string"
+            },
+            "style": {
+              "default": "normal",
+              "enum": [
+                "normal",
+                "italic"
+              ],
+              "title": "Style",
+              "type": "string"
+            },
+            "licence": {
+              "anyOf": [
+                {
+                  "maxLength": 20000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Licence"
+            }
+          },
+          "required": [
+            "family",
+            "path"
+          ],
+          "title": "FontFileArgs",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "expected_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Current revision. Omit it to read which faces the project carries or still loads from a service.",
+          "title": "Expected Revision"
+        },
+        "families": {
+          "description": "Families to add, for example [{\"family\":\"Newsreader\"}].",
+          "items": {
+            "$ref": "#/$defs/FontFamilyArgs"
+          },
+          "maxItems": 8,
+          "title": "Families",
+          "type": "array"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/FontFileArgs"
+          },
+          "maxItems": 12,
+          "title": "Files",
+          "type": "array"
+        },
+        "localize": {
+          "default": true,
+          "description": "Also bring in every family the project loads from a font service and drop those links.",
+          "title": "Localize",
+          "type": "boolean"
+        },
+        "heading": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Family for the project's heading variable.",
+          "title": "Heading"
+        },
+        "body": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Family for the project's text variable.",
+          "title": "Body"
+        },
+        "lang": {
+          "default": "en",
+          "enum": [
+            "es",
+            "en"
+          ],
+          "title": "Lang",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "actor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CanvasActor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "AppProjectFontsArgs",
+      "type": "object"
+    },
+    "x-timeout-s": 120.0,
     "module": "design"
   },
   {
