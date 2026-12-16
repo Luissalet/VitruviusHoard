@@ -78,6 +78,8 @@ def upstream(monkeypatch):
     async def transport(request):
         if request.url.path == "/api/hoard-copilot/capabilities":
             return httpx.Response(200, json={"contract_version": "1.0"})
+        if request.url.path == "/api/hoard-copilot/panel.js":   # the canvas opens its Conversation on its own
+            return httpx.Response(404)
         return await handler["turn"](request)
 
     real = httpx.AsyncClient

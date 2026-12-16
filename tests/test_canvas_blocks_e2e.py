@@ -36,7 +36,7 @@ def test_blocks_and_pieces_travel_between_applications(instance):  # noqa: F811
             # Dragged between two sections, the block lands there, selected, and its script sees only itself.
             page.get_by_role("button", name="Pieces", exact=True).click()
             drawer = page.locator(".canvas-drawer")
-            tile = drawer.get_by_role("button", name="Planes y precios")
+            tile = drawer.get_by_role("button", name="Plans and pricing")
             expect(tile).to_be_visible()
             page.wait_for_timeout(700)      # the drawer slides in and the page is fitted to the room left
             start, target = tile.bounding_box(), frame.locator("#two").bounding_box()
@@ -47,7 +47,7 @@ def test_blocks_and_pieces_travel_between_applications(instance):  # noqa: F811
             page.mouse.up()
             block = frame.locator("#two").locator("xpath=preceding-sibling::*[1][@data-block]")
             expect(block).to_have_attribute("data-block", "kit-planes", timeout=15000)
-            expect(page.locator(".canvas-inspector")).to_contain_text("Planes y precios")
+            expect(page.locator(".canvas-inspector")).to_contain_text("Plans and pricing")
             expect(block.locator("a.btn")).to_have_attribute("data-ready", "1")
 
             # The piece menu fits on the screen and keeps the block for later.

@@ -878,7 +878,8 @@ def _insert_block(services, project_id, order, found, lang, started) -> dict:
     own, options = _find_block(services, order["block_query"])
     if not own and not options:
         return {"ok": False, "handled": False}          # the agent can still write it
-    chosen = {"block": "mine:" + own["id"], "name": own["name"]} if own else {"block": options[0]["id"], "name": options[0]["name"]}
+    title = "name" if es else "name_en"
+    chosen = {"block": "mine:" + own["id"], "name": own["name"]} if own else {"block": options[0]["id"], "name": options[0][title]}
     placement = order["placement"]
     refs = [] if placement == "end" else [
         ElementRef.model_validate({**item, "revision": item.get("revision") or found.get("revision")})
@@ -891,7 +892,7 @@ def _insert_block(services, project_id, order, found, lang, started) -> dict:
         message = str(error).split(" / ")[0 if es else -1]
         return {"ok": False, "handled": True, "changed": False, "reply": (f"No lo he añadido: {message}" if es else f"Not added: {message}")}
     after = _measure(services, project_id, result["targets"][:1], result["revision"], reveal=True)
-    others = ", ".join(f"«{row['name']}»" if es else f"“{row['name']}”" for row in options[1:])
+    others = ", ".join(f"«{row[title]}»" if es else f"“{row[title]}”" for row in options[1:])
     reply = (f"He añadido «{chosen['name']}» con los colores del proyecto." if es
              else f"Added “{chosen['name']}” in the project's colours.")
     if others:

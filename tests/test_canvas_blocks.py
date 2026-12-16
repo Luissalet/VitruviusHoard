@@ -165,3 +165,18 @@ def test_orders_for_library_blocks(text, words, placement):
 def test_plain_component_orders_stay_as_they_were():
     assert parse("añade un botón al lado").operations[0]["component"] == "button"
     assert "block_query" not in (parse("pon esto dentro de aquello").operations or [{}])[0]
+
+
+def test_library_blocks_are_named_in_the_language_of_the_canvas(canvas, tmp_path):
+    from vitruvius_hoard.canvas_blocks import browse
+    from vitruvius_hoard.template_catalog.block_names_en import in_english
+
+    assert in_english("Cuadrículas · hasta 4 columnas · con icono") == "Grids · up to 4 columns · with icon"
+    assert in_english("Cronologías · algo nuevo") == "Timelines · algo nuevo"
+    assert in_english("Oficio") == "Oficio"
+    store, project, _ = canvas
+    (card,) = browse(tmp_path / "app-template-catalog")["blocks"]
+    assert (card["name"], card["name_en"]) == ("Planes y precios", "Plans and pricing")
+    saved = apply_operations(store, project["id"], OperationsBody(
+        operations=[{"op": "insert", "block": "kit-planes", "placement": "section"}], targets=["#one"], lang="en"))
+    assert 'data-canvas-name="Plans and pricing"' in store.get(project["id"], saved["revision"])["files"]["pages/index.html"]

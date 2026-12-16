@@ -76,8 +76,8 @@ function Library({ es, drag, onInsert, original }) {
     {error && <p role="alert" className="canvas-empty">{error} <button type="button" className="btn-link" onClick={() => load(0)}>{es ? "Reintentar" : "Retry"}</button></p>}
     {data && !data.total && <p className="canvas-empty" role="status">{es ? "Ningún bloque coincide. Prueba con otra palabra." : "No blocks match. Try another word."}</p>}
     <div className="block-grid">
-      {data?.blocks.map(row => <Tile key={row.id} entry={"block:" + row.id + (original ? "|original" : "")} name={row.name}
-        hint={row.description} thumbnail={row.thumbnail} drag={drag} onInsert={onInsert}/>)}
+      {data?.blocks.map(row => <Tile key={row.id} entry={"block:" + row.id + (original ? "|original" : "")} name={es ? row.name : row.name_en}
+        hint={es ? row.description : undefined} thumbnail={row.thumbnail} drag={drag} onInsert={onInsert}/>)}
     </div>
     {data && shown < data.total && <button ref={sentinel} type="button" className="btn btn-sm block-more" disabled={more}
       onClick={() => load(shown)}>{more ? (es ? "Cargando…" : "Loading…") : (es ? "Ver más" : "Show more")}</button>}

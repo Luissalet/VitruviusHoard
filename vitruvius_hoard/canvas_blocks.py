@@ -285,6 +285,7 @@ def _without_caption(page):
 
 def library_block(root, identifier, *, lang="es", project_colours=True):
     from .template_catalog import catalog
+    from .template_catalog.block_names_en import in_english
 
     record = catalog.load_record(root, identifier)
     provenance = record["provenance"]
@@ -300,7 +301,7 @@ def library_block(root, identifier, *, lang="es", project_colours=True):
     page = files["pages/index.html"]
     if "reference-pattern" in page:
         page = _without_caption(page)
-    return build(files, page, key=key, name=record["name"], framework=framework,
+    return build(files, page, key=key, name=record["name"] if lang == "es" else in_english(record["name"]), framework=framework,
                  project_colours=project_colours, status=record["category"] in _STATUS_CATEGORIES, notice=notice,
                  utility_body=framework == "tailwind")
 
@@ -506,6 +507,7 @@ def _plain(query):
 def _cards(root):
     """Every verified catalogue block as a small card, best of each family first. Cached per edition of the catalogue."""
     from .template_catalog import catalog
+    from .template_catalog.block_names_en import in_english
     from .template_catalog.groups import clean_category, fold, group_of
 
     try:
@@ -525,7 +527,7 @@ def _cards(root):
             ordered.append(((category in _LAST, turns[category], rank), row, group_of(row)))
         ordered.sort(key=lambda item: item[0])
         _listing.update(stamp=stamp, rows=[row for _, row, _ in ordered], cards={
-            row["id"]: {"id": row["id"], "name": row["name"], "group": group, "category": clean_category(row["category"]),
+            row["id"]: {"id": row["id"], "name": row["name"], "name_en": in_english(row["name"]), "group": group, "category": clean_category(row["category"]),
                         "description": row["description"], "features": row.get("features", []),
                         "thumbnail": f"{catalog.PREFIX}/{row['id']}/thumbnail"} for _, row, group in ordered})
     return _listing["rows"], _listing["cards"]

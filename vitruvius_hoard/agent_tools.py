@@ -1182,7 +1182,7 @@ def run_app_canvas_blocks(services: Services, args: CanvasBlocksArgs) -> dict:
                 for row in source.pieces.list() if args.q.lower() in row["name"].lower()]
         return {"blocks": rows[args.offset:args.offset + args.limit], "total": len(rows)}
     found = browse_blocks(source.catalog, args.q, args.group, args.limit, args.offset)
-    return {"blocks": [{"block": row["id"], **{k: row[k] for k in ("name", "group", "description")}} for row in found["blocks"]],
+    return {"blocks": [{"block": row["id"], **{k: row[k] for k in ("name", "name_en", "group", "description")}} for row in found["blocks"]],
             "total": found["total"], "groups": found["groups"]}
 
 
