@@ -569,6 +569,35 @@ class AppProjectRenderToolArgs(AppRenderArgs):
     detail: StrictBool = Field(False, description="Return the full capture result, including lint, metrics and raw probe.")
 
 
+class FontFamilyArgs(BaseModel):
+    family: str = Field(..., min_length=1, max_length=80)
+    weights: Optional[list[int]] = Field(None, max_length=9, description="Cuts for a family without a variable file. Defaults to 400 and 600.")
+    styles: Optional[list[Literal["normal", "italic"]]] = None
+
+
+class FontFileArgs(BaseModel):
+    family: str = Field(..., min_length=1, max_length=80)
+    path: str = Field(..., description="Absolute path of a WOFF2, WOFF, TTF or OTF file on this computer.")
+    weight: str = Field("400", pattern=r"^[1-9]00( [1-9]00)?$")
+    style: Literal["normal", "italic"] = "normal"
+    licence: Optional[str] = Field(None, max_length=20000)
+
+
+class AppProjectFontsBody(BaseModel):
+    expected_revision: Optional[str] = Field(None, description="Current revision. Omit it to read which faces the project carries or still loads from a service.")
+    families: list[FontFamilyArgs] = Field(default_factory=list, max_length=8, description="Families to add, for example [{\"family\":\"Newsreader\"}].")
+    files: list[FontFileArgs] = Field(default_factory=list, max_length=12)
+    localize: bool = Field(True, description="Also bring in every family the project loads from a font service and drop those links.")
+    heading: Optional[str] = Field(None, max_length=80, description="Family for the project's heading variable.")
+    body: Optional[str] = Field(None, max_length=80, description="Family for the project's text variable.")
+    lang: Literal["es", "en"] = "en"
+
+
+class AppProjectFontsArgs(AppProjectFontsBody):
+    id: str
+    actor: Optional[CanvasActor] = None
+
+
 class AppCritiqueLoopArgs(BaseModel):
     id: str
     lang: Literal["en", "es"] = "en"
@@ -1109,6 +1138,23 @@ def run_app_project_render(services: Services, args: AppProjectRenderToolArgs) -
     return render if args.detail else render_summary(render)
 
 
+def app_project_fonts(services: Services, id: str, body: AppProjectFontsBody, *, actor=None, author=None) -> dict:
+    from . import app_fonts
+
+    if body.expected_revision is None:
+        if body.families or body.files or body.heading or body.body:
+            raise AppError("invalid_arguments", "Pass expected_revision to change the project. Indica expected_revision para cambiar el proyecto.")
+        return app_fonts.status(services.app_projects.get(id))
+    return app_fonts.include(services, id, body.expected_revision, [row.model_dump(exclude_none=True) for row in body.families],
+                             localize=body.localize, font_files=[row.model_dump() for row in body.files], heading=body.heading, body=body.body,
+                             lang=body.lang, actor=actor, author=author)
+
+
+def run_app_project_fonts(services: Services, args: AppProjectFontsArgs) -> dict:
+    return app_project_fonts(services, args.id, args, actor=(args.actor or CanvasActor()).model_dump(exclude_none=True),
+                             author=project_tool_author(args.actor))
+
+
 def run_app_copilot_space_get(services: Services, _args: Empty) -> dict:
     try:
         space = copilot_data_space_id(services.config.data_dir)
@@ -1461,6 +1507,12 @@ TOOLS: list[Tool] = [
         "operation to that heading target to improve wrapping without shrinking type. "
         "Full-page screenshots report truncated, page_height and captured_height. Pass detail=true for full metrics and probe.",
         AppProjectRenderToolArgs, ann(False, False, True), run_app_project_render, capped=False),
+    Tool("app_project_fonts", "Put typefaces inside an application project. Incluir tipografías en la aplicación.\n"
+        "Without expected_revision it lists the faces the project carries and the ones it loads from a font service. "
+        "With it, families (open catalogue, kept locally after the first time), files from this computer and every family found in a "
+        "service link are written as @font-face data in assets/project-fonts.css with their licences, and the links are removed, so the ZIP "
+        "needs no network. heading and body point the project's own font variables at a family. Returns an undo action.",
+        AppProjectFontsArgs, ann(False, False, False), run_app_project_fonts, timeout_s=120, capped=False),
     Tool("app_project_call", "Read project records or run a typed action. Leer registros o ejecutar una acción tipada.",
         AppCallArgs, ann(False, True, False), lambda services, args: services.app_project_call(**args.model_dump())),
     Tool("reference_collections", "List imported local reference collections and their counts. Colecciones de referencias.",

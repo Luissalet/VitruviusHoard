@@ -11,8 +11,8 @@ from starlette.concurrency import run_in_threadpool
 from .deps import services
 from ..agent_tools import (
     AppArchiveArgs, AppCallArgs, AppCanvasEditArgs, AppChangeUndoArgs, AppCreateArgs, AppCritiqueRoundBody,
-    AppCritiqueUndoBody, AppDeleteBody, AppExportArgs, AppPreviewArgs, AppRenderArgs, AppSourceEditArgs, AppUndoArgs, AppUpdateArgs,
-    run_app_project_create,
+    AppCritiqueUndoBody, AppDeleteBody, AppExportArgs, AppPreviewArgs, AppProjectFontsBody, AppRenderArgs, AppSourceEditArgs, AppUndoArgs, AppUpdateArgs,
+    app_project_fonts, run_app_project_create,
 )
 from ..app_creation import ProjectCreationError
 from ..illustrated_cover import CoverDraft, preview_cover
@@ -475,6 +475,16 @@ def project_critique_round(request: Request, id: str, body: AppCritiqueRoundBody
 @router.post("/{id}/critique-loop/undo")
 def project_critique_undo(request: Request, id: str, body: AppCritiqueUndoBody):
     return execute(lambda: services(request).app_projects.undo_critique_round(id, **body.model_dump()))
+
+
+@router.get("/{id}/fonts")
+def project_fonts(request: Request, id: str):
+    return execute(lambda: app_project_fonts(services(request), id, AppProjectFontsBody()))
+
+
+@router.post("/{id}/fonts")
+def project_fonts_include(request: Request, id: str, body: AppProjectFontsBody):
+    return execute(lambda: app_project_fonts(services(request), id, body, author={"kind": "person"}))
 
 
 @router.post("/{id}/render")
