@@ -64,7 +64,10 @@ export function CanvasTimeline({ steps, es }) {
   const request = steps.findLast((entry) => entry.role === "user");
   const requestNode = useRef(null);
   useEffect(() => {
-    if (requestNode.current?.getClientRects().length) requestNode.current.scrollIntoView({ block: "nearest" });
+    // With the chat open the request is already in it: scrolling here would move its writing box away.
+    const chat = document.querySelector('[aria-controls="canvas-conversation"]');
+    if (chat?.getAttribute("aria-expanded") === "true" || !requestNode.current?.getClientRects().length) return;
+    requestNode.current.scrollIntoView({ block: "nearest" });
   }, [request?.id]);
   const speech = steps.filter((entry) => entry.kind === "speech");
   const actions = groupCanvasActivity(steps).filter((entry) => entry.kind !== "speech");
