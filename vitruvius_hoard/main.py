@@ -38,6 +38,9 @@ def create_app(config: Config | None = None, services: Services | None = None) -
         app.state.shutdown = Shutdown(svc.stop)
         _seed_sources(svc)
         await asyncio.to_thread(svc.start)
+        if services is None:
+            from .template_catalog import render as template_render
+            template_render.warm_originals(svc)
         logging.getLogger("vitruvius").info("Vitruvius's Hoard %s — data in %s", __version__, config.data_dir)
         try:
             yield
