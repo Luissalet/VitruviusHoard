@@ -29,6 +29,7 @@ export const api = {
   canvasBreakpoints: id => request("GET", "/design/api/app-projects/" + encodeURIComponent(id) + "/canvas/breakpoints"),
   canvasOperations: (id,body) => request("POST","/design/api/app-projects/"+encodeURIComponent(id)+"/canvas/operations",{body}),
   templateSearch: params => request("GET","/design/api/app-template-catalog",{params}),
+  templateWarm: () => request("POST","/design/api/app-template-catalog/warm"),
   templateDetail: (id, color, compare_color) => request("GET","/design/api/app-template-catalog/"+encodeURIComponent(id), {params:{color, compare_color}}),
   templateRecommend: description => request("POST","/design/api/app-template-catalog/recommend",{body:{description}}),
   templateCreate: (id,body) => request("POST","/design/api/app-template-catalog/"+encodeURIComponent(id)+"/projects",{body}),

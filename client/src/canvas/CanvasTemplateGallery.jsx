@@ -1,4 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import "./gallery.css";
+import { acquireThumbSlot } from "./thumbQueue.js";
 import TemplateColour from "./TemplateColour.jsx";
 import TemplateComparison, { styleName } from "./TemplateComparison.jsx";
 import { api } from "../api.js";
@@ -17,13 +19,67 @@ function thumbnail(path, style) {
   return url.pathname + url.search;
 }
 
-export default function CanvasTemplateGallery({ mode, es, description, onDescriptionChange, chosen, onChoose }) {
+const PAGE = 24;
+
+// A card's picture: something presentable while the render is being made, and another try if it fails.
+function Thumb({ path, mobile, style, label, className }) {
+  const [state, setState] = useState("loading"),
+    [tries, setTries] = useState(0),
+    [near, setNear] = useState(typeof IntersectionObserver === "undefined"),
+    [granted, setGranted] = useState(false);
+  const box = useRef(null),
+    release = useRef(null);
+  const finish = () => {
+    release.current?.();
+    release.current = null;
+  };
+  useEffect(() => {
+    if (near || !box.current) return undefined;
+    const watcher = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setNear(true);
+    }, { rootMargin: "500px" });
+    watcher.observe(box.current);
+    return () => watcher.disconnect();
+  }, [near]);
+  useEffect(() => {
+    if (!near) return undefined;
+    setGranted(false);
+    const withdraw = acquireThumbSlot(give => {
+      release.current = give;
+      setGranted(true);
+    });
+    return () => {
+      withdraw();
+      finish();
+    };
+  }, [near, tries]);
+  useEffect(() => {
+    if (state !== "error" || tries >= 5) return undefined;
+    const timer = setTimeout(() => setTries(count => count + 1), 1500 * (tries + 1));
+    return () => clearTimeout(timer);
+  }, [state, tries]);
+  const retry = tries ? "&retry=" + tries : "";
+  return (
+    <picture ref={box} className={"template-thumb " + (className || "")} data-state={state} data-label={label}>
+      {granted && mobile && <source media="(max-width:760px)" srcSet={thumbnail(mobile, style) + retry} />}
+      <img src={granted ? thumbnail(path, style) + retry : undefined} alt=""
+        onLoad={() => { setState("ready"); finish(); }} onError={() => { setState("error"); finish(); }} />
+    </picture>
+  );
+}
+
+export default function CanvasTemplateGallery({ mode, es, description, onDescriptionChange, chosen, onChoose, onOpen, footer, children }) {
   const [query, setQuery] = useState(""),
     [kind, setKind] = useState(""),
-    [offset, setOffset] = useState(0);
+    [group, setGroup] = useState("");
   const [rows, setRows] = useState([]),
     [total, setTotal] = useState(0),
+    [groups, setGroups] = useState([]),
+    [more, setMore] = useState(false),
     [state, setState] = useState("idle");
+  const sentinel = useRef(null),
+    loading = useRef(false),
+    loaded = useRef(0);
   const [error, setError] = useState("");
   const [exclusions, setExclusions] = useState({ keys: [] });
   const [pagePath, setPagePath] = useState("/");
@@ -38,8 +94,11 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
   const page = pages.find((item) => item.path === pagePath) || pages[0];
   const brand = chosen?.styles.find(style => style.seed);
   const swatches = chosen?.style === "original" ? originalSwatches(chosen.tokens) : [];
-  const choose = async (row, previous) => {
-    if (previous?.id === row.id && previous.pages) return;
+  const choose = async (row, previous, open) => {
+    if (previous?.id === row.id && previous.pages) {
+      if (open) onOpen?.(previous);
+      return;
+    }
     if (previous && previous.id !== row.id) {
       // Searches replace the rows. Remember applied styles, never pending colour requests.
       const { id, style, styles } = previous;
@@ -51,6 +110,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
     const style = saved.style || saved.styles.find(option => option.id === row.suggested_style)?.id || "original";
     const seed = saved.styles.find(option => option.seed)?.seed;
     onChoose({ ...saved, style });
+    if (open) onOpen?.({ ...saved, style });
     try {
       const detail = await api.templateDetail(row.id, seed);
       if (seq === detailId.current) {
@@ -65,6 +125,8 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
     setError("");
     setRows([]);
     setTotal(0);
+    loaded.current = 0;
+    loading.current = false;
     if (mode !== "gallery") {
       setState("idle");
       return;
@@ -72,10 +134,12 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
     setState("loading");
     const timer = setTimeout(async () => {
       try {
-        const result = await api.templateSearch({ q: query, kind, offset, limit: 8 });
+        const result = await api.templateSearch({ q: query, kind, group, offset: 0, limit: PAGE });
         if (seq !== requestId.current) return;
+        loaded.current = result.templates.length;
         setRows(result.templates);
         setTotal(result.total);
+        setGroups(result.groups || []);
         setState("ready");
       } catch (e) {
         if (seq === requestId.current) {
@@ -88,7 +152,41 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
       clearTimeout(timer);
       requestId.current++;
     };
-  }, [mode, query, kind, offset]);
+  }, [mode, query, kind, group]);
+  useEffect(() => {
+    if (mode === "gallery") api.templateWarm?.().catch(() => {});
+  }, [mode]);
+  const loadMore = useCallback(async () => {
+    if (loading.current || mode !== "gallery" || loaded.current >= total) return;
+    loading.current = true;
+    setMore(true);
+    const seq = requestId.current;
+    try {
+      const result = await api.templateSearch({ q: query, kind, group, offset: loaded.current, limit: PAGE });
+      if (seq !== requestId.current) return;
+      setRows(current => {
+        const seen = new Set(current.map(row => row.id)),
+          next = [...current, ...result.templates.filter(row => !seen.has(row.id))];
+        loaded.current = next.length;
+        return next;
+      });
+      setTotal(result.total);
+    } catch (e) {
+      if (seq === requestId.current) setError(e.message);
+    } finally {
+      loading.current = false;
+      setMore(false);
+    }
+  }, [mode, query, kind, group, total]);
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node || state !== "ready" || rows.length >= total || typeof IntersectionObserver === "undefined") return undefined;
+    const watcher = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) void loadMore();
+    }, { rootMargin: "0px 0px 700px 0px" });
+    watcher.observe(node);
+    return () => watcher.disconnect();
+  }, [state, rows.length, total, loadMore]);
   useEffect(
     () => () => {
       detailId.current++;
@@ -123,14 +221,12 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
       }
     }
   };
-  const filtered = (setter, value) => {
-    setter(value);
-    setOffset(0);
-  };
+  const filtered = (setter, value) => setter(value);
   const excludedLabels = es ? exclusions.labels : exclusions.englishLabels;
   const excludedCount = exclusions.keys.length;
   return (
     <section className="template-gallery" aria-label={tr("Galería de plantillas", "Template gallery")}>
+      <div className="template-main">
       {mode === "recommend" ? (
         <div className="template-brief">
           <label className="label">
@@ -183,6 +279,17 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
               ))}
             </select>
           </label>
+          {groups.length > 0 && (
+            <div className="template-groups" role="group" aria-label={tr("Categorías", "Categories")}>
+              {[{ id: "", name: "Todas", name_en: "All", count: groups.reduce((sum, item) => sum + item.count, 0) }, ...groups]
+                .map(item => (
+                  <button type="button" key={item.id} className="template-group" aria-pressed={group === item.id}
+                    onClick={() => filtered(setGroup, item.id)}>
+                    {es ? item.name : item.name_en}<small>{item.count}</small>
+                  </button>
+                ))}
+            </div>
+          )}
         </div>
       )}
       {error && <p role="alert">{error}</p>}
@@ -224,13 +331,10 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
               key={row.id}
               aria-pressed={active}
               onClick={() => choose(choice, chosen)}
+              onDoubleClick={() => choose(choice, chosen, true)}
             >
-              <picture>
-                {row.thumbnail_mobile && (
-                  <source media="(max-width:760px)" srcSet={thumbnail(row.thumbnail_mobile, style)} />
-                )}
-                <img loading="lazy" src={thumbnail(row.thumbnail, style)} alt="" />
-              </picture>
+              <Thumb path={row.thumbnail} mobile={row.thumbnail_mobile} style={style} key={row.id + style}
+                label={formatNames[row.kind]?.[es ? 0 : 1]} />
               <strong>{row.name}</strong>
               {mode === "recommend" && accent && <span className="template-brief-accent">
                 <i aria-hidden="true" style={{ backgroundColor: accent.seed }} />
@@ -256,23 +360,35 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
           );
         })}
       </div>
-      {total > 8 && mode === "gallery" && (
-        <div className="template-paging">
-          <button type="button" className="btn" disabled={!offset} onClick={() => setOffset(offset - 8)}>
-            {tr("Anterior", "Previous")}
-          </button>
-          <span>
-            {offset + 1}–{Math.min(offset + 8, total)} / {total}
-          </span>
-          <button
-            type="button"
-            className="btn"
-            disabled={offset + 8 >= total}
-            onClick={() => setOffset(offset + 8)}
-          >
-            {tr("Siguiente", "Next")}
-          </button>
+      {mode === "gallery" && state === "ready" && total > 0 && (
+        <div className="template-more">
+          <p className="help" role="status">
+            {tr(`${rows.length} de ${total} plantillas`, `${rows.length} of ${total} templates`)}
+          </p>
+          {rows.length < total && (
+            <>
+              <div ref={sentinel} className="template-sentinel" aria-hidden="true" />
+              <button type="button" className="btn" disabled={more} onClick={() => void loadMore()}>
+                {more ? tr("Cargando…", "Loading…") : tr("Ver más", "Show more")}
+              </button>
+            </>
+          )}
         </div>
+      )}
+      </div>
+      <div className="template-side">
+        <aside className="template-detail" aria-label={tr("Plantilla elegida", "Chosen template")}>
+          {!chosen && <p className="template-detail-empty help">
+            {tr("Elige una plantilla para ver aquí su vista previa.", "Choose a template to preview it here.")}
+          </p>}
+      {chosen && (
+        <figure className="template-detail-preview" role="img"
+          aria-label={tr(`Vista previa de ${chosen.name}`, `Preview of ${chosen.name}`)}>
+          <Thumb key={"wide" + chosen.id + chosen.style + (page?.path || "")} path={page?.thumbnail || chosen.thumbnail}
+            style={chosen.style} label={chosen.name} className="is-desktop" />
+          <Thumb key={"phone" + chosen.id + chosen.style + (page?.path || "")}
+            path={page?.thumbnail_mobile || chosen.thumbnail_mobile} style={chosen.style} label="" className="is-phone" />
+        </figure>
       )}
       {chosen && (
         <div className="template-style">
@@ -331,6 +447,10 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
           <img src={thumbnail(page.thumbnail, chosen.style)} alt={`${chosen.name} · ${page.title || page.path}`} />
         </picture>
       )}
+        </aside>
+        {children}
+      </div>
+      {footer}
     </section>
   );
 }
