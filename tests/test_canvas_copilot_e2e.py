@@ -411,7 +411,8 @@ def test_local_image_frame_cancel_save_and_undo(instance, width, lang):
             page = browser.new_page(viewport={"width": width, "height": 900}, locale=lang)
             page.set_default_timeout(10000)
             page.goto(url + "/design/#/canvas/" + project["id"])
-            page.get_by_role("button", name="Inspector", exact=True).click()
+            if width == 390:  # a wider window opens in Select with the panel beside the page
+                page.get_by_role("button", name="Inspector", exact=True).click()
             frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
             art = frame.locator("#print")
             art.click()
@@ -469,6 +470,7 @@ def test_canvas_text_edit_undo_redo_keeps_project_actions(instance):
             page = browser.new_page(viewport={"width": 1440, "height": 940}, locale="en-GB")
             page.goto(url + "/design/#/canvas/" + project["id"])
             frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            page.get_by_role("button", name="Navigate", exact=True).click()
             route = frame.locator("#route")
             output = frame.locator("#selected")
 
@@ -836,6 +838,7 @@ def test_gallery_compare_festival_create_and_plan(instance, tmp_path):
             page.set_viewport_size({"width": 1366, "height": 900})
             page.get_by_role("button", name="Create and open canvas").click()
             frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            page.get_by_role("button", name="Navigate", exact=True).click()
             title = frame.locator("h1")
             expect(title).to_have_text("Fase", timeout=35000)
             expect(frame.locator("body")).to_have_css("background-color", "rgb(14, 7, 10)")
@@ -1165,6 +1168,7 @@ def test_cover_compare_create_edit_and_undo(instance):
             assert call(api) == before
             page.get_by_role("button", name="Create option B").click()
             frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            page.get_by_role("button", name="Navigate", exact=True).click()
             title = frame.locator("h1")
             expect(title).to_have_text("Nieve & sol", timeout=25000)
             expect(frame.locator("main")).to_have_attribute("data-seed", "36")
@@ -1333,6 +1337,7 @@ def test_platea_programme_editor_seats_prices_history_and_conflict(instance, wid
             page = browser.new_page(viewport={"width": width, "height": 940}, locale="en-GB", has_touch=width == 320)
             page.goto(url + "/design/#/canvas/" + project["id"])
             node = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator
+            page.get_by_role("button", name="Navigate", exact=True).click()
             expect(node("#total")).to_have_text("96 €", timeout=35000)
             node("#A2").click()
             expect(node("#total")).to_have_text("144 €")
@@ -1417,6 +1422,8 @@ def test_platea_programme_editor_seats_prices_history_and_conflict(instance, wid
             expect(node("#total")).to_have_text("96 €", timeout=25000)
             assert call(path)["revision"] == project["revision"]
 
+            if width == 1440:  # the phone menu is still open
+                page.get_by_role("button", name="Project", exact=True).click()
             page.get_by_role("button", name="Stop preview", exact=True).click()
             expect(page.get_by_role("button", name="Open preview", exact=True)).to_be_visible(timeout=25000)
             expect(button).to_have_count(1)
@@ -1445,6 +1452,7 @@ def test_platea_groups_separate_shows_and_canvas_title_in_svg(instance, tmp_path
             page = browser.new_page(viewport={"width": width, "height": 940}, locale="en-GB", has_touch=width == 320)
             page.goto(url + "/design/#/canvas/" + project["id"])
             node = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator
+            page.get_by_role("button", name="Navigate", exact=True).click()
             expect(node("#total")).to_have_text("96 €", timeout=35000)
             assert node("main").evaluate("el => el.ownerDocument.documentElement.scrollWidth <= el.ownerDocument.defaultView.innerWidth")
 
@@ -1496,7 +1504,7 @@ def test_platea_groups_separate_shows_and_canvas_title_in_svg(instance, tmp_path
             if width == 1440:
                 page.get_by_role("button", name="Select", exact=True).click()
                 title = node("h1")
-                title.dblclick()
+                title.dblclick(position={"x": 60, "y": 40})
                 expect(node("textarea:visible")).to_have_value("Eclipse")
                 page.keyboard.press("Control+a")
                 page.keyboard.insert_text("Luz & sombra")
@@ -1533,6 +1541,7 @@ def test_pulso_play_edit_wav_open_and_history(instance, tmp_path, width):
             page.on("pageerror", lambda error: errors.append(error))
             page.goto(url + "/design/#/canvas/" + project["id"])
             node = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])").locator
+            page.get_by_role("button", name="Navigate", exact=True).click()
             expect(node("#count")).to_have_text("18 golpes", timeout=30000)
             assert node("main").evaluate("el => el.ownerDocument.documentElement.scrollWidth <= el.ownerDocument.defaultView.innerWidth")
 
@@ -1626,6 +1635,7 @@ def test_estancia_move_turn_save_reopen_and_undo(instance, tmp_path, width):
             page = browser.new_page(viewport={"width": width, "height": 940}, locale="en-GB", has_touch=width == 320)
             page.goto(url + "/design/#/canvas/" + project["id"])
             frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            page.get_by_role("button", name="Navigate", exact=True).click()
             node = frame.locator
             scene = node("#scene")
             expect(node("#scene [data-index]")).to_have_count(6, timeout=30000)
@@ -1822,6 +1832,7 @@ def test_cuenca_uses_the_edited_measurement_for_the_terrain_totals_and_csv(insta
             page = browser.new_page(viewport={"width": 1440, "height": 940}, locale="en-GB")
             page.goto(url + "/design/#/canvas/" + project["id"])
             frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            page.get_by_role("button", name="Navigate", exact=True).click()
             level = frame.locator("#level")
             terrain = frame.locator("#terrain")
             expect(level).to_have_text("68,4 %", timeout=35000)
@@ -2058,6 +2069,7 @@ def test_typeface_preview_switch_cancel_apply_and_undo(instance):
             page = browser.new_page(viewport={"width": 1440, "height": 940}, locale="en-GB")
             page.goto(url + "/design/#/canvas/" + project["id"])
             frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            page.get_by_role("button", name="Navigate", exact=True).click()
             title = frame.locator("h1")
             frame.locator("summary").click()
             initial = title.evaluate("e => getComputedStyle(e).fontFamily")
@@ -2179,6 +2191,7 @@ def test_palette_preview_cancel_compare_apply_and_undo(instance):
             page = browser.new_page(viewport={"width": 1440, "height": 940}, locale="en-GB")
             page.goto(url + "/design/#/canvas/" + project["id"])
             frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
+            page.get_by_role("button", name="Navigate", exact=True).click()
             body = frame.locator("body")
             frame.locator("summary").click()
             initial = body.evaluate("e => getComputedStyle(e).backgroundColor")
@@ -2232,6 +2245,7 @@ def test_fluid_type_direct_pick_checks_priority_before_preview_and_save(instance
         try:
             page = browser.new_page(viewport={"width": 1400, "height": 900}, locale="en-GB")
             page.goto(url + "/design/#/canvas/" + project["id"])
+            page.get_by_role("button", name="Navigate", exact=True).click()
             page.get_by_role("button", name="Check sizes").click()
             page.get_by_role("button", name="Pick on canvas").click()
             frame = page.frame_locator(".canvas-stage iframe:not([aria-hidden=true])")
@@ -2656,7 +2670,8 @@ def test_material_inspector_shows_mixed_selection_and_restores_each_surface(inst
             page.goto(url + "/design/#/canvas/" + project["id"])
             frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
             first, second = frame.locator("#first"), frame.locator("#second")
-            page.get_by_role("button", name="Inspector", exact=True).click()
+            if touch:  # a wider window opens in Select with the panel beside the page
+                page.get_by_role("button", name="Inspector", exact=True).click()
             if touch:
                 page.get_by_role("tab", name="Elements").tap()
                 layers = page.locator(".canvas-layer-list")
@@ -2743,7 +2758,8 @@ def test_rectangle_selects_whole_siblings_and_shares_one_edit(instance, touch):
             expect(area).to_have_attribute("aria-pressed", "true")
             page.keyboard.press("Escape")
             expect(area).to_have_attribute("aria-pressed", "false")
-            page.get_by_role("button", name="Inspector", exact=True).click()
+            if touch:  # a wider window opens in Select with the panel beside the page
+                page.get_by_role("button", name="Inspector", exact=True).click()
             expect(page.get_by_text("2 elements", exact=True)).to_be_visible()
             assert call(project_api)["revision"] == project["revision"]
             page.get_by_role("group", name="Selection material").get_by_role("button", name="Paper").click()
@@ -2782,6 +2798,7 @@ def test_duplicating_a_page_sibling_retains_a_live_form(instance):
             page = browser.new_page()
             page.goto(url + "/design/#/canvas/" + project["id"])
             frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
+            page.get_by_role("button", name="Navigate", exact=True).click()
             draft = frame.locator("#draft")
             checkbox = frame.get_by_role("checkbox")
             checkbox.check()
@@ -2860,7 +2877,8 @@ def test_spacing_inspector_preserves_other_edges_during_a_shared_edit(instance, 
         try:
             page = browser.new_page(viewport={"width": width, "height": 844 if width == 390 else 900}, locale=lang)
             page.goto(url + "/design/#/canvas/" + project["id"])
-            page.get_by_role("button", name="Inspector", exact=True).click()
+            if width == 390:  # a wider window opens in Select with the panel beside the page
+                page.get_by_role("button", name="Inspector", exact=True).click()
             frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
             piece = frame.locator("#sample")
             expect(piece).to_have_css("margin-left", "-4px")
@@ -2945,7 +2963,8 @@ def test_gradient_inspector_edits_authored_stops_and_recovers_them_from_history(
         try:
             page = browser.new_page(viewport={"width": width, "height": 844 if es else 900}, locale=lang)
             page.goto(url + "/design/#/canvas/" + project["id"])
-            page.get_by_role("button", name="Inspector", exact=True).click()
+            if width == 390:  # a wider window opens in Select with the panel beside the page
+                page.get_by_role("button", name="Inspector", exact=True).click()
             frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
             piece = frame.locator("#sample")
             piece.click()
@@ -3156,6 +3175,7 @@ def test_canvas_assistant_end_to_end(instance):
               window.hoardCopilot.onDestination = value => __e2e.destinations.push('hook:' + value);
               window.hoardCopilot.onTurn = fields => { __e2e.turns.push(fields.message); };
             }""")
+            page.get_by_role("tab", name="Conversación").click()
             page.get_by_role("button", name="Abrir conversación").click()
             panel = page.locator("#canvas-conversation .hoard-copilot")
             # Both simulated endpoints listen on this computer, so the relay names either «PC» (a placed address on the
@@ -3224,6 +3244,7 @@ def test_canvas_assistant_end_to_end(instance):
             assert world.long_run["endpoint"] == "spark"
             spark.available, pc.available = False, True  # a new check now picks the configured endpoint
             page.reload(wait_until="domcontentloaded")
+            page.get_by_role("tab", name="Conversación").click()
             page.get_by_role("button", name="Abrir conversación").click()
             chat = page.locator("#canvas-conversation faustus-chat")
             expect(chat).to_have_attribute("data-state", "running", timeout=20000)
