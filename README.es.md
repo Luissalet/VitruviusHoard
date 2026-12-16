@@ -52,6 +52,8 @@ La herramienta `render_preview` abre URL públicas o de bucle local y archivos H
 
 ### Lienzo
 
+<img src="docs/screenshots/canvas-es.png" width="760" alt="El Lienzo con el cajón de piezas, un título seleccionado y sus materiales">
+
 Monta una aplicación o una página sobre la propia página. Elige una plantilla, describe lo que quieres o empieza en blanco, y dale forma con tiradores y menús mientras el agente edita lo mismo que tú. La [guía del Lienzo](docs/CANVAS-GUIDE.es.md) lo explica paso a paso y la [referencia](docs/APP_CANVAS.md) recoge la API y las herramientas MCP.
 
 - **Galería de plantillas:** 440 aplicaciones, páginas y bloques en categorías de uso diario, con vista de escritorio y de móvil, estilos, color de marca e idioma. Una descripción devuelve tres propuestas con sus motivos.

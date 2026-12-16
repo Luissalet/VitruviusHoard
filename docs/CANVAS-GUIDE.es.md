@@ -2,6 +2,8 @@
 
 El Lienzo es la mesa donde se monta una aplicación o una página: se ve la página real, se toca con tiradores y menús, y el agente trabaja sobre la misma página a la vez. [English](CANVAS-GUIDE.md) · [Referencia de API y MCP](APP_CANVAS.md)
 
+<img src="screenshots/canvas-es.png" width="760" alt="El Lienzo con el cajón de piezas, un título seleccionado y sus materiales">
+
 ## Empezar
 
 Al abrir un Lienzo vacío hay tres caminos:

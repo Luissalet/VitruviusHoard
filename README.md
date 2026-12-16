@@ -52,6 +52,8 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 
 ### Canvas
 
+<img src="docs/screenshots/canvas.png" width="760" alt="The Canvas with the pieces drawer, a selected heading and its materials">
+
 Build an application or a page on the real thing. Choose a template, describe what you want or start blank, then shape it with handles and menus while the agent edits the same page. The [Canvas guide](docs/CANVAS-GUIDE.md) walks through it and the [reference](docs/APP_CANVAS.md) covers the API and MCP tools.
 
 - **Template gallery:** 440 applications, pages and blocks in everyday categories, with desktop and phone previews, styles, brand colour and language. A description returns three proposals with their reasons.

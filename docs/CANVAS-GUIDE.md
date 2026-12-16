@@ -2,6 +2,8 @@
 
 The Canvas is the desk where an application or a page is put together: you see the real page, change it with handles and menus, and the agent works on the same page at the same time. [Castellano](CANVAS-GUIDE.es.md) · [API and MCP reference](APP_CANVAS.md)
 
+<img src="screenshots/canvas.png" width="760" alt="The Canvas with the pieces drawer, a selected heading and its materials">
+
 ## Start
 
 An empty Canvas offers three ways in:
