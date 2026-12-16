@@ -415,6 +415,13 @@
   let hostTheme;
   let canvasHost = false;
   let hostViewport;
+  // The canvas scales this whole frame. `ui(n)` is a length that measures n pixels on the person's screen, in page pixels.
+  let zoom = 1;
+  let zoomSheet;
+  const ui = pixels => pixels / zoom;
+  // The phone view beside the canvas: it outlines the main preview's selection and hands its picks to the host.
+  let mirror = null; // {pick: boolean}
+  let syncScroll = false;
   let mode = false;
   let commenting = false;
   let pins = []; // comments pinned on this page: {id, n, status, selector, vsrc, own_vsrc, tag, text, revision}
@@ -498,6 +505,7 @@
   };
   // Live cards first, then the expired ones: they stay in the list, flagged, until the person removes them.
   const active = () => mode || commenting;
+  const picking = () => active() || Boolean(mirror?.pick);
   const exposesSelection = () => !canvasHost || active();
   const sourcePath = () => document.querySelector('[data-vsrc^="pages/"]')?.getAttribute('data-vsrc')
     ?.match(/^(pages\/.+\.html):\d+:\d+$/)?.[1] || null;
@@ -645,6 +653,7 @@
       .pin.flash,.pin:focus-visible{outline:2px solid var(--pin);outline-offset:2px}
     </style><div id="stage" aria-hidden="true"></div><div id="pins"></div>`;
     document.documentElement.appendChild(layer);
+    paintZoom();
     edits = installCanvasEdits(root, post, schedule);
     edits?.setLanguage(hostLanguage);
     edits?.setTheme(hostTheme);
@@ -654,6 +663,30 @@
   }
   const LAYER_STYLE = ['all:initial', 'display:block', 'position:fixed', 'inset:0', 'width:auto', 'height:auto', 'margin:0', 'padding:0', 'border:0', 'transform:none', 'opacity:1', 'visibility:visible',
     'overflow:visible', 'pointer-events:none', 'z-index:2147483647', 'contain:layout style'].map(rule => rule + '!important').join(';');
+  // Controls, labels and lines keep their size on screen at any zoom. Their positions stay in page pixels.
+  const ZOOM_RULES = `.tag,.pin,.canvas-tip,.canvas-panel,.piece-tools,.piece-drop-label{transform:scale(var(--k));transform-origin:0 0}
+    .canvas-handle{transform:translate(-50%,-50%) scale(var(--k))}
+    .canvas-tip{max-width:calc(100vw / var(--k) - 16px)} .canvas-panel{max-width:min(310px,calc(100vw / var(--k) - 16px))}
+    .box,.piece-drop-container,.piece-drop{border-width:calc(var(--line) * var(--k))!important}
+    .box{--line:1px;box-shadow:inset 0 0 0 calc(1px * var(--k)) #fff} .piece-drop-container,.piece-drop{--line:2px}
+    .canvas-guide[data-axis=x]{border-left-width:calc(1px * var(--k))} .canvas-guide[data-axis=y]{border-top-width:calc(1px * var(--k))}
+    .piece-guide.x{width:calc(1px * var(--k))} .piece-guide.y{height:calc(1px * var(--k))}`;
+  function setZoom(value) {
+    if (!Number.isFinite(value) || value <= 0 || value === zoom) return;
+    zoom = value;
+    paintZoom();
+    schedule();
+  }
+  function paintZoom() {
+    if (!root) return;
+    try {
+      zoomSheet ??= new CSSStyleSheet();
+      zoomSheet.replaceSync(zoom === 1 ? '' : `:host{--k:${1 / zoom}} ${ZOOM_RULES}`);
+      if (!root.adoptedStyleSheets.includes(zoomSheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, zoomSheet];
+    } catch (_) { /* without adopted stylesheets the controls scale with the page */ }
+  }
+  // Where the person sees the page: a canvas zoomed in shows part of its width.
+  const visibleX = () => [hostViewport?.left ?? 0, hostViewport?.right ?? innerWidth];
   // The crosshair is an adopted stylesheet: the page's own inline styles are never touched.
   function setCursor(on) {
     try {
@@ -803,19 +836,20 @@
     const textNodes = element => [...element.childNodes].filter(node => node.nodeType === Node.TEXT_NODE && trim(node.data));
     const source = element => element && !element.closest('[data-vgen]') && element.getAttribute('data-vsrc');
     const position = (node, x, y) => {
-      node.style.left = Math.round(x) + 'px';
-      node.style.top = Math.round(y) + 'px';
+      node.style.left = Math.round(x * zoom) / zoom + 'px';
+      node.style.top = Math.round(y * zoom) / zoom + 'px';
     };
     const bounded = (value, extent, padding) => Math.max(padding, Math.min(value, extent - padding));
 
     function anchor(node, rect) {
-      const width = node.offsetWidth;
-      const height = node.offsetHeight;
-      const x = Math.max(8, Math.min(rect.left, innerWidth - width - 8));
+      const width = ui(node.offsetWidth);
+      const height = ui(node.offsetHeight);
+      const [from, to] = visibleX();
+      const x = Math.max(from + ui(8), Math.min(rect.left, to - width - ui(8)));
       const top = canvasHost && hostViewport ? Math.max(0, hostViewport.top) : 0;
       const bottom = canvasHost && hostViewport ? Math.min(innerHeight, hostViewport.bottom) : innerHeight;
-      const preferred = rect.bottom + height + 8 <= bottom ? rect.bottom + 4 : rect.top - height - 4;
-      const y = Math.max(top + 6, Math.min(preferred, bottom - height - 6));
+      const preferred = rect.bottom + height + ui(8) <= bottom ? rect.bottom + ui(4) : rect.top - height - ui(4);
+      const y = Math.max(top + ui(6), Math.min(preferred, bottom - height - ui(6)));
       position(node, x, y);
     }
 
@@ -1005,7 +1039,8 @@
         || rect.right < 0 || rect.left > innerWidth) return false;
       const computed = getComputedStyle(element);
       const centres = [];
-      const gapBetweenHandles = matchMedia('(pointer:coarse)').matches ? 28 : 23;
+      const gapBetweenHandles = ui(matchMedia('(pointer:coarse)').matches ? 28 : 23);
+      const [from, to] = visibleX();
       for (const handle of handles) {
         const { property, kind } = handle.dataset;
         const side = property.split('-')[1];
@@ -1019,8 +1054,8 @@
           const axis = horizontal ? rect.width : rect.height;
           const spacing = Math.abs(parseFloat(computed.getPropertyValue(property)) || 0);
           // Put each handle on its own side of the border, even when the spacing is zero.
-          const gap = kind === 'padding' ? -Math.min(7, axis / 4, Math.max(3, spacing / 2))
-            : Math.min(7, Math.max(3, spacing / 2));
+          const gap = kind === 'padding' ? -Math.min(ui(7), axis / 4, Math.max(ui(3), spacing / 2))
+            : Math.min(ui(7), Math.max(ui(3), spacing / 2));
           const fraction = kind === 'padding' ? .72 : .28;
           x = horizontal ? (near ? rect.left - gap : rect.right + gap) : rect.left + rect.width * fraction;
           y = horizontal ? rect.top + rect.height * fraction : (near ? rect.top - gap : rect.bottom + gap);
@@ -1035,8 +1070,8 @@
         for (const [normal, tangent] of offsets) {
           const along = horizontalSide ? y + tangent : x + tangent;
           if (tangent && (along < (horizontalSide ? rect.top : rect.left) || along > (horizontalSide ? rect.bottom : rect.right))) continue;
-          const point = [bounded(x + (horizontalSide ? normal : tangent), innerWidth, 11),
-            bounded(y + (horizontalSide ? tangent : normal), innerHeight, 11)];
+          const point = [from + bounded(x + (horizontalSide ? normal : tangent) - from, to - from, ui(11)),
+            bounded(y + (horizontalSide ? tangent : normal), innerHeight, ui(11))];
           centre ??= point;
           if (centres.every(([cx, cy]) => Math.abs(cx - point[0]) >= step || Math.abs(cy - point[1]) >= step)) {
             centre = point;
@@ -1132,7 +1167,7 @@
     function feedback(current, pixels, snap) {
       const minimum = current.property.startsWith('margin-') ? -100000 : 0;
       const value = Math.min(100000, Math.max(minimum, pixels));
-      const nearby = snap ? scale.filter(token => token.pixels >= minimum && Math.abs(token.pixels - value) <= 3)
+      const nearby = snap ? scale.filter(token => token.pixels >= minimum && Math.abs(token.pixels - value) <= ui(3))
         .reduce((best, token) => !best || Math.abs(token.pixels - value) < Math.abs(best.pixels - value) ? token : best, null) : null;
       current.value = nearby ? nearby.pixels : Math.round(value * 10000) / 10000;
       current.element.style.setProperty(current.property, current.value + 'px', 'important');
@@ -1342,7 +1377,8 @@
         targetLabel: el => pieceName(el, tagOf(el)) || formatOutlineLabel({tag: tagOf(el), role: attrOf(el, 'role')},
           /^es(?:-|$)/i.test(hostLanguage || document.documentElement.lang)),
         choose: el => {post('dock/piece-chosen'); selected = [el]; expired = []; schedule(); report();}, post,
-        active: () => canvasHost && mode, es: () => (hostLanguage || document.documentElement.lang) === 'es', repaint: schedule});
+        active: () => canvasHost && mode, es: () => (hostLanguage || document.documentElement.lang) === 'es', repaint: schedule,
+        ui, visibleX});
     }
     builder?.paint();
   }
@@ -1364,7 +1400,7 @@
     const item = presentationOf(element);
     const es = /^es(?:-|$)/i.test(language);
     tag.textContent = formatOutlineLabel(item, es, number);
-    tag.style.maxWidth = Math.max(0, Math.min(220, document.documentElement.clientWidth - 2 * OUTLINE_INSET)) + 'px';
+    tag.style.maxWidth = Math.max(0, Math.min(220, (document.documentElement.clientWidth - 2 * OUTLINE_INSET) * zoom)) + 'px';
     drawings.append(box, tag);
     badges.push({tag, rect: r, shortLabel: formatOutlineLabel({tag: item.tag, role: item.role}, es, number)});
   }
@@ -1430,13 +1466,13 @@
     const stalePins = new Map([...pinLayer.children].map(button => [button.dataset.pin, button]));
     const drawings = document.createDocumentFragment();
     const badges = [];
-    if (active()) selected.forEach((element, index) => {
+    if (picking()) selected.forEach((element, index) => {
       if (element !== draft && element.isConnected) {
         drawOutline(drawings, badges, element, 'picked', selected.length > 1 ? index + 1 : 0);
       }
     });
     if (draft?.isConnected) drawOutline(drawings, badges, draft, 'draft');
-    if (active() && hovered?.isConnected && hovered !== draft && !selected.includes(hovered)) {
+    if (picking() && hovered?.isConnected && hovered !== draft && !selected.includes(hovered)) {
       drawOutline(drawings, badges, hovered, 'hover');
     }
 
@@ -1462,8 +1498,8 @@
         pinLayer.append(button);
       }
       button.className = `pin s-${pin.status}${flash === pin.id ? ' flash' : ''}`;
-      button.style.left = Math.max(0, Math.min(r.right, innerWidth - 18) - 12 - slot * 26) + 'px';
-      button.style.top = Math.max(0, r.top - 10) + 'px';
+      button.style.left = Math.max(0, Math.min(r.right, innerWidth - ui(18)) - ui(12) - slot * ui(26)) + 'px';
+      button.style.top = Math.max(0, r.top - ui(10)) + 'px';
       button.setAttribute('aria-label', `${labels.comment} ${pin.n} · ${labels[pin.status]}`);
       const glyph = {resolved: '\u2713', answered: '?', dismissed: '\u00d7'}[pin.status] || '';
       button.textContent = `${pin.n}${glyph}`;
@@ -1627,7 +1663,7 @@
     if (element !== hovered) { hovered = element; focusIndex = -1; schedule(); }
   }
   function onMove(event) {
-    if (!active()) return;
+    if (!picking()) return;
     updateHover((mode && edits?.hit(event)) || pinOf(event) ? null : selectionAt(event));
   }
   function pinOf(event) {
@@ -1646,6 +1682,12 @@
     if (draft === element) post('dock/comment-target', {page: pageId(), revision: item.revision, element: item, crop: clip ? clip.data_url : null, attrs: identityAttrs(element)});
   }
   function onClick(event) {
+    if (mirror?.pick) {
+      swallow(event);
+      const element = event.detail <= 1 && selectionAt(event);
+      if (element) post('dock/mirror-pick', {...placeRef(element, env.count), page: pageId(), revision: revision(), additive: event.shiftKey});
+      return;
+    }
     if (mode && builder?.pickDestination(event)) {swallow(event);return;}
     if (builder?.suppress()) { swallow(event); return; }
     if (edits?.hit(event) || builder?.hit(event)) { keepInInspector(event); return; }
@@ -1663,6 +1705,7 @@
     else choose(element, additive);
   }
   function onBlock(event) {
+    if (mirror?.pick) { swallow(event); return; }
     if (mode && builder && event.type === 'contextmenu') {
       const target = selectionAt(event);
       if (target && !selected.includes(target)) { selected = [target]; expired = []; schedule(); report(); }
@@ -1679,7 +1722,52 @@
     if (hitOverlay) { keepInInspector(event); return; }
     swallow(event);
   }
+  // Zoom gestures belong to the canvas, also while the pointer is over the page: the browser's own zoom stays put.
+  let wheeled = null;
+  function onWheel(event) {
+    if (!(canvasHost || mirror) || !event.ctrlKey) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1);
+    if (!wheeled) requestAnimationFrame(() => { post('dock/zoom', wheeled); wheeled = null; });
+    wheeled = {delta: (wheeled?.delta || 0) + delta, x: event.clientX, y: event.clientY};
+  }
+  function zoomStep(event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
+    if (event.key === '+' || event.key === '=' || event.code === 'NumpadAdd') return 1;
+    if (event.key === '-' || event.key === '_' || event.code === 'NumpadSubtract') return -1;
+    return event.key === '0' || event.code === 'Numpad0' ? 0 : null;
+  }
+  // After a zoom the page point under the pointer stays there. The frame may take its new height a moment later.
+  let holdTop = null;
+  function shiftPage(by) {
+    if (!by) return;
+    holdTop = (holdTop?.until > Date.now() ? holdTop.top : scrollY) + by;
+    window.scrollTo({top: holdTop, behavior: 'instant'});
+    holdTop = {top: holdTop, until: Date.now() + 250};
+  }
+  // Without a pointer, keep the selected piece in view when the page gets shorter or taller.
+  let keepSelection = 0;
+  function showSelection() {
+    const rect = mode && selected[0]?.isConnected && selected[0].getBoundingClientRect();
+    if (!rect?.height) return;
+    const gap = ui(12), over = rect.bottom + gap - innerHeight, under = rect.top - gap;
+    const by = under < 0 || rect.height + 2 * gap > innerHeight ? under : Math.max(0, over);
+    if (by) window.scrollBy({top: by, behavior: 'instant'});
+  }
+  const scrollRange = () => document.documentElement.scrollHeight - innerHeight;
+  let placed = null; // where the other view put this page, so the move is not sent back
+  function onScroll() {
+    schedule();
+    if (!syncScroll) return;
+    if (placed !== null && Math.abs(scrollY - placed) < 2) { placed = null; return; }
+    placed = null;
+    const range = scrollRange();
+    if (range > 0) post('dock/scroll', {ratio: Math.max(0, Math.min(1, scrollY / range))});
+  }
   function onKey(event) {
+    const step = canvasHost || mirror ? zoomStep(event) : null;
+    if (step !== null) { swallow(event); post('dock/zoom', {step}); return; }
     const key = event.key.toLowerCase();
     if (canvasHost && !event.isComposing && !event.altKey && (event.ctrlKey || event.metaKey) &&
         (key === 'z' || key === 'y') && !event.composedPath().some(node =>
@@ -1689,6 +1777,10 @@
     }
     if (event.altKey && event.shiftKey && event.code === 'KeyS') { event.preventDefault(); setMode(!mode); return; }
     if (event.altKey && event.shiftKey && event.code === 'KeyC') { event.preventDefault(); setMode(!commenting, 'comment'); return; }
+    if (canvasHost && active() && key === 'n' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.isComposing &&
+        !event.composedPath().some(node => node.matches?.('input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox]'))) {
+      swallow(event); setMode(false, commenting ? 'comment' : 'select'); return;
+    }
     if (!edits?.hit(event) && builder?.shortcut(event)) { swallow(event); return; }
     if (!active() || (edits?.hit(event) && (event.key !== 'Escape' || edits.editing()))) return;
     if (mode && event.altKey && event.key === 'Enter' && selected.length === 1 && edits) {
@@ -1714,6 +1806,37 @@
     schedule(); report(modeRequest);
   }
 
+  // A mirror never reports a selection of its own and has no handles. A phone's scroll bar takes no width.
+  let mirrorSheet, mirrorKey = '', mirrorHeld = 0;
+  function setMirror({pick, selectors, zoom: scale}) {
+    mirror = {pick: pick === true};
+    syncScroll = true;
+    ensureLayer();
+    setZoom(scale);
+    if (!mirrorSheet) {
+      try {
+        mirrorSheet = new CSSStyleSheet();
+        mirrorSheet.replaceSync('html{scrollbar-width:none!important}');
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, mirrorSheet];
+      } catch (_) { /* the page keeps its scroll bar */ }
+    }
+    selected = (Array.isArray(selectors) ? selectors : []).slice(0, MAX_SELECTION).flatMap(selector => {
+      try { return all(String(selector)).slice(0, 1); } catch (_) { return []; }
+    });
+    if (!mirror.pick) hovered = null;
+    setCursor(mirror.pick);
+    // A new selection shows here too when the layout of this width leaves it off screen.
+    const key = String(selectors), rect = key !== mirrorKey && selected[0]?.getBoundingClientRect();
+    mirrorKey = key;
+    // The main page may still be scrolling to the piece: its proportion would undo this.
+    if (rect?.height) mirrorHeld = Date.now() + 700;
+    if (rect?.height && (rect.bottom > innerHeight || rect.top < 0)) {
+      const top = Math.round(Math.max(0, Math.min(scrollRange(), scrollY + rect.top - Math.max(ui(24), (innerHeight - rect.height) / 2))));
+      if (Math.abs(top - scrollY) >= 1) { placed = top; window.scrollTo({top, behavior: 'instant'}); }
+    }
+    schedule();
+  }
+
   // A new document (a reload, or the frame replaced after an edit of the layout) gets the selection back: every item is
   // matched against what it was when chosen, and one that no longer identifies an element is reported as expired.
   function restore(items) {
@@ -1735,7 +1858,7 @@
     edits?.message(data);
     if (data.type === 'inspect/report-selection') report();
     if (data.type === 'inspect/viewport' && Number.isFinite(data.top) && data.bottom > data.top) {
-      hostViewport = {top: data.top, bottom: data.bottom};
+      hostViewport = {top: data.top, bottom: data.bottom, ...(data.right > data.left ? {left: data.left, right: data.right} : {})};
       if (data.reveal && mode && selected[0]) {
         const bounds = [selected[0].getBoundingClientRect(), ...(edits?.handleBounds() || [])];
         const first = Math.min(...bounds.map(rect => rect.top));
@@ -1750,6 +1873,21 @@
         }
       }
       schedule();
+    }
+    if (data.type === 'inspect/zoom') { setZoom(data.zoom); if (Number.isFinite(data.shift)) shiftPage(data.shift); if (data.reveal) { keepSelection = Date.now() + 250; showSelection(); } }
+    if (data.type === 'inspect/scroll-sync') { syncScroll = data.on === true; placed = null; }
+    if (data.type === 'inspect/scroll-to' && syncScroll && Number.isFinite(data.ratio) && Date.now() > mirrorHeld) {
+      const top = Math.round(scrollRange() * Math.max(0, Math.min(1, data.ratio)));
+      if (Math.abs(top - scrollY) >= 1) { placed = top; window.scrollTo({top, behavior: 'instant'}); }
+    }
+    if (data.type === 'inspect/mirror') setMirror(data);
+    if (data.type === 'inspect/choose' && canvasHost && mode && data.page === pageId() && data.revision === revision()) {
+      let found = [];
+      try { found = all(String(data.selector)).filter(element => !isOwn(element)); } catch (_) { /* not a selector of this page */ }
+      if (found.length === 1) {
+        if (data.additive || selected.length !== 1 || selected[0] !== found[0]) choose(found[0], data.additive === true, true);
+        found[0].scrollIntoView({block: 'nearest', behavior: 'instant'});
+      }
     }
     if (data.type === 'inspect/focus-handle' && canvasHost && mode && selected.length === 1) edits?.focus();
     if (data.type === 'inspect/relative' && mode) builder?.relative(data.direction);
@@ -1895,8 +2033,13 @@
   for (const event of ['transitionend', 'transitioncancel']) document.addEventListener(event, e => {
     if (canvasHost && mode && selected.includes(e.target) && surfaceTransition(e.propertyName)) report();
   });
-  window.addEventListener('scroll', schedule, true);
-  window.addEventListener('resize', () => { schedule(); scheduleElements(); });
+  window.addEventListener('wheel', onWheel, {passive: false, capture: true});
+  window.addEventListener('scroll', event => { if (event.target === document) onScroll(); else schedule(); }, true);
+  window.addEventListener('resize', () => {
+    if (holdTop?.until > Date.now()) window.scrollTo({top: holdTop.top, behavior: 'instant'});
+    else if (keepSelection > Date.now()) showSelection();
+    schedule(); scheduleElements();
+  });
   document.fonts?.addEventListener('loadingdone', schedule);
   // Send the updated selection before the refresh acknowledges the rendered revision.
   window.addEventListener('vitruvius:preview-updated', () => { if (selected.length) settle(); });

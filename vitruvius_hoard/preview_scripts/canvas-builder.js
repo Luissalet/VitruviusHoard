@@ -31,6 +31,8 @@
     active,
     es,
     repaint,
+    ui = (pixels) => pixels, // screen pixels in page pixels: the canvas may scale the frame
+    visibleX = () => [0, innerWidth],
   }) {
     const stage = document.createElement("div");
     stage.innerHTML =
@@ -221,9 +223,10 @@
     }
     window.addEventListener("vitruvius:preview-updated", () => { if (!previewHeld) clearPreview(); });
     const name = (spanish, english) => (es() ? spanish : english);
+    const snap = (n) => Math.round(n / ui(1)) * ui(1);
     const position = (element, x, y) => {
-      element.style.left = Math.round(x) + "px";
-      element.style.top = Math.round(y) + "px";
+      element.style.left = snap(x) + "px";
+      element.style.top = snap(y) + "px";
     };
     const clamp = (n, low, high) => Math.max(low, Math.min(n, Math.max(low, high)));
     const ref = (element) => {
@@ -245,24 +248,25 @@
     }
     let toolbarLayout;
     function placeTools(node, rect) {
-      const w = tools.offsetWidth, h = tools.offsetHeight;
-      const key = [rect.x, rect.y, rect.width, rect.height, w, h, innerWidth, innerHeight,
+      const w = ui(tools.offsetWidth), h = ui(tools.offsetHeight), edge = ui(4);
+      const [start, end] = visibleX();
+      const key = [rect.x, rect.y, rect.width, rect.height, w, h, start, end, innerHeight,
         document.querySelector('meta[name="vitruvius-preview-revision"]')?.content].join("/");
       if (toolbarLayout?.key === key && toolbarLayout.node === node) return;
       toolbarLayout = {key, node};
-      const gap = 12;
+      const gap = ui(12);
       const candidates = [
         [rect.right + gap, rect.top], [rect.left - w - gap, rect.top],
         [rect.left, rect.top - h - gap], [rect.left, rect.bottom + gap],
         [rect.right - w, rect.top - h - gap], [rect.right - w, rect.bottom + gap],
-        [innerWidth - w - 4, 4], [4, 4], [innerWidth - w - 4, innerHeight - h - 4], [4, innerHeight - h - 4],
+        [end - w - edge, edge], [start + edge, edge], [end - w - edge, innerHeight - h - edge], [start + edge, innerHeight - h - edge],
       ];
       let best, lowest = Infinity;
       const range = document.createRange();
       for (const [left, top] of candidates) {
-        const x = clamp(left, 4, innerWidth - w - 4), y = clamp(top, 4, innerHeight - h - 4);
+        const x = clamp(left, start + edge, end - w - edge), y = clamp(top, edge, innerHeight - h - edge);
         // A small margin around the bar keeps it from touching the text it avoids.
-        const m = 4;
+        const m = edge;
         const area = r => Math.max(0, Math.min(x+w+m, r.right)-Math.max(x-m,r.left)) *
           Math.max(0, Math.min(y+h+m,r.bottom)-Math.max(y-m,r.top));
         let cost = 4 * area(rect);
@@ -338,11 +342,12 @@
       const last = inside && [...el.children].reverse().find(child => child.getClientRects().length);
       const edge = last ? last.getBoundingClientRect() : r;
       const trailing = (inside ? Boolean(last) : after) !== reverse;
-      const lineX = horizontal && trailing ? edge.right - 3 : edge.left;
-      const lineY = !horizontal && trailing ? edge.bottom - 3 : edge.top;
+      const line = ui(3);
+      const lineX = horizontal && trailing ? edge.right - line : edge.left;
+      const lineY = !horizontal && trailing ? edge.bottom - line : edge.top;
       position(marker, lineX, lineY);
-      marker.style.width = (horizontal ? 3 : edge.width) + "px";
-      marker.style.height = (horizontal ? edge.height : 3) + "px";
+      marker.style.width = (horizontal ? line : edge.width) + "px";
+      marker.style.height = (horizontal ? edge.height : line) + "px";
       marker.hidden = false;
       label.textContent =
         {
@@ -355,8 +360,8 @@
       label.hidden = false;
       position(
         label,
-        clamp(r.left, 4, innerWidth - label.offsetWidth - 4),
-        clamp((after ? r.bottom : r.top) - 24, 4, innerHeight - 26),
+        clamp(r.left, visibleX()[0] + ui(4), visibleX()[1] - ui(label.offsetWidth + 4)),
+        clamp((after ? r.bottom : r.top) - ui(24), ui(4), innerHeight - ui(26)),
       );
     }
     function withinMain(target, placement, sources) {
@@ -426,7 +431,7 @@
         p = nextPoint;
       let dx = p.x - g.x,
         dy = p.y - g.y;
-      if (!g.started && Math.hypot(dx, dy) < 5) return;
+      if (!g.started && Math.hypot(dx, dy) < ui(5)) return;
       if (!g.started) {
         g.started = true;
         post("dock/gesture", { phase: "start" });
@@ -439,9 +444,9 @@
       } else {
         const r = g.rect;
         const sx =
-          !p.alt && nearestGuide([r.left + dx, r.left + r.width / 2 + dx, r.right + dx], g.guides.x, 5);
+          !p.alt && nearestGuide([r.left + dx, r.left + r.width / 2 + dx, r.right + dx], g.guides.x, ui(5));
         const sy =
-          !p.alt && nearestGuide([r.top + dy, r.top + r.height / 2 + dy, r.bottom + dy], g.guides.y, 5);
+          !p.alt && nearestGuide([r.top + dy, r.top + r.height / 2 + dy, r.bottom + dy], g.guides.y, ui(5));
         if (sx) {
           dx -= sx.offset;
           xGuide.style.left = sx.guide + "px";
@@ -591,7 +596,7 @@
     function nextDrop(data) {
       awaiting = { ...data, targets: selected().map(ref) };
       label.textContent = name("Pulsa el destino · Esc para salir", "Click the destination · Esc to leave");
-      position(label, 8, 8);
+      position(label, visibleX()[0] + ui(8), ui(8));
       label.hidden = false;
     }
     function pickDestination(event) {
