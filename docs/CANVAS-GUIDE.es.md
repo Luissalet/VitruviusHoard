@@ -27,7 +27,7 @@ En un teléfono, los paneles son bandejas inferiores.
 El cajón tiene tres pestañas:
 
 - **Básicas:** botones, campos, textos, iconos, imágenes, tarjetas, barras, listas, tablas y zonas con scroll.
-- **Bloques:** 336 bloques de la biblioteca (portadas, precios, menús, pies, tarjetas de producto, tablas, agendas, formularios de acceso, reproductores…). El bloque entra en la página abierta con su estructura, sus estilos y su comportamiento, y toma el papel, la tinta, el acento y la tipografía del proyecto. Con **Colores del bloque** conserva los originales. Se adapta al hueco que le das, también dentro de una columna.
+- **Bloques:** 336 bloques de la biblioteca (portadas, precios, menús, pies, tarjetas de producto, tablas, agendas, formularios de acceso, reproductores…). El bloque entra en la página abierta con su estructura, sus estilos y su comportamiento, y toma el papel, la tinta, el acento y la tipografía del proyecto. Desmarca **Con los colores del proyecto** para conservar los originales. Se adapta al hueco que le das, también dentro de una columna.
 - **Mis piezas:** cualquier cosa que hayas guardado desde el menú de una selección. Sirven en cualquier proyecto y se pueden renombrar y borrar.
 
 Pulsa una pieza para añadirla junto a la selección o arrástrala a su sitio. Con **Auto**, los botones, campos, iconos y textos entran en la selección, la barra superior va al principio de la página y las tarjetas, listas y bloques quedan debajo. **Antes**, **Dentro** y **Después** lo deciden a mano.
@@ -41,7 +41,7 @@ Ctrl+C, Ctrl+X y Ctrl+V copian, cortan y pegan la selección, también entre pro
 - **Elementos** muestra el árbol de la página. Ahí también se arrastra, y **Mover a otra capa…** hace lo mismo con teclado.
 - Las flechas mueven un píxel y Mayús + flecha, diez. Supr borra, Ctrl+D duplica, Ctrl+Z deshace y Ctrl+Mayús+Z rehace.
 - Doble clic en un texto para escribir en él.
-- El botón derecho abre el menú de la pieza.
+- El botón derecho abre el menú de la pieza: copiar, guardar en Mis piezas, cambiar su aspecto o moverla.
 
 ## Cambiar el aspecto
 
@@ -51,7 +51,7 @@ Todo está en **Diseño**:
 - **Aspecto y material:** relleno, borde, texto, degradados con sus dos extremos y el ángulo, y los colores del proyecto, que quedan vinculados al tema.
 - **Cristal** en cinco variantes: esmerilado, transparente, lente (deforma lo que hay detrás en los bordes), con reflejos y tintado, con deslizadores de desenfoque, velo, reflejo y refracción. Además, mate, metal, papel, neón, relieve, contorno y aurora, y un brillo que sigue al puntero.
 - **Textura:** plano, ondas, curvas de nivel o grafito.
-- **Movimiento:** entrada (aparecer, subir, desde un lado, zoom, enfoque, cortina), respuesta al puntero (levantar, inclinar, brillo, pulsar, subrayar), continuo (flotar, latir, marquesina, deriva) y con el scroll (paralaje, crecer, barra de progreso). **Cascada** hace entrar uno tras otro los elementos de un contenedor. Cada efecto se prueba al pasar por encima y se ajusta en duración, retardo e intensidad.
+- **Movimiento:** al aparecer (Aparecer, Subir, Izquierda, Derecha, Acercar, Enfocar, Destapar), al pasar el ratón (Levantar, Inclinar, Brillo, Hundir, Subrayar), sin parar (Flotar, Latido, Marquesina, Degradado) y con el scroll (Paralaje, Crecer, Avance). **Cascada** hace entrar uno tras otro los elementos de un contenedor. Cada ficha enseña su efecto al pasar por encima, y la duración, el retardo y la intensidad se ajustan con deslizadores. En **Navegar** la página se mueve como la verá un visitante.
 - **Imagen y encuadre:** incrusta un archivo local, escribe su texto alternativo y ajusta el recorte.
 - **Copiar estilo** y **Pegar estilo** repiten el aspecto de una pieza en otras.
 - **Alinear y distribuir** ordena una selección de varias piezas.

@@ -124,6 +124,7 @@ def test_the_desk_zooms_edits_at_any_scale_and_mirrors_the_phone(instance):  # n
             # The pieces drawer takes the phone view's place in this window, and a piece lands next to the selection.
             mode("Pieces").click()
             expect(page.locator(".canvas-companion")).to_have_count(0)
+            page.locator(".canvas-drawer").get_by_role("button", name="Basic", exact=True).click()
             page.locator(".canvas-drawer").get_by_role("button", name="Button", exact=True).click()
             expect(frame.locator("#s2 button")).to_have_count(1, timeout=15000)
 

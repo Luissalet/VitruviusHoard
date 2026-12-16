@@ -27,7 +27,7 @@ On a phone the panels are bottom sheets.
 The drawer has three tabs:
 
 - **Basic:** buttons, fields, text, icons, images, cards, bars, lists, tables and scroll areas.
-- **Blocks:** 336 blocks from the library (heroes, pricing, menus, footers, product cards, tables, schedules, sign-in forms, players…). A block joins the open page with its structure, styles and behaviour, and takes the project's paper, ink, accent and typeface. **The block's colours** keeps the original ones. It adapts to the room it is given, inside a column as well.
+- **Blocks:** 336 blocks from the library (heroes, pricing, menus, footers, product cards, tables, schedules, sign-in forms, players…). A block joins the open page with its structure, styles and behaviour, and takes the project's paper, ink, accent and typeface. Clear **In the project's colours** to keep the original ones. It adapts to the room it is given, inside a column as well.
 - **My pieces:** anything you saved from the menu of a selection. They work in every project and can be renamed and deleted.
 
 Click a piece to add it next to the selection, or drag it into place. With **Auto**, buttons, fields, icons and text go inside the selection, the top bar goes to the start of the page, and cards, lists and blocks go below. **Before**, **Inside** and **After** decide it by hand.
@@ -41,17 +41,17 @@ Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste the selection, between projects to
 - **Elements** shows the page tree. You can drag there too, and **Move to another layer…** does the same from the keyboard.
 - Arrow keys move one pixel and Shift + arrow moves ten. Delete removes, Ctrl+D duplicates, Ctrl+Z undoes and Ctrl+Shift+Z redoes.
 - Double-click a text to type in it.
-- The right button opens the piece's menu.
+- The right button opens the piece's menu: copy, save to My pieces, change its look or move it.
 
 ## Change the look
 
 Everything is in **Design**:
 
 - **Shape and size:** corners, pill, circle; fixed, flexible or fit-to-content width; scroll; pin to the window or to another piece.
-- **Look and material:** fill, border, text, gradients with both ends and the angle, and the project's colours, which stay linked to the theme.
+- **Appearance and material:** fill, border, text, gradients with both ends and the angle, and the project's colours, which stay linked to the theme.
 - **Glass** in five variants: frosted, clear, lens (bends what is behind it at the edges), reflective and tinted, with sliders for blur, veil, reflection and refraction. Also matte, metal, paper, neon, relief, outline and aurora, and a light that follows the pointer.
 - **Texture:** blueprint, waves, contours or graphite.
-- **Motion:** entrance (fade, rise, from a side, zoom, focus, wipe), pointer response (lift, tilt, shine, press, underline), continuous (float, pulse, marquee, drift) and with the scroll (parallax, grow, progress bar). **Cascade** brings in the children of a container one after another. Point at an effect to try it, then adjust duration, delay and intensity.
+- **Motion:** on entrance (Fade, Rise, Left, Right, Zoom, Focus, Uncover), on hover (Lift, Tilt, Shine, Press, Underline), continuous (Float, Heartbeat, Marquee, Gradient) and with the scroll (Parallax, Grow, Progress). **Cascade** brings in the children of a container one after another. Point at a tile to see its effect, then adjust duration, delay and intensity. In **Navigate** the page moves as a visitor will see it.
 - **Image and framing:** embed a local file, write its alternative text and adjust the crop.
 - **Copy style** and **Paste style** repeat the look of a piece on others.
 - **Align and distribute** arranges a selection of several pieces.

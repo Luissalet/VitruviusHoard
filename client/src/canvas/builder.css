@@ -311,7 +311,7 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   z-index: 1010;
   min-width: min(228px, 95vw);
   max-width: 95vw;
-  max-height: min(480px, 88dvh);
+  max-height: min(520px, 94dvh);
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -335,6 +335,10 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   font: inherit;
   font-size: 0.75rem;
 }
+.piece-menu > div + div { margin-top: .25rem; padding-top: .25rem; border-top: 1px solid var(--line); }
+.piece-menu-row { display: flex; align-items: center; }
+.piece-menu-row > span { flex: none; padding: 0 .35rem 0 .55rem; color: var(--muted); font-size: .8rem; }
+.piece-menu .piece-menu-row button { width: auto; flex: 1 1 auto; justify-content: center; white-space: nowrap; font-size: .82rem; padding-inline: .45rem; }
 .layer-placement {
   display: flex;
   flex-wrap: wrap;

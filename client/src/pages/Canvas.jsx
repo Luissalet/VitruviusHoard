@@ -649,7 +649,7 @@ export default function Canvas({ param }) {
           <button type="button" className="btn btn-sm" onClick={builder.keepSize}>{es ? "Mantener mi medida" : "Keep my size"}</button>
         </div>}
         {builder.menu && <PieceMenu at={builder.menu} es={es} multiple={live.length>1}
-          onClose={builder.close} show={showTools} send={send} operate={builder.operate} history={builder.history}
+          onClose={builder.close} show={showTools} add={() => openDrawer(true)} send={send} operate={builder.operate} history={builder.history}
           clipboard={builder.clipboard} keep={builder.keep}/>}
         <div className="canvas-workspace" data-tools-open={mobileTools && panelOpen} data-panel-closed={!panelOpen || undefined}
           data-drawer-open={drawer || undefined}>

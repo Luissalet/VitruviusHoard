@@ -110,6 +110,7 @@ def test_piece_travels_to_another_application_with_the_rules_it_needed(canvas):
     source = canvas_blocks.BlockSource(store.root.parent)
     source.pieces.save(piece)
     assert [row["name"] for row in source.pieces.list()] == ["Precio"]
+    assert canvas_blocks.cut(saved, page, [page.bind("#p")])["name"] == "9 €"
     other = store.create("Otra", files={"pages/index.html": '<main><p id="p">Hola</p></main>'})
     apply([{"op": "insert", "block": "mine:" + piece["id"], "placement": "section"}], id=other["id"])
     files = store.get(other["id"])["files"]

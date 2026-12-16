@@ -248,17 +248,18 @@ export function useCanvasOperations({
       return piece;
     } catch (error) { ctx.notify(error.message); return null; }
   };
-  const clipboard = async (action) => {
+  /** `refs` come with a shortcut pressed inside the page, whose selection can be a moment ahead of this one. */
+  const clipboard = async (action, refs) => {
     const ctx = latest.current, id = getId();
     if (!id) return;
     const es = ctx.lang === "es";
     if (action === "paste") {
-      const item = live()[0];
+      const item = (refs || live())[0];
       if (!item) ctx.send({ type: "inspect/append-piece", component: "block:clip" });
-      else void operate([{ op: "insert", block: "clip", placement: item.tag === "main" ? "inside" : "after" }]);
+      else void operate([{ op: "insert", block: "clip", placement: item.tag === "main" ? "inside" : "after" }], refs);
       return;
     }
-    const targets = live();
+    const targets = refs || live();
     if (!targets.length) return;
     await queue.current.catch(() => {});
     try {
@@ -292,7 +293,7 @@ export function useCanvasOperations({
         setMenu(null);
       }
       if (data.type === "dock/operate") void methods.current.operate(data.operations, data.targets, data.overlap);
-      if (data.type === "dock/clipboard") void methods.current.clipboard(data.action);
+      if (data.type === "dock/clipboard") void methods.current.clipboard(data.action, Array.isArray(data.targets) ? data.targets : undefined);
       if (data.type === "dock/piece-history") methods.current.history(data.redo === true);
       if (data.type === "dock/piece-menu") {
         const rect = frame.getBoundingClientRect(), scale = rect.width / frame.offsetWidth || 1;
@@ -363,7 +364,7 @@ export function useCanvasOperations({
     canRedo: Boolean(entries[0]?.redoRevision) };
 }
 
-export function PieceMenu({ at, onClose, show, operate, history, clipboard, keep, send, es, multiple }) {
+export function PieceMenu({ at, onClose, show, add, operate, history, clipboard, keep, send, es, multiple }) {
   const ref = useRef(null);
   const [point, setPoint] = useState(at);
   useEffect(() => {
@@ -391,30 +392,44 @@ export function PieceMenu({ at, onClose, show, operate, history, clipboard, keep
     };
   }, [at]);
   const tr = (s, e) => (es ? s : e);
-  const items = [
-    [tr("Aspecto y material", "Appearance and material"), () => show("design", "surface")],
-    [tr("Tamaño, posición y anclaje", "Size, position and anchor"), () => show("design", "layout")],
-    [tr("Texto y espaciado", "Type and spacing"), () => show("design", "type")],
-    [tr("Insertar componente", "Insert component"), () => show("design", "pieces")],
-    [tr("Árbol de capas", "Layer tree"), () => show("elements")],
-    ...[
-      ["before", "Colocar antes de…", "Place before…"],
-      ["inside", "Meter dentro de…", "Place inside…"],
-      ["after", "Colocar después de…", "Place after…"],
-    ].map((r) => [r[es ? 1 : 2], () => send({ type: "inspect/pick-destination", placement: r[0] })]),
-    ...(multiple
-      ? [[tr("Alinear y distribuir", "Align and distribute"), () => show("design", "align")]]
-      : []),
-    [tr("Subir al padre", "Select parent"), () => send({ type: "inspect/relative", direction: "parent" })],
-    [tr("Bajar al hijo", "Select child"), () => send({ type: "inspect/relative", direction: "child" })],
-    [tr("Copiar", "Copy"), () => clipboard("copy"), "Ctrl C"],
-    [tr("Cortar", "Cut"), () => clipboard("cut"), "Ctrl X"],
-    [tr("Pegar", "Paste"), () => clipboard("paste"), "Ctrl V"],
-    [tr("Duplicar", "Duplicate"), () => operate([{ op: "duplicate" }]), "Ctrl D"],
-    [tr("Guardar en Mis piezas", "Save to My pieces"), () => keep()],
-    [tr("Borrar", "Delete"), () => operate([{ op: "delete" }]), tr("Supr", "Del")],
-    [tr("Deshacer", "Undo"), () => history(false), "Ctrl Z"],
-    [tr("Rehacer", "Redo"), () => history(true), "Ctrl ⇧ Z"],
+  const place = (placement) => () => send({ type: "inspect/pick-destination", placement });
+  const relative = (direction) => () => send({ type: "inspect/relative", direction });
+  // Each group is [entries, side by side]; an entry is [name, action, shortcut].
+  const groups = [
+    [[
+      [tr("Copiar", "Copy"), () => clipboard("copy"), "Ctrl C"],
+      [tr("Cortar", "Cut"), () => clipboard("cut"), "Ctrl X"],
+      [tr("Pegar", "Paste"), () => clipboard("paste"), "Ctrl V"],
+    ], true],
+    [[
+      [tr("Duplicar", "Duplicate"), () => operate([{ op: "duplicate" }]), "Ctrl D"],
+      [tr("Guardar en Mis piezas", "Save to My pieces"), () => keep()],
+      [tr("Borrar", "Delete"), () => operate([{ op: "delete" }]), tr("Supr", "Del")],
+    ]],
+    [[
+      [tr("Aspecto y material", "Appearance and material"), () => show("design", "surface")],
+      [tr("Movimiento", "Motion"), () => show("design", "motion")],
+      [tr("Tamaño, posición y anclaje", "Size, position and anchor"), () => show("design", "layout")],
+      [tr("Texto y espaciado", "Type and spacing"), () => show("design", "type")],
+      ...(multiple ? [[tr("Alinear y distribuir", "Align and distribute"), () => show("design", "align")]] : []),
+    ]],
+    [[
+      [tr("Antes de…", "Before…"), place("before")],
+      [tr("Dentro de…", "Inside…"), place("inside")],
+      [tr("Después de…", "After…"), place("after")],
+    ], true, tr("Mover", "Move")],
+    [[
+      [tr("Añadir una pieza…", "Add a piece…"), add],
+      [tr("Árbol de capas", "Layer tree"), () => show("elements")],
+    ]],
+    [[
+      [tr("Subir al padre", "Select parent"), relative("parent")],
+      [tr("Bajar al hijo", "Select child"), relative("child")],
+    ], true],
+    [[
+      [tr("Deshacer", "Undo"), () => history(false), "Ctrl Z"],
+      [tr("Rehacer", "Redo"), () => history(true), "Ctrl ⇧ Z"],
+    ], true],
   ];
   return (
     <div
@@ -428,7 +443,9 @@ export function PieceMenu({ at, onClose, show, operate, history, clipboard, keep
           i = all.indexOf(document.activeElement);
         const next = {
           ArrowDown: (i + 1) % all.length,
+          ArrowRight: (i + 1) % all.length,
           ArrowUp: (i - 1 + all.length) % all.length,
+          ArrowLeft: (i - 1 + all.length) % all.length,
           Home: 0,
           End: all.length - 1,
         }[e.key];
@@ -438,19 +455,17 @@ export function PieceMenu({ at, onClose, show, operate, history, clipboard, keep
         }
       }}
     >
-      {items.map(([name, fn, key]) => (
-        <button
-          type="button"
-          role="menuitem"
-          key={name}
-          onClick={() => {
-            onClose();
-            fn();
-          }}
-        >
-          {name}
-          {key && <kbd>{key}</kbd>}
-        </button>
+      {groups.map(([entries, inline, title], index) => (
+        <div key={index} role="group" className={inline ? "piece-menu-row" : undefined} aria-label={title}>
+          {title && <span aria-hidden="true">{title}</span>}
+          {entries.map(([name, fn, key]) => (
+            <button type="button" role="menuitem" key={name} title={inline ? key : undefined}
+              onClick={() => { onClose(); fn(); }}>
+              {name}
+              {key && !inline && <kbd>{key}</kbd>}
+            </button>
+          ))}
+        </div>
       ))}
     </div>
   );

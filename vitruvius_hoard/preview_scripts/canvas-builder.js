@@ -550,7 +550,7 @@
       }
       const targets = selected().map(ref);
       if (mod && !event.altKey && !event.shiftKey && ["c", "x", "v"].includes(key)) {
-        if (key === "v" || targets.length) post("dock/clipboard", { action: { c: "copy", x: "cut", v: "paste" }[key] });
+        if (key === "v" || targets.length) post("dock/clipboard", { action: { c: "copy", x: "cut", v: "paste" }[key], targets });
         return key === "v" || Boolean(targets.length);
       }
       if (!targets.length) return false;

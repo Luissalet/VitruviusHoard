@@ -11,7 +11,7 @@ import re
 import shutil
 import time
 from dataclasses import dataclass, field
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 from uuid import uuid4
 
@@ -29,6 +29,8 @@ _HEADER = (
     "--block-accent:var(--vt-primary,var(--primary,var(--accent)))}\n"
     "[data-block]{container-type:inline-size;box-sizing:border-box;min-inline-size:min(100%,12rem);flex:1 1 auto}\n"
     "*+[data-block],:where([data-block]+*){margin-block-start:1.5rem}\n"
+    # The gutter belonged to the page the block came from. This page has its own.
+    "[data-block]>[data-block-main][data-block-main][data-block-main]{padding:0}\n"
 )
 _REFERENCES = {"for", "aria-labelledby", "aria-describedby", "aria-controls", "aria-owns", "aria-activedescendant",
                "commandfor", "list", "form", "popovertarget", "headers", "aria-errormessage"}
@@ -369,6 +371,16 @@ class Pieces:
                      project_colours=project_colours, ancestors=piece.get("ancestors", ()))
 
 
+def _wording(html):
+    """What a piece says, short enough to name it."""
+    first = next(iter(_spans(html).tags), None)
+    if first is not None and dict(first.attrs).get("data-canvas-name"):
+        return dict(first.attrs)["data-canvas-name"]
+    text = re.sub(r"<(script|style|svg)\b.*?</\1\s*>|<[^>]*>", " ", html, flags=re.S | re.I)
+    text = re.sub(r"\s+", " ", unescape(text)).strip()
+    return text if len(text) <= 48 else text[:48].rsplit(" ", 1)[0] + "…"
+
+
 def cut(project, page, nodes, *, name=None, identifier=None):
     """A piece from the current source of a project: the elements, their outer chain and the sheets they use."""
     files = project["files"]
@@ -402,7 +414,7 @@ def cut(project, page, nodes, *, name=None, identifier=None):
     linked = {(dict(t.attrs).get(a) or "").split("?")[0].lstrip("/") for t in head.tags for a in ("href", "src")}
     kept = {path: text for path, text in files.items() if path in linked and path.endswith((".css",))}
     key = uuid4().hex[:8]
-    return {"id": identifier or uuid4().hex[:12], "key": key, "name": (name or "").strip()[:120] or tag_name,
+    return {"id": identifier or uuid4().hex[:12], "key": key, "name": (name or "").strip()[:120] or _wording(html) or tag_name,
             "tag": tag_name, "created_ts": time.time(), "project_id": project["id"], "project_name": project["name"],
             "html": html, "ancestors": chain, "files": {"layout.html": layout, **kept}}
 
