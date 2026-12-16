@@ -1,0 +1,75 @@
+# Canvas guide
+
+The Canvas is the desk where an application or a page is put together: you see the real page, change it with handles and menus, and the agent works on the same page at the same time. [Castellano](CANVAS-GUIDE.es.md) · [API and MCP reference](APP_CANVAS.md)
+
+## Start
+
+An empty Canvas offers three ways in:
+
+- **Choose a template.** The gallery sorts applications, pages and blocks into categories with their counts (Dashboards and data, Shop, Account and sign-in, Forms…). Search, filter and scroll: more load on their own. The detail panel shows the desktop and phone views, the styles, the brand colour, the name and the language. **Create and open in Canvas** stays in sight, and a double click on a template creates it directly.
+- **Describe what you want.** “A drum machine in light mode with brand colour #69fbd3, without tables” returns three proposals with their reasons, the controls they cover and the ones you ruled out.
+- **Start blank.** **Add first piece** opens the pieces drawer.
+
+**New application** returns to this start from an open project.
+
+## The desk
+
+- **Modes.** **Select** (V) to work on the page, **Navigate** (N) to use it as a visitor and **Comment** to pin notes.
+- **Pieces drawer** at the left and **panel** at the right, with Design, Elements, Conversation and history. Both open and close from the toolbar.
+- **Zoom.** Ctrl + wheel, Ctrl with +, − and 0, or the percentage menu. **Fit** shows the whole width. Zoom keeps the CSS width, so breakpoints stay where they are.
+- **Phone beside** opens the same page at 390 px next to the canvas. Changes appear in both views and a click in either selects the same piece.
+- **Check sizes** measures the saved home page at 320, 390, 768 and 1440 px and locates clipped text, overlaps and overflow.
+
+On a phone the panels are bottom sheets.
+
+## Pieces
+
+The drawer has three tabs:
+
+- **Basic:** buttons, fields, text, icons, images, cards, bars, lists, tables and scroll areas.
+- **Blocks:** 336 blocks from the library (heroes, pricing, menus, footers, product cards, tables, schedules, sign-in forms, players…). A block joins the open page with its structure, styles and behaviour, and takes the project's paper, ink, accent and typeface. **The block's colours** keeps the original ones. It adapts to the room it is given, inside a column as well.
+- **My pieces:** anything you saved from the menu of a selection. They work in every project and can be renamed and deleted.
+
+Click a piece to add it next to the selection, or drag it into place. With **Auto**, buttons, fields, icons and text go inside the selection, the top bar goes to the start of the page, and cards, lists and blocks go below. **Before**, **Inside** and **After** decide it by hand.
+
+Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste the selection, between projects too. Deleting a block takes its styles and scripts with it.
+
+## Select and move
+
+- Click to pick a piece, Shift + click to add others, and **Rectangular selection** to surround several.
+- The dotted handle nests and reorders: the outline marks the container and the line marks the position. The four-way arrow moves a piece with guides.
+- **Elements** shows the page tree. You can drag there too, and **Move to another layer…** does the same from the keyboard.
+- Arrow keys move one pixel and Shift + arrow moves ten. Delete removes, Ctrl+D duplicates, Ctrl+Z undoes and Ctrl+Shift+Z redoes.
+- Double-click a text to type in it.
+- The right button opens the piece's menu.
+
+## Change the look
+
+Everything is in **Design**:
+
+- **Shape and size:** corners, pill, circle; fixed, flexible or fit-to-content width; scroll; pin to the window or to another piece.
+- **Look and material:** fill, border, text, gradients with both ends and the angle, and the project's colours, which stay linked to the theme.
+- **Glass** in five variants: frosted, clear, lens (bends what is behind it at the edges), reflective and tinted, with sliders for blur, veil, reflection and refraction. Also matte, metal, paper, neon, relief, outline and aurora, and a light that follows the pointer.
+- **Texture:** blueprint, waves, contours or graphite.
+- **Motion:** entrance (fade, rise, from a side, zoom, focus, wipe), pointer response (lift, tilt, shine, press, underline), continuous (float, pulse, marquee, drift) and with the scroll (parallax, grow, progress bar). **Cascade** brings in the children of a container one after another. Point at an effect to try it, then adjust duration, delay and intensity.
+- **Image and framing:** embed a local file, write its alternative text and adjust the crop.
+- **Copy style** and **Paste style** repeat the look of a piece on others.
+- **Align and distribute** arranges a selection of several pieces.
+
+**Typefaces** mixes heading and body fonts, and the project's colours can come from an image, a reference or a brand.
+
+## Work with the agent
+
+In **Conversation**, common orders about the selection apply at once and without a model:
+
+- material and shape: “frosted glass”, “make it metal”, “make it a pill”, “round the corners”
+- size: “make it wider”, “300 px wide”, “make the size flexible”
+- place: “add a scroll”, “pin this here”, “put this inside that”, “put these buttons in a row to the right of the title”
+- pieces: “add a button inside that says Pay”, “add a pricing section below”, “duplicate this”, “delete it”
+- motion: “lift on hover”, “slower”, “remove the motion”
+
+The reply says what changed, for example “width 365 px → 754 px”. Other requests go to the agent with the selection you had when you sent them. Its named cursor travels to what it edits, and the changes of both appear in the same history. If both of you change the same measure at once, you can keep yours or take the agent's when you let go.
+
+## Save and take it with you
+
+Every change is a version with its author. **History** can undo one step or return to an earlier version, and **Compare revisions** shows the differences. **Export** produces a standalone ZIP with the styles, blocks, licences, motion and data, which runs without Vitruvius.
