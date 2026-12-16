@@ -143,7 +143,7 @@ aside > div:first-child > div:has(> div:nth-child(2)) { font-family: inherit; fo
 html[data-hoard-copilot-position="left"] .hoard-copilot { left: 14px; right: auto; }
 
 
-/* Canvas workspace */
+/* Canvas workspace: the parts every width shares. The desktop layout is in canvas/stage.css. */
 .canvas-mode-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .canvas-history-tools { display: inline-flex; gap: 4px; }
 .canvas-modes {
@@ -156,14 +156,11 @@ html[data-hoard-copilot-position="left"] .hoard-copilot { left: 14px; right: aut
 }
 .canvas-mode:hover { color: var(--ink); background: var(--surface-2); }
 .canvas-mode[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
-.canvas-mode-hint { flex: 1 1 220px; }
 .canvas-workspace {
   --canvas-height: max(420px, calc(100dvh - 190px));
   --canvas-rail-duration: 0ms;
   --canvas-rail-ease: cubic-bezier(.25, .25, .3, 1);
   display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px;
-  transition: grid-template-columns var(--canvas-rail-duration) var(--canvas-rail-ease),
-    gap var(--canvas-rail-duration) var(--canvas-rail-ease);
 }
 .canvas-workspace[data-panel-closed] { gap: 0; }
 .canvas-mode-shield { position: absolute; inset: 0; z-index: 2; cursor: crosshair; touch-action: none; }
@@ -243,24 +240,6 @@ textarea.field.preview-comment-text { font-family: inherit; font-size: 13px; }
 .canvas-history-more { display: block; margin-top: 8px; font-size: 12px; }
 .canvas-undo { margin-top: 8px; }
 .canvas-undo + .canvas-empty { margin-top: 6px; }
-@media (min-width: 820px) {
-  .canvas-workspace {
-    --canvas-rail-width: clamp(219px, 23vw, 304px);
-    grid-template-columns: minmax(0, 1fr) minmax(0, var(--canvas-rail-width));
-  }
-  .canvas-workspace[data-panel-closed] { grid-template-columns: minmax(0, 1fr) minmax(0, 0px); }
-  .canvas-rail-slot { display: block; }
-  .canvas-inspector {
-    inline-size: var(--canvas-rail-width); max-height: var(--canvas-height);
-    overflow-y: auto; scrollbar-gutter: stable; scroll-padding-block-start: 44px;
-  }
-}
-@media (max-width: 960px) {
-  .canvas-mode-hint { order: 1; flex-basis: 100%; min-block-size: 2lh; }
-}
-@media (min-width: 820px) and (max-width: 960px) {
-  main:has(.canvas-workspace) { padding-inline: 18px; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .canvas-workspace { --canvas-rail-duration: 240ms; }
   .canvas-mode, .canvas-layer-list button { transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease; }
@@ -308,7 +287,6 @@ textarea.field.preview-comment-text { font-family: inherit; font-size: 13px; }
 .canvas-materials-extra { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .canvas-materials-warnings { flex-basis: 100%; display: grid; gap: 2px; margin: 2px 0 0; color: var(--muted); font-size: 11px; }
 .canvas-step-undo { margin-block: 3px; font-size: 12px; }
-.canvas-focus-toggle[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
 @media (min-width: 768px) {
   :root[data-canvas-focus] .app-shell[data-view="canvas"] { --hoard-sidebar-w: 64px; }
   :root[data-canvas-focus] .app-navigation :is(.app-brand-name, .app-nav-name, .app-nav-health, .app-language-label) { display: none; }

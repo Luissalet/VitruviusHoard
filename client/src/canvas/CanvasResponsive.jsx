@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { Icon } from "../components/ui.jsx";
 import { ContrastChoice, ContrastFindings, findingCount } from "./CanvasContrast.jsx";
 import { Comparison, changeLabel } from "./CaptureComparison.jsx";
 import { BalanceEditor, HeadingList, TypeEditor } from "./CanvasType.jsx";
@@ -17,12 +18,13 @@ const PRESETS = {
 export function CanvasWidth({ es, width, setWidth, open }) {
   return <div className="canvas-width">
     <select aria-label={es ? "Ancho de la vista previa" : "Preview width"} value={width}
+      title={es ? "Ancho de la página. «Automático» sigue al espacio libre." : "Page width. Auto width follows the free space."}
       onChange={event => setWidth(Number(event.target.value))}>
       <option value="0">{es ? "Automático" : "Auto width"}</option>
       {[320, 390, 480, 768, 1024, 1440].map(w => <option key={w} value={w}>{w} px</option>)}
     </select>
-    <button type="button" aria-controls="canvas-pane-responsive" onClick={open}>
-      {es ? "Revisar tamaños" : "Check sizes"}
+    <button type="button" aria-controls="canvas-pane-responsive" onClick={open} title={es ? "Revisar tamaños" : "Check sizes"}>
+      <Icon size={16} d="M3 5h12v9H3zM17 9h4v10h-4zM6 18h7"/><span className="canvas-label">{es ? "Revisar tamaños" : "Check sizes"}</span>
     </button>
   </div>;
 }

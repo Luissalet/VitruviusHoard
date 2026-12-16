@@ -127,6 +127,8 @@ export function useProjectLivePreview(id, initialPreview, baseline, activeFrame,
         : null;
       if (signal.aborted) return;
       if (patch?.stylesheetFailed) throw new Error("Preview styles did not finish loading");
+      // The phone view beside the canvas repeats the same change on its own copy of the page.
+      next.change = { mode, change: detail };
       if (patch?.applied) {
         visible = { ...visible, ...next };
         setFrames([visible]);

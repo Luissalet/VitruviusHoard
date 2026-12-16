@@ -22,6 +22,12 @@ export function autoPlacement(component, item) {
   return { placement: container && (inline || holder) ? "inside" : "after" };
 }
 
+/** The edit that adds a palette piece next to `item`, or inside an empty page. Null when the person must choose where. */
+export function insertEdit(component, placement, item, blankPage) {
+  if (!item) return blankPage ? { operations: [{ op: "insert", component, placement: "inside", to: '[data-vid="canvas"]' }], targets: [] } : null;
+  return { operations: [{ op: "insert", component, ...(placement === "auto" ? autoPlacement(component, item) : { placement }) }] };
+}
+
 /** Messages the inspector inside the preview sends to its host (see `preview-inspector.js`). */
 const FROM_PAGE = new Set(["dock/inspector-ready", "dock/select", "dock/comment-target", "dock/comment-anchors", "dock/comment-focus", "dock/elements", "dock/piece-chosen", "dock/area-selected", "dock/layout-missing"]);
 

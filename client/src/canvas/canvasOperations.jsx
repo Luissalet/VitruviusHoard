@@ -21,7 +21,8 @@ export function useCanvasViewport(frameRef, running, frameKey, sheetOpen, naviga
     if (!running || !frame) return;
     const nav = document.querySelector(".app-navigation");
     const workspace = frame.closest(".canvas-workspace");
-    const sheet = workspace?.querySelector(".canvas-rail-slot");
+    const sheet = workspace?.querySelector(workspace.dataset.drawerOpen && matchMedia("(max-width:760px)").matches
+      ? ".canvas-drawer-slot" : ".canvas-rail-slot");
     const headerHeight = () => {
       const rect = nav?.getBoundingClientRect();
       return rect && rect.width >= innerWidth * 0.8 && rect.top <= 1 ? rect.bottom : 0;
@@ -45,13 +46,18 @@ export function useCanvasViewport(frameRef, running, frameKey, sheetOpen, naviga
       } else {
         workspace?.style.removeProperty("--canvas-navigate-height");
       }
+      // The canvas may scale the frame and scroll it sideways: the page gets what is on screen, in its own pixels.
+      const scale = rect.width / frame.offsetWidth || 1;
+      const desk = frame.closest(".canvas-stage")?.getBoundingClientRect() || rect;
       frame.contentWindow?.postMessage(
         {
           hoardDock: 1,
           type: "inspect/viewport",
           reveal,
-          top: Math.max(0, headerHeight() - rect.top),
-          bottom: Math.min(rect.height, bottom - rect.top),
+          top: Math.max(0, headerHeight() - rect.top) / scale,
+          bottom: Math.min(rect.height, bottom - rect.top) / scale,
+          left: Math.max(0, desk.left - rect.left) / scale,
+          right: Math.min(rect.width, desk.right - rect.left) / scale,
         },
         new URL(frame.src).origin,
       );
@@ -249,8 +255,8 @@ export function useCanvasOperations({
       if (data.type === "dock/operate") void methods.current.operate(data.operations, data.targets, data.overlap);
       if (data.type === "dock/piece-history") methods.current.history(data.redo === true);
       if (data.type === "dock/piece-menu") {
-        const rect = frame.getBoundingClientRect();
-        setMenu({ x: rect.left + data.x, y: rect.top + data.y });
+        const rect = frame.getBoundingClientRect(), scale = rect.width / frame.offsetWidth || 1;
+        setMenu({ x: rect.left + (data.x + frame.clientLeft) * scale, y: rect.top + (data.y + frame.clientTop) * scale });
       }
       if (
         data.type === "dock/inspector-ready" &&

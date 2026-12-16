@@ -5,8 +5,6 @@
   border-radius: 8px;
   overscroll-behavior-x: contain;
 }
-/* Use an outline so the iframe's content viewport has the exact selected CSS width. */
-.canvas-stage[data-sized] iframe { border: 0; outline: 1px solid var(--line); outline-offset: -1px; }
 .canvas-width {
   display: inline-flex; align-items: stretch; background: var(--surface);
   color: var(--ink); font-size: .8rem; border: 1px solid var(--line); border-radius: 7px;
@@ -52,9 +50,6 @@
 .size-issues button, .size-issues span { display: block; width: 100%; text-align: start; font-size: .78rem; padding: .3rem 0; }
 .size-issues button { text-decoration: underline; text-underline-offset: .15em; }
 .size-issues button:hover:not(:disabled), .size-widths button:hover { background: var(--accent-soft); }
-@media (min-width: 820px) {
-  .canvas-page .canvas-workspace { --canvas-rail-width: clamp(285px, 23vw, 320px); }
-}
 @media (pointer: coarse) {
   .canvas-responsive button, .canvas-width button, .canvas-width select { min-height: 40px; }
 }
@@ -123,10 +118,6 @@
   .size-compare .size-controls strong { font-size: .8rem; }
 }
 .canvas-page .canvas-mode-bar { gap: 6px 8px; }
-.canvas-page .canvas-mode-hint { flex: 1 1 148px; }
-@media (max-width: 1600px) {
-  .canvas-page .canvas-mode-hint { order: 10; flex-basis: 100%; margin: 0; }
-}
 @media (max-width: 760px) {
   .canvas-page .canvas-mode-bar { gap: 5px 6px; }
   .canvas-page .canvas-history-tools { margin-inline-end: auto; }

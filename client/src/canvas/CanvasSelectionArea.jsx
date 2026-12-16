@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from "react";
 import { previewPoint } from "./canvasPanel.js";
 
-export function AreaSelectionButton({ active, onToggle, children }) {
+export function AreaSelectionButton({ active, disabled, title, onToggle, children }) {
   const touch = useRef(null);
-  return <button className="btn btn-sm canvas-area-toggle" type="button" aria-pressed={active}
+  return <button className="btn btn-sm canvas-area-toggle" type="button" aria-pressed={active} disabled={disabled} title={title}
     aria-describedby="canvas-mode-status" onPointerDown={event => {
       touch.current = event.isPrimary && event.pointerType === "touch"
         ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
