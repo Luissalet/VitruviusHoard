@@ -228,7 +228,11 @@ class Services:
 
     # ---------------- library ----------------
     def library_search(self, query: str, **kwargs) -> list[dict[str, Any]]:
-        if self._knowledge_backend() == "local":
+        backend = self._knowledge_backend()
+        if backend == "mopple":
+            ids = self.shadow.recall_ids(query, rules=bool(kwargs.get("area")))
+            return library_mod.search(self.db, query, dense=self.dense, central_ids=ids, **kwargs)
+        if backend == "local":
             return library_mod.search(self.db, query, dense=self.dense, **kwargs)
         # shadow: the local answer is computed and returned as always; the same question is queued for Mopple (never blocks, never raises)
         trace: list = []
@@ -243,7 +247,7 @@ class Services:
         return items
 
     def _knowledge_backend(self) -> str:
-        """`local` (default), `shadow` or `mopple` (behaves as shadow); anything else stored reads as local."""
+        """`local` (default), `shadow` or `mopple`; anything else stored reads as local."""
         try:
             value = self.db.get_setting(shadow_mod.SETTING, "local")
         except Exception:  # noqa: BLE001

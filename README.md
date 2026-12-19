@@ -17,6 +17,8 @@ Language-model work in the app uses only the globally selected model through Fau
 ## What it does
 
 ### Design library and rules
+
+Design and API searches support `knowledge_backend` per module. Choose `local` for local search, `shadow` to compare results in the background or `mopple` to retrieve central matches with current local passages, symbols and citations. Both searches retain local results if central recall fails.
 - Open the rule or passage directly from a local search result. The library can also search central memory with `family_memory_search` and open matches in their owning app, including the cited section when available.
 - **Prepare library** in the workbench adds the bundled Design examples offline and reports what is available. It can be run again after the first start to add missing bundled examples.
 - Searchable library of design criteria, styles, palettes and font pairings, plus a reference gallery with collections, original HTML patterns and curated design galleries that can be captured as references.

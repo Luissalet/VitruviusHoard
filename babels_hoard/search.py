@@ -109,6 +109,7 @@ def search(
     kind: str | None = None,
     env: str | None = None,
     limit: int = 8,
+    central_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     limit = max(1, min(limit, 50))
     fts_query = _tokenize_for_query(query)
@@ -162,6 +163,15 @@ def search(
         for r in fetched:
             if r["qualname"].rsplit(".", 1)[-1] == ident:
                 r["rank"] = pool_best
+    if central_ids:
+        existing = {row["id"] for row in fetched}
+        extra = conn.execute(f"""
+            SELECT e.id, e.qualname, e.kind, e.signature, e.summary, e.library_id, e.target, 0 AS rank
+            FROM entries e JOIN libraries l ON l.id = e.library_id
+            WHERE e.id IN ({','.join('?' * len(central_ids))}) AND l.status IN {_CURRENT}
+              AND e.name NOT IN ('__init__', '__call__', '__enter__', '__aenter__'){filters}
+        """, [*central_ids, *filter_params])
+        fetched.extend(dict(row) for row in extra if row["id"] not in existing)
     # The same object re-exported under several paths (fastapi.sse.BaseModel
     # is pydantic's BaseModel) is one hit: keep the path in the package that
     # defines it, otherwise the best-ranked one.
@@ -183,6 +193,9 @@ def search(
     for r in rows:
         r["_score"] = -r["rank"] * _relevance(r, words)
     rows.sort(key=lambda r: -r["_score"])
+    if central_ids:
+        positions = {key: i for i, key in enumerate(central_ids)}
+        rows.sort(key=lambda row: positions.get(row["id"], len(positions)))
     lib_cache: dict[str, Any] = {}
     hits = []
     for row_d in rows[:limit]:

@@ -3,7 +3,7 @@
 Each searching module has a lane: ``design`` (design_search over the design library, setting kept by the design module) and
 ``babel`` (docs_search over the indexed API docs, setting kept by the Babel module). ``knowledge_backend`` is ``local`` (default:
 nothing here runs), ``shadow`` (the local answer is returned unchanged and the same question is asked to Mopple in a background
-worker, only to compare) or ``mopple`` (not built yet: behaves as ``shadow``). The comparison log holds ids, counts and timings only,
+worker, only to compare) or ``mopple`` (look up current passages and symbols by central result ids). The comparison log holds ids, counts and timings only,
 never passage text or snippets.
 
 Babel lane: local ids are ``entry:<entries.id>``. The importer names an entry ``hoard://babel/document/<sha256 of [entry id]>`` and
@@ -46,8 +46,7 @@ _CURRENT = ("done", "partial")              # Babel libraries that answer a sear
 
 
 def effective(backend: str) -> str:
-    """What actually answers and is compared: ``mopple`` is not built, so it shadows."""
-    return "local" if backend not in BACKENDS else ("shadow" if backend == "mopple" else backend)
+    return backend if backend in BACKENDS else "local"
 
 
 def _digest(value: Any) -> str:
@@ -254,9 +253,42 @@ class Shadow:
         self._lock = threading.Lock()
         self._thread: Optional[threading.Thread] = None
         self._lines: Optional[int] = None
-        self._stats = {"comparisons": 0, "overlap_sum": 0.0, "errors": 0, "dropped": 0, "last_error": "", "reachable": None}
+        self._stats = {"reads": 0, "fallbacks": 0, "comparisons": 0, "overlap_sum": 0.0, "errors": 0, "dropped": 0, "last_error": "", "reachable": None}
 
     # ------------------------------------------------------------------ request side (never blocks, never raises)
+    def recall_ids(self, query: str, *, keys=(), context=None, rules=False) -> list[str]:
+        """Resolve ranked central hits only to current, eligible libraries within one timeout."""
+        if not query.strip():
+            return []
+        job = {"query": query, "keys": keys, "k": FETCH_MAX, "context": context, "rules": rules}
+        deadline = time.monotonic() + self._timeout_s
+
+        def bounded(q, limit, timeout, *args):
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise TimeoutError
+            response = self._recall(q, limit, min(timeout, left), *args)
+            data = response.get("result")
+            if not response.get("ok") or isinstance(data, dict) and data.get("ok") is False:
+                raise ValueError("recall failed")
+            return response
+
+        try:
+            resolve = self._lane.resolver(job)
+            responses, _ = self._lane.ask(bounded, job, self._timeout_s)
+            hits = [hit for response in responses for hit in _hits(response)]
+            if len(responses) > 1:
+                hits.sort(key=_score, reverse=True)
+            result = list(dict.fromkeys(local for hit in hits if isinstance(hit.get("uri"), str)
+                                        and (local := resolve(hit["uri"]))))
+            reachable = True
+        except Exception:
+            result, reachable = [], False
+        with self._lock:
+            self._stats["reachable"] = reachable
+            self._stats["reads" if result else "fallbacks"] += 1
+        return result
+
     def submit(self, query: str, keys: list, local_ms: float, filtered: bool = False, limit: int = 8, rules: bool = False,
                context: Optional[dict] = None) -> bool:
         """Queue one comparison. ``context`` carries the lane's search filters (Babel: library, ecosystem, env)."""
@@ -414,5 +446,5 @@ class Shadow:
         if self._lane.name != DesignLane.name:
             out["lane"] = self._lane.name
         if backend == "mopple":
-            out["note"] = "mopple answers are not built yet: behaves as shadow (local answers)"
+            out.update(reads=s["reads"], fallbacks=s["fallbacks"])
         return out

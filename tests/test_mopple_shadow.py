@@ -81,6 +81,16 @@ def use(svc, fake, backend="shadow"):
     svc.update_settings({"knowledge_backend": backend})
 
 
+def test_mopple_hydrates_semantic_matches_and_preserves_filters(svc):
+    fake = FakeMopple(hits=[{"uri": doc_uri("src2", "type/typography.md"), "text": "old"}])
+    use(svc, fake, "mopple")
+    result = svc.library_search("lettering")
+    assert result[0]["source"] == "src2" and "Pair fonts" in result[0]["text"] and "typography" in result[0]["cite"]
+    assert svc.library_search("lettering", source="src1") == []
+    fake.raises = TimeoutError()
+    assert svc.library_search("contrast") and svc.knowledge_status()["fallbacks"] == 1
+
+
 def test_default_is_local_and_touches_nothing(svc):
     fake = FakeMopple()
     svc.shadow._recall = fake
@@ -226,7 +236,7 @@ def test_the_backend_setting_is_validated(svc, tmp_path):
     assert svc.get_settings()["knowledge_backend"] == "local" and svc.knowledge_status()["effective"] == "local"
     svc.update_settings({"knowledge_backend": "mopple"})
     status = svc.knowledge_status()
-    assert status["backend"] == "mopple" and status["effective"] == "shadow" and "not built" in status["note"]
+    assert status["backend"] == "mopple" and status["effective"] == "mopple" and status["reads"] == 0
     with TestClient(create_app(svc.config, svc), base_url="http://127.0.0.1") as client:
         assert client.put("/api/settings", json={"knowledge_backend": "both"}).status_code == 400
         assert client.put("/api/settings", json={"knowledge_backend": "shadow"}).json()["knowledge_backend"] == "shadow"

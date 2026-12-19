@@ -17,6 +17,8 @@ El trabajo con modelos de lenguaje usa solo el modelo global elegido a través d
 ## Qué hace
 
 ### Biblioteca y reglas de diseño
+
+Las búsquedas de diseño y de documentación admiten `knowledge_backend` por módulo. Elige `local` para buscar en el índice local, `shadow` para comparar en segundo plano o `mopple` para recuperar coincidencias centrales con pasajes, símbolos y citas locales vigentes. Si falla la consulta central, ambas búsquedas conservan los resultados locales.
 - Desde un resultado local se puede abrir directamente su regla o fragmento. El buscador también puede consultar la memoria central con `family_memory_search` y abrir cada resultado en su aplicación, con la sección citada cuando existe.
 - **Preparar biblioteca**, en el banco de trabajo, añade sin conexión los ejemplos de Diseño incluidos en la instalación e informa de lo que queda disponible. Se puede repetir para incorporar ejemplos incluidos que falten.
 - Biblioteca consultable de criterios de diseño, estilos, paletas y parejas tipográficas, y una galería de referencias con colecciones, patrones HTML originales y galerías de diseño curadas que se pueden capturar como referencias.

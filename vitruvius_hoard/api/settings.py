@@ -18,7 +18,7 @@ class SettingsBody(BaseModel):
     widths: Optional[list[int]] = None
     video_enabled: Optional[bool] = None
     language: Optional[str] = None
-    knowledge_backend: Optional[str] = Field(None, pattern="^(local|shadow|mopple)$", description="Where design_search is answered from: local (default), shadow (local answer, compared with Mopple in the background) or mopple (behaves as shadow for now).")
+    knowledge_backend: Optional[str] = Field(None, pattern="^(local|shadow|mopple)$", description="Where design_search is answered from: local (default), shadow (local answer, compared with Mopple in the background) or mopple (central retrieval with local fallback).")
     figma_token: Optional[str] = Field(None, max_length=400, description="Figma personal access token; empty string removes it.")
 
 

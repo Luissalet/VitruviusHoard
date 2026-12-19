@@ -89,7 +89,7 @@ class DocsLibrariesArgs(BaseModel):
 
 
 class SettingsArgs(BaseModel):
-    knowledge_backend: str | None = None  # where docs_search is answered from: local (default), shadow or mopple (behaves as shadow)
+    knowledge_backend: str | None = None  # where docs_search is answered from: local (default), shadow or mopple (central retrieval)
 
 
 class DocsSearchArgs(BaseModel):
@@ -262,7 +262,8 @@ def create_app(
 
     def searched(conn, query: str, **kwargs) -> dict[str, Any]:
         """search.search, plus (in shadow) the same question queued for Mopple; the answer is the same either way."""
-        if knowledge_backend() == "local":
+        backend = knowledge_backend()
+        if backend == "local":
             return search.search(conn, query, **kwargs)
         started = time.perf_counter()
         out = search.search(conn, query, **kwargs)
@@ -270,6 +271,11 @@ def create_app(
         try:
             ids = [hit["id"] for hit in out.get("results") or [] if isinstance(hit, dict) and hit.get("id") is not None]
             filters = {name: kwargs[name] for name in ("library", "ecosystem", "env") if kwargs.get(name)}
+            if backend == "mopple":
+                central = knowledge.recall_ids(query, keys=ids, context=filters)
+                if central:
+                    return search.search(conn, query, central_ids=[key.removeprefix("entry:") for key in central], **kwargs)
+                return out
             knowledge.submit(query, ids, local_ms, filtered=bool(filters or kwargs.get("kind")),
                              limit=max(1, min(int(kwargs.get("limit") or 8), 50)), context=filters)
         except Exception:  # noqa: BLE001

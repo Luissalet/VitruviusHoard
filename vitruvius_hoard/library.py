@@ -74,7 +74,7 @@ def _chunk_rows(db: Database, ids: list[int], kind: Optional[str], source: Optio
 
 def search(db: Database, query: str, *, kind: Optional[str] = None, source: Optional[str] = None,
            area: Optional[str] = None, limit: int = 8, dense: Any = None, mode: str = "auto",
-           trace: Optional[list] = None) -> list[dict[str, Any]]:
+           trace: Optional[list] = None, central_ids: Optional[list[str]] = None) -> list[dict[str, Any]]:
     """bm25 over FTS5, fused by reciprocal rank with multilingual dense vectors when they exist.
 
     mode: auto (hybrid when vectors exist, else bm25), hybrid, bm25, dense.
@@ -156,11 +156,35 @@ def search(db: Database, query: str, *, kind: Optional[str] = None, source: Opti
             })
             keys.append(("chunk", int(r["chunk_id"])))
 
+    if central_ids:
+        # Keep the best matching local passage of each document. For semantic-only hits use its opening.
+        docs = [int(key.split(":")[1]) for key in central_ids if key.startswith("document:")]
+        if docs and mode == "auto":
+            openings = db.query(f"SELECT min(id) AS id FROM chunks WHERE document_id IN ({','.join('?' * len(docs))}) "
+                                "GROUP BY document_id", docs)
+            present = {row["document_id"] for row in by_id.values()}
+            for cid, row in _chunk_rows(db, [r["id"] for r in openings], kind, source).items():
+                if row["document_id"] in present:
+                    continue
+                by_id[cid] = row
+                items.append({
+                    "cite": _cite(row["source_id"], row["path"], row["heading"]), "source": row["source_id"],
+                    "license": row["license"], "text": row["text"], "kind": row["doc_kind"], "heading": row["heading"],
+                    "score": 0.0, "match": "mopple", "open_path": f"#/library/item?kind=document&id={row['document_id']}&chunk={cid}",
+                })
+                keys.append(("chunk", cid))
+
     if area:
-        rule_rows = db.query(
-            "SELECT id, source_id, title, text, severity, check_id FROM rules WHERE area = ? LIMIT ?",
-            (area, max(0, limit - len(items))),
-        )
+        rule_sql = "SELECT id, source_id, title, text, severity, check_id FROM rules WHERE area = ?"
+        rule_args = [area]
+        if source:
+            rule_sql += " AND source_id = ?"
+            rule_args.append(source)
+        rule_ids = [int(key.split(":")[1]) for key in central_ids or () if key.startswith("rule:")]
+        if rule_ids:
+            rule_sql += f" ORDER BY id IN ({','.join('?' * len(rule_ids))}) DESC"
+            rule_args.extend(rule_ids)
+        rule_rows = db.query(rule_sql + " LIMIT ?", [*rule_args, limit if rule_ids else max(0, limit - len(items))])
         for r in rule_rows:
             items.append({
                 "cite": f"[vitruvius: {r['source_id']} rule]", "source": r["source_id"], "license": "",
@@ -169,6 +193,16 @@ def search(db: Database, query: str, *, kind: Optional[str] = None, source: Opti
                 "open_path": f"#/library/item?kind=rule&id={r['id']}",
             })
             keys.append(("rule", int(r["id"])))
+
+    if central_ids and items:
+        positions = {key: i for i, key in enumerate(central_ids)}
+
+        def priority(pair):
+            tag, ident = pair[1]
+            key = f"document:{by_id[ident]['document_id']}" if tag == "chunk" else f"rule:{ident}"
+            return positions.get(key, len(positions))
+
+        items, keys = zip(*sorted(zip(items, keys), key=priority))
 
     # The same passage vendored twice in a repo (plugin/ and skill/ copies) counts once.
     seen: set[str] = set()

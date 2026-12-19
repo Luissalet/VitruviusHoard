@@ -98,6 +98,16 @@ def tool(client, **args):
     return response.json()
 
 
+def test_mopple_returns_live_entries_over_http_and_agent(client):
+    fake = FakeMopple(hits={project("python", "beta", "2.1"): [{"uri": entry_uri("b.other")}]})
+    use(client, fake, "mopple")
+    assert search(client, limit=1)["results"][0]["id"] == "b.other"
+    assert tool(client, limit=1)["results"][0]["id"] == "b.other"
+    assert search(client, library="alpha")["results"][0]["id"] != "b.other"
+    fake.raises = TimeoutError()
+    assert tool(client, limit=1)["results"][0]["id"] != "b.other"
+
+
 def test_default_is_local_and_touches_nothing(client):
     fake = FakeMopple()
     client.shadow._recall = fake
@@ -122,7 +132,7 @@ def test_the_setting_is_validated_and_kept_in_babels_own_settings(client):
     assert client.get("/api/health").json()["knowledge"]["effective"] == "local"
     client.put("/api/settings", json={"knowledge_backend": "mopple"})
     knowledge = client.get("/api/health").json()["knowledge"]
-    assert knowledge["backend"] == "mopple" and knowledge["effective"] == "shadow" and "not built" in knowledge["note"]
+    assert knowledge["backend"] == "mopple" and knowledge["effective"] == "mopple" and knowledge["reads"] == 0
 
 
 def test_shadow_returns_exactly_the_local_answer_and_records_a_comparison(client):
