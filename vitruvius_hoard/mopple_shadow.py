@@ -91,6 +91,11 @@ class LocalIndex:
                 out.append(local)
         return out
 
+    def passage(self, local: str, locator: str) -> Optional[str]:
+        from .open_uri import DesignResolver
+        chunk = DesignResolver(self._db).chunk_of(int(local.split(":")[1]), locator)
+        return f"chunk:{chunk}" if chunk is not None else None
+
     def uri_map(self) -> dict[str, str]:
         with self._lock:
             if self._map is not None and self._clock() - self._built < self._ttl_s:
@@ -279,8 +284,14 @@ class Shadow:
             hits = [hit for response in responses for hit in _hits(response)]
             if len(responses) > 1:
                 hits.sort(key=_score, reverse=True)
-            result = list(dict.fromkeys(local for hit in hits if isinstance(hit.get("uri"), str)
-                                        and (local := resolve(hit["uri"]))))
+            result = []
+            for hit in hits:
+                uri = hit.get("uri")
+                local = resolve(uri) if isinstance(uri, str) else None
+                if local and local.startswith("document:") and hit.get("locator") and self._index:
+                    local = self._index.passage(local, hit["locator"])
+                if local and local not in result:
+                    result.append(local)
             reachable = True
         except Exception:
             result, reachable = [], False

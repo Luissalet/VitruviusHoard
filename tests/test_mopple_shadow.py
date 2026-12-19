@@ -91,6 +91,16 @@ def test_mopple_hydrates_semantic_matches_and_preserves_filters(svc):
     assert svc.library_search("contrast") and svc.knowledge_status()["fallbacks"] == 1
 
 
+def test_mopple_resolves_the_precise_section_and_skips_stale_locators(svc):
+    hit = {"uri": doc_uri("src1", "AGENTS.md"), "locator": "section:1:1:H1"}
+    use(svc, FakeMopple(hits=[hit]), "mopple")
+    result = svc.library_search("lettering")
+    assert result[0]["heading"] == "H1" and "transitions" in result[0]["text"]
+    assert svc.library_search("contrast", limit=1)[0]["heading"] == "H1"
+    hit["locator"] = "section:5:1:gone"
+    assert not svc.library_search("lettering")
+
+
 def test_default_is_local_and_touches_nothing(svc):
     fake = FakeMopple()
     svc.shadow._recall = fake

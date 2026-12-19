@@ -157,15 +157,16 @@ def search(db: Database, query: str, *, kind: Optional[str] = None, source: Opti
             keys.append(("chunk", int(r["chunk_id"])))
 
     if central_ids:
-        # Keep the best matching local passage of each document. For semantic-only hits use its opening.
+        # A passage locator wins. Only documents with no locator and no local match use their opening.
+        present = {row["document_id"] for row in by_id.values()}
         docs = [int(key.split(":")[1]) for key in central_ids if key.startswith("document:")]
-        if docs and mode == "auto":
-            openings = db.query(f"SELECT min(id) AS id FROM chunks WHERE document_id IN ({','.join('?' * len(docs))}) "
-                                "GROUP BY document_id", docs)
-            present = {row["document_id"] for row in by_id.values()}
-            for cid, row in _chunk_rows(db, [r["id"] for r in openings], kind, source).items():
-                if row["document_id"] in present:
-                    continue
+        chunks = [int(key.split(":")[1]) for key in central_ids if key.startswith("chunk:")]
+        if mode == "auto":
+            if docs:
+                openings = db.query(f"SELECT min(id) AS id, document_id FROM chunks WHERE document_id IN ({','.join('?' * len(docs))}) "
+                                    "GROUP BY document_id", docs)
+                chunks.extend(r["id"] for r in openings if r["document_id"] not in present)
+            for cid, row in _chunk_rows(db, [cid for cid in chunks if cid not in by_id], kind, source).items():
                 by_id[cid] = row
                 items.append({
                     "cite": _cite(row["source_id"], row["path"], row["heading"]), "source": row["source_id"],
@@ -200,7 +201,7 @@ def search(db: Database, query: str, *, kind: Optional[str] = None, source: Opti
         def priority(pair):
             tag, ident = pair[1]
             key = f"document:{by_id[ident]['document_id']}" if tag == "chunk" else f"rule:{ident}"
-            return positions.get(key, len(positions))
+            return positions.get(f"{tag}:{ident}", positions.get(key, len(positions)))
 
         items, keys = zip(*sorted(zip(items, keys), key=priority))
 
