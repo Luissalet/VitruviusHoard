@@ -61,7 +61,7 @@ def create_app(runtime=None):
         finally:
             await runtime.close()
     app=FastAPI(title="Vitruvius's Hoard",lifespan=lifespan)
-    from ..compat_mcp import caller_id, install
+    from ..compat_mcp import OWNER, SERVICE, caller_id, install
     install(app)
     app.state.runtime=runtime
     from ..showcase.routes import router as showcase_router
@@ -77,6 +77,10 @@ def create_app(runtime=None):
         if not entry:
             raise ValueError('Unknown tool')
         validate(args,entry['inputSchema'])
+        module = name.removesuffix('_link_health')
+        if module != name and module in runtime.modules:
+            return {'ok': True, 'service': SERVICE, 'owner': OWNER, 'module': module,
+                    'state': runtime.modules[module].state}
         if name.startswith('showcase_'):
             from ..showcase.tools import execute as showcase_execute
             return await showcase_execute(runtime,name,args)

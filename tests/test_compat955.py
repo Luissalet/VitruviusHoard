@@ -221,16 +221,40 @@ def test_real_owner_factory_keeps_native_modules_off(tmp_path, monkeypatch):
         modules = app.state.runtime.modules
         for module in modules.values():
             monkeypatch.setattr(module, 'create', forbidden, raising=False)
+    auth = {'authorization': 'Bearer ' + '9' * 64}
+
     async def run():
         for module in compat.MODULES:
             base = '/compat/' + module
             listed = await request(app, 'GET', base + '/api/agent/tools')
             assert listed.status_code == 200
-            assert listed.json()['tools'] == compat.native_catalog(module)
-            native = next((row for row in compat.native_catalog(module) if not row['inputSchema'].get('required')), None)
+            tools = listed.json()['tools']
+            assert tools == compat.native_catalog(module)
+            probe = next((row for row in tools if row['name'] == f'{module}_link_health'), None)
+            manifest = ROOT / 'compatibility' / module / 'faustus-plugin.json'
+            family = json.loads(manifest.read_text(encoding='utf-8'))['x-family'] if manifest.is_file() else {}
+            declared = family.get('link_check', {}).get('health_tool')
+            assert declared == (probe['name'] if probe else None)
+            if probe:
+                assert probe['annotations']['readOnlyHint'] is True
+                assert not probe['inputSchema'].get('required')
+                body = {'name': declared, 'arguments': {}}
+                call = base + '/api/agent/call'
+                result = await request(app, 'POST', call, body, auth)
+                assert result.status_code == 200
+                assert result.json() == {'ok': True, 'service': compat.SERVICE, 'owner': compat.OWNER,
+                                         'module': module, 'state': 'off'}
+                assert (await request(app, 'POST', call, body, {'authorization': 'Bearer wrong'})).status_code == 401
+                assert (await request(app, 'POST', call, {**body, 'arguments': {'extra': True}}, auth)).status_code == 400
+                for other in set(compat.MODULES) - {module}:
+                    cross = await request(app, 'POST', '/compat/' + other + '/api/agent/call', body, auth)
+                    assert cross.status_code == 404
+                for header in ({'host': 'unrelated.invalid'}, {'origin': 'https://unrelated.invalid'}):
+                    denied = await request(app, 'POST', call, body, {**auth, **header})
+                    assert denied.status_code in (400, 403)
+            native = next((row for row in tools if row != probe and not row['inputSchema'].get('required')), None)
             if native:
-                response = await request(app, 'POST', base + '/api/agent/call', {'name': native['name'], 'arguments': {}},
-                                         {'authorization': 'Bearer ' + '9' * 64})
+                response = await request(app, 'POST', base + '/api/agent/call', {'name': native['name'], 'arguments': {}}, auth)
                 assert response.status_code >= 400 and response.status_code != 401
         assert all(getattr(module, 'app', None) is None for module in modules.values())
         rejected = await request(app, 'GET', '/compat/' + compat.MODULES[0] + '/api/agent/tools', headers={'host': 'unrelated.invalid'})

@@ -12565,6 +12565,22 @@
     "module": "babel"
   },
   {
+    "name": "babel_link_health",
+    "description": "Read the Babel alias health and module state without enabling documentation tools. Consulta el estado del alias Babel sin activar las herramientas de documentación.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "module": "babel"
+  },
+  {
     "name": "theseus_cutter_sessions",
     "description": "Discover live local Cutter bridges without starting an editor. Reports observed document generation and partial file identity; Windows directory ACL verification remains unknown. Install the bundled Python bridge in the chosen editor profile first.",
     "inputSchema": {
@@ -14882,6 +14898,22 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "module": "theseus"
+  },
+  {
+    "name": "theseus_link_health",
+    "description": "Read the Theseus alias health and module state without enabling inspection tools. Consulta el estado del alias Theseus sin activar las herramientas de inspección.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
       "openWorldHint": false
     },
     "module": "theseus"
