@@ -13,8 +13,8 @@
 .canvas-width option { background: var(--surface); color: var(--ink); }
 .canvas-width button { border-inline-start: 1px solid var(--line); font-weight: 600; }
 .canvas-width button:hover { background: var(--accent-soft); }
-.canvas-inspector .canvas-rail-tabs { gap: 2px; padding: 5px; flex-wrap: wrap; }
-.canvas-inspector .canvas-rail-tabs button { font-size: .78rem; padding: 7px 4px; }
+.canvas-inspector .canvas-rail-tabs { gap: 1px; padding: 5px 4px; }
+.canvas-inspector .canvas-rail-tabs button { font-size: 12px; padding: 7px 3px; }
 .canvas-responsive { font-size: .8rem; line-height: 1.4; }
 .canvas-responsive section { display: grid; gap: .55rem; grid-template-columns: minmax(0, 1fr); }
 .canvas-responsive h3, .canvas-responsive p { margin: 0; }

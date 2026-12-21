@@ -126,3 +126,126 @@ def summary(lang: str = "es") -> dict[str, Any]:
         "tones": tones(), "rules": RULES["es" if lang == "es" else "en"], "pieces": [{"id": p["id"], "name": p["es" if lang == "es" else "en"], "html": p["html"]} for p in PIECES],
         "check": "design_look_check",
     }
+
+
+# ---------------------------------------------------------------------------- wearing it
+
+THEME_FILE, SCREEN_CSS, SCREEN_JS, BRIDGE_FILE = "assets/hoard-theme.css", "assets/hoard-screens.css", "assets/hoard-screens.js", "assets/hoard-bridge.css"
+#: the names the starters and most hand-written pages use for their colours, answered with the family's
+_BRIDGE = """/* The names this application already uses, answered by the family theme. */
+:root,body{--vt-bg:var(--hoard-base);--vt-fg:var(--hoard-tinta);--vt-panel:var(--hoard-alza);--vt-soft:var(--hoard-elegido);--vt-muted:var(--hoard-tinta-2);--vt-line:var(--hoard-border);--vt-primary:var(--hoard-acento);--vt-on-primary:var(--hoard-sobre-acento);--vt-radius:5px;--vt-heading:var(--hoard-sans);--vt-body:var(--hoard-sans);--vt-mono:var(--hoard-mono);
+--surface:var(--hoard-base);--panel:var(--hoard-alza);--ink:var(--hoard-tinta);--accent:var(--hoard-acento);--bg:var(--hoard-base);--fg:var(--hoard-tinta);--muted:var(--hoard-tinta-2);--line:var(--hoard-border)}
+body{background:var(--hoard-base);color:var(--hoard-tinta)}
+"""
+
+
+def tone_of(app: str) -> str:
+    if not app:
+        return ""
+    found = tones().get(app)
+    if not found:
+        raise LookupError(f"'{app}' has no tone in the theme. Known: {', '.join(sorted(tones()))}.")
+    return found
+
+
+def _marks(attributes: str, app: str, scheme: str) -> str:
+    """The <html> attributes that put the tone and the scheme on, without touching the rest."""
+    out = re.sub(r"""\s+data-(?:hoard-app|theme)\s*=\s*(?:"[^"]*"|'[^']*'|\S+)""", "", attributes)
+    style = re.search(r"""\s+style\s*=\s*"([^"]*)\"""", out)
+    kept = [d for d in (style.group(1).split(";") if style else []) if d.strip() and "--hoard-tono" not in d]
+    if style:
+        out = out.replace(style.group(0), "")
+    if app:
+        kept.append(f"--hoard-tono:{tone_of(app)}")
+        out += f' data-hoard-app="{app}"'
+    if scheme == "light":
+        out += ' data-theme="light"'
+    return out + (f' style="{";".join(kept)}"' if kept else "")
+
+
+def dress(files: dict[str, str], *, app: str = "", scheme: str = "dark") -> dict[str, str]:
+    """The files that change when a project puts the family theme on: the theme itself, a bridge for its own colour names and the head
+    of every document. Its pages, texts and own rules stay as they are."""
+    changed = {THEME_FILE: fonts_inside(), BRIDGE_FILE: _BRIDGE}
+    for name, source in files.items():
+        if not name.endswith(".html") or not re.search(r"<html\b", source, re.I) or not re.search(r"</head\s*>", source, re.I):
+            continue
+        out = re.sub(r"<html\b([^>]*)>", lambda m: f"<html{_marks(m.group(1), app, scheme)}>", source, count=1, flags=re.I)
+        if THEME_FILE not in out:
+            first = re.search(r"<link\b[^>]*stylesheet[^>]*>|<style\b|</head\s*>", out, re.I)
+            out = out[:first.start()] + f'<link rel="stylesheet" href="/{THEME_FILE}">\n' + out[first.start():]
+        if BRIDGE_FILE not in out:
+            end = re.search(r"</head\s*>", out, re.I)
+            out = out[:end.start()] + f'<link rel="stylesheet" href="/{BRIDGE_FILE}">\n' + out[end.start():]
+        body = re.search(r"<body\b([^>]*)>", out, re.I)
+        if body and not re.search(r"""class\s*=\s*["'][^"']*\bh\b""", body.group(1)):
+            attrs = body.group(1)
+            attrs = re.sub(r"""(class\s*=\s*["'])""", r"\1h ", attrs, count=1) if re.search(r"class\s*=", attrs) else attrs + ' class="h"'
+            out = out[:body.start()] + f"<body{attrs}>" + out[body.end():]
+        if out != source:
+            changed[name] = out
+    return {k: v for k, v in changed.items() if files.get(k) != v}
+
+
+def layout(lang: str = "es", app: str = "", scheme: str = "dark", *, sheets: tuple[str, ...] = (), head: str = "", foot: str = "") -> str:
+    links = "".join(f'<link rel="stylesheet" href="{s}">\n' for s in sheets)
+    return (f'<!doctype html>\n<html lang="{lang}"{_marks("", app, scheme)}>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+            f"<title>{{{{name}}}}</title>\n{links}{head}</head>\n<body class=\"h\">{{{{content}}}}{foot}</body>\n</html>\n")
+
+
+def screen_files(screen: str, lang: str = "es", app: str = "", scheme: str = "dark") -> dict[str, str]:
+    """A project that opens on one of the family's screens, with the theme and its fonts inside."""
+    from . import house_screens as hs
+    return {
+        "layout.html": layout(lang, app, scheme, sheets=("/" + THEME_FILE, "/" + SCREEN_CSS), foot=f'\n<script defer src="/{SCREEN_JS}"></script>'),
+        "pages/index.html": hs.body(screen, lang) + "\n", THEME_FILE: fonts_inside(), SCREEN_CSS: hs.CSS, SCREEN_JS: hs.JS,
+    }
+
+
+def sheet(screen: str, lang: str = "es", app: str = "", scheme: str = "dark", base: str = "") -> str:
+    """One screen as a page of its own, to look at the system in use."""
+    from . import house_screens as hs
+    name = tones() and (app.title() if app else ("Papeles" if lang == "es" else "Documents"))
+    page = layout(lang, app, scheme, sheets=(base + "/api/house/theme.css",), head=f"<style>{hs.CSS}</style>\n<!-- a sample inside another page: no /api/copilot/launcher.js of its own -->\n", foot=f"<script>{hs.JS}</script>")
+    return page.replace("{{content}}", hs.body(screen, lang)).replace("{{name}}", name)
+
+
+def create(svc: Any, *, name: str, screen: str = "list", lang: str = "es", app: str = "", scheme: str = "dark", description: str = "", author: Any = None) -> dict[str, Any]:
+    files = screen_files(screen, lang, app, scheme)
+    return svc.app_projects.create(name, "static-page", description, files=files, lang=lang, author=author)
+
+
+def apply(svc: Any, project_id: str, expected_revision: Optional[str] = None, *, app: str = "", scheme: str = "dark", author: Any = None, lang: str = "es") -> dict[str, Any]:
+    project = svc.app_projects.get(project_id)
+    changed = dress(project["files"], app=app, scheme=scheme)
+    if not changed:
+        return {"id": project_id, "revision": project["revision"], "changed": False, "files": []}
+    saved = svc.app_projects.update(project_id, changed, expected_revision or project["revision"], author=author, lang=lang)
+    return {"id": project_id, "revision": saved["revision"], "changed": True, "files": sorted(changed), **({"undo": saved["undo"]} if saved.get("undo") else {})}
+
+
+def piece(identifier: str) -> dict[str, Any]:
+    found = next((p for p in PIECES if p["id"] == identifier.removeprefix("hoard:")), None)
+    if found is None:
+        raise LookupError(f"Unknown piece '{identifier}'. Use one of: {', '.join(p['id'] for p in PIECES)}.")
+    return found
+
+
+def piece_cards(query: str = "") -> list[dict[str, Any]]:
+    """The pieces as cards of the canvas drawer."""
+    import unicodedata
+    plain = lambda s: "".join(c for c in unicodedata.normalize("NFD", s.lower()) if not unicodedata.combining(c))  # noqa: E731
+    asked = plain(query).split()
+    return [{"id": "hoard:" + p["id"], "name": p["es"], "name_en": p["en"], "group": "hoard", "category": "Hoard", "description": "", "features": [],
+             "thumbnail": f"/design/api/house/pieces/{p['id']}.svg"} for p in PIECES if all(w in plain(f"hoard {p['es']} {p['en']} {p['words']}") for w in asked)]
+
+
+def piece_picture(identifier: str, scheme: str = "dark") -> str:
+    """The piece itself, drawn by the browser inside an SVG: always what the theme says today."""
+    from html import escape
+    markup = re.sub(r"<(input|br|hr|img)\b([^>]*?)/?>", r"<\1\2/>", piece(identifier)["html"])
+    markup = re.sub(r"\s(checked|disabled|hidden)(?=[\s/>])", r' \1="\1"', markup)
+    css = re.sub(r"@font-face\{[^}]*\}", "", read()["css"])
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200"><foreignObject width="320" height="200"><html xmlns="http://www.w3.org/1999/xhtml"'
+            f'{" data-theme=" + chr(34) + "light" + chr(34) if scheme == "light" else ""}><head><style>{escape(css, quote=False)}\nbody{{margin:0;height:200px;display:grid;place-items:center;background:var(--hoard-base);overflow:hidden}}'
+            f'.piece{{max-width:288px;min-width:0}}</style></head><body class="h"><div class="piece">{markup}</div></body></html></foreignObject></svg>')

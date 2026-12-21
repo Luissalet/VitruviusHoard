@@ -461,6 +461,19 @@ def prune(files, changed):
     return {CSS_FILE: kept} if kept != changed.get(CSS_FILE, sheet) else {}
 
 
+def house_piece(identifier, project, *, lang="es"):
+    """A piece of the family's design system. The theme comes with the first one, unless the project already wears it."""
+    from . import house
+
+    found = house.piece(identifier)
+    worn = house.THEME_FILE in project["files"].get("layout.html", "")
+    name = found["es" if lang == "es" else "en"]
+    link = "" if worn else f'<link rel="stylesheet" href="/{house.THEME_FILE}">'
+    markup = f'<div class="h" data-vid="block" data-block="hoard" data-canvas-name="{escape(name, quote=True)}">\n{link}{found["html"]}</div>'
+    files = {} if house.THEME_FILE in project["files"] else {house.THEME_FILE: house.fonts_inside()}
+    return Prepared("hoard", name, markup, "", files)
+
+
 class BlockSource:
     """Resolves the `block` of an insert operation."""
 
@@ -469,6 +482,8 @@ class BlockSource:
         self.pieces = Pieces(Path(data_dir) / "canvas-pieces")
 
     def prepare(self, identifier, project, *, colours="project", lang="es"):
+        if identifier.startswith("hoard:"):
+            return house_piece(identifier, project, lang=lang)
         own = identifier.removeprefix("mine:")
         if identifier == CLIPBOARD or own != identifier:
             return self.pieces.prepare(own, project_id=project["id"], revision_layout=project["files"]["layout.html"],
@@ -544,10 +559,14 @@ def browse(root, q="", group=None, limit=40, offset=0):
         found = [cards[id] for id in order if not exact or id in exact]
     else:
         found = list(cards.values())
-    counts = {}
-    for card in found:
+    from .house import piece_cards
+    pieces = piece_cards(q)
+    if q.strip() or group == "hoard":  # the family's pieces have their own group; they do not push the library down
+        found = [*pieces, *found]
+    counts = {"hoard": len(pieces)}
+    for card in found if not (q.strip() or group == "hoard") else found[len(pieces):]:
         counts[card["group"]] = counts.get(card["group"], 0) + 1
-    groups = [{"id": id, "name": es, "name_en": en, "count": counts[id]} for id, es, en in GROUPS if counts.get(id)]
+    groups = [{"id": id, "name": es, "name_en": en, "count": counts[id]} for id, es, en in (("hoard", "Familia Hoard", "Hoard family"), *GROUPS) if counts.get(id)]
     if group:
         found = [card for card in found if card["group"] == group]
     return {"blocks": found[offset:offset + limit], "total": len(found), "offset": offset, "limit": limit, "groups": groups}

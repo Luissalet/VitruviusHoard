@@ -31,7 +31,7 @@ TEXT = (".html", ".css", ".js", ".json", ".md", ".svg", ".txt")
 #: the ordinary tools that only touch a project's source, and the reads that must see the branch
 REHEARSED = frozenset({
     "app_project_canvas_operate", "app_project_canvas_edit", "app_project_patch", "app_project_update", "app_project_edit_source",
-    "app_project_edit_template_data", "app_project_get", "app_project_source_count",
+    "app_project_edit_template_data", "app_project_get", "app_project_source_count", "design_house_apply",
 })
 MODES = ("propose", "direct")
 _branch: ContextVar[Any] = ContextVar("vitruvius_branch", default=None)

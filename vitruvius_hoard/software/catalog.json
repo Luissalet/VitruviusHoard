@@ -9826,6 +9826,309 @@
     "module": "design"
   },
   {
+    "name": "design_look_fix",
+    "description": "Fix the measured faults of an application's look, one change each. Arreglar el aspecto con medidas.\nNo model. Checks the page, finds the stylesheet line that writes each measured value and changes only that: flat colour for a gradient, the system radius for a pill, ink dark enough to read, no glow, no lift on hover, normal case, still motion, targets a finger can hit. Each change waits on the canvas over its element with the measure that asks for it. What needs judgement (equal cards, brochure phrases) comes back in by_hand.\nSinónimos: corregir aspecto, quitar lo generado, arreglar contraste, quitar degradados, pulir interfaz.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Application project.",
+          "maxLength": 40,
+          "title": "Id",
+          "type": "string"
+        },
+        "page": {
+          "default": "/",
+          "maxLength": 300,
+          "title": "Page",
+          "type": "string"
+        },
+        "look_id": {
+          "anyOf": [
+            {
+              "maxLength": 12,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Use this look check of the project instead of measuring again.",
+          "title": "Look Id"
+        },
+        "rules": {
+          "description": "Only these kinds of fault, such as pill, contrast or gradient. Empty = all that a line can fix.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 40,
+          "title": "Rules",
+          "type": "array"
+        },
+        "widths": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Widths"
+        },
+        "schemes": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "dark",
+                  "light"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schemes"
+        },
+        "mode": {
+          "default": "propose",
+          "description": "propose = every fix waits on the canvas to be kept or discarded; apply = write them now, one undoable revision each.",
+          "enum": [
+            "propose",
+            "apply"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "es",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "LookFixArgs",
+      "type": "object"
+    },
+    "x-timeout-s": 300.0,
+    "module": "design"
+  },
+  {
+    "name": "design_house_system",
+    "description": "Read the family's design system: values, rules, pieces, screens. Sistema de diseño de la familia.\nThe look every app of the family shares, taken from its own theme file: surfaces, inks, signals and type in dark and light, radii, heights, motion, glass, the tone of each app, the rules, 18 ready pieces (HTML with h-* classes) and four starting screens. Read it before building or restyling an interface for the family, then check the result with design_look_check.\nSinónimos: tema hoard, estilo de la familia, guía de estilo, tokens de la casa, componentes, clases h-, plantilla de pantalla.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "part": {
+          "default": "summary",
+          "description": "summary = values, rules, tones and names; pieces = ready HTML; screens = the four starting screens; css = the theme file.",
+          "enum": [
+            "summary",
+            "pieces",
+            "screens",
+            "css"
+          ],
+          "title": "Part",
+          "type": "string"
+        },
+        "piece": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only this piece, such as button, table, row, field, dialog or menu.",
+          "title": "Piece"
+        },
+        "screen": {
+          "anyOf": [
+            {
+              "enum": [
+                "list",
+                "editor",
+                "board",
+                "viewer"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The full HTML, CSS and script of one starting screen.",
+          "title": "Screen"
+        },
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "es",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        }
+      },
+      "title": "HouseSystemArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "design_house_apply",
+    "description": "Put the family's look on an application, or start one from a screen. Poner el tema de la familia.\nWith id: adds the theme with its fonts inside and answers the colour names the application already uses, without touching its pages. Without id: a new application that opens on a working list and detail, editor, board or viewer.\nSinónimos: aplicar estilo hoard, vestir aplicación, tema de la casa, nueva aplicación con el estilo de la familia.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Application project that puts the theme on. Without it a new application is created.",
+          "title": "Id"
+        },
+        "expected_revision": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Revision"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the new application.",
+          "title": "Name"
+        },
+        "screen": {
+          "default": "list",
+          "description": "First screen of the new application: list and detail, editor with proposals, board of things or viewer.",
+          "enum": [
+            "list",
+            "editor",
+            "board",
+            "viewer"
+          ],
+          "title": "Screen",
+          "type": "string"
+        },
+        "app": {
+          "default": "",
+          "description": "Family app whose tone goes on the mark (kafka, vulcan…). Empty = none.",
+          "maxLength": 40,
+          "title": "App",
+          "type": "string"
+        },
+        "scheme": {
+          "default": "dark",
+          "enum": [
+            "dark",
+            "light"
+          ],
+          "title": "Scheme",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "es",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        }
+      },
+      "title": "HouseApplyArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "design_direction_brief",
     "description": "Write the five-line design direction of a page from its own text. Dirección de diseño.\nProduct / Character / Bright moment / Signature / Avoid, by the family model; falls back to the theme catalogue when no model answers. Includes domain copy and the required library Alternatives workflow before building.\nSinónimos: dirección de arte, carácter, brief de rediseño, qué evitar.",
     "annotations": {

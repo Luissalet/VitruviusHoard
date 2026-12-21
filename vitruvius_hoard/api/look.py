@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from .. import i18n
 from ..look import PROFILES, RULES, service
+from ..look.mend import mend
 from .deps import services
 from .studio import _lang, _run
 
@@ -39,6 +40,22 @@ class LookBody(BaseModel):
 @router.post("")
 def look_run(request: Request, body: LookBody):
     return _run(service.run, services(request), **body.model_dump(exclude={"lang"}), lang=_lang(request, body.lang))
+
+
+class FixBody(BaseModel):
+    id: str = Field(..., max_length=40)
+    page: str = Field("/", max_length=300)
+    look_id: Optional[str] = Field(None, max_length=12)
+    rules: list[str] = Field(default_factory=list, max_length=40)
+    mode: Literal["propose", "apply"] = "propose"
+    lang: Optional[str] = Field(None, max_length=8)
+
+
+@router.post("/fix")
+def look_fix(request: Request, body: FixBody):
+    """The faults a line can fix, as changes waiting on the canvas of that application."""
+    svc = services(request)
+    return _run(mend, svc, svc.proposals, body.id, page=body.page, look_id=body.look_id, rules=body.rules, apply=body.mode == "apply", lang=_lang(request, body.lang))
 
 
 @router.get("")

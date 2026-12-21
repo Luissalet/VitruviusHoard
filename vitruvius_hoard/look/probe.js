@@ -109,7 +109,8 @@
   const deep = (rec) => clean(rec.el.innerText || rec.text || "");
   const label = (rec) => (rec.text || clean(rec.el.getAttribute?.("aria-label")) || deep(rec)).slice(0, 90);
   const box = (rec) => rec.vis.map(Math.round);
-  const hit = (rule, rec, got, extra) => { if (hits.length < 1500) hits.push({ rule, sel: rec ? sel(rec) : "", text: rec ? label(rec) : "", box: rec ? box(rec) : null, got: got || {}, ...(extra || {}) }); };
+  const kept = window.__lookEls = []; const keep = (rec) => { const i = kept.indexOf(rec.el); return i < 0 ? kept.push(rec.el) - 1 : i; };  // for origin.js, which looks up where a value is written
+  const hit = (rule, rec, got, extra) => { if (hits.length < 1500) hits.push({ rule, sel: rec ? sel(rec) : "", text: rec ? label(rec) : "", box: rec ? box(rec) : null, el: rec ? keep(rec) : null, got: got || {}, ...(extra || {}) }); };
   const R = (rec) => { const c = rec.cs; const n = (v) => (v || "0").includes("%") ? parseFloat(v) / 100 * Math.min(rec.w, rec.h) : parseFloat(v) || 0;
     return Math.max(n(c.borderTopLeftRadius), n(c.borderTopRightRadius), n(c.borderBottomLeftRadius), n(c.borderBottomRightRadius)); };
   const edges = (rec) => ["Top", "Right", "Bottom", "Left"].map((s) => { const w = parseFloat(rec.cs["border" + s + "Width"]) || 0; const c = rgba(rec.cs["border" + s + "Color"]);
@@ -247,7 +248,7 @@
     if (rec.tb && covered(rec)) { rec.under = true; }
     if (rec.tb && !rec.under && texts.length < 700 && !rec.el.closest?.("[disabled],[aria-disabled=true]")) {
       const ink = rgba(rec.cs.webkitTextFillColor || rec.cs.color);
-      texts.push({ sel: sel(rec), text: t.slice(0, 60), box: rec.tb.map(Math.round), fs: rec.fs, fw: rec.fw, ink: ink.slice(0, 3).map(Math.round), alpha: +(ink[3] * rec.op).toFixed(3), content: rec.content });
+      texts.push({ sel: sel(rec), text: t.slice(0, 60), box: rec.tb.map(Math.round), fs: rec.fs, fw: rec.fw, ink: ink.slice(0, 3).map(Math.round), alpha: +(ink[3] * rec.op).toFixed(3), content: rec.content, el: keep(rec) });
     }
     if (rec.content) continue;
     if (EMOJI.test(t)) hit("emoji", rec, { char: EMOJI.exec(t)[0] });
@@ -363,7 +364,7 @@
   }
   const lines = recs.filter((r) => r.tb && !r.content && !inter(r) && r.text.length > 12 && !under(r, "button,a,[role=button],th,dialog,[role=dialog],figure"));
   const mid = lines.filter((r) => r.cs.textAlign === "center"); if (mid.length >= 4 && mid.length > lines.length * 0.4) hit("all-centred", mid[0], { n: mid.length, of: lines.length });
-  const nums = recs.filter((r) => /^(TD)$/.test(r.el.tagName) && /^[+\-−]?[\d.,\s]+\s?(€|%|\$|kg|g|mm|cm|GB|MB)?$/.test(deep(r)) && deep(r).length > 0 && !/^(right|end)$/.test(r.cs.textAlign)); if (nums.length >= 3) hit("figures-left", nums[0], { n: nums.length, align: nums[0].cs.textAlign });
+  const nums = recs.filter((r) => /^(TD)$/.test(r.el.tagName) && /^[+\-−]?[\d.,\s]+\s?(€|%|\$|kg|g|mm|cm|GB|MB)?$/.test(deep(r)) && deep(r).length > 0 && !/^(right|end)$/.test(r.cs.textAlign)); if (nums.length >= 3) hit("figures-left", nums[0], { n: nums.length, align: nums[0].cs.textAlign, table: sel({ el: nums[0].el.closest("table") }), cols: [...new Set(nums.filter((r) => r.el.closest("table") === nums[0].el.closest("table")).map((r) => r.el.cellIndex + 1))].sort((a, b) => a - b) });
   const dots = new Map(); for (const r of recs) if (!r.svg && !r.text && !r.content && filled(r) && r.w >= 4 && r.w <= 12 && Math.abs(r.w - r.h) <= 1 && R(r) >= r.w / 2 - 0.6 && lch(r.paint)[1] > 0.05 && !inter(r)) { const k = sel(r); dots.set(k, [...(dots.get(k) || []), r]); }
   for (const g of dots.values()) if (g.length >= 3) hit("colour-dots", g[0], { n: g.length });
   for (const r of recs) if (r.text && r.text.length >= 220 && !r.content) { let p = r; while (p && !glassy(p) && p.fill[3] < 0.6) p = p.parent; if (p && glassy(p)) hit("prose-on-glass", r, { chars: r.text.length }); }

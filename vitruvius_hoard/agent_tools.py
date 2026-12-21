@@ -1951,7 +1951,8 @@ def run_design_look_check(services: Services, args: LookCheckArgs) -> dict:
     findings = [{k: f[k] for k in ("rule", "level", "title", "fix", "count", "screens")} | {
         "sites": [{k: s[k] for k in ("sel", "text", "box", "screen", "measured", "n")} for s in f["sites"][:8]]} for f in out["findings"]]
     return {k: out[k] for k in ("id", "title", "source", "verdict", "verdict_text", "score", "faults", "checks", "only_picture", "ms", "ui", "lang")} | {
-        "findings": findings, "text": as_text(out, out["lang"], 3),
+        "findings": findings, "fixes": [{"file": e.get("file"), "media": e.get("media"), "selector": e.get("selector") or e.get("sel"), "was": e.get("was"), "set": e.get("set"), "text": e.get("text"), "new": e.get("new"),
+                                         "why": [f"{w['title']}: {w['measured']}" for w in e["why"][:3]]} for e in (out.get("fixes") or [])[:60]], "text": as_text(out, out["lang"], 3),
         "captures": [{"width": s["width"], "scheme": s.get("scheme"), **{k: v["path"] for k, v in s["files"].items()}} for s in out["screens"]]}
 
 
@@ -1970,6 +1971,71 @@ def run_design_look_reports(services: Services, args: LookReportsArgs) -> dict:
             raise LookupError(f"No look check '{args.id}'.")
         return out
     return {"looks": service.latest(services, args.limit, args.source)}
+
+
+class LookFixArgs(BaseModel):
+    id: str = Field(..., max_length=40, description="Application project.")
+    page: str = Field("/", max_length=300)
+    look_id: Optional[str] = Field(None, max_length=12, description="Use this look check of the project instead of measuring again.")
+    rules: list[str] = Field(default_factory=list, max_length=40, description="Only these kinds of fault, such as pill, contrast or gradient. Empty = all that a line can fix.")
+    widths: Optional[list[int]] = Field(None, max_length=4)
+    schemes: Optional[list[Literal["dark", "light"]]] = None
+    mode: Literal["propose", "apply"] = Field("propose", description="propose = every fix waits on the canvas to be kept or discarded; apply = write them now, one undoable revision each.")
+    lang: Optional[Literal["es", "en"]] = None
+
+
+def run_design_look_fix(services: Services, args: LookFixArgs) -> dict:
+    from .look.mend import mend
+    return mend(services, services.proposals, args.id, page=args.page, widths=args.widths, schemes=args.schemes, rules=args.rules, look_id=args.look_id, apply=args.mode == "apply", lang=args.lang or "es")
+
+
+class HouseSystemArgs(BaseModel):
+    part: Literal["summary", "pieces", "screens", "css"] = Field("summary", description="summary = values, rules, tones and names; pieces = ready HTML; screens = the four starting screens; css = the theme file.")
+    piece: Optional[str] = Field(None, max_length=40, description="Only this piece, such as button, table, row, field, dialog or menu.")
+    screen: Optional[Literal["list", "editor", "board", "viewer"]] = Field(None, description="The full HTML, CSS and script of one starting screen.")
+    lang: Optional[Literal["es", "en"]] = None
+
+
+def run_design_house_system(services: Services, args: HouseSystemArgs) -> dict:
+    from . import house, house_screens
+    lang = args.lang or "es"
+    if args.screen:
+        return {"screen": args.screen, "html": house_screens.body(args.screen, lang), "css": house_screens.CSS, "js": house_screens.JS,
+                "head": f'<link rel="stylesheet" href="/{house.THEME_FILE}">', "body_class": "h", "start": {"tool": "design_house_apply", "arguments": {"name": "…", "screen": args.screen}}}
+    if args.piece:
+        p = house.piece(args.piece)
+        return {"id": p["id"], "name": p[lang], "html": p["html"]}
+    if args.part == "css":
+        return {"path": str(house.THEME), "css": house.THEME.read_text(encoding="utf-8")}
+    out = house.summary(lang)
+    if args.part == "pieces":
+        return {"pieces": out["pieces"]}
+    screens = house_screens.listing(lang)
+    if args.part == "screens":
+        return {"screens": screens}
+    return {**out, "pieces": [p["id"] for p in out["pieces"]], "screens": screens, "apply": "design_house_apply"}
+
+
+class HouseApplyArgs(BaseModel):
+    id: Optional[str] = Field(None, max_length=40, description="Application project that puts the theme on. Without it a new application is created.")
+    expected_revision: Optional[str] = Field(None, max_length=80)
+    name: Optional[str] = Field(None, max_length=120, description="Name of the new application.")
+    screen: Literal["list", "editor", "board", "viewer"] = Field("list", description="First screen of the new application: list and detail, editor with proposals, board of things or viewer.")
+    app: str = Field("", max_length=40, description="Family app whose tone goes on the mark (kafka, vulcan…). Empty = none.")
+    scheme: Literal["dark", "light"] = "dark"
+    description: str = Field("", max_length=2000)
+    lang: Optional[Literal["es", "en"]] = None
+
+
+def run_design_house_apply(services: Services, args: HouseApplyArgs) -> dict:
+    from . import house
+    lang = args.lang or "es"
+    if args.id:
+        return house.apply(services, args.id, args.expected_revision, app=args.app, scheme=args.scheme, lang=lang)
+    if not args.name:
+        raise ValueError("Pass id to dress an application, or name to start a new one." if lang == "en" else "Pasa id para vestir una aplicación o name para empezar otra.")
+    made = house.create(services, name=args.name, screen=args.screen, lang=lang, app=args.app, scheme=args.scheme, description=args.description)
+    return {"id": made["id"], "name": made["name"], "revision": made["revision"], "created": True, "files": sorted(made["files"]), "ui": f"#/canvas/{made['id']}", "undo": made.get("undo")}
 
 
 class DirectionBriefArgs(BaseModel):
@@ -2073,6 +2139,26 @@ TOOLS.extend([
         "Use source to compare the same screen before and after a change.\n"
         "Sinónimos: historial de revisiones de aspecto, comparar antes y después.",
         LookReportsArgs, ann(True), run_design_look_reports, capped=False),
+    Tool("design_look_fix",
+        "Fix the measured faults of an application's look, one change each. Arreglar el aspecto con medidas.\n"
+        "No model. Checks the page, finds the stylesheet line that writes each measured value and changes only that: flat colour for a gradient, the system radius for a pill, "
+        "ink dark enough to read, no glow, no lift on hover, normal case, still motion, targets a finger can hit. Each change waits on the canvas over its element with the "
+        "measure that asks for it. What needs judgement (equal cards, brochure phrases) comes back in by_hand.\n"
+        "Sinónimos: corregir aspecto, quitar lo generado, arreglar contraste, quitar degradados, pulir interfaz.",
+        LookFixArgs, ann(False, False, False), run_design_look_fix, timeout_s=300),
+    Tool("design_house_system",
+        "Read the family's design system: values, rules, pieces, screens. Sistema de diseño de la familia.\n"
+        "The look every app of the family shares, taken from its own theme file: surfaces, inks, signals and type in dark and light, radii, heights, motion, glass, "
+        "the tone of each app, the rules, 18 ready pieces (HTML with h-* classes) and four starting screens. Read it before building or restyling an interface for the family, "
+        "then check the result with design_look_check.\n"
+        "Sinónimos: tema hoard, estilo de la familia, guía de estilo, tokens de la casa, componentes, clases h-, plantilla de pantalla.",
+        HouseSystemArgs, ann(True), run_design_house_system, capped=False),
+    Tool("design_house_apply",
+        "Put the family's look on an application, or start one from a screen. Poner el tema de la familia.\n"
+        "With id: adds the theme with its fonts inside and answers the colour names the application already uses, without touching its pages. "
+        "Without id: a new application that opens on a working list and detail, editor, board or viewer.\n"
+        "Sinónimos: aplicar estilo hoard, vestir aplicación, tema de la casa, nueva aplicación con el estilo de la familia.",
+        HouseApplyArgs, ann(False, False, True), run_design_house_apply),
     Tool("design_direction_brief",
         "Write the five-line design direction of a page from its own text. Dirección de diseño.\n"
         "Product / Character / Bright moment / Signature / Avoid, by the family model; falls back to the theme catalogue when no model answers. "

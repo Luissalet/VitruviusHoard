@@ -118,6 +118,9 @@ def public(svc, rep: dict[str, Any], lang: Optional[str] = None) -> dict[str, An
         f["title"], f["fix"] = RULES[f["rule"]][title], RULES[f["rule"]][fix]
         for site in f["sites"]:
             site["measured"] = measured(f["rule"], site.get("got") or {}, lang)
+    for edit in rep.get("fixes") or []:
+        for why in edit["why"]:
+            why["title"], why["measured"] = RULES[why["rule"]][title], measured(why["rule"], why.pop("got", None) or {}, lang)
     rep["lang"], rep["verdict_text"], rep["ui"] = lang, WORDS[lang][rep["verdict"]], f"/design/#/critique/look-{rep['id']}"
     return rep
 

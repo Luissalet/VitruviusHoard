@@ -35,6 +35,7 @@ def create_app(config: Config | None = None, services: Services | None = None) -
     async def lifespan(app: FastAPI):
         svc = services or await asyncio.to_thread(Services, config, autostart_ingest=config.autostart)
         app.state.services = svc
+        svc.proposals = app.state.proposals
         from .software.cleanup import Shutdown
         app.state.shutdown = Shutdown(svc.stop)
         _seed_sources(svc)

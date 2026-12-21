@@ -21,6 +21,11 @@ from typing import Any, Iterable, Optional
 
 HERE = Path(__file__).resolve().parent
 PROBE = (HERE / "probe.js").read_text(encoding="utf-8")
+ORIGIN = (HERE / "origin.js").read_text(encoding="utf-8")
+try:
+    from . import repair
+except ImportError:  # the folder running on its own
+    import repair  # type: ignore[no-redef]
 PROFILES: dict[str, dict] = json.loads((HERE / "limits.json").read_text(encoding="utf-8"))
 
 # rule: (level, weight, es title, es fix, en title, en fix)
@@ -166,6 +171,8 @@ def measured(rule: str, g: dict, lang: str) -> str:
             return f"{_n(get('share'))} % (" + ("máx." if es else "max") + f" {_n(get('max'))} %)"
         if rule == "loose-rows":
             return (f"{get('height')} px de alto, {get('seen')} a la vista de {get('n')}" if es else f"{get('height')}px tall, {get('seen')} in view of {get('n')}")
+        if rule == "figures-left":
+            return f"{get('n')} " + ("cifras a la izquierda" if es else "figures on the left")
         if rule == "empty-hole":
             return f"{get('height')} px"
         if rule == "all-centred":
@@ -204,7 +211,7 @@ def measured(rule: str, g: dict, lang: str) -> str:
         if rule == "transition-all":
             return f"{get('n')} " + ("elementos" if es else "elements")
         if rule == "hover-lift":
-            return " · ".join(get("rules", [])[:2])
+            return ", ".join(r.split("{", 1)[-1].rstrip("}") if "{" in r else r for r in get("rules", [])[:2])
         if rule == "sideways-scroll":
             return f"+{get('px')} px: " + ", ".join(get("culprits", [])[:3])
         if rule == "off-screen":
@@ -295,7 +302,7 @@ def picture_text(np, img, texts: list[dict]) -> list[dict]:
         big = t["fs"] >= 24 or (t["fs"] >= 18.66 and t["fw"] >= 700)
         need = 3.0 if big else 4.5
         r = float(ratio(ink, ground))
-        place = {"sel": t["sel"], "text": t["text"], "box": t["box"]}
+        place = {"sel": t["sel"], "text": t["text"], "box": t["box"], "el": t.get("el")}
         if r < need - 0.05 and not t.get("content"):
             out.append({"rule": "contrast", **place, "got": {"ratio": round(r, 2), "need": need, "ink": _hex(ink), "ground": _hex(ground)}})
         # What is painted behind, with the letters left out: only pixels on the far side of the ink count.
@@ -467,6 +474,10 @@ def check_page(page, *, scheme: str = "", root: Optional[str] = None, ignore: st
         if not root:
             chroma = float(cfg["limits"].get("gradient_chroma") or 0.035)
             screen["hits"] += [r for r in ramps(np, img, data["media"] + pad) if r["got"]["chroma"] > chroma + 0.01]
+    try:
+        repair.attach(screen["hits"], page.evaluate(ORIGIN, repair.questions(screen["hits"])))
+    except Exception:  # noqa: BLE001 — a page that will not say where its styles are still gets its report
+        pass
     if out:
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)
@@ -504,7 +515,7 @@ def annotate(shot: bytes, hits: list[dict], path: Path) -> Optional[Path]:
     return path
 
 
-def report(screens: list[dict], *, lang: str = "es", source: str = "", skip: Iterable[str] = (), only_picture: bool = False) -> dict:
+def report(screens: list[dict], *, lang: str = "es", source: str = "", skip: Iterable[str] = (), only_picture: bool = False, limits_: Optional[dict] = None) -> dict:
     """Join the faults of every width and scheme, one entry per kind of fault and place."""
     lang = lang if lang in WORDS else "es"
     ti, fi = (2, 3) if lang == "es" else (4, 5)
@@ -522,6 +533,8 @@ def report(screens: list[dict], *, lang: str = "es", source: str = "", skip: Ite
                 g["screens"].append(where)
             key = (h.get("sel") or "", (h.get("text") or "")[:40] if rule in ("slogan", "explaining-subtitle", "explaining-text", "untranslated", "leaked-value", "raw-key", "contrast") else "")
             site = g["_sites"].setdefault(key, {"sel": h.get("sel") or "", "text": h.get("text") or "", "box": h.get("box"), "screen": where, "measured": measured(rule, h.get("got") or {}, lang), "got": h.get("got") or {}, "n": 0})
+            if h.get("at") and "at" not in site:
+                site["at"] = h["at"]
             if site["screen"] == where:
                 site["n"] += 1
     findings = []
@@ -535,7 +548,7 @@ def report(screens: list[dict], *, lang: str = "es", source: str = "", skip: Ite
     fails = [g for g in findings if g["level"] == "fail"]
     verdict = "clean" if not fails and score < 12 else ("generated" if score >= 45 or len(fails) >= 6 else "some")
     return {"ok": True, "source": source, "verdict": verdict, "verdict_text": WORDS[lang][verdict], "score": score, "faults": len(fails), "checks": len(findings) - len(fails), "findings": findings,
-            "only_picture": only_picture, "screens": [{k: s.get(k) for k in ("name", "width", "height", "scheme", "detail", "hues", "stats", "shot", "marks", "page") if s.get(k) is not None} for s in screens]}
+            "fixes": repair.plan({"findings": findings}, limits(limits_)), "only_picture": only_picture, "screens": [{k: s.get(k) for k in ("name", "width", "height", "scheme", "detail", "hues", "stats", "shot", "marks", "page") if s.get(k) is not None} for s in screens]}
 
 
 def as_text(rep: dict, lang: str = "es", sites: int = 4) -> str:
@@ -652,7 +665,7 @@ def _with(browser, target, path, html, widths, schemes, height, wait, click, roo
                     screens[-1]["hits"] += press_all(page, int(limits(limits_).get("press") or 60), root, ignore)
             finally:
                 ctx.close()
-    return report(screens, lang=lang, source=target or "html", skip=skip)
+    return report(screens, lang=lang, source=target or "html", skip=skip, limits_=limits_)
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -671,6 +684,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--out", default="", help="folder for the captures, plain and marked")
     p.add_argument("--sites", type=int, default=4)
     p.add_argument("--json", action="store_true")
+    p.add_argument("--fix", action="store_true", help="say which line of which stylesheet to change for every fault a declaration fixes")
     p.add_argument("--press", action="store_true", help="also press every button and report the ones that do nothing (writes are cut)")
     p.add_argument("--profile", default="hoard", choices=sorted(PROFILES), help="hoard: a family app; app: any application; page: a web page")
     p.add_argument("--rules", action="store_true", help="list the rules and stop")
@@ -686,6 +700,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                     script=a.js, skip=[x for x in a.skip.split(",") if x], out=Path(a.out) if a.out else None, name=f"p{i + 1}" if len(a.target) > 1 else "", press=a.press, limits_={"profile": a.profile})
         rep["ms"] = round((time.monotonic() - t0) * 1000)
         print(json.dumps(rep, ensure_ascii=False, indent=1) if a.json else as_text(rep, a.lang, a.sites))
+        if a.fix and not a.json:
+            print("\n" + ("ARREGLOS" if a.lang == "es" else "FIXES") + f" ({len(rep.get('fixes') or [])})\n" + repair.as_text(rep.get("fixes") or [], a.lang))
         worst = max(worst, 1 if rep["faults"] else 0)
     return worst
 

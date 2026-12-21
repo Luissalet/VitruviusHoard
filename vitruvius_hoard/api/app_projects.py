@@ -495,6 +495,17 @@ def project_critique_undo(request: Request, id: str, body: AppCritiqueUndoBody):
     return execute(lambda: services(request).app_projects.undo_critique_round(id, **body.model_dump()))
 
 
+@router.get("/{id}/cover.jpg")
+def project_cover(request: Request, id: str, revision: str | None = Query(None, max_length=80)):
+    """The top of the first page. 202 while it is being made (an older one is sent if there is one)."""
+    def cover():
+        path, current = services(request).covers.get(id, revision)
+        if path is None:
+            return JSONResponse({"ok": True, "state": "making"}, status_code=202, headers={"Retry-After": "3"})
+        return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=604800" if current and revision else "no-store"})
+    return execute(cover)
+
+
 @router.get("/{id}/fonts")
 def project_fonts(request: Request, id: str):
     return execute(lambda: app_project_fonts(services(request), id, AppProjectFontsBody()))

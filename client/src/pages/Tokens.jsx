@@ -2,12 +2,13 @@ import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from "../copilot-hooks.js";
-import { Empty, ContrastSwatch, ConfirmButton } from "../components/ui.jsx";
-import { clock } from "../format.js";
+import { ConfirmButton } from "../components/ui.jsx";
+import { bestTextColor, clock } from "../format.js";
+import HouseSystem from "../components/HouseSystem.jsx";
 import PresetPicker from "../components/PresetPicker.jsx";
 import FigmaImport from "../components/FigmaImport.jsx";
 
-const STYLE_OPTIONS = ["sharp", "soft", "pill", "flat", "hard-offset"];
+const STYLE_OPTIONS = [["sharp", "Recto", "Sharp"], ["soft", "Suave", "Soft"], ["pill", "Píldora", "Pill"], ["flat", "Plano", "Flat"], ["hard-offset", "Sombra dura", "Hard offset"]];
 const FORM_DEFAULTS = {
   name: "", base_color: "#1b2f9e", hue: 233, style: "", vibe: "", mode: "both", motion_intensity: 5,
   heading_font: "", body_font: "", mono_font: "", radius: "", density: "comfortable",
@@ -24,19 +25,10 @@ function download(filename, content, type = "text/plain") {
   URL.revokeObjectURL(url);
 }
 
-function RampRow({ label, ramp, t }) {
-  if (!ramp) return null;
-  return (
-    <div>
-      <div className="label">{label}</div>
-      <div className="grid grid-cols-11 gap-1">
-        {RAMP_STEPS.map((step) => ramp[step] ? <ContrastSwatch key={step} hex={ramp[step]} step={step} t={t} /> : <div key={step} />)}
-      </div>
-    </div>
-  );
-}
+const FORMATS = [["css", "CSS"], ["tailwind", "Tailwind"], ["w3c", "W3C JSON"], ["json", "JSON"]];
 
-function TokensResult({ ds, t, notify, onDeleted }) {
+function TokensResult({ ds, t, lang, notify, onDeleted }) {
+  const es = lang === "es";
   const [dark, setDark] = useState(false);
   const [lintResult, setLintResult] = useState(null);
   const [busyLint, setBusyLint] = useState(false);
@@ -46,149 +38,66 @@ function TokensResult({ ds, t, notify, onDeleted }) {
     setBusyLint(true);
     try {
       const preview = await api.tokensPreview(ds.id, { dark });
-      const lint = await api.lint({ render_id: preview.id });
-      setLintResult(lint);
-    } catch (e) {
-      notify(e.message);
-    } finally {
-      setBusyLint(false);
-    }
+      setLintResult(await api.lint({ render_id: preview.id }));
+    } catch (e) { notify(e.message); } finally { setBusyLint(false); }
   };
 
   const exportFormat = async (format) => {
     try {
       if (format === "css" || format === "tailwind") {
         const text = await (await fetch(api.tokensExportUrl(ds.id, format))).text();
-        download(`${ds.name}.${format === "tailwind" ? "css" : "css"}`, text, "text/css");
+        download(`${ds.name}.css`, text, "text/css");
       } else {
         const res = await api.tokensExport(ds.id, format);
         download(`${ds.name}.${format}.json`, JSON.stringify(res.content, null, 2), "application/json");
       }
-    } catch (e) {
-      notify(e.message);
-    }
+    } catch (e) { notify(e.message); }
   };
 
   if (!tokens) return null;
+  const ramps = [["primary", tokens.color?.primary], ["neutral", tokens.color?.neutral], ...Object.entries(tokens.color?.semantic || {})];
 
-  return (
-    <div className="panel mt-4 flex flex-col gap-5">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <h2 className="text-[15px] font-semibold">{ds.name}</h2>
-        <div className="flex gap-2 flex-wrap">
-          <button type="button" className="btn btn-sm" onClick={() => exportFormat("css")}>CSS</button>
-          <button type="button" className="btn btn-sm" onClick={() => exportFormat("tailwind")}>Tailwind</button>
-          <button type="button" className="btn btn-sm" onClick={() => exportFormat("w3c")}>W3C JSON</button>
-          <button type="button" className="btn btn-sm" onClick={() => exportFormat("json")}>JSON</button>
-          {onDeleted && <ConfirmButton t={t} onConfirm={() => onDeleted(ds.id)} />}
+  return <>
+    <div className="column-main house-main">
+      <div className="house-tools">
+        <h2 className="section-title h-crece">{ds.name}</h2>
+        <div className="h-seg" role="group" aria-label={es ? "Tema" : "Theme"}>
+          <button type="button" aria-pressed={!dark} onClick={() => setDark(false)}>{es ? "Claro" : "Light"}</button>
+          <button type="button" aria-pressed={dark} onClick={() => setDark(true)}>{es ? "Oscuro" : "Dark"}</button>
         </div>
+        <button type="button" className="h-btn" onClick={doPreviewLint} disabled={busyLint}>{t("tokens_preview_lint")}</button>
       </div>
-
-      <div>
-        <h3 className="text-[13px] font-semibold mb-2">{t("tokens_ramps")}</h3>
-        <div className="flex flex-col gap-3">
-          <RampRow label="primary" ramp={tokens.color?.primary} t={t} />
-          <RampRow label="neutral" ramp={tokens.color?.neutral} t={t} />
-        </div>
-      </div>
-
-      {tokens.color?.semantic && (
-        <div>
-          <h3 className="text-[13px] font-semibold mb-2">{t("tokens_semantic")}</h3>
-          <div className="flex flex-col gap-3">
-            {Object.entries(tokens.color.semantic).map(([name, ramp]) => (
-              <RampRow key={name} label={name} ramp={ramp} t={t} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tokens.typography?.scale && (
-        <div>
-          <h3 className="text-[13px] font-semibold mb-2">{t("tokens_type_scale")}</h3>
-          <div className="flex flex-col gap-1">
-            {Object.entries(tokens.typography.scale).map(([step, value]) => (
-              <div key={step} className="flex items-baseline gap-3">
-                <span className="mono" style={{ width: 40, color: "var(--muted)" }}>{step}</span>
-                <span style={{ fontSize: value, fontFamily: tokens.typography.heading }}>Aa {step}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tokens.spacing && (
-        <div>
-          <h3 className="text-[13px] font-semibold mb-2">{t("tokens_spacing")}</h3>
-          <div className="flex flex-col gap-1">
-            {Object.entries(tokens.spacing).map(([step, value]) => (
-              <div key={step} className="flex items-center gap-3">
-                <span className="mono" style={{ width: 40, color: "var(--muted)" }}>{step}</span>
-                <div style={{ width: value, height: 10, background: "var(--accent)", borderRadius: 3 }} />
-                <span className="help">{value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tokens.motion && (
-        <div>
-          <h3 className="text-[13px] font-semibold mb-2">{t("tokens_motion")}</h3>
-          <div className="grid md:grid-cols-2 gap-4 text-[12px]">
-            <table className="w-full">
-              <tbody>
-                {Object.entries(tokens.motion.duration || {}).map(([k, v]) => (
-                  <tr key={k} className="border-t" style={{ borderColor: "var(--line)" }}>
-                    <td className="py-1 pr-2 mono">{k}</td>
-                    <td className="py-1 num">{v} ms</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <table className="w-full">
-              <tbody>
-                {Object.entries(tokens.motion.easing || {}).map(([k, v]) => (
-                  <tr key={k} className="border-t" style={{ borderColor: "var(--line)" }}>
-                    <td className="py-1 pr-2 mono">{k}</td>
-                    <td className="py-1 mono">{v}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      <div>
-        <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-          <h3 className="text-[13px] font-semibold">{t("tokens_playground")}</h3>
-          <div className="flex items-center gap-2">
-            <label className="flex items-center gap-2 text-[12px]">
-              <input type="checkbox" checked={dark} onChange={(e) => setDark(e.target.checked)} />
-              {t("tokens_mode_dark")}
-            </label>
-            <button type="button" className="btn btn-sm" onClick={doPreviewLint} disabled={busyLint}>{t("tokens_preview_lint")}</button>
-          </div>
-        </div>
-        <iframe
-          title="playground"
-          src={api.tokensPlaygroundUrl(ds.id, dark)}
-          className="w-full rounded-md border"
-          style={{ borderColor: "var(--line)", height: 480, background: "#fff" }}
-        />
-        {lintResult && (
-          <div className="help mt-2">
-            {t("critique_score")}: {lintResult.score} · {lintResult.counts?.error || 0} error, {lintResult.counts?.warn || 0} warn, {lintResult.counts?.info || 0} info
-          </div>
-        )}
-      </div>
+      {lintResult && <div className="h-aviso"><span className="h-crece">{t("critique_score")} {lintResult.score}: {lintResult.counts?.error || 0} {es ? "errores" : "errors"}, {lintResult.counts?.warn || 0} {es ? "avisos" : "warnings"}</span></div>}
+      <iframe title="playground" src={api.tokensPlaygroundUrl(ds.id, dark)} className="house-screen is-short" style={{ background: "#fff" }} />
+      <h3 className="section-title mt-4">{t("tokens_ramps")}</h3>
+      <div className="token-ramps" data-look="data">{ramps.filter(([, ramp]) => ramp).map(([label, ramp]) => <React.Fragment key={label}><span>{label}</span>
+        {RAMP_STEPS.map((step) => ramp[step] ? <i key={step} style={{ background: ramp[step], color: bestTextColor(ramp[step]) }} title={`${label} ${step} ${ramp[step]}`}>{step}</i> : <i key={step} />)}</React.Fragment>)}</div>
     </div>
-  );
+    <aside className="column-side" aria-label={es ? "Detalle" : "Details"}>
+      <h3 className="section-title">{es ? "Exportar" : "Export"}</h3>
+      <div className="flex gap-2 flex-wrap">{FORMATS.map(([id, label]) => <button key={id} type="button" className="h-btn" onClick={() => exportFormat(id)}>{label}</button>)}</div>
+      {tokens.typography?.scale && <>
+        <h3 className="section-title mt-5">{t("tokens_type_scale")}</h3>
+        <div className="house-type" data-look="content">{Object.entries(tokens.typography.scale).map(([step, value]) => <div key={step}><code>{step}</code><span style={{ fontSize: `min(${value}, 34px)`, lineHeight: 1.2, fontFamily: tokens.typography.heading }}>Aa</span><small>{value}</small></div>)}</div>
+      </>}
+      {tokens.spacing && <>
+        <h3 className="section-title mt-5">{t("tokens_spacing")}</h3>
+        <div className="token-space">{Object.entries(tokens.spacing).map(([step, value]) => <div key={step}><code>{step}</code><i style={{ width: value }} /><small>{value}</small></div>)}</div>
+      </>}
+      {tokens.motion && <>
+        <h3 className="section-title mt-5">{t("tokens_motion")}</h3>
+        <div className="token-space">{Object.entries(tokens.motion.duration || {}).map(([k, v]) => <div key={k}><code>{k}</code><span /><small>{v} ms</small></div>)}
+          {Object.entries(tokens.motion.easing || {}).map(([k, v]) => <div key={k}><code>{k}</code><span /><small>{v}</small></div>)}</div>
+      </>}
+      {onDeleted && <div className="mt-6"><ConfirmButton t={t} onConfirm={() => onDeleted(ds.id)} className="h-btn h-btn-x" /></div>}
+    </aside>
+  </>;
 }
 
 export default function Tokens() {
   const { t, notify, lang } = useApp();
+  const es = lang === "es";
+  const [show, setShow] = useState("house"); // house | catalog | new | a saved id
   const [name, setName] = useState("");
   const [baseColor, setBaseColor] = useState("#1b2f9e");
   const [hue, setHue] = useState(233);
@@ -206,16 +115,11 @@ export default function Tokens() {
   const [saved, setSaved] = useState(null);
 
   const loadSaved = async () => {
-    try {
-      const res = await api.tokensList(30);
-      setSaved(res.design_systems);
-    } catch (e) {
-      notify(e.message);
-    }
+    try { setSaved((await api.tokensList(60)).design_systems); } catch (e) { notify(e.message); }
   };
   useEffect(() => { loadSaved(); }, []);
   useCopilotRefresh(loadSaved);
-  useCopilotObjects(current?.id ? [{ kind: "design-system", id: current.id }] : []);
+  useCopilotObjects(current?.id && show === current.id ? [{ kind: "design-system", id: current.id }] : []);
   useCopilotForm("design-system-draft", {
     initial: FORM_DEFAULTS,
     current: {
@@ -229,139 +133,66 @@ export default function Tokens() {
     if (!name.trim()) return;
     setBusy(true);
     try {
-      const body = {
-        name,
-        base_color: baseColor || undefined,
-        hue: baseColor ? undefined : hue,
-        style: style || undefined,
-        vibe: vibe || undefined,
-        mode,
+      const res = await api.tokensCreate({
+        name, base_color: baseColor || undefined, hue: baseColor ? undefined : hue, style: style || undefined, vibe: vibe || undefined, mode,
         knobs: { motion_intensity: motionIntensity },
         fonts: (headingFont || bodyFont || monoFont) ? { heading: headingFont, body: bodyFont, mono: monoFont } : undefined,
-        radius: radius || undefined,
-        density,
-      };
-      const res = await api.tokensCreate(body);
-      setCurrent(res);
+        radius: radius || undefined, density,
+      });
+      setCurrent(res); setShow(res.id);
       loadSaved();
-    } catch (e) {
-      notify(e.message);
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { notify(e.message); } finally { setBusy(false); }
   };
 
   const openSaved = async (id) => {
-    try {
-      const row = await api.tokensGet(id);
-      setCurrent(row);
-    } catch (e) {
-      notify(e.message);
-    }
+    try { setCurrent(await api.tokensGet(id)); setShow(id); } catch (e) { notify(e.message); }
   };
-
   const deleteSaved = async (id) => {
     try {
       await api.tokensDelete(id);
-      if (current?.id === id) setCurrent(null);
+      if (current?.id === id) { setCurrent(null); setShow("house"); }
       loadSaved();
-    } catch (e) {
-      notify(e.message);
-    }
+    } catch (e) { notify(e.message); }
   };
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className="text-[20px] font-semibold">{t("nav_tokens")}</h1>
-        <FigmaImport lang={lang} notify={notify} onOpenTokens={(id) => { loadSaved(); openSaved(id); }} />
+  const kind = ["house", "catalog", "new"].includes(show) ? show : "saved";
+  return <>
+    <header className="page-bar">
+      <h1>{t("nav_tokens")}</h1>
+      <div className="h-seg" role="group" aria-label={t("nav_tokens")}>
+        <button type="button" aria-pressed={kind === "house"} onClick={() => setShow("house")}>Hoard</button>
+        <button type="button" aria-pressed={kind === "saved"} onClick={() => saved?.length ? openSaved(current?.id || saved[0].id) : setShow("saved")}>{es ? "Guardados" : "Saved"}{saved?.length ? ` ${saved.length}` : ""}</button>
+        <button type="button" aria-pressed={kind === "catalog"} onClick={() => setShow("catalog")}>{es ? "Catálogo" : "Catalogue"}</button>
       </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <div className="flex flex-col gap-6">
-          <div className="panel">
-            <h2 className="text-[14px] font-semibold mb-3">{t("tokens_form_title")}</h2>
-            <form onSubmit={generate} className="flex flex-col gap-3">
-              <div>
-                <label className="label" htmlFor="tokens-name">{t("tokens_name")}</label>
-                <input id="tokens-name" className="field" value={name} onChange={(e) => setName(e.target.value)} />
-              </div>
-              <div className="grid grid-cols-2 gap-2 items-end">
-                <div>
-                  <label className="label" htmlFor="tokens-color">{t("tokens_base_color")}</label>
-                  <input id="tokens-color" type="color" className="field" style={{ height: 36, padding: 2 }} value={baseColor} onChange={(e) => setBaseColor(e.target.value)} />
-                </div>
-                <div>
-                  <label className="label" htmlFor="tokens-hue">{t("tokens_hue")} ({hue})</label>
-                  <input id="tokens-hue" type="range" min="0" max="360" value={hue} onChange={(e) => { setHue(Number(e.target.value)); setBaseColor(""); }} className="w-full" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <select className="field" value={style} onChange={(e) => setStyle(e.target.value)} aria-label={t("tokens_style")}>
-                  <option value="">{t("tokens_style")}</option>
-                  {STYLE_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-                <input className="field" placeholder={t("tokens_vibe")} value={vibe} onChange={(e) => setVibe(e.target.value)} aria-label={t("tokens_vibe")} />
-              </div>
-              <div>
-                <label className="label">{t("tokens_mode")}</label>
-                <div className="flex gap-1">
-                  {["light", "dark", "both"].map((m) => (
-                    <button key={m} type="button" className={`btn btn-sm ${mode === m ? "btn-active" : ""}`} aria-pressed={mode === m} onClick={() => setMode(m)}>
-                      {t(`tokens_mode_${m}`)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="label">{t("tokens_knob_motion")} ({motionIntensity})</label>
-                <input type="range" min="1" max="10" value={motionIntensity} onChange={(e) => setMotionIntensity(Number(e.target.value))} className="w-full" />
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <input className="field" placeholder={t("tokens_font_heading")} value={headingFont} onChange={(e) => setHeadingFont(e.target.value)} aria-label={t("tokens_font_heading")} />
-                <input className="field" placeholder={t("tokens_font_body")} value={bodyFont} onChange={(e) => setBodyFont(e.target.value)} aria-label={t("tokens_font_body")} />
-                <input className="field" placeholder={t("tokens_font_mono")} value={monoFont} onChange={(e) => setMonoFont(e.target.value)} aria-label={t("tokens_font_mono")} />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <input className="field" placeholder={t("tokens_radius")} value={radius} onChange={(e) => setRadius(e.target.value)} aria-label={t("tokens_radius")} />
-                <select className="field" value={density} onChange={(e) => setDensity(e.target.value)} aria-label={t("tokens_density")}>
-                  <option value="compact">compact</option>
-                  <option value="comfortable">comfortable</option>
-                  <option value="spacious">spacious</option>
-                </select>
-              </div>
-              <button type="submit" className="btn btn-primary self-start" disabled={busy || !name.trim()}>
-                {busy ? t("tokens_generating") : t("tokens_generate")}
-              </button>
-            </form>
-          </div>
-
-          <PresetPicker lang={lang} notify={notify} saved={saved} currentId={current?.id} onApplied={(id) => { loadSaved(); openSaved(id); }} />
-
-          <div className="panel">
-            <h2 className="text-[14px] font-semibold mb-3">{t("tokens_saved_title")}</h2>
-            {!saved?.length && <div className="help">{t("tokens_saved_empty")}</div>}
-            <div className="flex flex-col gap-2">
-              {saved?.map((s) => (
-                <div key={s.id} className="flex items-center justify-between gap-2 border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: "var(--line)" }}>
-                  <div>
-                    <div className="font-semibold text-[13px]">{s.name}</div>
-                    <div className="help">{clock(s.created_ts, lang)}</div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button type="button" className="btn btn-sm" onClick={() => openSaved(s.id)}>{t("tokens_open")}</button>
-                    <ConfirmButton t={t} onConfirm={() => deleteSaved(s.id)} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div>
-          {!current && <Empty>{t("tokens_empty")}</Empty>}
-          {current && <TokensResult ds={current} t={t} notify={notify} onDeleted={deleteSaved} />}
-        </div>
-      </div>
+      <span className="h-crece" />
+      <FigmaImport lang={lang} notify={notify} onOpenTokens={(id) => { loadSaved(); openSaved(id); }} />
+      <button type="button" className={show === "new" ? "btn" : "btn btn-primary"} aria-expanded={show === "new"} onClick={() => setShow(show === "new" ? "house" : "new")}>{es ? "Nuevo sistema" : "New system"}</button>
+    </header>
+    <div className={`columns is-fill ${kind === "saved" ? "has-list has-side" : kind === "new" ? "" : "has-side"}`}>
+      {kind === "saved" && <nav className="column-list" aria-label={t("tokens_saved_title")}>
+        {saved?.map((s) => <button key={s.id} type="button" className="h-fila" aria-pressed={show === s.id} onClick={() => openSaved(s.id)}
+          data-hoard-thing={"hoard://vitruvius/design-system/" + s.id} data-hoard-type="style" data-hoard-title={s.name}><span className="h-crece">{s.name}</span><small>{clock(s.created_ts, lang)}</small></button>)}
+      </nav>}
+      {kind === "house" && <HouseSystem lang={lang} notify={notify} />}
+      {kind === "catalog" && <PresetPicker lang={lang} notify={notify} saved={saved} currentId={current?.id} onApplied={(id) => { loadSaved(); openSaved(id); }} />}
+      {kind === "saved" && (current && show === current.id ? <TokensResult key={current.id} ds={current} t={t} lang={lang} notify={notify} onDeleted={deleteSaved} />
+        : saved && !saved.length && <div className="column-main"><div className="h-vacio"><b>{es ? "Ningún sistema guardado" : "No saved systems"}</b><button type="button" className="h-btn" onClick={() => setShow("catalog")}>{es ? "Partir de un estilo del catálogo" : "Start from a catalogue style"}</button></div></div>)}
+      {show === "new" && <form onSubmit={generate} className="column-main token-form">
+        <h2 className="section-title">{t("tokens_form_title")}</h2>
+        <label className="h-dato"><span>{t("tokens_name")}</span><input className="h-campo" value={name} autoFocus onChange={(e) => setName(e.target.value)} /></label>
+        <div className="h-dato"><span>{t("tokens_base_color")}</span><span className="flex gap-3 items-center"><input type="color" aria-label={t("tokens_base_color")} value={baseColor || "#888888"} onChange={(e) => setBaseColor(e.target.value)} />
+          <input type="range" className="flex-1" min="0" max="360" value={hue} aria-label={t("tokens_hue")} onChange={(e) => { setHue(Number(e.target.value)); setBaseColor(""); }} /><small className="help">{t("tokens_hue")} {hue}</small></span></div>
+        <label className="h-dato"><span>{t("tokens_style")}</span><select className="h-sel" value={style} onChange={(e) => setStyle(e.target.value)}><option value="">{es ? "Automático" : "Automatic"}</option>{STYLE_OPTIONS.map(([id, a, b]) => <option key={id} value={id}>{es ? a : b}</option>)}</select></label>
+        <label className="h-dato"><span>{t("tokens_vibe")}</span><input className="h-campo" value={vibe} onChange={(e) => setVibe(e.target.value)} /></label>
+        <div className="h-dato"><span>{t("tokens_mode")}</span><div className="h-seg justify-self-start" role="group" aria-label={t("tokens_mode")}>{["light", "dark", "both"].map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{t(`tokens_mode_${m}`)}</button>)}</div></div>
+        <label className="h-dato"><span>{t("tokens_font_heading")}</span><input className="h-campo" value={headingFont} onChange={(e) => setHeadingFont(e.target.value)} /></label>
+        <label className="h-dato"><span>{t("tokens_font_body")}</span><input className="h-campo" value={bodyFont} onChange={(e) => setBodyFont(e.target.value)} /></label>
+        <label className="h-dato"><span>{t("tokens_font_mono")}</span><input className="h-campo" value={monoFont} onChange={(e) => setMonoFont(e.target.value)} /></label>
+        <label className="h-dato"><span>{t("tokens_radius")}</span><input className="h-campo" value={radius} placeholder="6px" onChange={(e) => setRadius(e.target.value)} /></label>
+        <label className="h-dato"><span>{t("tokens_density")}</span><select className="h-sel" value={density} onChange={(e) => setDensity(e.target.value)}>{[["compact", "Compacta", "Compact"], ["comfortable", "Cómoda", "Comfortable"], ["spacious", "Amplia", "Spacious"]].map(([id, a, b]) => <option key={id} value={id}>{es ? a : b}</option>)}</select></label>
+        <label className="h-dato"><span>{t("tokens_knob_motion")}</span><span className="flex gap-3 items-center"><input type="range" className="flex-1" min="1" max="10" value={motionIntensity} onChange={(e) => setMotionIntensity(Number(e.target.value))} /><small className="help">{motionIntensity}</small></span></label>
+        <button type="submit" className="h-btn h-btn-1 justify-self-start mt-2" disabled={busy || !name.trim()}>{busy ? t("tokens_generating") : t("tokens_generate")}</button>
+      </form>}
     </div>
-  );
+  </>;
 }

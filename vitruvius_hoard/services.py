@@ -29,6 +29,7 @@ from . import themes as themes_mod
 from . import waivers as waivers_mod
 from .browser import BrowserWorker, loopback_preview
 from .alternatives import AlternativeStudies
+from .covers import Covers
 from .app_projects import AppProjects
 from .preview_inspector import PreviewSelections
 from .render_coverage import capture_coverage, restore_capture_coverage
@@ -108,6 +109,7 @@ class Services:
         self.instruments = Instruments(self.app_projects)
         self.app_browser = browser or BrowserWorker(config.data_dir / "app-previews", timeout_s=config.render_timeout_s, profile="operator_local")
         self.browser = browser or BrowserWorker(config.data_dir, timeout_s=config.render_timeout_s, profile=config.url_profile)
+        self.covers = Covers(self)
 
         self._ingest_autostart = autostart_ingest and config.autostart
         self.ingest_runner = IngestRunner(self.db, self.config, emit=self._emit_event)

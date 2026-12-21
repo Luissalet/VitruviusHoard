@@ -16,6 +16,7 @@ from typing import Any, Optional
 import tinycss2
 
 from .app_source_map import _HTML, _VOID
+from .look.repair import prelude, rules
 
 Cut = dict[str, Any]
 _SPACE = re.compile(r"\s*\Z")
@@ -248,40 +249,6 @@ def splice(text: str, spans: list[tuple[int, int, str]]) -> str:
 
 # ---------------------------------------------------------------------------------------------------- stylesheets and the rest
 
-def rules(source: str) -> list[tuple[int, int]]:
-    """The top-level statements of a stylesheet, with the blank and the comments before each one."""
-    out, at, i, depth, n = [], 0, 0, 0, len(source)
-    while i < n:
-        c = source[i]
-        if source.startswith("/*", i):
-            i = source.find("*/", i + 2)
-            i = n if i < 0 else i + 2
-            continue
-        if c in "\"'":
-            i += 1
-            while i < n and source[i] != c:
-                i += 2 if source[i] == "\\" else 1
-        elif c == "{":
-            depth += 1
-        elif c == "}":
-            depth = max(0, depth - 1)
-            if not depth:
-                out.append((at, i + 1))
-                at = i + 1
-        elif c == ";" and not depth:
-            out.append((at, i + 1))
-            at = i + 1
-        i += 1
-    if at < n:
-        out.append((at, n))
-    return out
-
-
-def prelude(rule: str) -> str:
-    text = re.sub(r"/\*.*?\*/", "", rule, flags=re.S)
-    return re.sub(r"\s+", " ", text.split("{", 1)[0]).strip()
-
-
 def css_cuts(before: str, after: str, base: int = 0) -> list[Cut]:
     a, b = rules(before), rules(after)
     left, right = [before[s:e] for s, e in a], [after[s:e] for s, e in b]
@@ -351,7 +318,8 @@ PROPERTIES = {
     "border": ("borde", "border"), "border-color": ("borde", "border"), "border-radius": ("esquinas", "corners"), "box-shadow": ("sombra", "shadow"), "text-shadow": ("sombra del texto", "text shadow"),
     "padding": ("relleno", "padding"), "margin": ("margen", "margin"), "gap": ("separación", "gap"), "width": ("ancho", "width"), "height": ("alto", "height"), "max-width": ("ancho máximo", "max width"),
     "min-height": ("alto mínimo", "min height"), "max-height": ("alto máximo", "max height"), "font-size": ("tamaño de letra", "type size"), "font-weight": ("grosor de letra", "weight"),
-    "font-family": ("tipografía", "typeface"), "line-height": ("interlineado", "line height"), "letter-spacing": ("espacio entre letras", "letter spacing"), "text-transform": ("mayúsculas", "case"),
+    "font-family": ("tipografía", "typeface"), "line-height": ("interlineado", "line height"), "letter-spacing": ("espacio entre letras", "letter spacing"), "text-transform": ("mayúsculas", "case"), "-webkit-text-fill-color": ("color del texto", "text colour"), "transition": ("transición", "transition"), "transform": ("posición al pasar", "hover position"),
+    "outline": ("marca de foco", "focus mark"), "font-variant-numeric": ("cifras", "figures"),
     "text-align": ("alineación", "alignment"), "display": ("disposición", "layout"), "flex-direction": ("disposición", "layout"), "align-items": ("alineación", "alignment"),
     "justify-content": ("reparto", "distribution"), "grid-template-columns": ("columnas", "columns"), "position": ("posición", "position"), "top": ("posición", "position"), "left": ("posición", "position"),
     "right": ("posición", "position"), "bottom": ("posición", "position"), "opacity": ("opacidad", "opacity"), "transform": ("transformación", "transform"), "transition": ("transición", "transition"),
