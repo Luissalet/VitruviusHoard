@@ -39,6 +39,8 @@ from .hoard_link.agentkit import AppError
 from .hoard_link.atomic import write_json_atomic
 from .html_attribute_quotes import literal_positions, normalize_html_attribute_quotes, recovered_quotes
 from .preview_inspector import MAX_TEXT, presentation_fields
+from .sites import settle
+from .sites.media import MEDIA, keep_media, used_media
 from .static_page import TEMPLATE as STATIC_PAGE_TEMPLATE, page_files as static_page_files
 from .transfer_assistant.embedded import embedded_assistant_assets
 from .transfer_assistant.voice_directory import VoiceDirectory
@@ -1289,7 +1291,8 @@ class AppProjects:
                author=None, target_presentation=None, lang=None, remove_controls=None, canvas_structure=False):
         with self.lock:
             current = self.get(id)
-            files = dict(files)
+            dropped = {name for name, source in files.items() if source is None}
+            files = {name: source for name, source in files.items() if source is not None}
             quotes_normalized = 0
             for name, source in files.items():
                 if name.lower().endswith(".html") and isinstance(source, str):
@@ -1299,10 +1302,11 @@ class AppProjects:
             quote_receipt = {"quotes_normalized": quotes_normalized} if quotes_normalized else {}
             if current["revision"] != expected_revision:
                 baseline = self.get(id, expected_revision)
-                conflicts = [name for name, content in files.items() if baseline["files"].get(name) != current["files"].get(name) and content != current["files"].get(name)]
+                conflicts = [name for name, content in {**files, **dict.fromkeys(dropped)}.items() if baseline["files"].get(name) != current["files"].get(name) and content != current["files"].get(name)]
                 if conflicts:
                     raise ValueError("Project files changed: " + ", ".join(conflicts) + "; read their current source before applying edits")
-            merged = {**current["files"], **files}
+            merged = {name: source for name, source in {**current["files"], **files}.items() if name not in dropped}
+            merged = settle(current["files"], merged, keep=lambda data, name: self.keep_media(id, data, name))
             if merged == current["files"]:
                 self._explicit_control_removals((), remove_controls, lang)
                 return {**current, **quote_receipt}
@@ -1347,6 +1351,14 @@ class AppProjects:
                                before_commit=before_commit if actor is not None else None)
             self.revision_events.publish(id, change or revision_change(current, saved))
             return {**saved, **quote_receipt, "undo": self._undo_call(saved, current["revision"])}
+
+    def media_folder(self, id):
+        """Pictures of the project that are files of their own. They never change once saved, so every revision can use them."""
+        return self._project_path(id) / "media"
+
+    def keep_media(self, id, source, name="imagen"):
+        """Store a picture (a data URL or a path) and return its address in the project."""
+        return keep_media(self.media_folder(id), source, name)
 
     def add_voice_assistant(self, id, expected_revision, page, form_selector, schema, allow_submit=False, *,
                             author=None, remove_controls=None):
@@ -1728,6 +1740,7 @@ class AppProjects:
                 path = source / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content.encode("utf-8"))
+            used_media(project["files"], self.media_folder(project["id"]), source / MEDIA)
             selected = project["selected_revision"]
             server = source / "server.py"
             renderer = Path(__file__).with_name("app_source_map.py")
@@ -1814,7 +1827,8 @@ class AppProjects:
     def export(self, id, revision=None, include_data=False, *, compare_sha256=None):
         from .app_export import export_bundle
         with self.lock:
-            return export_bundle(self._directory(id), self.get(id, revision), include_data, compare_sha256)
+            return export_bundle(self._directory(id), self.get(id, revision), include_data, compare_sha256,
+                                 media=self.media_folder(id))
 
     def close(self):
         self.revision_events.close()

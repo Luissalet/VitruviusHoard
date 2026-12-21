@@ -10,6 +10,8 @@ import zipfile
 from contextlib import closing
 from pathlib import Path, PurePosixPath
 
+from .sites.media import MEDIA, names_in
+
 MANIFEST = "vitruvius-export.json"
 DATABASE = "data/app.db"
 
@@ -47,7 +49,7 @@ def _write_snapshot(archive, database, snapshot):
     return {"bytes": info.file_size, "sha256": digest.hexdigest()}
 
 
-def export_bundle(root: Path, project: dict, include_data: bool, compare_sha256: str | None) -> dict:
+def export_bundle(root: Path, project: dict, include_data: bool, compare_sha256: str | None, media: Path | None = None) -> dict:
     # Equal source revisions can belong to different projects with independent records.
     if project.get("id") != root.name:
         raise ValueError("The saved project identity does not match the requested export.")
@@ -78,6 +80,12 @@ def export_bundle(root: Path, project: dict, include_data: bool, compare_sha256:
                 content = files[name].encode("utf-8")
                 entries[name] = {"sha256": hashlib.sha256(content).hexdigest(), "bytes": len(content)}
                 archive.writestr(_entry(name), content)
+            for name in names_in(files):
+                picture = (media or root / "media") / name
+                if picture.is_file():
+                    content = picture.read_bytes()
+                    entries[f"{MEDIA}/{name}"] = {"sha256": hashlib.sha256(content).hexdigest(), "bytes": len(content)}
+                    archive.writestr(_entry(f"{MEDIA}/{name}"), content)
             if actual_data:
                 entries[DATABASE] = _write_snapshot(archive, database, Path(work) / "snapshot.db")
             manifest = json.dumps({**metadata, "files": entries}, ensure_ascii=False, sort_keys=True, indent=2).encode("utf-8")

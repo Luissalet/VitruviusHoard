@@ -78,6 +78,9 @@ class BranchProjects(AppProjects):
             write_json_atomic(root / "project-index.json", {**index, "revisions": [index["revision"]], "history": []})
         return super()._load_index(id, include_archived=include_archived)
 
+    def media_folder(self, id: str):
+        return self.live.media_folder(id)       # a picture is stored once, and only the pages that name it show it
+
     def get(self, id: str, revision: Optional[str] = None):
         try:
             return super().get(id, revision)

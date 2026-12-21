@@ -183,6 +183,20 @@ class SourcePage:
             self.cache[name] = _HTML(source)
         return self.cache[name]
 
+    def pages(self):
+        """The files that are shown. The design of a linked piece (`pieces/`) repeats the names of its copies."""
+        return [name for name in self.files if not name.startswith("pieces/")]
+
+    def one_piece(self, matches):
+        """The same element of a linked piece, once in each page: an edit of any of them is an edit of all."""
+        if len({name for name, _ in matches}) < len(matches):
+            return False
+        holders = set()
+        for name, tag in matches:
+            around = [item for item in self.parse(name).tags if item.start <= tag.start and item.end and item.end > tag.start]
+            holders.add(next((dict(item.attrs)["data-piece"] for item in reversed(around) if dict(item.attrs).get("data-piece")), None))
+        return len(holders) == 1 and None not in holders
+
     def matching(self, attr, value, filenames):
         return [
             (name, tag)
@@ -197,11 +211,11 @@ class SourcePage:
         if ref.expired or ref.vgen:
             raise ValueError("Selecciona un elemento de la plantilla / Select an authored template element")
         filename = source_position(ref.vsrc)[0] if ref.vsrc else None
-        names = [filename] if filename in self.files else list(self.files)
+        names = [filename] if filename in self.files else self.pages()
         key = _key(ref.selector)
         if key:
             matches = self.matching(*key, names)
-            if len(matches) == 1:
+            if len(matches) == 1 or self.one_piece(matches):
                 return Node(matches[0][0], *key)
             raise ValueError(
                 "El selector no identifica un único elemento / Selector must identify one element"
@@ -398,7 +412,7 @@ class SourcePage:
         """A stable reference to a parsed tag, giving it an identity when it has none."""
         attrs = dict(tag.attrs)
         for attr in ("data-vid", "id"):
-            if attrs.get(attr) and len(self.matching(attr, attrs[attr], list(self.files))) == 1:
+            if attrs.get(attr) and len(self.matching(attr, attrs[attr], self.pages())) == 1:
                 return Node(filename, attr, attrs[attr])
         identity = "v-" + uuid4().hex[:12]
         self.files[filename] = _attribute(self.files[filename], tag, "data-vid", identity)
@@ -446,7 +460,7 @@ class SourcePage:
 
     def insert_block(self, destination, placement, prepared):
         """A library block or a saved piece, with the sheet and scripts it needs. Returns the inserted elements."""
-        taken = {value for name in self.files for tag in self.parse(name).tags
+        taken = {value for name in self.pages() for tag in self.parse(name).tags
                  for attr, value in tag.attrs if attr == "id" and value}
         html, changes = canvas_blocks.install({**self.shared, **self.assets}, prepared, taken)
         self.assets.update(changes)
