@@ -26,6 +26,14 @@ import ProjectCritiqueLoop from "../components/ProjectCritiqueLoop.jsx";
 import { PreviewFrames, previewAllow, useProjectPreviewCanvas } from "../canvas/projectPreview.jsx";
 import { recentProjectId, rememberProject } from "../canvas/recentProject.js";
 import CanvasSelectionArea, { AreaSelectionButton } from "../canvas/CanvasSelectionArea.jsx";
+import { useSite } from "../sites/useSite.js";
+import PageSwitch from "../sites/PageSwitch.jsx";
+import PagesBoard from "../sites/PagesBoard.jsx";
+import ContentBoard from "../sites/ContentBoard.jsx";
+import LinkThread from "../sites/LinkThread.jsx";
+import LinkedShelf from "../sites/LinkedShelf.jsx";
+import SitePanel from "../sites/SitePanel.jsx";
+import "../sites/site.css";
 import { canvasContext, canvasRevisionLabel, insertEdit, isCanvasMessage, modeFromPage, modeMessages, previewPick, supportedModes } from "../canvas/canvasPanel.js";
 
 const RAIL_TABS = ["activity", "design", "elements", "responsive"];
@@ -268,6 +276,11 @@ export default function Canvas({ param }) {
     onRevision:syncRevision,show:showTools});
   const proposed = useCanvasProposals({ projectId: project?.id === param ? param : null, revision: visibleRevision, frameRef, frameKey, send, lang, notify,
     onRevision: syncRevision, onArrive: () => { setPanelOpen(true); setRail("proposals"); } });
+  const site = useSite({ projectId: project?.id === param ? param : null, revision: project?.revision, visibleRevision, frameRef, frameKey, url: visible?.url,
+    page: pagePath, selection, send, lang, notify, onRevision: syncRevision });
+  const [linkFocus, setLinkFocus] = useState(0);
+  const askLink = () => { showTools("design"); setLinkFocus((turn) => turn + 1); };
+  const board = hasFrame && site.site && site.view !== "page" ? site.view : null;
   const railTabs = proposed.proposals.length ? ["proposals", ...RAIL_TABS] : RAIL_TABS;
   useEffect(() => { if (rail === "proposals" && !proposed.proposals.length && proposed.data) setRail("activity"); }, [rail, proposed.proposals.length, proposed.data]);
   function clearModeChange() {
@@ -450,6 +463,7 @@ export default function Canvas({ param }) {
   };
   // A toolbar button sets its mode: a second click keeps it. Navigate, Esc and the shortcuts leave a mode.
   const pickMode = (next) => {
+    site.setView("page");
     if (next !== (modeChange.current?.mode || held.current)) choose(next);
   };
   useEffect(() => {
@@ -553,7 +567,12 @@ export default function Canvas({ param }) {
     editMode();
     showTools("design");
   };
-  const mirror = companion && wide && hasFrame;
+  const mirror = companion && wide && hasFrame && !board;
+  const siteEntries = (item) => [
+    [tr("Enlazar con…", "Link to…"), askLink],
+    ...(item.linked ? item.linked.record ? [] : [[tr("Desenlazar de su pieza", "Unlink from its piece"), () => site.change("pieces", { action: "unlink", targets: [{ ...item.linked.holder, revision: item.revision }] })]]
+      : [[tr("Hacer pieza enlazada", "Make a linked piece"), () => site.change("pieces", { action: "link", targets: "selection" })]]),
+  ];
   const pickFromMirror = (data) => send({ type: "inspect/choose", selector: data.selector, page: data.page,
     revision: data.revision, additive: data.additive === true });
 
@@ -613,6 +632,7 @@ export default function Canvas({ param }) {
           <button type="button" className="btn btn-sm canvas-drawer-toggle" aria-expanded={drawer} aria-controls="canvas-drawer"
             title={tr("Piezas para añadir a la página", "Pieces to add to the page")} onClick={() => openDrawer(!drawer)}>
             <Icon size={16} d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7"/>{tr("Piezas", "Pieces")}</button>
+          {hasFrame && <PageSwitch state={site} es={es}/>}
           {hasFrame && <>
           <div role="toolbar" aria-label={tr("Modo del lienzo", "Canvas mode")} aria-describedby="canvas-mode-status" className="canvas-modes" onKeyDown={moveModeFocus}>
             {(modes || CONNECTING_MODES).map((item) => <button key={item} type="button" className="canvas-mode" aria-pressed={mode === item}
@@ -656,9 +676,9 @@ export default function Canvas({ param }) {
         {hasFrame && <ProposalBar state={proposed} es={es} show={() => showTools("proposals")}/>}
         {builder.menu && <PieceMenu at={builder.menu} es={es} multiple={live.length>1}
           onClose={builder.close} show={showTools} add={() => openDrawer(true)} send={send} operate={builder.operate} history={builder.history}
-          clipboard={builder.clipboard} keep={builder.keep}/>}
+          clipboard={builder.clipboard} keep={builder.keep} site={live.length === 1 && site.site && { entries: siteEntries(live[0]) }}/>}
         <div className="canvas-workspace" data-tools-open={mobileTools && panelOpen} data-panel-closed={!panelOpen || undefined}
-          data-drawer-open={drawer || undefined}>
+          data-drawer-open={drawer || undefined} data-board={board || undefined}>
           <div className="canvas-drawer-slot" id="canvas-drawer" role="region" aria-label={tr("Piezas", "Pieces")} inert={!drawer}>
             {drawer && <div className="canvas-drawer">
               <header><h2>{tr("Piezas", "Pieces")}</h2>
@@ -666,11 +686,15 @@ export default function Canvas({ param }) {
                   <Icon size={15} d="M6 6l12 12M18 6L6 18"/></button></header>
               {running ? <CanvasBlocks es={es} send={send} frameRef={frameRef} insert={builder.insert} keep={builder.keep}
                 canKeep={live.length > 0} notify={notify}
+                linked={<LinkedShelf state={site} es={es} frameRef={frameRef} send={send} insert={builder.insert}/>}
                 basic={<ComponentPalette es={es} blankPage={blankHere} selection={live[0]} multiple={live.length > 1}
                   onInsert={insertPiece} send={send} frameRef={frameRef}/>}/>
                 : <p className="canvas-empty">{tr("Abre la vista previa para añadir piezas.", "Open the preview to add pieces.")}</p>}
             </div>}
           </div>
+          {board === "pages" && <PagesBoard key={project.id} state={site} es={es} url={visible.url} visibleRevision={visibleRevision}/>}
+          {board === "content" && <ContentBoard key={project.id} state={site} id={project.id} revision={project.revision} es={es} notify={notify} selection={selection}/>}
+          {hasFrame && <LinkThread state={site} frameRef={frameRef} es={es} url={visible.url} visibleRevision={visibleRevision} onOpen={askLink}/>}
           {running
             ? <CanvasStage zoom={zoom} width={canvasWidth} minimum={wide ? DESKTOP_PAGE : 0} enabled={desk} frameRef={frameRef} frameKey={frameKey} focus={live[0]?.box} send={send}
                 floating={emptyCanvas && !mobileTools && !drawer && !areaActive && <button type="button" className="btn canvas-first-piece"
@@ -724,7 +748,7 @@ export default function Canvas({ param }) {
                 <CanvasHistory key={project.id} project={project} visibleRevision={visibleRevision} onChange={updateHistory} es={es} />
               </div>
               <div id="canvas-pane-design" role="tabpanel" aria-labelledby="canvas-tab-design" hidden={rail!=="design"}>
-                {running ? <CanvasDesigner key={project.id} revision={mode === "select" ? project.revision : null}
+                {running ? <CanvasDesigner extra={<SitePanel state={site} selection={mode === "select" ? selection : []} es={es} send={send} linkFocus={linkFocus}/>} key={project.id} revision={mode === "select" ? project.revision : null}
                   active={panelOpen && rail === "design"} blankPage={blankHere} es={es} selection={selection} operate={builder.operate} send={send}
                   section={section} onSection={setSection} layers={elements} frameRef={frameRef}/> : <p className="canvas-empty">{es?"Abre la vista previa para editar.":"Open the preview to edit."}</p>}
                 <p className="piece-status" role="status">{builder.status}</p>

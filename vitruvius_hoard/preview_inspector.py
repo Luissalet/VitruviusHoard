@@ -71,6 +71,23 @@ def _computed_styles(raw):
     return {str(key)[:40]: str(value)[:_STYLE_LIMITS.get(key, 120)] for key, value in list(raw.items())[:40]}
 
 
+def _site(raw):
+    """Which linked piece, list or address the element belongs to."""
+    found = {}
+    linked = raw.get("linked")
+    if isinstance(linked, dict) and (piece := _text(linked.get("piece"), 80)):
+        found["linked"] = {"piece": piece, "root": linked.get("root") is True,
+                           **{key: value for key in ("copy", "record", "slot", "inside") if (value := _text(linked.get(key), 200))},
+                           **({"own": [kind for kind in linked["own"] if kind in ("content", "style")]} if isinstance(linked.get("own"), list) and linked["own"] else {})}
+    listed = raw.get("list")
+    if isinstance(listed, dict) and (collection := _text(listed.get("collection"), 80)):
+        found["list"] = {"collection": collection, "root": listed.get("root") is True}
+    link = raw.get("link")
+    if isinstance(link, dict) and isinstance(link.get("href"), str):
+        found["link"] = {"href": link["href"][:500], "self": link.get("self") is True}
+    return found
+
+
 def _item(raw):
     if not isinstance(raw, dict) or not isinstance(raw.get("selector"), str) or not raw["selector"].strip():
         return None
@@ -121,6 +138,7 @@ def _item(raw):
         item["light"] = True
     if motion := reported_motion(raw.get("motion")):
         item["motion"] = motion
+    item.update(_site(raw))
     tokens = raw.get("color_tokens")
     if isinstance(tokens, dict) and tokens:
         item["color_tokens"] = {name: value for name, value in list(tokens.items())[:12]

@@ -9,14 +9,21 @@ export function previewAllow(project) {
   }
 }
 
+// Designs, content and the list of pages are never served: what they change arrives in the pages themselves.
+const unserved = (file) => /^(?:pieces\/|content\/|site\.json$)/.test(file);
+export const servedChange = (change) => change.files?.some(unserved)
+  ? { ...change, files: change.files.filter((file) => !unserved(file)) } : change;
+
 export function refreshKind(change, visible, next) {
   if (change.reset || change.previous_revision !== visible || change.revision !== next ||
       !change.files.length) return "full";
   const css = (file) => /\.css$/i.test(file);
   const page = (file) => /^pages\/.+\.html$/i.test(file);
-  if (change.files.every(css)) return "css";
-  if (change.files.every(page)) return "html";
-  return change.files.every((file) => css(file) || page(file)) ? "mixed" : "full";
+  const files = servedChange(change).files;
+  if (!files.length) return "html";
+  if (files.every(css)) return "css";
+  if (files.every(page)) return "html";
+  return files.every((file) => css(file) || page(file)) ? "mixed" : "full";
 }
 
 export function previewNavigationUrl(previewUrl, route) {
@@ -110,7 +117,8 @@ export function useProjectLivePreview(id, initialPreview, baseline, activeFrame,
     endpoint.searchParams.set("revision", initialBaseline.current || initialPreview.revision);
     const stream = new EventSource(endpoint);
 
-    const refresh = async (change) => {
+    const refresh = async (saved) => {
+      const change = servedChange(saved);
       if (change.revision === visible.revision) return;
       const frame = activeFrame.current;
       const state = await frameRequest(frame, visible.src, "canvas/state", {}, signal);
@@ -118,7 +126,7 @@ export function useProjectLivePreview(id, initialPreview, baseline, activeFrame,
       // The server may already have a newer saved revision when several edits arrive together.
       const next = await api.appProjectPreview(id, { operation: "start" });
       if (signal.aborted || next.revision === visible.revision) return;
-      const mode = refreshKind(change, visible.revision, next.revision);
+      const mode = refreshKind(saved, visible.revision, next.revision);
       const detail = next.revision === change.revision ? change : { files: [] };
       const origin = new URL(visible.src).origin;
       const src = previewNavigationUrl(next.url, state?.route);

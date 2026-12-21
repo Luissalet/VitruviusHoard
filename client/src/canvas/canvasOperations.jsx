@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { autoPlacement, canvasHistoryEntries, latestUndoableEdit, pieceFields } from "./canvasPanel.js";
 
-const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired, computed, label }) => ({
+export const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired, computed, label }) => ({
   selector,
   vsrc,
   tag,
@@ -365,7 +365,7 @@ export function useCanvasOperations({
     canRedo: Boolean(entries[0]?.redoRevision) };
 }
 
-export function PieceMenu({ at, onClose, show, add, operate, history, clipboard, keep, send, es, multiple }) {
+export function PieceMenu({ at, onClose, show, add, operate, history, clipboard, keep, send, es, multiple, site }) {
   const ref = useRef(null);
   const [point, setPoint] = useState(at);
   useEffect(() => {
@@ -404,6 +404,7 @@ export function PieceMenu({ at, onClose, show, add, operate, history, clipboard,
     ], true],
     [[
       [tr("Duplicar", "Duplicate"), () => operate([{ op: "duplicate" }]), "Ctrl D"],
+      ...(site ? site.entries : []),
       [tr("Guardar en Mis piezas", "Save to My pieces"), () => keep()],
       [tr("Borrar", "Delete"), () => operate([{ op: "delete" }]), tr("Supr", "Del")],
     ]],

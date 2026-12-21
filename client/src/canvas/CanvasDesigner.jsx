@@ -332,7 +332,7 @@ function ProjectColors({ es, selection, onApply }) {
   );
 }
 
-export function CanvasDesigner({ active, revision, es, selection, operate, send, section, onSection, layers, frameRef, blankPage }) {
+export function CanvasDesigner({ extra, active, revision, es, selection, operate, send, section, onSection, layers, frameRef, blankPage }) {
   const live = selection.filter((item) => !item.expired),
     item = live[0],
     css = item?.computed || {};
@@ -412,6 +412,7 @@ export function CanvasDesigner({ active, revision, es, selection, operate, send,
           )}
         </p>
       )}
+      {extra}
       <StyleBrush {...{ active, revision, es, selection, operate, send }} />
       {item && (
         <>

@@ -61,6 +61,8 @@ def test_read_only_hints_correct():
     read_only_names.update({"app_project_critique_loop", "app_project_compare", "family_memory_search"})
     write_names.update({"app_project_variant", "app_project_publish", "app_project_workspace"})
     write_names.update({"app_project_critique_round", "app_project_critique_round_undo", "app_project_fonts"})
+    read_only_names.add("app_site")
+    write_names.update({"app_site_page", "app_site_link", "app_site_piece", "app_site_content"})
     assert read_only_names | write_names == set(TOOLS_BY_NAME)
     for name in read_only_names:
         assert TOOLS_BY_NAME[name].annotations["readOnlyHint"] is True

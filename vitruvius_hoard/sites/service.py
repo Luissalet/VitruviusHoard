@@ -217,6 +217,9 @@ def overview(services, id):
         keeps = sorted({slot for (scope, slot) in linked.owned(copy.html) if not scope})
         pieces[copy.piece]["copies"].append({"page": page["path"] if page else None, "title": page["title"] if page else None,
                                              "copy": copy.copy, **({"record": copy.record} if copy.record else {}), **({"keeps": keeps} if keeps else {})})
+    place = {row["path"]: index for index, row in enumerate(rows)}
+    for piece in pieces.values():
+        piece["copies"].sort(key=lambda copy: place.get(copy["page"], len(place)))
     collections = []
     for key in content.keys(files):
         try:
@@ -228,7 +231,7 @@ def overview(services, id):
                             "title": content.title_field(found), "image": content.image_field(found), "detail": found.get("detail"),
                             "source": found.get("source"), "pages": shown})
     return {"id": id, "revision": project["revision"], "name": project["name"], "lang": pages.language(files), "pages": rows,
-            "pieces": list(pieces.values()), "collections": collections}
+            "pieces": list(pieces.values()), "collections": collections, "waiting": waiting_in_menu(files)}
 
 
 def records(services, id, key, limit=200, offset=0, query=""):

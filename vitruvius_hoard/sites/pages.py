@@ -83,7 +83,7 @@ def _links(source, tags=None):
 
 
 def listing(files):
-    """Every page with its address, its title, where it links and the links that lead nowhere."""
+    """Every page with its address, its title, where its own content links and the links that lead nowhere."""
     site = read_site(files)
     told = {row.get("file"): row for row in site["pages"] if isinstance(row, dict)}
     order = {name: index for index, name in enumerate(told)}
@@ -94,12 +94,12 @@ def listing(files):
     names = sorted(page_files(files), key=lambda name: (name in made, order.get(name, len(order)), name != "pages/index.html", name))
     routes = {route_of(name): name for name in names}
     es = language(files) == "es"
-    rows = []
+    rows, menus, reached = [], set(), {"/"}
     for name in names:
         source = files[name]
         row = told.get(name, {})
-        links, broken = {}, []
-        for _, href, text in _links(source):
+        links, broken, shared = {}, [], _shared(source)
+        for tag, href, text in _links(source):
             path = path_of(href)
             if path is None:
                 if href in {"", "#"} and text:
@@ -107,6 +107,10 @@ def listing(files):
                 continue
             if path in routes:
                 if routes[path] != name:
+                    reached.add(path)
+                if any(start <= tag.start < end for start, end in shared):
+                    menus.add(path)
+                elif routes[path] != name:
                     links[path] = links.get(path, 0) + 1
             elif not path.startswith("/assets/"):
                 broken.append({"text": text[:60], "href": href})
@@ -117,10 +121,15 @@ def listing(files):
         if name in made:
             item["collection"], item["record"] = made[name]
         rows.append(item)
-    reached = {path for row in rows for path in row["links"]}
     for row in rows:
-        row["reached"] = row["path"] == "/" or row["path"] in reached
+        row["reached"] = row["path"] in reached
+        row["in_menu"] = row["path"] in menus
     return rows
+
+
+def _shared(source):
+    """Where the header, the menu and the footer of a page are: their links are the same on every page."""
+    return [(tag.start, tag.end) for tag in parsed(source).tags if tag.end and tag.name in {"header", "nav", "footer"}]
 
 
 def titled(files, site):

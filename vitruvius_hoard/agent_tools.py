@@ -2353,4 +2353,8 @@ TOOLS.extend(_benchmark_tools())
 from .template_catalog.tools import tools as _template_catalog_tools  # noqa: E402
 
 TOOLS.extend(_template_catalog_tools(Tool, ann, project_tool_author))
+
+from .sites.tools import tools as _site_tools  # noqa: E402
+
+TOOLS.extend(_site_tools(Tool, ann, project_tool_author))
 TOOLS_BY_NAME.update({t.name: t for t in TOOLS})

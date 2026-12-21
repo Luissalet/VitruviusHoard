@@ -33,6 +33,7 @@
     repaint,
     ui = (pixels) => pixels, // screen pixels in page pixels: the canvas may scale the frame
     visibleX = () => [0, innerWidth],
+    thread = null, // starts the link from the selected element to a page
   }) {
     const stage = document.createElement("div");
     stage.innerHTML =
@@ -51,6 +52,7 @@
     const paths = {
       relocate: "M5 4h.1M9 4h.1M5 8h.1M9 8h.1M5 12h.1M9 12h.1M12 9l2 2-2 2",
       move: "M8 3l-2 2m2-2 2 2M8 3v10m0 0-2-2m2 2 2-2M3 8l2-2M3 8l2 2M3 8h10m0 0-2-2m2 2-2 2",
+      link: "M7 9.5l2-3M6.5 5.5l1.2-1.6a2.4 2.4 0 0 1 3.8 2.9L10.2 8.4M9.5 10.5l-1.2 1.6a2.4 2.4 0 0 1-3.8-2.9L5.8 7.6",
       parent: "M4 10l4-4 4 4",
       child: "M4 6l4 4 4-4",
       more: "M3 8h.1M8 8h.1M13 8h.1",
@@ -58,15 +60,17 @@
     const names = {
       relocate: ["Arrastrar para colocar", "Drag to place"],
       move: ["Mover libremente", "Move freely"],
+      link: ["Enlazar: arrastra hasta una página", "Link: drag to a page"],
       parent: ["Subir al padre", "Select parent"],
       child: ["Bajar al hijo", "Select child"],
       more: ["Acciones del elemento", "Element actions"],
     };
+    if (!thread) delete paths.link;
     for (const [action, path] of Object.entries(paths)) {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.action = action;
-      if (action === "relocate") {
+      if (action === "relocate" || action === "link") {
         button.style.touchAction = "none";
         button.style.cursor = "grab";
       }
@@ -501,6 +505,10 @@
           begin(event, action === "move" || event.altKey, selected()[0]);
           return true;
         }
+        if (action === "link") {
+          thread(event, event.composedPath().find((node) => node.dataset?.action === "link"));
+          return true;
+        }
         if (action || awaiting) return false;
         if (event.composedPath().includes(root)) return false;
         const hit = authored(hitAt(event));
@@ -528,6 +536,7 @@
       const action = event.target.closest("button")?.dataset.action;
       if (suppressClick) return;
       if (action === "relocate") nextDrop({ auto: true });
+      else if (action === "link") post("dock/link-open");
       else if (action === "more") {
         const r = tools.getBoundingClientRect();
         menu({ x: r.left, y: r.bottom });
@@ -647,6 +656,7 @@
       append,
       paint,
       pointer,
+      cancel: () => gesture && end({ pointerId: gesture.id }, true),
       shortcut,
       relative,
       brushLocks,

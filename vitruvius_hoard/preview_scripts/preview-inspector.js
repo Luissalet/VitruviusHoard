@@ -457,7 +457,7 @@
   let expired = []; // chosen elements that are no longer the same element on the revision now served
   let lastRevision, updatedTs = null;
   let cursorSheet;
-  let builder;
+  let builder; let site;
   let layer; let root; let edits; let frame = 0; let watcher = 0;
 
   const post = (type, fields = {}) => { if (hostOrigin !== null) window.parent.postMessage({hoardDock: 1, type, ...fields}, hostOrigin); };
@@ -530,6 +530,7 @@
         if (match) item.color_bindings[property] = match[1];
       }
     }
+    if (canvasHost && mode && window.installCanvasSite) Object.assign(item, window.installCanvasSite.describe(element, node => placeRef(node, env.count)));
     if (!picked.has(element)) picked.set(element, item);
     const clip = clips.get(element);
     if (clip) item.clip = clip;
@@ -1402,6 +1403,7 @@
     };
   }
 
+  let siteMessage = null; // the names of the linked pieces can arrive before the canvas controls exist
   function paintEdits() {
     edits?.paint(mode && selected.length === 1 ? selected[0] : null);
     if (!builder && root && canvasHost && window.installCanvasBuilder) {
@@ -1411,9 +1413,22 @@
           /^es(?:-|$)/i.test(hostLanguage || document.documentElement.lang)),
         choose: el => {post('dock/piece-chosen'); selected = [el]; expired = []; schedule(); report();}, post,
         active: () => canvasHost && mode, es: () => (hostLanguage || document.documentElement.lang) === 'es', repaint: schedule,
-        ui, visibleX});
+        ui, visibleX, thread: (event, button) => site?.begin(event, button)});
+    }
+    if (!site && root && canvasHost && window.installCanvasSite) {
+      site = window.installCanvasSite({root, post, ui, repaint: schedule, getSelection: () => selected.filter(el => el.isConnected),
+        ref: el => ({...placeRef(el, env.count), revision: revision()}), active: () => mode, host: () => canvasHost,
+        label: el => pieceName(el, tagOf(el)) || formatOutlineLabel({tag: tagOf(el), role: attrOf(el, 'role')}, /^es/i.test(hostLanguage || document.documentElement.lang)),
+        es: () => /^es/i.test(hostLanguage || document.documentElement.lang), cancelGesture: () => builder?.cancel(),
+        menuAt: point => {
+          const target = selectionAt({clientX: point.x, clientY: point.y});
+          if (target && !selected.includes(target)) { selected = [target]; expired = []; schedule(); report(); }
+          if (target) builder?.menu(point);
+        }});
+      if (siteMessage) site.message(siteMessage);
     }
     builder?.paint();
+    site?.paint();
   }
 
   function drawOutline(drawings, badges, element, kind, number) {
@@ -1432,7 +1447,8 @@
     tag.dir = 'auto';
     const item = presentationOf(element);
     const es = /^es(?:-|$)/i.test(language);
-    tag.textContent = formatOutlineLabel(item, es, number);
+    const linked = site?.nameOf(element);
+    tag.textContent = linked ? (number ? `${number} · ${linked}` : linked) : formatOutlineLabel(item, es, number);
     tag.style.maxWidth = Math.max(0, Math.min(220, (document.documentElement.clientWidth - 2 * OUTLINE_INSET) * zoom)) + 'px';
     drawings.append(box, tag);
     badges.push({tag, rect: r, shortLabel: formatOutlineLabel({tag: item.tag, role: item.role}, es, number)});
@@ -1722,7 +1738,7 @@
       return;
     }
     if (mode && builder?.pickDestination(event)) {swallow(event);return;}
-    if (builder?.suppress()) { swallow(event); return; }
+    if (builder?.suppress() || site?.suppress()) { swallow(event); return; }
     if (edits?.hit(event) || builder?.hit(event)) { keepInInspector(event); return; }
     // Select intercepts the pointer press, so a click outside can leave the editor without a native blur.
     if (mode) edits?.commitEditor();
@@ -1738,6 +1754,7 @@
     else choose(element, additive);
   }
   function onBlock(event) {
+    if (site?.release(event)) { swallow(event); return; }
     if (mirror?.pick) { swallow(event); return; }
     if (mode && builder && event.type === 'contextmenu') {
       const target = selectionAt(event);
@@ -1916,6 +1933,7 @@
     const data = event.data;
     edits?.message(data);
     if (data.type === 'inspect/report-selection') report();
+    if (data.type === 'inspect/site' || data.type === 'inspect/pan') { if (data.type === 'inspect/site') siteMessage = data; site?.message(data); }
     if (data.type === 'inspect/viewport' && Number.isFinite(data.top) && data.bottom > data.top) {
       hostViewport = {top: data.top, bottom: data.bottom, ...(data.right > data.left ? {left: data.left, right: data.right} : {})};
       if (data.reveal && mode && selected[0]) {

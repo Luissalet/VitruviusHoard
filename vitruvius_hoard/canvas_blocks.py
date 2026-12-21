@@ -484,6 +484,14 @@ class BlockSource:
     def prepare(self, identifier, project, *, colours="project", lang="es"):
         if identifier.startswith("hoard:"):
             return house_piece(identifier, project, lang=lang)
+        if identifier.startswith("linked:"):
+            from .sites import linked
+
+            key = identifier.removeprefix("linked:")
+            design = project["files"].get(linked.path(key))
+            if design is None:
+                raise LookupError("Esta pieza enlazada ya no existe / This linked piece no longer exists")
+            return Prepared(CLIPBOARD, key, linked.write(design, piece=key, copy=linked.new_copy()), plain=True)
         own = identifier.removeprefix("mine:")
         if identifier == CLIPBOARD or own != identifier:
             return self.pieces.prepare(own, project_id=project["id"], revision_layout=project["files"]["layout.html"],

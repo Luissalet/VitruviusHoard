@@ -24,6 +24,7 @@ from .app_source_map import _HTML
 from .hoard_link import fam_proposals as fp
 from .hoard_link.agentkit import AppError
 from .hoard_link.atomic import write_json_atomic
+from .sites.tools import REHEARSED as SITE_TOOLS
 from .proposal_cuts import cuts, enclosing, named, noun, tag_changes, with_labels
 
 KIND = "project"
@@ -32,7 +33,7 @@ TEXT = (".html", ".css", ".js", ".json", ".md", ".svg", ".txt")
 REHEARSED = frozenset({
     "app_project_canvas_operate", "app_project_canvas_edit", "app_project_patch", "app_project_update", "app_project_edit_source",
     "app_project_edit_template_data", "app_project_get", "app_project_source_count", "design_house_apply",
-})
+}) | SITE_TOOLS
 MODES = ("propose", "direct")
 _branch: ContextVar[Any] = ContextVar("vitruvius_branch", default=None)
 

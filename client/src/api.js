@@ -1,5 +1,5 @@
 // Thin fetch wrapper: JSON in/out, `{ error }` bodies become exceptions.
-async function request(method, path, { params, body } = {}) {
+export async function request(method, path, { params, body } = {}) {
   const url = new URL(path.startsWith("/api/") ? "/design" + path : path, window.location.origin);
   for (const [key, value] of Object.entries(params || {})) {
     if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, value);

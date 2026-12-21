@@ -12670,6 +12670,1089 @@
     "module": "design"
   },
   {
+    "name": "app_site",
+    "description": "Read a site: pages, linked pieces, collections. Leer una web: páginas, piezas enlazadas y contenido.\nPages come with their address, their links and the links that lead nowhere (`broken`). Linked pieces say in which pages they are and what each copy keeps. Pass collection to read its records.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Application project.",
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "collection": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Read the records of this collection instead of the whole site.",
+          "title": "Collection"
+        },
+        "q": {
+          "default": "",
+          "description": "With collection: only records with these words.",
+          "maxLength": 200,
+          "title": "Q",
+          "type": "string"
+        },
+        "limit": {
+          "default": 100,
+          "maximum": 2000,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "SiteArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "app_site_page",
+    "description": "Add, copy, rename, move or remove a page. Añadir, copiar, renombrar, ordenar o quitar una página.\n{action:'add',title:'Contacto'} takes the header and footer of the home page, links them as shared pieces and puts the page in the menu. from_menu creates every page the menu already names. rename changes title, description and path, and the links that point at it. `open` is the address of the page to show.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "expected_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reject the change when the saved source has moved on.",
+          "title": "Expected Revision"
+        },
+        "lang": {
+          "default": "es",
+          "enum": [
+            "es",
+            "en"
+          ],
+          "title": "Lang",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "add",
+            "copy",
+            "rename",
+            "remove",
+            "move",
+            "menu",
+            "from_menu"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Address of an existing page, such as /tienda.",
+          "title": "Page"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "One sentence for search engines and shared links.",
+          "title": "Description"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Address for the page. By default it comes from its title.",
+          "title": "Path"
+        },
+        "in_menu": {
+          "default": true,
+          "description": "add/copy: put the page in the main menu. menu: whether it is in it.",
+          "title": "In Menu",
+          "type": "boolean"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "move: the page it goes before. Without it, last.",
+          "title": "Before"
+        },
+        "id": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "id"
+      ],
+      "title": "PageArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "app_site_link",
+    "description": "Make an element lead to a page, a section, a web or an email. Enlazar un botón, un texto o una imagen.\nA button becomes a link that looks the same. to:null takes the link away. Omit targets for the current selection.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "ElementRef": {
+          "properties": {
+            "selector": {
+              "default": "",
+              "title": "Selector",
+              "type": "string"
+            },
+            "vsrc": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Vsrc"
+            },
+            "tag": {
+              "default": "",
+              "title": "Tag",
+              "type": "string"
+            },
+            "revision": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Revision"
+            },
+            "box": {
+              "anyOf": [
+                {
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Box"
+            },
+            "vgen": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Vgen"
+            },
+            "expired": {
+              "default": false,
+              "title": "Expired",
+              "type": "boolean"
+            },
+            "fill": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Fill"
+            },
+            "radius": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Radius"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Label"
+            }
+          },
+          "title": "ElementRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "expected_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reject the change when the saved source has moved on.",
+          "title": "Expected Revision"
+        },
+        "lang": {
+          "default": "es",
+          "enum": [
+            "es",
+            "en"
+          ],
+          "title": "Lang",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/ElementRef"
+              }
+            ]
+          },
+          "maxItems": 24,
+          "title": "Targets",
+          "type": "array"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A page (/tienda), a section (/tienda#mesas or #mesas), a web address, mailto: or tel:. Null takes the link away.",
+          "title": "To"
+        },
+        "id": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "LinkArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "app_site_piece",
+    "description": "Linked pieces: change one copy and every copy changes. Piezas enlazadas: cabecera, pie, tarjeta.\nlink turns an element into a shared piece and finds the ones made like it. After that, edit any copy with the ordinary canvas tools: the others follow. own makes one copy keep its words, picture (keeps:['content']) or look (['style']) at the target, share gives it back. unlink frees a copy and relink joins it again. insert puts copies in pages. each:on for cards that all have their own words.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "ElementRef": {
+          "properties": {
+            "selector": {
+              "default": "",
+              "title": "Selector",
+              "type": "string"
+            },
+            "vsrc": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Vsrc"
+            },
+            "tag": {
+              "default": "",
+              "title": "Tag",
+              "type": "string"
+            },
+            "revision": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Revision"
+            },
+            "box": {
+              "anyOf": [
+                {
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Box"
+            },
+            "vgen": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Vgen"
+            },
+            "expired": {
+              "default": false,
+              "title": "Expired",
+              "type": "boolean"
+            },
+            "fill": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Fill"
+            },
+            "radius": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Radius"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Label"
+            }
+          },
+          "title": "ElementRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "expected_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reject the change when the saved source has moved on.",
+          "title": "Expected Revision"
+        },
+        "lang": {
+          "default": "es",
+          "enum": [
+            "es",
+            "en"
+          ],
+          "title": "Lang",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "link",
+            "unlink",
+            "relink",
+            "own",
+            "share",
+            "insert",
+            "rename",
+            "each",
+            "delete"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "piece": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Key of a linked piece.",
+          "title": "Piece"
+        },
+        "targets": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/ElementRef"
+              }
+            ]
+          },
+          "maxItems": 24,
+          "title": "Targets",
+          "type": "array"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "everywhere": {
+          "default": true,
+          "description": "link: also link the same element of the other pages.",
+          "title": "Everywhere",
+          "type": "boolean"
+        },
+        "pages": {
+          "description": "insert: addresses of the pages that get a copy.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Pages",
+          "type": "array"
+        },
+        "placement": {
+          "default": "end",
+          "enum": [
+            "start",
+            "end",
+            "before",
+            "after",
+            "inside"
+          ],
+          "title": "Placement",
+          "type": "string"
+        },
+        "keeps": {
+          "description": "own/share: words and picture, or look.",
+          "items": {
+            "enum": [
+              "content",
+              "style"
+            ],
+            "type": "string"
+          },
+          "title": "Keeps",
+          "type": "array"
+        },
+        "on": {
+          "default": true,
+          "description": "each: every new copy keeps its own words and pictures.",
+          "title": "On",
+          "type": "boolean"
+        },
+        "id": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "id"
+      ],
+      "title": "PieceArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
+    "name": "app_site_content",
+    "description": "Fill a site from a table. Llenar una lista de la web desde una tabla o una hoja.\nimport takes text (CSV, TSV, JSON), path (CSV, XLSX) or uri (a table of another app). place repeats a card for each record, detail gives every record its own page, list sorts, filters or limits a list, rows writes records, fields changes the columns and refresh reads the table again. Text typed on a card in the canvas goes to its record.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "ElementRef": {
+          "properties": {
+            "selector": {
+              "default": "",
+              "title": "Selector",
+              "type": "string"
+            },
+            "vsrc": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Vsrc"
+            },
+            "tag": {
+              "default": "",
+              "title": "Tag",
+              "type": "string"
+            },
+            "revision": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Revision"
+            },
+            "box": {
+              "anyOf": [
+                {
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Box"
+            },
+            "vgen": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Vgen"
+            },
+            "expired": {
+              "default": false,
+              "title": "Expired",
+              "type": "boolean"
+            },
+            "fill": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Fill"
+            },
+            "radius": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Radius"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Label"
+            }
+          },
+          "title": "ElementRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "expected_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reject the change when the saved source has moved on.",
+          "title": "Expected Revision"
+        },
+        "lang": {
+          "default": "es",
+          "enum": [
+            "es",
+            "en"
+          ],
+          "title": "Lang",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "import",
+            "refresh",
+            "create",
+            "rows",
+            "fields",
+            "rename",
+            "place",
+            "detail",
+            "list",
+            "delete"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "collection": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Key of a collection.",
+          "title": "Collection"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 2000000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "import: CSV, TSV or JSON; cells copied from a sheet work as they are.",
+          "title": "Text"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "import: a CSV, TSV, JSON or XLSX file on this computer.",
+          "title": "Path"
+        },
+        "sheet": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sheet"
+        },
+        "uri": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "import: a table of another app, as hoard://nightingale/dataset/…",
+          "title": "Uri"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "import: the name of the table.",
+          "title": "Title"
+        },
+        "rows": {
+          "description": "rows: records to write. With the id of a record only the fields given change; without id a new record is added.",
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "maxItems": 2000,
+          "title": "Rows",
+          "type": "array"
+        },
+        "remove": {
+          "description": "rows: ids to remove.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2000,
+          "title": "Remove",
+          "type": "array"
+        },
+        "order": {
+          "description": "rows: ids in their new order.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2000,
+          "title": "Order",
+          "type": "array"
+        },
+        "fields": {
+          "description": "fields: the whole list, each with name (keep it to keep its values), label and type: text, long, price, number, date, image, link or yesno.",
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "maxItems": 60,
+          "title": "Fields",
+          "type": "array"
+        },
+        "targets": {
+          "description": "place: the card to repeat, or where the list goes.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/ElementRef"
+              }
+            ]
+          },
+          "maxItems": 24,
+          "title": "Targets",
+          "type": "array"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "place: the page that gets the list.",
+          "title": "Page"
+        },
+        "slots": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": "place: slot of the card to field; go is the link to the page of the record.",
+          "title": "Slots",
+          "type": "object"
+        },
+        "on": {
+          "default": true,
+          "description": "detail: whether every record has its own page.",
+          "title": "On",
+          "type": "boolean"
+        },
+        "folder": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "detail: address of the pages, such as productos.",
+          "title": "Folder"
+        },
+        "show": {
+          "anyOf": [
+            {
+              "maximum": 2000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list: how many records, 0 for all.",
+          "title": "Show"
+        },
+        "sort": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list: field, with - in front for the largest first. Empty for the order of the table.",
+          "title": "Sort"
+        },
+        "only": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list: field:value.",
+          "title": "Only"
+        },
+        "skip": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list: ids left out.",
+          "title": "Skip"
+        },
+        "id": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "id"
+      ],
+      "title": "ContentArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "docs_libraries",
     "description": "List indexed libraries, exact versions and project environments (libraries, librerías, versión, entornos)\n\nWhat Babel has indexed (exact versions), the registered environments (project\ninterpreters / node_modules folders; default_for says which one answers Python or\nTypeScript when env is omitted) and recent background jobs. Use it to find an env id, or to follow a docset install / dependency\nindexing job. Installed packages that are not listed yet are indexed automatically\nthe first time api_lookup or api_check_code needs them.\n\nArgs:\n    ecosystem: \"python\", \"js\", \"docset\" or \"markdown\".\n    env: environment id or project path; limits libraries to that environment.\n    limit: libraries per page (default 15, max 200). offset: for the next page.\n\nReturns: {libraries: [{id, ecosystem, name, version, env, status, entries}], total,\n    has_more, next_offset, environments: [{id, label, python, default, ...}],\n    jobs: [{id, kind, status, progress, message}]}.\nKeywords: list libraries, what is installed, which version, environments, job progress,\n    listar librerias, que hay instalado, que version tengo, entornos, progreso\n",
     "inputSchema": {
