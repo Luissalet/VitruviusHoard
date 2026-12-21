@@ -171,7 +171,9 @@ def test_preset_catalogue_sources_and_contrast():
     for p in cat:
         by.setdefault(p["source"], []).append(p)
     assert len(by["vitruvius"]) >= 20 and len(by["hallmark"]) == 50 and len(by["hoard"]) >= 10
-    assert presets.get("hoard-writer")["tokens"]["colors"]["dark"]["primary"] == "#d5b575"
+    # One accent for the family; an app only brings the tone of its mark.
+    assert presets.get("hoard-writer")["tokens"]["colors"]["dark"]["primary"] == presets.get("hoard")["tokens"]["colors"]["dark"]["primary"] == "#ecb84f"
+    assert presets.get("hoard-writer")["tone"] != presets.get("hoard-kafka")["tone"]
     for p in cat:
         light, dark = p["tokens"]["colors"]["light"], p["tokens"]["colors"]["dark"]
         assert {"background", "foreground", "primary", "primary-foreground", "muted", "border", "ring"} <= set(light) == set(dark)

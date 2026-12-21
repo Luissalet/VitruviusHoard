@@ -10,6 +10,7 @@ import CanvasDefaults from "../canvas/CanvasDefaults.jsx";
 import CanvasProgramme from "../canvas/CanvasProgramme.jsx";
 import CanvasStart from "../canvas/CanvasStart.jsx";
 import { MaterialAppearanceStatus, PieceMenu, useCanvasOperations, useCanvasViewport } from "../canvas/canvasOperations.jsx";
+import { AgentEditsChoice, ProposalBar, ProposalPanel, useCanvasProposals } from "../canvas/CanvasProposals.jsx";
 import "../canvas/builder.css";
 import "../canvas/stage.css";
 import { api } from "../api.js";
@@ -241,7 +242,7 @@ export default function Canvas({ param }) {
     if (!sameOpening) {
       firstMobileSelection.current = true;
       setMobileTools(false);
-      if (editing) setRail("design");
+      if (editing) setRail((tab) => tab === "proposals" ? tab : "design");
     }
     lastPreview.current = hasFrame ? { project: param, session: previewSession } : null;
     capabilities.current = null;
@@ -265,6 +266,10 @@ export default function Canvas({ param }) {
 
   const builder=useCanvasOperations({project,frameRef,visibleRevision,selection,send,lang,notify,
     onRevision:syncRevision,show:showTools});
+  const proposed = useCanvasProposals({ projectId: project?.id === param ? param : null, revision: visibleRevision, frameRef, frameKey, send, lang, notify,
+    onRevision: syncRevision, onArrive: () => { setPanelOpen(true); setRail("proposals"); } });
+  const railTabs = proposed.proposals.length ? ["proposals", ...RAIL_TABS] : RAIL_TABS;
+  useEffect(() => { if (rail === "proposals" && !proposed.proposals.length && proposed.data) setRail("activity"); }, [rail, proposed.proposals.length, proposed.data]);
   function clearModeChange() {
     clearTimeout(modeChange.current?.timer);
     modeChange.current = null;
@@ -648,6 +653,7 @@ export default function Canvas({ param }) {
           <button type="button" className="btn btn-sm" onClick={builder.restoreSize}>{es ? "Recuperar" : "Restore"} {builder.overlap.other.label}</button>
           <button type="button" className="btn btn-sm" onClick={builder.keepSize}>{es ? "Mantener mi medida" : "Keep my size"}</button>
         </div>}
+        {hasFrame && <ProposalBar state={proposed} es={es} show={() => showTools("proposals")}/>}
         {builder.menu && <PieceMenu at={builder.menu} es={es} multiple={live.length>1}
           onClose={builder.close} show={showTools} add={() => openDrawer(true)} send={send} operate={builder.operate} history={builder.history}
           clipboard={builder.clipboard} keep={builder.keep}/>}
@@ -693,19 +699,23 @@ export default function Canvas({ param }) {
               <div className="canvas-rail-tabs" role="tablist" aria-label={es ? "Vistas del panel" : "Panel views"} onKeyDown={(event) => {
                 if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                 event.preventDefault();
-                const tabs=RAIL_TABS;
+                const tabs=railTabs;
                 const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1)
                   : tabs[(tabs.indexOf(rail)+(event.key==="ArrowLeft"?tabs.length-1:1))%tabs.length];
                 setRail(next); document.getElementById(`canvas-tab-${next}`)?.focus();
               }}>
-                {RAIL_TABS.map((tab) => <button key={tab} id={`canvas-tab-${tab}`} type="button" role="tab"
+                {railTabs.map((tab) => <button key={tab} id={`canvas-tab-${tab}`} type="button" role="tab"
                   aria-selected={rail === tab} aria-controls={`canvas-pane-${tab}`} tabIndex={rail === tab ? 0 : -1}
                   onClick={() => showTools(tab)}>
-                  {tab === "activity" ? (es ? "Conversación" : "Conversation") : tab==="design" ? (es ? "Diseño" : "Design") : tab === "elements" ? (es ? "Elementos" : "Elements") : (es ? "Tamaños" : "Sizes")}
+                  {tab === "proposals" ? (es ? `Cambios ${proposed.walk.length}` : `Changes ${proposed.walk.length}`) : tab === "activity" ? (es ? "Conversación" : "Conversation") : tab==="design" ? (es ? "Diseño" : "Design") : tab === "elements" ? (es ? "Elementos" : "Elements") : (es ? "Tamaños" : "Sizes")}
                 </button>)}
               </div>
               <MaterialAppearanceStatus projectId={project.id} selection={selection} es={es} />
+              {proposed.proposals.length > 0 && <div id="canvas-pane-proposals" role="tabpanel" aria-labelledby="canvas-tab-proposals" hidden={rail !== "proposals"}>
+                <ProposalPanel state={proposed} es={es}/>
+              </div>}
               <div id="canvas-pane-activity" role="tabpanel" aria-labelledby="canvas-tab-activity" hidden={rail !== "activity"}>
+                <AgentEditsChoice state={proposed} es={es}/>
                 <CanvasConversation es={es} projectId={project.id} active={rail === "activity" && panelOpen && (desk || mobileTools)} />
                 <CanvasTimeline steps={liveSteps.filter((step) => step.projectId === param
                   && (step.kind !== "edit" || step.revision === visible?.revision))} es={es} />

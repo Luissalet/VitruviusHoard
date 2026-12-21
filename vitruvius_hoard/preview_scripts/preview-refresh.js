@@ -601,6 +601,7 @@
     const css = change.files.filter((file) => /\.css$/i.test(file));
     const pages = change.files.filter((file) => /^pages\/.+\.html$/i.test(file));
     if (css.length + pages.length !== change.files.length || !change.files.length) return { applied: false };
+    window.__canvasProposals?.suspend();      // compare the page as it was served, without what is only proposed
     const stages = stageStyles(css, change.revision);
     if (!stages) return { applied: false };
     try {

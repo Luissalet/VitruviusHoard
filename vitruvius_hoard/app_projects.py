@@ -1599,6 +1599,19 @@ class AppProjects:
                 self._close_process(item)
             return {"state": "stopped"}
 
+    def agent_edits(self, id):
+        """How the canvas agent works on this project: ``propose`` (each change waits for the person) or ``direct``."""
+        with self.lock:
+            return "direct" if self._load_index(id)[1].get("agent_edits") == "direct" else "propose"
+
+    def set_agent_edits(self, id, mode):
+        if mode not in ("propose", "direct"):
+            raise ValueError("Elige propose o direct / Choose propose or direct")
+        with self.lock:
+            root, index = self._load_index(id)
+            write_json_atomic(root / "project-index.json", {**index, "agent_edits": mode})
+        return {"id": id, "agent_edits": mode}
+
     def _preview_text_edits(self, root, project):
         selected = project["selected_revision"]
         neighbors = defaultdict(set)

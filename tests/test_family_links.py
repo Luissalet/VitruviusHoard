@@ -16,7 +16,7 @@ def test_routes_are_mounted_ahead_of_the_spa(client):
     paths = [getattr(route, "path", "") for route in client.app.router.routes]
     for path in ("/api/family/open", "/api/family/open/describe", "/api/family/uri-links.js"):
         assert path in paths
-    catch_all = [i for i, p in enumerate(paths) if "{" in p and p.rstrip("/").endswith(":path}")]
+    catch_all = [i for i, p in enumerate(paths) if "{" in p and p.rstrip("/").endswith(":path}") and not p.startswith("/api/")]
     if catch_all:
         assert paths.index("/api/family/open") < catch_all[0]
 

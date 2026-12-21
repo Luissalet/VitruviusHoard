@@ -5,7 +5,7 @@ Three sources, one shape:
 * ``vitruvius`` - the presets authored in ``presets.json``;
 * ``hallmark``  - one preset per theme of the hallmark theme library (``themes.json``, MIT; see NOTICE), its paper, accent and
   display face turned into full colour roles here;
-* ``hoard``     - the Hoard family palettes, read from the shared ``hoard-theme.css`` (dark as published, light derived).
+* ``hoard``     - the Hoard family theme, read from the shared ``hoard-theme.css`` (``house``), and one preset per app with the tone of its mark.
 
 Colour roles follow the shadcn/ui theme variables (background, foreground, card, primary, muted, accent, border, ring...),
 and ``registry_item`` serves a preset as a shadcn ``registry-item.json`` (the registry schema is MIT). ``pick`` deals three
@@ -139,46 +139,36 @@ def _hallmark() -> list[dict]:
     return out
 
 
-HOARD_CSS = HERE / "hoard_link" / "ui" / "hoard-theme.css"
-_HOARD_MAP = {"background": "deep", "card": "surface", "popover": "elevated", "muted": "elevated", "secondary": "hover",
-              "accent": "hover", "border": "border", "input": "border-hover", "foreground": "text", "muted-foreground": "text-muted",
-              "primary": "accent", "primary-foreground": "accent-ink"}
-
-
-def hoard_palettes(css_path: Path = HOARD_CSS) -> dict[str, dict[str, str]]:
-    """{app id: {--hoard-* name without prefix: value}} for every ``html[data-hoard-app="..."]`` block of the shared theme."""
-    try:
-        css = css_path.read_text(encoding="utf-8")
-    except OSError:
-        return {}
-    out: dict[str, dict[str, str]] = {}
-    for m in re.finditer(r'html\[data-hoard-app="([\w-]+)"\]\s*\{([^}]*)\}', css):
-        out[m.group(1)] = {k: v.strip() for k, v in re.findall(r"--hoard-([\w-]+)\s*:\s*([^;]+);", m.group(2))}
-    return out
+_HOARD_MAP = {"background": "base", "card": "alza", "popover": "alza", "muted": "alza", "secondary": "tecla", "accent": "tecla", "foreground": "tinta",
+              "muted-foreground": "tinta-2", "primary": "acento", "primary-foreground": "sobre-acento", "destructive": "peligro"}
 
 
 def _hoard() -> list[dict]:
+    """The family theme (``house``): one preset for the whole family and one per app, which only changes the tone of its mark."""
+    from . import house
+    cols: dict[str, dict] = {}
+    for mode in ("dark", "light"):
+        m = {role: hex_to_oklch(house.value(name, mode)) for role, name in _HOARD_MAP.items()}
+        for role in ("card", "popover", "secondary", "accent"):
+            m[f"{role}-foreground"] = m["foreground"]
+        m["border"] = m["input"] = hex_to_oklch(house.value("border", mode))
+        m["ring"] = m["primary"]
+        m["destructive-foreground"] = hex_to_oklch(best_on_color(house.value("peligro", mode)))
+        cols[mode] = {k: _ok(*v) for k, v in m.items()}
+        for role, name in _HOARD_MAP.items():
+            cols[mode][role] = {**cols[mode][role], "hex": house.value(name, mode).lower()}
+    dL, _, dh = hex_to_oklch(house.value("base"))
+    _, aC, aH = hex_to_oklch(house.value("acento"))
     out = []
-    for app, p in hoard_palettes().items():
-        if not re.fullmatch(r"#[0-9a-fA-F]{6}", p.get("accent", "")) or not p.get("deep"):
-            continue
-        dL, _, dh = hex_to_oklch(p["deep"])
-        _, aC, aH = hex_to_oklch(p["accent"])
-        cols = roles(dh, 0.975, dL, aH, max(0.08, min(0.18, aC)))
-        dark = {}
-        for role, var in _HOARD_MAP.items():
-            v = p.get(var)
-            dark[role] = {"hex": v.lower(), "oklch": _ok(*hex_to_oklch(v))["oklch"]} if v and v.startswith("#") else cols["dark"][role]
-        for k in ("card", "popover", "secondary", "accent"):
-            dark[f"{k}-foreground"] = dark["foreground"]
-        dark["destructive"], dark["destructive-foreground"] = _ok(*hex_to_oklch("#c4463a")), _ok(*hex_to_oklch("#ffffff"))
-        dark["ring"] = dark["primary"]
-        cols["dark"] = dark
-        out.append(build(name=f"hoard-{app}", title=f"Hoard {app.title()}", source="hoard", genre="atmospheric",
-                         character=f"The {app} palette of the Hoard family: charcoal surfaces, Cinzel display, one accent ({p['accent']}).",
-                         keywords=["hoard", app, "family", "dark", "charcoal"], paper_hue=dh, paper_L=0.975, dark_L=dL, accent_hue=aH,
-                         accent_chroma=aC, radius=8, heading="Cinzel", body="Source Sans 3", mono="JetBrains Mono", density="comfortable",
-                         duration=180, dark_first=True, colors=cols, extra={"app": app}))
+    for app, tone in [("", ""), *sorted(house.tones().items())]:
+        title = "Hoard" if not app else f"Hoard {app.title()}"
+        out.append(build(name="hoard" if not app else f"hoard-{app}", title=title, source="hoard", genre="modern-minimal",
+                         character="Smoked-glass panels docked around opaque content, short light from above and one amber accent for what is on."
+                         + (f" The mark of {app} is {tone}." if app else ""),
+                         keywords=["hoard", *([app] if app else []), "family", "dark", "graphite", "tool", "dense"], paper_hue=dh,
+                         paper_L=hex_to_oklch(house.value("base", "light"))[0], dark_L=dL, accent_hue=aH, accent_chroma=aC, radius=5, heading="Radio Canada",
+                         body="Radio Canada", mono="Cascadia Mono", density="compact", duration=150, dark_first=True, colors=cols,
+                         extra={"system": "hoard", **({"app": app, "tone": tone} if app else {})}))
     return out
 
 

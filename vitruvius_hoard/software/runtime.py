@@ -314,13 +314,13 @@ class Runtime:
             status["library"] = self.library_report
         return status
 
-    async def call(self, name, arguments, *, admitted=False, agent=''):
+    async def call(self, name, arguments, *, admitted=False, agent='', module='', envelope=None):
         import httpx
         catalog = json.loads(Path(__file__).with_name('catalog.json').read_text(encoding='utf8'))
         entry = next((row for row in catalog if row['name'] == name), None)
-        if not entry:
+        if not entry and not module:
             raise ValueError('Unknown tool: ' + name)
-        owner = self.modules[entry['module']]
+        owner = self.modules[module or entry['module']]
         if owner.state != 'on' and not (admitted and owner.state == 'stopping' and owner.app is not None):
             raise ValueError('Enable module explicitly first: ' + owner.name)
         owner.active += 1
@@ -331,6 +331,8 @@ class Runtime:
             payload = arguments if owner.name == 'babel' else {'tool' if owner.name=='theseus' else 'name':name, 'arguments':arguments}
             if agent:
                 payload['agent'] = agent
+            if envelope and owner.name == 'design':
+                payload.update(envelope)
             from .native import port
             from .global_models import global_job
             with global_job():

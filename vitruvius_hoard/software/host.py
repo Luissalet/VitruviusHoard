@@ -45,7 +45,16 @@ def catalog():
     from ..showcase.tools import catalog as showcase_catalog
     from ..webguide.tools import catalog as webguide_catalog
     from ..craft.tools import catalog as craft_catalog
-    return [{k:v for k,v in row.items() if k!='module'} for row in json.loads((HERE/'catalog.json').read_text(encoding='utf8'))]+CONTROLS+showcase_catalog(control)+webguide_catalog(control)+craft_catalog(control)
+    return [{k:v for k,v in row.items() if k!='module'} for row in json.loads((HERE/'catalog.json').read_text(encoding='utf8'))]+CONTROLS+proposal_catalog()+showcase_catalog(control)+webguide_catalog(control)+craft_catalog(control)
+
+
+def proposal_catalog():
+    """The family's proposal tools, answered by the design module that owns the projects."""
+    from ..app_proposals import KIND
+    from ..hoard_link.fam_proposals import COMMON_TOOLS
+    return [{'name': name, 'description': text.replace('{kinds}', f'hoard://vitruvius/{KIND}/<id>'), 'inputSchema': schema, 'x-common': 'proposals',
+             'annotations': {'readOnlyHint': read, 'destructiveHint': False, 'idempotentHint': read, 'openWorldHint': False}}
+            for name, (text, read, schema) in COMMON_TOOLS.items()]
 
 
 def create_app(runtime=None):
@@ -72,11 +81,13 @@ def create_app(runtime=None):
     from .native import port
     install_guard(app,port_getter=port,allowed_env='VITRUVIUS_ALLOWED_HOSTS')
 
-    async def execute(name,args, *, agent=''):
+    async def execute(name,args, *, agent='', envelope=None):
         entry=next((t for t in catalog() if t['name']==name),None)
         if not entry:
             raise ValueError('Unknown tool')
         validate(args,entry['inputSchema'])
+        if entry.get('x-common') == 'proposals':
+            return await runtime.call(name, args, agent=agent, module='design', envelope=envelope)
         module = name.removesuffix('_link_health')
         if module != name and module in runtime.modules:
             return {'ok': True, 'service': SERVICE, 'owner': OWNER, 'module': module,
@@ -128,8 +139,8 @@ def create_app(runtime=None):
                 for owner in owners:
                     owner.active-=1
                     if not owner.active: owner.idle.set()
-        if agent:
-            return await runtime.call(name, args, agent=agent)
+        if agent or envelope:
+            return await runtime.call(name, args, agent=agent, envelope=envelope)
         return await runtime.call(name,args)
     app.state.execute=execute
 
@@ -151,10 +162,16 @@ def create_app(runtime=None):
             if not any(secrets.compare_digest(request.headers.get('authorization',''),'Bearer '+token) for token in tokens):
                 raise HTTPException(401,'Invalid bridge token')
         body = await request.json()
-        name, arguments = body['name'], body.get('arguments', {})
+        name, arguments = body['name'], dict(body.get('arguments') or {})
+        # Whether the call is made as a proposal travels beside its arguments (docs/commons/proposals.md of the family).
+        said = {'mode': arguments.pop('_mode', None) or body.get('mode') or request.headers.get('x-hoard-mode'),
+                'proposal': arguments.pop('_proposal', None) or body.get('proposal') or request.headers.get('x-hoard-proposal'),
+                'session': body.get('_session') or body.get('session') or request.headers.get('x-agent-session'),
+                'reason': body.get('reason')}
+        envelope = {key: str(value) for key, value in said.items() if value}
         if request.url.path == '/api/agent/call':
-            agent = caller_id(request.headers, body) if name in CALLER_TOOLS else ''
-            return await execute(name, arguments, agent=agent)
+            agent = caller_id(request.headers, body) if name in CALLER_TOOLS or envelope or name.startswith('proposal_') else ''
+            return await execute(name, arguments, agent=agent, envelope=envelope)
         if name not in PROJECT_HISTORY_TOOLS:
             return await execute(name, arguments)
         context = project_tool_caller.set(None)
@@ -187,6 +204,10 @@ def create_app(runtime=None):
     app.add_route('/api/family/uri-links.js', runtime.modules['design'], methods=['GET'])
     app.add_route('/api/family/open', runtime.modules['design'], methods=['GET', 'POST'])
     app.add_route('/api/family/open/describe', runtime.modules['design'], methods=['GET'])
+    # Proposals, materials and gestures: the Hub and the other apps ask the root for them.
+    for path in ('proposals', 'proposals.js', 'proposals/{rest:path}', 'things', 'things/{rest:path}', 'material', 'gestures.js',
+                 'gestures/{rest:path}', 'theme.css', 'fonts/{rest:path}', 'hub/{rest:path}'):
+        app.add_route('/api/family/' + path, runtime.modules['design'], methods=['GET', 'POST'])
     app.add_route('/api/app-projects/{id}/preview/open', runtime.modules['design'], methods=['GET'])
     for name,module in runtime.modules.items(): app.mount('/'+name,module)
     return app

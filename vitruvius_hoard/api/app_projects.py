@@ -335,7 +335,25 @@ class EditTurnBody(BaseModel):
 
 @router.post("/{id}/edit-turn")
 def bind_edit_turn(request: Request, id: str, body: EditTurnBody):
-    return execute(lambda: services(request).app_projects.bind_edit_turn(id, body.turn, body.lang, body.active))
+    out = execute(lambda: services(request).app_projects.bind_edit_turn(id, body.turn, body.lang, body.active))
+    if not body.active:
+        request.app.state.proposals.turn_ended(id)      # the turn is over: its proposal is ready to be decided
+    return out
+
+
+class AgentEditsBody(BaseModel):
+    mode: Literal["propose", "direct"]
+
+
+@router.post("/{id}/agent-edits")
+def set_agent_edits(request: Request, id: str, body: AgentEditsBody):
+    return execute(lambda: services(request).app_projects.set_agent_edits(id, body.mode))
+
+
+@router.get("/{id}/proposals")
+def project_proposals(request: Request, id: str, lang: Literal["es", "en"] = "es"):
+    """The proposals of a project, with the place of each change in the open page."""
+    return execute(lambda: request.app.state.proposals.shown(id, lang=lang))
 
 
 @router.get("/{id}/edit-rejections")

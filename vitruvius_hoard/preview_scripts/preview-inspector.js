@@ -1934,6 +1934,7 @@
       schedule();
     }
     if (data.type === 'inspect/zoom') { setZoom(data.zoom); if (Number.isFinite(data.shift)) shiftPage(data.shift); if (data.reveal) { keepSelection = Date.now() + 250; showSelection(); } }
+    if (data.type === 'inspect/zoom' || data.type === 'inspect/proposals') window.__canvasProposals?.receive(data, post);
     if (data.type === 'inspect/scroll-sync') { syncScroll = data.on === true; placed = null; }
     if (data.type === 'inspect/scroll-to' && syncScroll && Number.isFinite(data.ratio) && Date.now() > mirrorHeld) {
       const top = Math.round(scrollRange() * Math.max(0, Math.min(1, data.ratio)));

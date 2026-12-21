@@ -12,11 +12,12 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from . import SERVICE, __version__
-from .api import ROUTERS
+from .api import ROUTERS, make_agent_router
+from .app_proposals import ProjectProposals
 from .api.health import health_extra
 from .config import Config
 from .copilot_host import install_app_copilot
-from .hoard_link import fam_open, family
+from .hoard_link import fam_open, fam_proposals, family
 from .hoard_link.guard import install_guard
 from .hoard_link.service import health_router, install_error_handlers, install_pwa, install_spa
 from .ingest.runner import IngestRunner  # noqa: F401 (imported for side effects/typing clarity)
@@ -46,6 +47,7 @@ def create_app(config: Config | None = None, services: Services | None = None) -
             yield
         finally:
             await app.state.shutdown()
+            await asyncio.to_thread(app.state.proposals.close)
 
     app = FastAPI(title="Vitruvius's Hoard", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.config = config
@@ -56,6 +58,10 @@ def create_app(config: Config | None = None, services: Services | None = None) -
     app.include_router(health_router(SERVICE, __version__, extra=health_extra))
     for router in ROUTERS:
         app.include_router(router)
+    # What an agent proposes for an application, kept apart until the person decides change by change.
+    proposals = app.state.proposals = ProjectProposals(config.data_dir, lambda: app.state.services)
+    app.include_router(make_agent_router(proposals))
+    fam_proposals.install_fastapi(app, proposals)
     # Family links: hoard:// addresses in project briefs and library notes become «app · title» links. Mounted in the
     # design module, so the page reaches them at /design/api/family/open and /design/api/family/uri-links.js.
     fam_open.install_fastapi(app)

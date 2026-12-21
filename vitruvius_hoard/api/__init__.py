@@ -6,7 +6,7 @@ from .app_template_catalog import router as app_template_catalog_router
 from .app_projects import router as app_projects_router
 from .family_related import router as family_related_router
 from .family_memory import router as family_memory_router
-from .agent import router as agent_router
+from .agent import make_router as make_agent_router
 from .health import router as status_router
 from .library import router as library_router
 from .references import router as references_router
@@ -26,4 +26,4 @@ from .parity import router as parity_router
 from .remake import router as remake_router
 from ..benchmarks.routes import router as benchmark_router
 
-ROUTERS = [family_related_router, family_memory_router, app_projects_router, app_template_catalog_router, app_canvas_router, canvas_blocks_router, status_router, library_router, render_router, tokens_router, references_router, settings_router, motion_router, diagrams_router, rules_router, seo_router, marks_router, protocols_router, look_router, studio_router, studies_router, parity_router, remake_router, benchmark_router, agent_router]
+ROUTERS = [family_related_router, family_memory_router, app_projects_router, app_template_catalog_router, app_canvas_router, canvas_blocks_router, status_router, library_router, render_router, tokens_router, references_router, settings_router, motion_router, diagrams_router, rules_router, seo_router, marks_router, protocols_router, look_router, studio_router, studies_router, parity_router, remake_router, benchmark_router]

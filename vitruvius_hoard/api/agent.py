@@ -31,10 +31,13 @@ async def call_agent_tool(name, arguments, request):
         project_tool_caller.reset(context)
 
 
-router = make_agent_router(
-    tools_fn=tool_catalog,
-    call_fn=call_agent_tool,
-    token_fn=lambda request: services(request).token,
-    instructions=AGENT_INSTRUCTIONS,
-    app_name="vitruvius",
-)
+def make_router(proposals=None):
+    """The routes of one app: its proposals (``app_proposals``) belong to its data folder."""
+    return make_agent_router(
+        tools_fn=tool_catalog,
+        call_fn=call_agent_tool,
+        token_fn=lambda request: services(request).token,
+        instructions=AGENT_INSTRUCTIONS,
+        app_name="vitruvius",
+        proposals=proposals,
+    )

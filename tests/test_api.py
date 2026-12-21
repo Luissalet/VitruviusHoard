@@ -172,7 +172,7 @@ def test_agent_tools_route(client):
     r = client.get("/api/agent/tools")
     assert r.status_code == 200
     body = r.json()
-    assert sorted(tool["name"] for tool in body["tools"]) == sorted(tool.name for tool in TOOLS)
+    assert sorted(tool["name"] for tool in body["tools"] if tool.get("x-common") != "proposals") == sorted(tool.name for tool in TOOLS)
     assert body["instructions"]
 
 
