@@ -436,6 +436,8 @@ def label(cut: Cut, filename: str, before: str, inside: str = "", lang: str = "e
     if what == "lines":
         return f"{('Cambio en', 'Change in')[at]} {filename.rsplit('/', 1)[-1]}"
     if what == "text":
+        if inside and old.strip() and new.strip():
+            return f"{inside}: {('texto', 'text')[at]}"[:160]
         verb = (("Añadir texto", "Add text") if not old.strip() else ("Quitar texto", "Remove text") if not new.strip() else ("Texto", "Text"))[at]
         where = f" {('de', 'of')[at]} {inside[0].lower() + inside[1:]}" if inside else ""
         return (verb + where)[:160]

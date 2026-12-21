@@ -16,7 +16,7 @@ function useTrial(frameRef, data, choice, attemptId) {
     const frame = frameRef.current;
     const controller = new AbortController();
     const { signal } = controller;
-    const clear = () => frame?.contentWindow?.postMessage({
+    const clear = () => frame?.contentDocument?.URL !== "about:blank" && frame?.contentWindow?.postMessage({
       hoardDock: 1, type: "canvas/palette", revision: data.revision, values: null,
     }, new URL(frame.src).origin);
     let request = 0;

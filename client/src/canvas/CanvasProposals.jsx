@@ -179,7 +179,7 @@ export function ProposalPanel({ state, es }) {
               <button type="button" className="h-btn h-btn-s" disabled={busy} onClick={() => state.decide(c, "keep")}>{es ? "Conservar" : "Keep"}{!touch && <kbd className="h-tecl">A</kbd>}</button>
             </div></>}
         </div>)}
-        {decided.length > 0 && <footer><span>{es ? `${p.counts.kept} conservados, ${p.counts.discarded} descartados` : `${p.counts.kept} kept, ${p.counts.discarded} discarded`}</span>
+        {decided.length > 0 && <footer><span>{es ? `${p.counts.kept} ${p.counts.kept === 1 ? "conservado" : "conservados"}, ${p.counts.discarded} ${p.counts.discarded === 1 ? "descartado" : "descartados"}` : `${p.counts.kept} kept, ${p.counts.discarded} discarded`}</span>
           <button type="button" className="h-btn h-btn-0 h-btn-s" disabled={busy} onClick={() => state.undo(p.id)}>{es ? "Deshacer lo último" : "Undo the last"}</button></footer>}
       </section>;
     })}

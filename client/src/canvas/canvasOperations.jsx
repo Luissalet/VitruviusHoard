@@ -50,6 +50,7 @@ export function useCanvasViewport(frameRef, running, frameKey, sheetOpen, naviga
       // The canvas may scale the frame and scroll it sideways: the page gets what is on screen, in its own pixels.
       const scale = rect.width / frame.offsetWidth || 1;
       const desk = frame.closest(".canvas-stage")?.getBoundingClientRect() || rect;
+      if (frame.contentDocument?.URL === "about:blank") return; // nothing to tell a page that has not arrived
       frame.contentWindow?.postMessage(
         {
           hoardDock: 1,
