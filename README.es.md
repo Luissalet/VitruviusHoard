@@ -94,10 +94,36 @@ Monta una aplicación o una página sobre la propia página. Elige una plantilla
 
 Requiere Python 3.11 o posterior. Para compilar la interfaz de Diseño se necesita Node 22.13 o posterior. Usa Node 22.19 o posterior para el núcleo de análisis.
 
-```bash
-pip install -e .
-npm ci && npm run build     # también en babel_client/ y en software_native/engine/
-python -m vitruvius_hoard   # http://127.0.0.1:5191
+Windows:
+
+```powershell
+git clone https://github.com/Luissalet/VitruviusHoard.git
+cd VitruviusHoard
+python -m venv venv
+venv\Scripts\python -m pip install -e .
+npm ci
+npm run build
+npm --prefix babel_client ci
+npm --prefix babel_client run build
+npm --prefix software_native/engine ci
+npm --prefix software_native/engine run build
+venv\Scripts\python -m vitruvius_hoard   # http://127.0.0.1:5191
+```
+
+Linux y macOS:
+
+```sh
+git clone https://github.com/Luissalet/VitruviusHoard.git
+cd VitruviusHoard
+python3 -m venv venv
+venv/bin/python -m pip install -e .
+npm ci
+npm run build
+npm --prefix babel_client ci
+npm --prefix babel_client run build
+npm --prefix software_native/engine ci
+npm --prefix software_native/engine run build
+venv/bin/python -m vitruvius_hoard   # http://127.0.0.1:5191
 ```
 
 - `VITRUVIUS_PROFILE_DIR` indica el perfil que contiene `design/`, `babel/`, `theseus/` y `software-links.db`. Desde una copia del código se usa `data/` por defecto. El paquete instalado usa `%LOCALAPPDATA%/VitruviusHoard/data`, o `~/.local/share/VitruviusHoard/data` si `LOCALAPPDATA` no está definida. `--data-dir` tiene prioridad sobre la variable de entorno.

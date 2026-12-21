@@ -94,10 +94,36 @@ Build an application or a page on the real thing. Choose a template, describe wh
 
 Requires Python 3.11 or later. Building the Design interface requires Node 22.13 or later. Use Node 22.19 or later for the analysis core.
 
-```bash
-pip install -e .
-npm ci && npm run build     # also in babel_client/ and in software_native/engine/
-python -m vitruvius_hoard   # http://127.0.0.1:5191
+Windows:
+
+```powershell
+git clone https://github.com/Luissalet/VitruviusHoard.git
+cd VitruviusHoard
+python -m venv venv
+venv\Scripts\python -m pip install -e .
+npm ci
+npm run build
+npm --prefix babel_client ci
+npm --prefix babel_client run build
+npm --prefix software_native/engine ci
+npm --prefix software_native/engine run build
+venv\Scripts\python -m vitruvius_hoard   # http://127.0.0.1:5191
+```
+
+Linux and macOS:
+
+```sh
+git clone https://github.com/Luissalet/VitruviusHoard.git
+cd VitruviusHoard
+python3 -m venv venv
+venv/bin/python -m pip install -e .
+npm ci
+npm run build
+npm --prefix babel_client ci
+npm --prefix babel_client run build
+npm --prefix software_native/engine ci
+npm --prefix software_native/engine run build
+venv/bin/python -m vitruvius_hoard   # http://127.0.0.1:5191
 ```
 
 - `VITRUVIUS_PROFILE_DIR` sets the profile containing `design/`, `babel/`, `theseus/` and `software-links.db`. A source checkout defaults to `data/`. The installed package defaults to `%LOCALAPPDATA%/VitruviusHoard/data`, or `~/.local/share/VitruviusHoard/data` when `LOCALAPPDATA` is unset. `--data-dir` overrides the environment setting.
