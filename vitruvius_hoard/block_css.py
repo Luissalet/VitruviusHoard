@@ -225,8 +225,8 @@ class _Selectors:
             kept = [spelled for part in _split(token.arguments) for spelled in self.spell(part, nested=True)]
             return f"{token.name}({','.join(kept)})" if kept else None
         if name in {"not", "has"}:
-            text = tinycss2.serialize(token.arguments)
-            return f"{token.name}({re.sub(r'(?<![\w.#-])main(?![\w-])', '[data-block-main]', text)})"
+            text = re.sub(r"(?<![\w.#-])main(?![\w-])", "[data-block-main]", tinycss2.serialize(token.arguments))
+            return f"{token.name}({text})"
         return token.serialize()
 
     def _outside(self, compound, position):
