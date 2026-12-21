@@ -1926,6 +1926,50 @@ def run_design_slop_audit(services: Services, args: SlopAuditArgs) -> dict:
         "findings": findings, "screenshots": shots, "ui": f"/design/#/critique/{out['render_id']}"}
 
 
+class LookCheckArgs(BaseModel):
+    url: Optional[str] = Field(None, max_length=2000, description="Page to open; the family's own apps on this computer included.")
+    path: Optional[str] = Field(None, max_length=1000, description="Local HTML file, or a capture (png, jpg, webp) when there is no page to open.")
+    html: Optional[str] = Field(None, max_length=4_000_000)
+    render_id: Optional[str] = Field(None, max_length=40)
+    project_id: Optional[str] = Field(None, max_length=80, description="An application project made here: its current revision.")
+    page: str = Field("/", max_length=300, description="Page of that project.")
+    widths: Optional[list[int]] = Field(None, max_length=6, description="Viewport widths; 1440 and 390 by default.")
+    schemes: Optional[list[Literal["dark", "light"]]] = Field(None, description="dark by default.")
+    click: Optional[list[str]] = Field(None, max_length=8, description="Selectors or exact texts to click, in order, to reach the screen.")
+    root: Optional[str] = Field(None, max_length=300, description="Measure only inside this selector.")
+    ignore: str = Field("", max_length=600, description="Leave these selectors out.")
+    skip: Optional[list[str]] = Field(None, max_length=60, description="Rule ids to leave out.")
+    wait_ms: int = Field(900, ge=0, le=15000)
+    lang: Optional[Literal["es", "en"]] = None
+
+
+def run_design_look_check(services: Services, args: LookCheckArgs) -> dict:
+    from .look import as_text, service
+    out = service.run(services, **args.model_dump())
+    findings = [{k: f[k] for k in ("rule", "level", "title", "fix", "count", "screens")} | {
+        "sites": [{k: s[k] for k in ("sel", "text", "box", "screen", "measured", "n")} for s in f["sites"][:8]]} for f in out["findings"]]
+    return {k: out[k] for k in ("id", "title", "source", "verdict", "verdict_text", "score", "faults", "checks", "only_picture", "ms", "ui", "lang")} | {
+        "findings": findings, "text": as_text(out, out["lang"], 3),
+        "captures": [{"width": s["width"], "scheme": s.get("scheme"), **{k: v["path"] for k, v in s["files"].items()}} for s in out["screens"]]}
+
+
+class LookReportsArgs(BaseModel):
+    id: Optional[str] = Field(None, max_length=12, description="One report in full.")
+    source: Optional[str] = Field(None, max_length=2000, description="Only the reports of this address or file, newest first.")
+    limit: int = Field(20, ge=1, le=60)
+    lang: Optional[Literal["es", "en"]] = None
+
+
+def run_design_look_reports(services: Services, args: LookReportsArgs) -> dict:
+    from .look import service
+    if args.id:
+        out = service.get(services, args.id, args.lang)
+        if out is None:
+            raise LookupError(f"No look check '{args.id}'.")
+        return out
+    return {"looks": service.latest(services, args.limit, args.source)}
+
+
 class DirectionBriefArgs(BaseModel):
     render_id: Optional[str] = Field(None, max_length=40)
     html: Optional[str] = Field(None, max_length=2_000_000)
@@ -2013,6 +2057,20 @@ TOOLS.extend([
         "none = leave it. Each finding names its pass, tier and the widths where it fired. Sign list: unslop by Damir Sokolovsky (CC BY 4.0).\n"
         "Sinónimos: slop, parece hecho por IA, genérico, plantilla, unslop, desgenerizar, plan de arreglo.",
         SlopAuditArgs, ann(False, False, False), run_design_slop_audit, timeout_s=240),
+    Tool("design_look_check",
+        "Check whether a screen looks generated, fault by fault. Revisar si una pantalla parece generada.\n"
+        "No model. Opens a URL, HTML, project or capture at 1440 and 390 px and measures it in the DOM and in the picture: gradients, glows, pills, equal cards, figures in "
+        "boxes, boxes inside boxes, oversized type, decorative capitals, subtitles that explain, brochure phrases, emoji, extra accents, endless motion, "
+        "hover lifts, contrast over what is really painted, cut or overlapping text, sideways scroll, small targets, untranslated or leaked text. "
+        "Each fault names the selector, the text, the box, the measured value and the fix, and the captures come back with the faults framed. "
+        "Mark a person's own content with data-look=\"content\" and colours that are data with data-look=\"data\".\n"
+        "Sinónimos: revisar aspecto, vibecodeado, parece hecho por IA, fallos de diseño, director de arte, captura.",
+        LookCheckArgs, ann(False, False, False), run_design_look_check, timeout_s=300),
+    Tool("design_look_reports",
+        "List the kept look checks, or read one in full. Revisiones de aspecto guardadas.\n"
+        "Use source to compare the same screen before and after a change.\n"
+        "Sinónimos: historial de revisiones de aspecto, comparar antes y después.",
+        LookReportsArgs, ann(True), run_design_look_reports, capped=False),
     Tool("design_direction_brief",
         "Write the five-line design direction of a page from its own text. Dirección de diseño.\n"
         "Product / Character / Bright moment / Signature / Avoid, by the family model; falls back to the theme catalogue when no model answers. "

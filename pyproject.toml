@@ -26,6 +26,7 @@ dependencies = [
   "websockets>=14",
   "pillow>=10",
   "tinycss2>=1.4,<2",
+  "numpy>=2",
 ]
 
 [project.optional-dependencies]
@@ -59,6 +60,7 @@ namespaces = false
 "vitruvius_hoard.benchmarks" = ["*.json", "*.Dockerfile"]
 "vitruvius_hoard.showcase" = ["*.json", "*.html", "*.css", "*.js", "*.md", "assets/*", "skills/*/*.md"]
 "vitruvius_hoard.craft" = ["*.json", "*.html", "*.js"]
+"vitruvius_hoard.look" = ["*.js", "*.json"]
 "vitruvius_hoard.webguide" = ["*.md", "*.txt", "guides/*/*.md"]
 "vitruvius_hoard.software" = ["catalog.json", "web/*"]
 "babels_hoard" = ["probes/*", "LICENSE"]

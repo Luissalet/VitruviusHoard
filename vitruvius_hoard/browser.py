@@ -1296,7 +1296,7 @@ class BrowserWorker:
             return {"error": "stopped", "hint": "the app is closing"}
         job = Job(kind, payload)
         self._queue.put(job)
-        timeout = (max(self.timeout_s, 600) if kind == "remake_capture" else max(self.timeout_s, 300) if kind in ("motion", "parity", "fetch")
+        timeout = (max(self.timeout_s, 600) if kind == "remake_capture" else max(self.timeout_s, 300) if kind in ("motion", "parity", "fetch", "look")
                    else (max(self.timeout_s, 150) if kind == "vitals" else self.timeout_s))
         if not job.event.wait(timeout):
             return {"error": "timeout", "hint": f"render job exceeded {self.timeout_s}s"}
@@ -1322,6 +1322,9 @@ class BrowserWorker:
             return self._remake_capture(browser, job.payload)
         if job.kind == "fetch":
             return self._fetch(browser, job.payload)
+        if job.kind == "look":
+            from .look.check import check
+            return check(browser=browser, prepare=self._guard, **job.payload)
         return {"error": f"unknown job kind {job.kind}"}
 
     # -- a folder served as a web site (remake candidates) ------------------------
@@ -1814,6 +1817,10 @@ class BrowserWorker:
     def remake_capture(self, *, url: str, widths: list[int], out_dir: Path, wait_ms: int = 800, loads: int = 2) -> dict[str, Any]:
         """The reference of a remake: frozen captures, layout, snapshot and the files it loaded (`vitruvius_hoard.remake`)."""
         return self._submit("remake_capture", {"url": url, "widths": widths, "out_dir": str(out_dir), "wait_ms": wait_ms, "loads": loads})
+
+    def look(self, **payload: Any) -> dict[str, Any]:
+        """Measure a page for the generated look (`look.check`) with this worker's browser and its rules about hosts."""
+        return self._submit("look", payload)
 
     def fetch_files(self, *, urls: list[str], out_dir: Path) -> dict[str, Any]:
         """Download these files one by one into `out_dir`."""

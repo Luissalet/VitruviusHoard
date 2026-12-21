@@ -9526,6 +9526,282 @@
     "module": "design"
   },
   {
+    "name": "design_look_check",
+    "description": "Check whether a screen looks generated, fault by fault. Revisar si una pantalla parece generada.\nNo model. Opens a URL, HTML, project or capture at 1440 and 390 px and measures it in the DOM and in the picture: gradients, glows, pills, equal cards, figures in boxes, boxes inside boxes, oversized type, decorative capitals, subtitles that explain, brochure phrases, emoji, extra accents, endless motion, hover lifts, contrast over what is really painted, cut or overlapping text, sideways scroll, small targets, untranslated or leaked text. Each fault names the selector, the text, the box, the measured value and the fix, and the captures come back with the faults framed. Mark a person's own content with data-look=\"content\" and colours that are data with data-look=\"data\".\nSinónimos: revisar aspecto, vibecodeado, parece hecho por IA, fallos de diseño, director de arte, captura.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Page to open; the family's own apps on this computer included.",
+          "title": "Url"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Local HTML file, or a capture (png, jpg, webp) when there is no page to open.",
+          "title": "Path"
+        },
+        "html": {
+          "anyOf": [
+            {
+              "maxLength": 4000000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Html"
+        },
+        "render_id": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Render Id"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An application project made here: its current revision.",
+          "title": "Project Id"
+        },
+        "page": {
+          "default": "/",
+          "description": "Page of that project.",
+          "maxLength": 300,
+          "title": "Page",
+          "type": "string"
+        },
+        "widths": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 6,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Viewport widths; 1440 and 390 by default.",
+          "title": "Widths"
+        },
+        "schemes": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "dark",
+                  "light"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dark by default.",
+          "title": "Schemes"
+        },
+        "click": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 8,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Selectors or exact texts to click, in order, to reach the screen.",
+          "title": "Click"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Measure only inside this selector.",
+          "title": "Root"
+        },
+        "ignore": {
+          "default": "",
+          "description": "Leave these selectors out.",
+          "maxLength": 600,
+          "title": "Ignore",
+          "type": "string"
+        },
+        "skip": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rule ids to leave out.",
+          "title": "Skip"
+        },
+        "wait_ms": {
+          "default": 900,
+          "maximum": 15000,
+          "minimum": 0,
+          "title": "Wait Ms",
+          "type": "integer"
+        },
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "es",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        }
+      },
+      "title": "LookCheckArgs",
+      "type": "object"
+    },
+    "x-timeout-s": 300.0,
+    "module": "design"
+  },
+  {
+    "name": "design_look_reports",
+    "description": "List the kept look checks, or read one in full. Revisiones de aspecto guardadas.\nUse source to compare the same screen before and after a change.\nSinónimos: historial de revisiones de aspecto, comparar antes y después.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "maxLength": 12,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "One report in full.",
+          "title": "Id"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only the reports of this address or file, newest first.",
+          "title": "Source"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "es",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        }
+      },
+      "title": "LookReportsArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "design_direction_brief",
     "description": "Write the five-line design direction of a page from its own text. Dirección de diseño.\nProduct / Character / Bright moment / Signature / Avoid, by the family model; falls back to the theme catalogue when no model answers. Includes domain copy and the required library Alternatives workflow before building.\nSinónimos: dirección de arte, carácter, brief de rediseño, qué evitar.",
     "annotations": {

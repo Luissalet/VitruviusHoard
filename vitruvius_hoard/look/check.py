@@ -1,0 +1,611 @@
+"""Does this screen look generated? Concrete faults with their place, measured in the DOM and in the picture. No model.
+
+    python -m vitruvius_hoard.look http://127.0.0.1:5191 --width 1440,390 --scheme dark,light
+    python check.py shot.png                      # a picture alone: fewer checks, same answer
+    from check import check_page; check_page(page) # inside a Playwright script that already opened the screen
+
+It needs Playwright (URL and HTML) and Pillow; numpy adds the picture checks. Nothing here imports the rest of the app, so the
+folder can be copied and run on its own.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import sys
+import time
+from pathlib import Path
+from typing import Any, Iterable, Optional
+
+HERE = Path(__file__).resolve().parent
+PROBE = (HERE / "probe.js").read_text(encoding="utf-8")
+LIMITS_FILE = HERE / "limits.json"
+DEFAULT_LIMITS: dict[str, float] = {
+    "gradient_delta": 0.045, "shadow_blur": 40, "radius": 14, "radii": 4, "glass": 6, "nesting": 3, "type": 28, "sizes": 7, "weights": 3,
+    "families": 2, "prose": 110, "tap": 28, "first": 0.34, "primary": 2, "chroma": 0.07, "accents": 2, "transition": 400,
+}
+
+# rule: (level, weight, es title, es fix, en title, en fix)
+RULES: dict[str, tuple[str, int, str, str, str, str]] = {
+    "gradient-text": ("fail", 12, "Texto con degradado", "Un color plano del sistema.", "Gradient text", "One flat colour from the system."),
+    "gradient": ("fail", 9, "Degradado de relleno", "Relleno plano; la profundidad sale del tono y del borde.", "Gradient fill", "Flat fill; depth comes from tone and edge."),
+    "glow": ("fail", 9, "Halo de color", "Quita la sombra de color; marca el estado con el tono o el borde.", "Coloured glow", "Drop the coloured shadow; show state with tone or edge."),
+    "blob": ("fail", 9, "Mancha difuminada de fondo", "Quítala.", "Blurred blob in the background", "Remove it."),
+    "grid-backdrop": ("fail", 7, "Cuadrícula o trama decorativa de fondo", "Quítala; un fondo liso.", "Decorative grid or pattern behind the page", "Remove it; a plain surface."),
+    "floating-shadow": ("warn", 3, "Sombra flotante en algo que no flota", "Sombra solo en lo que está por encima (menús, diálogos).", "Floating shadow on something that does not float", "Shadow only on what sits above (menus, dialogs)."),
+    "pill": ("fail", 6, "Píldora", "Texto con su tono, o el radio del sistema; sin cápsula.", "Pill", "Plain text with its tone, or the system radius; no capsule."),
+    "big-radius": ("warn", 4, "Esquinas demasiado redondas", "Usa el radio del sistema.", "Corners too round", "Use the system radius."),
+    "mixed-radii": ("warn", 3, "Demasiados radios distintos", "Dos o tres radios en toda la app.", "Too many different radii", "Two or three radii across the app."),
+    "side-stripe": ("fail", 6, "Filete de color en un lado", "Marca el estado con el tono del texto o un punto, no con una banda.", "Coloured stripe on one side", "Show state with the text tone or a dot, not a band."),
+    "icon-tile": ("fail", 6, "Icono dentro de un cuadrito", "El icono suelto, o nada.", "Icon inside a little tile", "The icon on its own, or none."),
+    "equal-cards": ("fail", 9, "Tarjetas iguales en cuadrícula", "Una lista o tabla densa, o tamaños según lo que pesa cada cosa.", "Identical cards in a grid", "A dense list or table, or sizes that follow what matters."),
+    "figure-tiles": ("fail", 9, "Fila de cifras grandes con su etiqueta", "Las cifras en una línea de texto o dentro del contenido al que pertenecen.", "Row of big figures with labels", "Put the figures in a line of text or inside what they describe."),
+    "box-in-box": ("fail", 6, "Cajas dentro de cajas", "Separa con espacio o una línea; deja una sola caja.", "Boxes inside boxes", "Separate with space or a line; keep one box."),
+    "glass-on-glass": ("warn", 4, "Cristal sobre cristal", "Una sola capa de cristal; lo de dentro, sin desenfoque.", "Glass on glass", "One glass layer; what is inside has no blur."),
+    "too-much-glass": ("warn", 4, "Demasiadas superficies de cristal", "Cristal solo en lo que flota por encima del contenido.", "Too many glass surfaces", "Glass only on what floats above the content."),
+    "emoji": ("fail", 7, "Emoji en la interfaz", "Un icono de línea del sistema, o la palabra.", "Emoji in the interface", "A line icon from the system, or the word."),
+    "huge-type": ("fail", 7, "Letra enorme", "Baja al tamaño de título del sistema; la jerarquía sale del peso y el tono.", "Oversized type", "Use the system title size; hierarchy comes from weight and tone."),
+    "caps": ("fail", 5, "Mayúsculas decorativas", "Escribe la etiqueta normal, sin text-transform.", "Decorative capitals", "Write the label normally, without text-transform."),
+    "wide-tracking": ("warn", 3, "Letras separadas de adorno", "letter-spacing: 0 en texto pequeño.", "Decorative letter spacing", "letter-spacing: 0 on small text."),
+    "explaining-subtitle": ("fail", 6, "Subtítulo que explica la pantalla", "Quítalo, o cámbialo por un dato (cuántos, cuándo).", "Subtitle that explains the screen", "Remove it, or replace it with a fact (how many, when)."),
+    "explaining-text": ("warn", 3, "Texto explicativo en la interfaz", "Si es ayuda, a un aviso al pasar o a los ajustes; si es contenido, márcalo con data-look=\"content\".", "Explanatory text in the interface", "If it is help, move it to a tooltip or settings; if it is content, mark it with data-look=\"content\"."),
+    "slogan": ("fail", 6, "Frase de catálogo", "Di qué es o qué hace, sin adorno.", "Brochure phrase", "Say what it is or does, plainly."),
+    "many-sizes": ("warn", 4, "Demasiados tamaños de letra", "Reduce a los de la escala.", "Too many type sizes", "Reduce to the scale."),
+    "many-weights": ("warn", 3, "Demasiados pesos de letra", "Dos o tres pesos.", "Too many font weights", "Two or three weights."),
+    "many-families": ("warn", 4, "Demasiadas familias tipográficas", "Una para la interfaz y, si hace falta, otra de ancho fijo.", "Too many typefaces", "One for the interface and, if needed, a monospace."),
+    "centred-stack": ("fail", 6, "Pila centrada de título, frase y botón", "Alinéalo a la izquierda donde irá el contenido, con la acción al lado.", "Centred stack of title, sentence and button", "Align it left where the content will be, with the action beside it."),
+    "content-low": ("warn", 5, "El contenido empieza demasiado abajo", "Sube la lista o el lienzo; cabecera en una sola línea.", "Content starts too low", "Move the list or canvas up; one-line header."),
+    "many-primaries": ("warn", 4, "Varios botones principales a la vez", "Uno relleno por pantalla; los demás, de texto.", "Several primary buttons at once", "One filled button per screen; the rest as text."),
+    "many-accents": ("fail", 7, "Más de un color de acento", "Un acento; verde, ámbar y rojo solo para estados pequeños. Si el color es un dato, data-look=\"data\".", "More than one accent colour", "One accent; green, amber and red only for small states. If the colour is data, data-look=\"data\"."),
+    "stock-violet": ("warn", 6, "Violeta de serie como color principal", "Usa el acento de la app.", "Stock violet as the main colour", "Use the app's accent."),
+    "endless-motion": ("fail", 6, "Movimiento que no acaba", "Que se mueva solo al cambiar algo.", "Motion that never ends", "Move only when something changes."),
+    "slow-transition": ("warn", 3, "Transición lenta", "Entre 120 y 240 ms.", "Slow transition", "Between 120 and 240 ms."),
+    "transition-all": ("warn", 2, "transition: all", "Nombra las propiedades que cambian.", "transition: all", "Name the properties that change."),
+    "hover-lift": ("fail", 5, "Se levanta o crece al pasar el ratón", "Cambia el tono, no el sitio ni el tamaño.", "Lifts or grows on hover", "Change the tone, not the place or the size."),
+    "sideways-scroll": ("fail", 10, "La página se desplaza de lado", "min-width: 0 en los hijos flexibles y overflow propio en lo ancho.", "The page scrolls sideways", "min-width: 0 on flexible children and their own overflow for wide things."),
+    "off-screen": ("fail", 8, "Se sale de la pantalla", "Deja que encoja o que pase a otra línea.", "Runs off the screen", "Let it shrink or wrap."),
+    "cut-text": ("fail", 7, "Texto cortado", "Que la caja crezca con el texto, o puntos suspensivos con el texto completo en title.", "Text cut off", "Let the box grow, or use an ellipsis with the full text in title."),
+    "ellipsis-no-title": ("warn", 2, "Texto recortado sin forma de leerlo entero", "Pon el texto completo en title.", "Truncated text with no way to read it whole", "Put the full text in title."),
+    "overlap": ("fail", 8, "Textos encimados", "Dales sitio propio.", "Text on top of text", "Give each its own space."),
+    "small-target": ("warn", 4, "Botón demasiado pequeño para el dedo", "Amplía la zona táctil.", "Target too small for a finger", "Enlarge the touch area."),
+    "raw-control": ("fail", 6, "Control del navegador sin estilo", "font: inherit y los tokens del sistema.", "Unstyled browser control", "font: inherit and the system tokens."),
+    "leaked-value": ("fail", 9, "Valor interno a la vista", "Trata el dato que falta.", "Internal value on screen", "Handle the missing value."),
+    "raw-key": ("fail", 8, "Clave sin traducir a la vista", "Añade el texto en los dos idiomas.", "Untranslated key on screen", "Add the text in both languages."),
+    "untranslated": ("fail", 5, "Texto en el otro idioma", "Pásalo por los textos de la app.", "Text in the other language", "Route it through the app's strings."),
+    "contrast": ("fail", 8, "Texto con poco contraste", "Sube el tono del texto hasta 4,5:1 (3:1 si es grande).", "Low text contrast", "Raise the text tone to 4.5:1 (3:1 when large)."),
+    "busy-behind": ("warn", 4, "Texto sobre un fondo con dibujo", "Cristal más opaco o un fondo liso debajo.", "Text over a busy background", "More opaque glass or a plain surface under it."),
+    "ramp": ("warn", 5, "Degradado o luz visible en la imagen", "Si no es un reflejo del sistema, déjalo plano.", "Gradient or light visible in the picture", "If it is not a system highlight, make it flat."),
+    "equal-boxes": ("warn", 6, "Cajas iguales en fila", "Una lista densa, o tamaños según lo que pesa cada cosa.", "Equal boxes in a row", "A dense list, or sizes that follow what matters."),
+}
+LEVELS = {"fail": 0, "warn": 1}
+WORDS = {
+    "es": {"fail": "FALLO", "warn": "REVISA", "clean": "limpia", "some": "le quedan señales", "generated": "parece generada", "dark": "oscuro", "light": "claro", "more": "y {n} más"},
+    "en": {"fail": "FAULT", "warn": "CHECK", "clean": "clean", "some": "some signs left", "generated": "looks generated", "dark": "dark", "light": "light", "more": "and {n} more"},
+}
+
+
+def limits(over: Optional[dict] = None) -> dict[str, Any]:
+    out = dict(DEFAULT_LIMITS)
+    if LIMITS_FILE.is_file():
+        out.update(json.loads(LIMITS_FILE.read_text(encoding="utf-8")))
+    out.update(over or {})
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ what was measured, in words
+
+def _n(v: Any) -> str:
+    if isinstance(v, float):
+        return f"{v:.3g}"
+    return str(v)
+
+
+def measured(rule: str, g: dict, lang: str) -> str:
+    es = lang == "es"
+    get = g.get
+    try:
+        if rule in ("gradient", "gradient-text", "ramp"):
+            return f"{get('from')} → {get('to')}" + (f" {get('layer')}" if get("layer") else "")
+        if rule == "glow":
+            return f"{get('prop')} {get('color')} α{get('alpha')}" + (f" {_n(get('blur'))}px" if get("blur") else "")
+        if rule == "blob":
+            return f"blur {_n(get('blur'))}px"
+        if rule == "floating-shadow":
+            return f"{_n(get('blur'))}px α{get('alpha')}"
+        if rule == "pill":
+            return (f"radio {get('radius')} en {get('height')} px de alto" if es else f"radius {get('radius')} on {get('height')}px height")
+        if rule == "big-radius":
+            return f"radio {get('radius')} px" if es else f"radius {get('radius')}px"
+        if rule == "mixed-radii":
+            return ", ".join(map(str, get("values", []))) + " px"
+        if rule == "side-stripe":
+            return f"{_n(get('width'))}px {get('color')}"
+        if rule == "icon-tile":
+            return f"{get('size')} px × {get('n')}"
+        if rule in ("equal-cards", "figure-tiles", "equal-boxes"):
+            w, h = get("size", [0, 0])
+            return (f"{get('n')} de {w}×{h} px, {get('per_row')} por fila" if es else f"{get('n')} of {w}×{h}px, {get('per_row')} per row")
+        if rule == "box-in-box":
+            return (f"{get('levels')} niveles: " if es else f"{get('levels')} levels: ") + " > ".join(get("chain", [])[-4:])
+        if rule == "glass-on-glass":
+            return ("dentro de " if es else "inside ") + str(get("inside"))
+        if rule == "emoji":
+            return str(get("char"))
+        if rule in ("huge-type", "too-much-glass", "many-sizes", "many-weights", "content-low", "slow-transition", "many-primaries"):
+            have = get("size") or get("n") or get("y") or get("ms")
+            unit = " px" if rule in ("huge-type", "content-low") else (" ms" if rule == "slow-transition" else "")
+            tail = f": {', '.join(map(_n, get('sizes') or get('weights') or get('labels') or []))}" if (get("sizes") or get("weights") or get("labels")) else ""
+            return f"{_n(have)}{unit} ({'máx.' if es else 'max'} {_n(get('max'))}){tail}"
+        if rule == "caps":
+            return f"{get('via')} {_n(get('size'))}px"
+        if rule == "wide-tracking":
+            return f"{get('em')}em"
+        if rule == "explaining-subtitle":
+            return (f"{get('words')} palabras bajo «{get('under')}»" if es else f"{get('words')} words under “{get('under')}”")
+        if rule == "explaining-text":
+            return f"{get('chars')} " + ("caracteres" if es else "characters")
+        if rule == "slogan":
+            return f"«{get('match')}»" if es else f"“{get('match')}”"
+        if rule == "many-families":
+            return ", ".join(get("families", []))
+        if rule == "centred-stack":
+            names = {"icon": "icono", "title": "título", "text": "frase", "button": "botón"} if es else {}
+            return " + ".join(names.get(p, p) for p in get("parts", []))
+        if rule == "many-accents":
+            return (f"{get('other')} además de {get('main')}, {get('uses')} usos" if es else f"{get('other')} besides {get('main')}, {get('uses')} uses")
+        if rule == "stock-violet":
+            return str(get("color"))
+        if rule == "endless-motion":
+            return f"{get('name')} {get('ms')}ms ∞"
+        if rule == "transition-all":
+            return f"{get('n')} " + ("elementos" if es else "elements")
+        if rule == "hover-lift":
+            return " · ".join(get("rules", [])[:2])
+        if rule == "sideways-scroll":
+            return f"+{get('px')} px: " + ", ".join(get("culprits", [])[:3])
+        if rule == "off-screen":
+            return f"+{get('px')} px"
+        if rule == "cut-text":
+            return f"{get('px')} px ({get('axis')})"
+        if rule == "ellipsis-no-title":
+            return f"{get('hidden')} % " + ("oculto" if es else "hidden")
+        if rule == "overlap":
+            return (f"con «{get('with')}»" if es else f"with “{get('with')}”")
+        if rule == "small-target":
+            return f"{'×'.join(map(str, get('size', [])))} px ({'mín.' if es else 'min'} {_n(get('min'))})"
+        if rule == "raw-control":
+            return str(get("control")) + (f" {get('font')}" if get("font") else "")
+        if rule in ("leaked-value", "raw-key"):
+            return str(get("value"))
+        if rule == "contrast":
+            r = f"{get('ratio'):.2f}"
+            return f"{r.replace('.', ',') if es else r}:1 ({get('ink')} / {get('ground')})"
+        if rule == "busy-behind":
+            return f"σ {_n(get('noise'))}"
+    except Exception:  # noqa: BLE001 — a missing number must not hide the fault
+        pass
+    return ", ".join(f"{k} {_n(v)}" for k, v in g.items() if not isinstance(v, (list, dict)))
+
+
+# ------------------------------------------------------------------------------------------------ the picture
+
+def _np():
+    try:
+        import numpy
+        return numpy
+    except ImportError:
+        return None
+
+
+def _lum(c: Iterable[float]) -> float:
+    v = [x / 255 for x in c]
+    v = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+
+def ratio(a: Iterable[float], b: Iterable[float]) -> float:
+    x, y = _lum(a), _lum(b)
+    return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+
+
+def _hex(c: Iterable[float]) -> str:
+    return "#" + "".join(f"{max(0, min(255, int(round(float(v))))):02x}" for v in c)
+
+
+def _oklch(np, a):
+    v = a / 255.0
+    v = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+    r, g, b = v[..., 0], v[..., 1], v[..., 2]
+    l = np.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    m = np.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    s = np.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
+    A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
+    B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+    return L, np.hypot(A, B), (np.degrees(np.arctan2(B, A)) + 360) % 360
+
+
+def picture_text(np, img, texts: list[dict]) -> list[dict]:
+    """Contrast of every text against what is really painted behind it, glass and pictures included."""
+    H, W = img.shape[:2]
+    out: list[dict] = []
+    for t in texts:
+        x, y, w, h = t["box"]
+        x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
+        if x1 - x0 < 3 or y1 - y0 < 4:
+            continue
+        if t["alpha"] < 0.05:
+            continue  # painted by its background: gradient-text already says so
+        crop = img[y0:y1, x0:x1].reshape(-1, 3).astype(np.float32)
+        key = (crop[:, 0].astype(int) >> 3) * 1024 + (crop[:, 1].astype(int) >> 3) * 32 + (crop[:, 2].astype(int) >> 3)
+        vals, counts = np.unique(key, return_counts=True)
+        ground = crop[key == vals[counts.argmax()]].mean(axis=0)
+        ink = np.array(t["ink"], np.float32) * t["alpha"] + ground * (1 - t["alpha"])
+        far = float(np.linalg.norm(ink - ground))
+        if far < 1:
+            seen = True
+        else:
+            seen = float(np.linalg.norm(crop - ink, axis=1).min()) < far * 0.55
+        if not seen:
+            continue  # something covers it, or it is not painted yet
+        big = t["fs"] >= 24 or (t["fs"] >= 18.66 and t["fw"] >= 700)
+        need = 3.0 if big else 4.5
+        r = float(ratio(ink, ground))
+        place = {"sel": t["sel"], "text": t["text"], "box": t["box"]}
+        if r < need - 0.05 and not t.get("content"):
+            out.append({"rule": "contrast", **place, "got": {"ratio": round(r, 2), "need": need, "ink": _hex(ink), "ground": _hex(ground)}})
+        # What is painted behind, with the letters left out: only pixels on the far side of the ink count.
+        toward = (crop - ground) @ ((ink - ground) / max(far, 1e-3))
+        behind = crop[(toward < far * 0.25)].mean(axis=1)
+        noise = float(behind.std()) if len(behind) > 40 else 0.0
+        if noise > 16 and not t.get("content"):
+            out.append({"rule": "busy-behind", **place, "got": {"noise": round(noise, 1)}})
+    return out
+
+
+def ramps(np, img, skip: list[list[int]], cell: int = 8) -> list[dict]:
+    """Areas whose colour slides smoothly: fills with a gradient, halos, light spots. Pictures and glass are passed in ``skip``."""
+    H, W = (img.shape[0] // cell) * cell, (img.shape[1] // cell) * cell
+    if H < cell * 12 or W < cell * 12:
+        return []
+    b = img[:H, :W].reshape(H // cell, cell, W // cell, cell, 3).astype(np.float32)
+    mean, flat = b.mean(axis=(1, 3)), b.std(axis=(1, 3)).max(axis=-1) < 2.4
+    mask = np.zeros(flat.shape, bool)
+    for axis in (0, 1):
+        m, f = (mean, flat) if axis == 0 else (mean.transpose(1, 0, 2), flat.T)
+        hit = np.zeros(f.shape, bool)
+        d = np.diff(m, axis=0)
+        calm = f[1:] & f[:-1] & (np.abs(d).max(axis=-1) < 5)
+        for c in range(3):
+            dc = d[..., c]
+            for col in np.nonzero((calm & (np.abs(dc) >= 0.12)).sum(axis=0) >= 9)[0]:
+                v, ok = dc[:, col].tolist(), calm[:, col].tolist()
+                i, n = 0, len(v)
+                while i < n:
+                    if not ok[i] or abs(v[i]) < 0.12:
+                        i += 1
+                        continue
+                    up, j, total, idle = v[i] > 0, i, 0.0, 0
+                    while j < n and ok[j] and idle < 3 and (abs(v[j]) < 0.12 or (v[j] > 0) == up):
+                        idle = idle + 1 if abs(v[j]) < 0.12 else 0
+                        total += v[j]
+                        j += 1
+                    if j - i >= 9 and abs(total) >= 12:
+                        hit[i:j + 1, col] = True
+                    i = max(j, i + 1)
+        mask |= hit if axis == 0 else hit.T
+    for x, y, w, h in skip:
+        mask[max(0, y // cell):max(0, (y + h) // cell + 1), max(0, x // cell):max(0, (x + w) // cell + 1)] = False
+    out = []
+    for cells in _blobs(np, mask, 70):
+        ys, xs = cells[:, 0], cells[:, 1]
+        px = mean[ys, xs]
+        L, C, Hh = _oklch(np, px)
+        lo, hi = px[L.argmin()], px[L.argmax()]
+        out.append({"rule": "ramp", "sel": "", "text": "", "box": [int(xs.min() * cell), int(ys.min() * cell), int((xs.max() - xs.min() + 1) * cell), int((ys.max() - ys.min() + 1) * cell)],
+                    "got": {"from": _hex(lo), "to": _hex(hi), "chroma": round(float(C.max()), 3)}})
+    return sorted(out, key=lambda r: -r["box"][2] * r["box"][3])[:6]
+
+
+def _blobs(np, mask, least: int) -> list:
+    todo, out = mask.copy(), []
+    H, W = mask.shape
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if not todo[y0, x0]:
+            continue
+        todo[y0, x0] = False
+        stack, cells = [(int(y0), int(x0))], []
+        while stack:
+            y, x = stack.pop()
+            cells.append((y, x))
+            for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= yy < H and 0 <= xx < W and todo[yy, xx]:
+                    todo[yy, xx] = False
+                    stack.append((yy, xx))
+        if len(cells) >= least:
+            out.append(np.array(cells))
+    return out
+
+
+def equal_boxes(np, img, cell: int = 4) -> list[dict]:
+    """Rows of three or more equal boxes, found in the picture alone."""
+    a = img[::cell, ::cell].astype(int)
+    key = (a[..., 0] // 3) * 65536 + (a[..., 1] // 3) * 256 + a[..., 2] // 3
+    vals, counts = np.unique(key, return_counts=True)
+    rects = []
+    for v in vals[counts.argsort()[::-1]][1:14]:
+        for c in _blobs(np, key == v, 260):
+            y0, x0, y1, x1 = c[:, 0].min(), c[:, 1].min(), c[:, 0].max(), c[:, 1].max()
+            w, h = x1 - x0 + 1, y1 - y0 + 1
+            if len(c) > 0.45 * w * h and w * cell > 90 and h * cell > 48 and w * cell < img.shape[1] * 0.6:
+                rects.append((int(x0) * cell, int(y0) * cell, int(w) * cell, int(h) * cell))
+    out, used = [], set()
+    for i, r in enumerate(rects):
+        same = [j for j, s in enumerate(rects) if j not in used and abs(s[2] - r[2]) <= 8 and abs(s[3] - r[3]) <= 8]
+        row = [j for j in same if abs(rects[j][1] - r[1]) <= 8]
+        if len(same) >= 3 and len(row) >= 3:
+            used |= set(same)
+            x0, y0 = min(rects[j][0] for j in same), min(rects[j][1] for j in same)
+            x1, y1 = max(rects[j][0] + rects[j][2] for j in same), max(rects[j][1] + rects[j][3] for j in same)
+            out.append({"rule": "equal-boxes", "sel": "", "text": "", "box": [x0, y0, x1 - x0, y1 - y0], "got": {"n": len(same), "size": [r[2], r[3]], "per_row": len(row)}})
+    return out
+
+
+def picture_hues(np, img) -> list[dict]:
+    a = img[::3, ::3].reshape(-1, 3).astype(np.float32)
+    L, C, Hh = _oklch(np, a)
+    on = (C > 0.075) & (L > 0.15) & (L < 0.97)
+    out = []
+    if not on.any():
+        return out
+    hist, _ = np.histogram(Hh[on], bins=24, range=(0, 360))
+    left = hist.astype(float)
+    while left.max() > len(a) * 0.0008 and len(out) < 8:
+        k = int(left.argmax())
+        near = [(k - 1) % 24, k, (k + 1) % 24]
+        pick = on & np.isin((Hh // 15).astype(int) % 24, near)
+        out.append({"hue": k * 15 + 7, "hex": _hex(np.median(a[pick], axis=0)), "share": round(float(left[near].sum()) / len(a), 4)})
+        left[near] = 0
+    return out
+
+
+def detail_share(np, img) -> float:
+    c = 16
+    H, W = (img.shape[0] // c) * c, (img.shape[1] // c) * c
+    if not H or not W:
+        return 0.0
+    b = img[:H, :W].mean(axis=2).reshape(H // c, c, W // c, c)
+    return round(float((b.std(axis=(1, 3)) > 3).mean()), 3)
+
+
+def look_at_picture(path: Path, lang: str = "es", limits_: Optional[dict] = None) -> dict:
+    """A capture alone: gradients, halos, equal boxes, colours at work and how much of it carries something."""
+    from PIL import Image
+    np = _np()
+    if np is None:
+        raise RuntimeError("numpy is needed to measure a picture")
+    img = np.asarray(Image.open(path).convert("RGB"))
+    hits = ramps(np, img, []) + equal_boxes(np, img)
+    hues = picture_hues(np, img)
+    state = lambda h: 10 <= h <= 45 or 55 <= h <= 100 or 130 <= h <= 170  # noqa: E731
+    extra = [h for h in hues[1:] if not (state(h["hue"]) and h["share"] < 0.004)]
+    if len(extra) >= 2:
+        hits += [{"rule": "many-accents", "sel": "", "text": "", "box": None, "got": {"main": hues[0]["hex"], "other": h["hex"], "uses": f"{h['share'] * 100:.1f} %"}} for h in extra[:3]]
+    if hues and 270 < hues[0]["hue"] < 320 and hues[0]["share"] > 0.004:
+        hits.append({"rule": "stock-violet", "sel": "", "text": "", "box": None, "got": {"color": hues[0]["hex"]}})
+    screen = {"width": int(img.shape[1]), "height": int(img.shape[0]), "scheme": "", "hits": hits, "hues": hues, "detail": detail_share(np, img[:1200]), "shot": str(path), "stats": {}}
+    return report([screen], lang=lang, source=str(path), only_picture=True)
+
+
+# ------------------------------------------------------------------------------------------------ a page
+
+def check_page(page, *, scheme: str = "", root: Optional[str] = None, ignore: str = "", lang: str = "es", limits_: Optional[dict] = None,
+               out: Optional[Path] = None, name: str = "", full: bool = True) -> dict:
+    """Measure the page as it is now (Playwright, sync). Returns one screen; pass a list of them to ``report``."""
+    cfg = {"limits": limits(limits_), "root": root, "ignore": ignore, "lang": lang}
+    data = page.evaluate(PROBE, cfg)
+    tall = min(int(data["page"]["doc"][1]), 6000)
+    shot = page.screenshot(type="png", animations="disabled", **({"clip": {"x": 0, "y": 0, "width": data["page"]["width"], "height": tall}, "full_page": True} if full else {}))
+    screen = {"width": data["page"]["width"], "height": data["page"]["height"], "scheme": scheme, "hits": data["hits"], "hues": data["hues"], "stats": data["stats"],
+              "page": data["page"], "name": name}
+    np = _np()
+    if np is not None:
+        import io
+        from PIL import Image
+        im = Image.open(io.BytesIO(shot)).convert("RGB")
+        img = np.asarray(im)
+        screen["detail"] = detail_share(np, img[: data["page"]["height"]])
+        screen["hits"] = screen["hits"] + picture_text(np, img, data["texts"])
+        known = [h["box"] for h in data["hits"] if h["rule"] in ("gradient", "glow", "blob", "grid-backdrop", "floating-shadow") and h.get("box")]
+        pad = [[b[0] - 60, b[1] - 60, b[2] + 120, b[3] + 120] for b in known]
+        if not root:
+            screen["hits"] += ramps(np, img, data["media"] + pad)
+    if out:
+        out = Path(out)
+        out.mkdir(parents=True, exist_ok=True)
+        stem = re.sub(r"[^\w-]+", "-", "-".join(x for x in (name, str(screen["width"]), scheme) if x)) or "screen"
+        screen["shot"] = str(out / f"{stem}.jpg")
+        marked = annotate(shot, screen["hits"], out / f"{stem}-marks.jpg")
+        from PIL import Image
+        import io
+        Image.open(io.BytesIO(shot)).convert("RGB").save(screen["shot"], quality=82)
+        if marked:
+            screen["marks"] = str(marked)
+    return screen
+
+
+def annotate(shot: bytes, hits: list[dict], path: Path) -> Optional[Path]:
+    """The capture with a numbered frame on each fault. The numbers match the order of ``report``'s findings."""
+    import io
+    from PIL import Image, ImageDraw
+    boxes = [(h["rule"], h["box"]) for h in hits if h.get("box")]
+    if not boxes:
+        return None
+    im = Image.open(io.BytesIO(shot)).convert("RGB")
+    d = ImageDraw.Draw(im)
+    order = {r: i + 1 for i, r in enumerate(sorted({r for r, _ in boxes}, key=lambda r: (LEVELS[RULES[r][0]], -RULES[r][1], r)))}
+    seen: dict[str, int] = {}
+    for rule, (x, y, w, h) in boxes:
+        seen[rule] = seen.get(rule, 0) + 1
+        if seen[rule] > 14:
+            continue
+        c = (255, 70, 60) if RULES[rule][0] == "fail" else (255, 176, 32)
+        d.rectangle([x, y, x + max(2, w) - 1, y + max(2, h) - 1], outline=c, width=2)
+        d.rectangle([x, max(0, y - 13), x + 7 * len(str(order[rule])) + 7, max(0, y - 13) + 13], fill=c)
+        d.text((x + 4, max(0, y - 13) + 1), str(order[rule]), fill=(0, 0, 0))
+    im.save(path, quality=80)
+    return path
+
+
+def report(screens: list[dict], *, lang: str = "es", source: str = "", skip: Iterable[str] = (), only_picture: bool = False) -> dict:
+    """Join the faults of every width and scheme, one entry per kind of fault and place."""
+    lang = lang if lang in WORDS else "es"
+    ti, fi = (2, 3) if lang == "es" else (4, 5)
+    skip = set(skip or ())
+    groups: dict[str, dict] = {}
+    for s in screens:
+        where = " ".join(x for x in (s.get("name") or "", str(s["width"]), WORDS[lang].get(s.get("scheme") or "", s.get("scheme") or "")) if x)
+        for h in s["hits"]:
+            rule = h["rule"]
+            if rule in skip or rule not in RULES:
+                continue
+            level, weight = RULES[rule][:2]
+            g = groups.setdefault(rule, {"rule": rule, "level": level, "weight": weight, "title": RULES[rule][ti], "fix": RULES[rule][fi], "count": 0, "screens": [], "_sites": {}})
+            if where not in g["screens"]:
+                g["screens"].append(where)
+            key = (h.get("sel") or "", (h.get("text") or "")[:40] if rule in ("slogan", "explaining-subtitle", "explaining-text", "untranslated", "leaked-value", "raw-key", "contrast") else "")
+            site = g["_sites"].setdefault(key, {"sel": h.get("sel") or "", "text": h.get("text") or "", "box": h.get("box"), "screen": where, "measured": measured(rule, h.get("got") or {}, lang), "got": h.get("got") or {}, "n": 0})
+            if site["screen"] == where:
+                site["n"] += 1
+    findings = []
+    for g in groups.values():
+        sites = sorted(g.pop("_sites").values(), key=lambda s: -s["n"])
+        g["count"] = sum(s["n"] for s in sites)
+        g["sites"] = sites
+        findings.append(g)
+    findings.sort(key=lambda g: (LEVELS[g["level"]], -g["weight"], g["rule"]))
+    score = min(100, round(sum(g["weight"] * (1 + 0.25 * min(4, math.log2(max(1, g["count"])))) for g in findings)))
+    fails = [g for g in findings if g["level"] == "fail"]
+    verdict = "clean" if not fails and score < 12 else ("generated" if score >= 45 or len(fails) >= 6 else "some")
+    return {"ok": True, "source": source, "verdict": verdict, "verdict_text": WORDS[lang][verdict], "score": score, "faults": len(fails), "checks": len(findings) - len(fails), "findings": findings,
+            "only_picture": only_picture, "screens": [{k: s.get(k) for k in ("name", "width", "height", "scheme", "detail", "hues", "stats", "shot", "marks", "page") if s.get(k) is not None} for s in screens]}
+
+
+def as_text(rep: dict, lang: str = "es", sites: int = 4) -> str:
+    w = WORDS[lang if lang in WORDS else "es"]
+    head = f"{rep['source']}: {rep['verdict_text']} · {rep['score']}/100 · " + (f"{rep['faults']} fallos, {rep['checks']} por revisar" if lang == "es" else f"{rep['faults']} faults, {rep['checks']} to check")
+    lines = [head]
+    for i, f in enumerate(rep["findings"], 1):
+        lines.append(f"{i}. {w[f['level']]} {f['title']} ({f['rule']}) ×{f['count']} · {', '.join(f['screens'][:4])}")
+        for s in f["sites"][:sites]:
+            place = s["sel"] or "—"
+            text = f" «{s['text'][:60]}»" if s["text"] else ""
+            at = f" en {s['box'][0]},{s['box'][1]} {s['box'][2]}×{s['box'][3]}" if s.get("box") and lang == "es" else (f" at {s['box'][0]},{s['box'][1]} {s['box'][2]}×{s['box'][3]}" if s.get("box") else "")
+            lines.append(f"   {place}{text}{at} · {s['measured']}" + (f" ×{s['n']}" if s["n"] > 1 else ""))
+        if len(f["sites"]) > sites:
+            lines.append("   " + w["more"].format(n=len(f["sites"]) - sites))
+        lines.append(f"   → {f['fix']}")
+    marks = [s["marks"] for s in rep["screens"] if s.get("marks")]
+    if marks:
+        lines.append(("Marcadas: " if lang == "es" else "Marked: ") + " ".join(marks))
+    return "\n".join(lines)
+
+
+SETTLE = "() => Promise.race([Promise.all([document.fonts ? document.fonts.ready : 0, ...document.getAnimations().filter(a => { const t = a.effect && a.effect.getComputedTiming(); return t && t.iterations !== Infinity; }).map(a => a.finished.catch(() => 0))]), new Promise(r => setTimeout(r, 1500))]).then(() => true)"
+SET_SCHEME = """(s) => { const r = document.documentElement; for (const k of ['data-theme', 'data-scheme', 'data-color-scheme', 'data-mode']) if (r.hasAttribute(k)) r.setAttribute(k, s);
+  if (r.classList.contains('dark') || r.classList.contains('light')) { r.classList.remove('dark', 'light'); r.classList.add(s); } }"""
+
+
+def check(target: str, *, widths: Iterable[int] = (1440, 390), schemes: Iterable[str] = ("dark",), height: int = 0, wait: int = 900, click: Iterable[str] = (), root: Optional[str] = None,
+          ignore: str = "", lang: str = "es", script: str = "", skip: Iterable[str] = (), limits_: Optional[dict] = None, out: Optional[Path] = None, name: str = "", html: Optional[str] = None,
+          browser=None, prepare=None, locale: str = "", headers: Optional[dict] = None) -> dict:
+    """Open ``target`` (URL, HTML file or picture) at each width and scheme and measure it."""
+    path = Path(target) if target and not re.match(r"^[a-z]+://", target) else None
+    if path is not None and path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+        return look_at_picture(path, lang, limits_)
+    if browser is not None:
+        return _with(browser, target, path, html, widths, schemes, height, wait, click, root, ignore, lang, script, skip, limits_, out, name, locale, headers, prepare)
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        try:
+            return _with(b, target, path, html, widths, schemes, height, wait, click, root, ignore, lang, script, skip, limits_, out, name, locale, headers, prepare)
+        finally:
+            b.close()
+
+
+def _with(browser, target, path, html, widths, schemes, height, wait, click, root, ignore, lang, script, skip, limits_, out, name, locale, headers, prepare=None) -> dict:
+    screens = []
+    for width in widths:
+        for scheme in schemes:
+            ctx = browser.new_context(viewport={"width": int(width), "height": int(height) or (844 if int(width) <= 520 else 900)}, color_scheme=scheme, locale=locale or ("es-ES" if lang == "es" else "en-GB"),
+                                      has_touch=int(width) <= 520, extra_http_headers=headers or None)
+            try:
+                if prepare is not None:
+                    prepare(ctx)
+                page = ctx.new_page()
+                if html is not None:
+                    page.set_content(html, wait_until="load")
+                else:
+                    page.goto(path.resolve().as_uri() if path is not None else target, wait_until="load", timeout=45000)
+                try:
+                    page.wait_for_load_state("networkidle", timeout=4000)
+                except Exception:  # noqa: BLE001 — a live page never goes idle
+                    pass
+                page.evaluate(SET_SCHEME, scheme)
+                if script:
+                    page.evaluate(script)
+                for c in click or ():
+                    loc = page.locator(c).first if re.search(r"[#.\[>=]", c) else page.get_by_text(c, exact=True).first
+                    loc.click(timeout=5000)
+                    page.wait_for_timeout(350)
+                page.wait_for_timeout(int(wait))
+                page.evaluate(SETTLE)
+                screens.append(check_page(page, scheme=scheme, root=root, ignore=ignore, lang=lang, limits_=limits_, out=out, name=name))
+            finally:
+                ctx.close()
+    return report(screens, lang=lang, source=target or "html", skip=skip)
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    p = argparse.ArgumentParser(prog="look", description="Does this screen look generated? Faults with their place, measured in the DOM and in the picture.")
+    p.add_argument("target", nargs="+", help="URL, HTML file or picture (several allowed)")
+    p.add_argument("--width", default="1440,390")
+    p.add_argument("--scheme", default="dark", help="dark,light")
+    p.add_argument("--height", type=int, default=0)
+    p.add_argument("--wait", type=int, default=900, help="ms after loading")
+    p.add_argument("--click", action="append", default=[], help="selector or exact text to click first (repeatable)")
+    p.add_argument("--js", default="", help="script to run before measuring")
+    p.add_argument("--root", default=None, help="measure only inside this selector")
+    p.add_argument("--ignore", default="", help="leave these selectors out")
+    p.add_argument("--skip", default="", help="rules to leave out, comma-separated")
+    p.add_argument("--lang", default="es", choices=["es", "en"])
+    p.add_argument("--out", default="", help="folder for the captures, plain and marked")
+    p.add_argument("--sites", type=int, default=4)
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--rules", action="store_true", help="list the rules and stop")
+    if "--rules" in (argv if argv is not None else sys.argv[1:]):
+        for r, v in RULES.items():
+            print(f"{r:20} {v[0]:5} {v[2]} → {v[3]}")
+        return 0
+    a = p.parse_args(argv)
+    worst = 0
+    for i, t in enumerate(a.target):
+        t0 = time.monotonic()
+        rep = check(t, widths=[int(x) for x in a.width.split(",")], schemes=a.scheme.split(","), height=a.height, wait=a.wait, click=a.click, root=a.root, ignore=a.ignore, lang=a.lang,
+                    script=a.js, skip=[x for x in a.skip.split(",") if x], out=Path(a.out) if a.out else None, name=f"p{i + 1}" if len(a.target) > 1 else "")
+        rep["ms"] = round((time.monotonic() - t0) * 1000)
+        print(json.dumps(rep, ensure_ascii=False, indent=1) if a.json else as_text(rep, a.lang, a.sites))
+        worst = max(worst, 1 if rep["faults"] else 0)
+    return worst
+
+
+if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except Exception:  # noqa: BLE001
+            pass
+    raise SystemExit(main())
