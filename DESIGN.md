@@ -377,23 +377,6 @@ widths/dark-mode controls and render history. The new forms keep the existing co
 | Pulse study | Canvas wave, frequency/amplitude sliders and pause/resume | HTML |
 | Prismatic card | CSS perspective, pointer tilt, rotation slider and reset | HTML |
 
-### Evidence and scope
-
-This record follows source a5ff31e (R3), with the earlier record committed in 451928c. Evidence is in
-`D:/LocalAI/research-inbox/referencias-vitruvius-20261013`: editor/gallery desktop/mobile `*-r2.png`,
-the eight `r2/<pattern>-1440.png` and `r2/<pattern>-390.png` studies, and their browser receipt.
-The receipt records eight control passes without page errors or overflow at those study widths.
-R3 adds `editor-stack-r3.png` and `gallery-structured-r3.png` for intermediate draft recovery and JSON
-provenance. The eight generated HTML sources are unchanged from R2, so their captures remain applicable.
-`finish-verdict-r3.md` resolves these two additional fixes and says ship for that scope over the earlier
-four resolved R2 fixes; it does not certify the whole app or replace functional review. The author's
-379-test suite includes the real browser regression `test_browser_structured_provenance_and_draft_history`
-(opt-in `VITRUVIUS_BROWSER_TESTS=1`), which checks the exact B/A restoration and structured Gallery/Drawer
-provenance. These are author/functional-review results, not independent execution by this documenter.
-The collection's 100 captured references are private source
-evidence, not 100 newly implemented interactive pages. Historical source render metadata does not prove
-every original control or audio function works. No arbitrary custom palette is certified by this record.
-
 ## Do's and Don'ts
 
 ### Do:
@@ -561,42 +544,6 @@ Workbench failures use the existing notification path; busy buttons name their c
 These behaviors describe source and reported functional evidence, not screenshots of every error,
 loading, empty, export or conflict state.
 
-### Evidence and scope
-
-This extension reads frozen R2 source `f52496376c763b14278e30018b581c2776146836`, specifically
-`client/src/pages/Projects.jsx`, shared shell CSS, `vitruvius_hoard/app_projects.py` and its runtime.
-Evidence lives at `D:/LocalAI/research-inbox/vitruvius-apps-20261013`. The valid `recapture-r2/`
-workspace and inventory captures have fresh contexts, three records, a visible document beginning
-and `scrollY: 0`: desktop 1280×900 and mobile 390×844, with preview widths 736px and 358px.
-The first R2 recapture attempt with a blank iframe was discarded and is not counted as evidence.
-
-`finish-verdict-r2.md` says SHIP only for two visual corrections: visible selected-project treatment
-and readable table columns/headers inside horizontal scrolling. It retains R1's scope limits and
-does not approve the core or certify other starters/states. At this documentation checkpoint,
-independent functional review has approved submission R2 with a CAS vote against revision 2.
-`D:/LocalAI/research-inbox/referencias-core504-review-20261013/REVIEW-504-R2.md` records 29 independent
-area tests passing with the real-browser six-name regression, the two unchanged R1 reproductions
-now passing, and native R2 MCP (51 tools, three calls) with fourteen exported files matching exact
-UTF-8 source bytes. This candidate approval does not claim Main integration/activation.
-
-The author's R2 submission reports 389 tests passing with `VITRUVIUS_BROWSER_TESTS=1`, including
-real Edge create/edit checks for the six form-member names, plus a passing build. The capture-race
-receipt records selection B and source B surviving the completed capture of A. Earlier R1 receipts
-record native MCP's 51-tool catalogue, project CRUD, retained data/drafts, exact exported source bytes,
-an independently started extracted ZIP and TypeScript checking. Those earlier results are not
-relabelled as fresh R2 executions. This documenter inspected code and supplied captures, and did
-not repeat the browser, detector, context or functional suites.
-
-The generated server is an ordinary local HTTP application without accounts/authentication. Editable
-schema/client changes and production infrastructure belong to the exported project; no automatic
-schema migration, production authentication, universal component renderer, cloud adapter, RSC,
-streaming/compiler parity or benchmark superiority is established. Creating/running a starter needs
-no model; global Sparks, model services and GPUs are outside this feature's preview lifecycle.
-
-Not canonized: starter palettes, geometry and inventory's system-sans display heading remain local
-editable details; the latter does not establish a system-display-face rule for future shell surfaces.
-Uncaptured states and scoped SHIP are not promoted into universal quality or functional guarantees.
-
 ## Do's and Don'ts
 
 ### Do:
@@ -617,7 +564,6 @@ Uncaptured states and scoped SHIP are not promoted into universal quality or fun
 ## Software workspace extension933
 
 Operate extension: owner header, three independent module rows, visible Theseus incomplete/paused note, project/revision and source/result workspace. Preserve the existing palette, Cinzel/Source Sans3, icon and Faustus mark. All native editors remain accessible; the shared surface presents actual IDs/hashes/history. CSS supports a single-column layout below760px, 44px controls, keyboard focus, busy/error/empty states and saved source drafts per revision. API/build checks establish implementation only. Browser/CUA and visual finishing review are explicitly pending root; no new whole-surface visual certification is claimed.
-
 
 # Showcase recipe extension 2782
 

@@ -108,15 +108,3 @@ phone; zoom, pan and the inspector remain available.
 | HTML | Self-contained frozen SVG plus keyboard/clickable authored graph traversal | Authored relations do not establish measured runtime dependencies |
 
 Exports always name a revision. Editing the document does not alter already exported figures. MCP reads return source, export and viewer URLs for the same revision. No source, runtime, CLI or service from the research reference projects is required.
-
-## Acceptance evidence
-
-Area tests cover immutable reopening, simultaneous writers, same-field rollback, selective undo, object deletion, graph exchange (including colliding IDs across object kinds), malformed inputs and REST revisions. Existing diagram tests remain included. The isolated Chromium/MCP acceptance uses a synthetic twelve-node document: pointer and keyboard edit, native stdio edit concurrent with a manual size change, exact deep-link reopening, revision history, five export formats and interactive reading. Desktop1440 and mobile390 have no page overflow or JavaScript errors in that run.
-
-Editorial area tests also cover independent page edits, selective undo, long
-Spanish text, retained raster bytes, page dimensions and actual PNG/PDF output.
-The synthetic browser case saves/reopens two pages, ten blocks and an image at
-1440/390 without JavaScript errors or overflow. Evidence is recorded under
-`D:/LocalAI/research-inbox/expansiones-fusiones-20261020/`. It does not certify LLM
-reasoning quality or insertion into all other Hoards. Main-app activation and
-live profile migration are coordinated separately with the installation owner.

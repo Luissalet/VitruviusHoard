@@ -5063,7 +5063,7 @@
         "reviewed_submission_revision": 2,
         "application_head": "5ff5b02ce74f218649f447b9f4ce593b109c9875",
         "installed_wheel_sha256": "25a50de7771533be49617e8be189a78150832c5879cf289b2ffb3da2b0b7fc71",
-        "shared_acceptance": "3804 exact installed files; existing dependency versions unchanged; websockets17.2 added; pipcheck; coldMCP123/no profile created; owner remains OFF/5191 free. tasks/submission1043-1046.md"
+        "shared_acceptance": "3804 exact installed files; existing dependency versions unchanged; websockets17.2 added; pipcheck; coldMCP123/no profile created; owner remains OFF/5191 free."
       }
     },
     {
@@ -5096,7 +5096,7 @@
         "reviewed_submission_revision": 2,
         "application_head": "5ff5b02ce74f218649f447b9f4ce593b109c9875",
         "installed_wheel_sha256": "25a50de7771533be49617e8be189a78150832c5879cf289b2ffb3da2b0b7fc71",
-        "shared_acceptance": "3804 exact installed files; existing dependency versions unchanged; websockets17.2 added; pipcheck; coldMCP123/no profile created; owner remains OFF/5191 free. tasks/submission1043-1046.md"
+        "shared_acceptance": "3804 exact installed files; existing dependency versions unchanged; websockets17.2 added; pipcheck; coldMCP123/no profile created; owner remains OFF/5191 free."
       }
     },
     {
@@ -5129,7 +5129,7 @@
         "reviewed_submission_revision": 2,
         "application_head": "5ff5b02ce74f218649f447b9f4ce593b109c9875",
         "installed_wheel_sha256": "25a50de7771533be49617e8be189a78150832c5879cf289b2ffb3da2b0b7fc71",
-        "shared_acceptance": "3804 exact installed files; existing dependency versions unchanged; websockets17.2 added; pipcheck; coldMCP123/no profile created; owner remains OFF/5191 free. tasks/submission1043-1046.md"
+        "shared_acceptance": "3804 exact installed files; existing dependency versions unchanged; websockets17.2 added; pipcheck; coldMCP123/no profile created; owner remains OFF/5191 free."
       }
     },
     {
@@ -5359,7 +5359,7 @@
         "reviewed_submission_revision": 2,
         "application_head": "5ff5b02ce74f218649f447b9f4ce593b109c9875",
         "installed_wheel_sha256": "25a50de7771533be49617e8be189a78150832c5879cf289b2ffb3da2b0b7fc71",
-        "shared_acceptance": "3804 exact installed files; existing dependency versions unchanged; websockets17.2 added; pipcheck; coldMCP123/no profile created; owner remains OFF/5191 free. tasks/submission1043-1046.md"
+        "shared_acceptance": "3804 exact installed files; existing dependency versions unchanged; websockets17.2 added; pipcheck; coldMCP123/no profile created; owner remains OFF/5191 free."
       },
       "group": "process-observations"
     },
@@ -5401,7 +5401,7 @@
         "reviewed_submission_revision": 2,
         "application_head": "5ff5b02ce74f218649f447b9f4ce593b109c9875",
         "installed_wheel_sha256": "25a50de7771533be49617e8be189a78150832c5879cf289b2ffb3da2b0b7fc71",
-        "shared_acceptance": "3804 exact installed files; existing dependency versions unchanged; websockets17.2 added; pipcheck; coldMCP123/no profile created; owner remains OFF/5191 free. tasks/submission1043-1046.md"
+        "shared_acceptance": "3804 exact installed files; existing dependency versions unchanged; websockets17.2 added; pipcheck; coldMCP123/no profile created; owner remains OFF/5191 free."
       },
       "group": "process-observations"
     },
@@ -5478,7 +5478,7 @@
         "reviewed_submission_revision": 1,
         "application_head": "2d623d1639716d7ce3033b1c5b11a36de0632ce9",
         "external_installed_wheel_sha256": "78d8cc9c9575b70a7c2147a2cd7f520bb6c4845694b07234906ef50c12ec33d0",
-        "external_acceptance": "Exact member/pipcheck/real MCP123 and new normal UI queries PASS; all private owners, ports and tabs closed. tasks/submission1059-1064.md",
+        "external_acceptance": "Exact member/pipcheck/real MCP123 and new normal UI queries PASS; all private owners, ports and tabs closed.",
         "final_wheel_sha256": "4c0947083dfbf8254962fd2fe428a700d7c1080c991c488559c4ab9c16d603fd",
         "shared_installed_members": 3809,
         "shared_owner_started": false,
@@ -5515,7 +5515,7 @@
         "reviewed_submission_revision": 1,
         "application_head": "2d623d1639716d7ce3033b1c5b11a36de0632ce9",
         "external_installed_wheel_sha256": "d75f255122062d8b17ae75a1e5366e53b7977a3f18d2b5266bdcd77eb78b3564",
-        "external_acceptance": "Exact member/pipcheck/real MCP123 and new normal UI queries PASS; all private owners, ports and tabs closed. tasks/submission1059-1064.md",
+        "external_acceptance": "Exact member/pipcheck/real MCP123 and new normal UI queries PASS; all private owners, ports and tabs closed.",
         "final_wheel_sha256": "4c0947083dfbf8254962fd2fe428a700d7c1080c991c488559c4ab9c16d603fd",
         "shared_installed_members": 3809,
         "shared_owner_started": false,
@@ -5555,7 +5555,7 @@
         "reviewed_submission_revision": 1,
         "application_head": "2d623d1639716d7ce3033b1c5b11a36de0632ce9",
         "external_installed_wheel_sha256": "78d8cc9c9575b70a7c2147a2cd7f520bb6c4845694b07234906ef50c12ec33d0",
-        "external_acceptance": "Exact member/pipcheck/real MCP123 and new normal UI queries PASS; all private owners, ports and tabs closed. tasks/submission1059-1064.md",
+        "external_acceptance": "Exact member/pipcheck/real MCP123 and new normal UI queries PASS; all private owners, ports and tabs closed.",
         "final_wheel_sha256": "4c0947083dfbf8254962fd2fe428a700d7c1080c991c488559c4ab9c16d603fd",
         "shared_installed_members": 3809,
         "shared_owner_started": false,
@@ -5593,7 +5593,7 @@
         "reviewed_submission_revision": 1,
         "application_head": "2d623d1639716d7ce3033b1c5b11a36de0632ce9",
         "external_installed_wheel_sha256": "d75f255122062d8b17ae75a1e5366e53b7977a3f18d2b5266bdcd77eb78b3564",
-        "external_acceptance": "Exact member/pipcheck/real MCP123 and new normal UI queries PASS; all private owners, ports and tabs closed. tasks/submission1059-1064.md",
+        "external_acceptance": "Exact member/pipcheck/real MCP123 and new normal UI queries PASS; all private owners, ports and tabs closed.",
         "final_wheel_sha256": "4c0947083dfbf8254962fd2fe428a700d7c1080c991c488559c4ab9c16d603fd",
         "shared_installed_members": 3809,
         "shared_owner_started": false,
@@ -5633,7 +5633,7 @@
         "reviewed_submission_revision": 1,
         "application_head": "2d623d1639716d7ce3033b1c5b11a36de0632ce9",
         "external_installed_wheel_sha256": "78d8cc9c9575b70a7c2147a2cd7f520bb6c4845694b07234906ef50c12ec33d0",
-        "external_acceptance": "Exact member/pipcheck/real MCP123 and new normal UI queries PASS; all private owners, ports and tabs closed. tasks/submission1059-1064.md",
+        "external_acceptance": "Exact member/pipcheck/real MCP123 and new normal UI queries PASS; all private owners, ports and tabs closed.",
         "final_wheel_sha256": "4c0947083dfbf8254962fd2fe428a700d7c1080c991c488559c4ab9c16d603fd",
         "shared_installed_members": 3809,
         "shared_owner_started": false,

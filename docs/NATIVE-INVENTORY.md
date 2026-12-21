@@ -37,6 +37,4 @@ provider or consulting the original artifact.
 
 This is the first slice of task1157, tracked as1307 for contracts47 and48.
 Ordinary reopen continuity, neutral snapshots, FIFO lifecycle ordering and cold
-server/client status remain separate pending requirements. Validation and release
-status are recorded in [the submission](../tasks/submission1307.md); implementation
-alone does not advance the coverage ledger.
+server/client status remain separate pending requirements. Implementation alone does not advance the coverage ledger.

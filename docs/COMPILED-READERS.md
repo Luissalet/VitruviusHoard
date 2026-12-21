@@ -42,7 +42,6 @@ Reviewed revisions: 1100r3, 1102r2, 1104r2, 1106r3, 1107r1, 1109r3,
 previously omitted test-only commits, the obsolete catalogue-count expectation
 and the opt-in design test mount.
 Historical failed checks are preserved separately.
-See [batch acceptance](../tasks/submission-reader-batch.md).
 
 ## Installed candidate acceptance
 

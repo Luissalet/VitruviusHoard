@@ -93,7 +93,6 @@ hashes and retained observations belong to reader evidence and are not inserted
 into that document. Analyst-authored prose still requires source-independent
 specification discipline; this feature cannot guarantee that automatically.
 
-See [the acceptance record](../tasks/submission993.md) for the measured original
-browser, MCP, interface, transfer and regression cases. Theseus remains
+Theseus remains
 incomplete; the [coverage ledger](../software_native/theseus-limits.md) retains
 the other platform, runtime and reconstruction gaps.

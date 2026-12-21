@@ -30,3 +30,12 @@ __pycache__/
 OBJETIVOS.md
 PENDIENTES.md
 theseus_tests/fixtures/managed_oracle/obj/
+
+# Local notes, run output and databases: never published
+/tasks/
+/logs/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
