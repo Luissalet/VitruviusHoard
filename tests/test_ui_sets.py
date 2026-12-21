@@ -24,7 +24,9 @@ def test_three_bundled_sets_each_with_their_licence_and_pinned_commit():
         assert owner["license"] == "MIT" and len(owner["commit"]) == 40 and owner["source"].startswith("https://github.com/")
         assert "MIT License" in (ui_sets.ROOT / set_id / "LICENSE").read_text(encoding="utf-8")
         for c in owner["controls"]:
-            assert (ui_sets.ROOT / set_id / c["file"]).stat().st_size == c["bytes"] > 1000
+            data = (ui_sets.ROOT / set_id / c["file"]).read_bytes()
+            plain = len(data.replace(b"\r\n", b"\n"))
+            assert c["bytes"] in (plain, plain + data.count(b"\n")) and plain > 1000  # either line ending of the checkout
             assert c["use_when_es"] and c["avoid_when_es"] and c["demo"].startswith("<" + c["tag"])
 
 

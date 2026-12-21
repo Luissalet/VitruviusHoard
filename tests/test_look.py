@@ -41,6 +41,7 @@ def browser():
 
 def test_a_generated_page_gets_each_fault_with_its_place(browser, tmp_path):
     out = check("", html=GENERATED, browser=browser, widths=[1440, 390], wait=100, out=tmp_path)
+    assert "no-system" in {f["rule"] for f in out["findings"]}
     rules = {f["rule"]: f for f in out["findings"]}
     assert {"gradient", "glow", "pill", "figure-tiles", "huge-type", "caps", "slogan", "emoji", "centred-stack", "endless-motion", "hover-lift",
             "contrast", "untranslated", "leaked-value", "raw-control"} <= set(rules)
@@ -54,7 +55,7 @@ def test_a_generated_page_gets_each_fault_with_its_place(browser, tmp_path):
 
 
 def test_a_dense_list_has_nothing_to_answer(browser):
-    out = check("", html=PLAIN, browser=browser, widths=[1440, 390], wait=100)
+    out = check("", html=PLAIN, browser=browser, widths=[1440, 390], wait=100, limits_={"profile": "app", "tap": 28})
     assert out["findings"] == [] and out["verdict"] == "clean" and out["score"] == 0
 
 
@@ -62,6 +63,33 @@ def test_content_and_data_colours_are_left_alone(browser):
     page = PLAIN.replace("<ul>", '<div data-look="content"><h2 style="font-size:60px;text-transform:uppercase">Capítulo uno</h2></div><ul>')
     out = check("", html=page, browser=browser, widths=[1440], wait=50)
     assert not {"huge-type", "caps"} & {f["rule"] for f in out["findings"]}
+
+
+def test_buttons_that_do_nothing_are_found_without_writing(browser, tmp_path):
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import threading
+    seen = []
+
+    class Site(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200); self.send_header("content-type", "text/html; charset=utf-8"); self.end_headers()
+            self.wfile.write("""<!doctype html><html lang="es"><body><button id="mute">Nada</button><button id="adds" onclick="document.body.append('x')">Añade</button>
+<button id="writes" onclick="fetch('/thing', {method: 'DELETE'})">Borra</button><button id="on" aria-pressed="true">Elegido</button></body></html>""".encode())
+
+        def do_DELETE(self):
+            seen.append(self.path); self.send_response(200); self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        out = check(f"http://127.0.0.1:{server.server_port}/", browser=browser, widths=[1440], wait=50, press=True)
+    finally:
+        server.shutdown()
+    dead = next(f for f in out["findings"] if f["rule"] == "dead-button")
+    assert [s["sel"] for s in dead["sites"]] == ["button#mute"] and seen == []
 
 
 def test_a_capture_alone_shows_light_and_equal_boxes(tmp_path):

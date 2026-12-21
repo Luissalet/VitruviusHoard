@@ -1939,6 +1939,8 @@ class LookCheckArgs(BaseModel):
     root: Optional[str] = Field(None, max_length=300, description="Measure only inside this selector.")
     ignore: str = Field("", max_length=600, description="Leave these selectors out.")
     skip: Optional[list[str]] = Field(None, max_length=60, description="Rule ids to leave out.")
+    press: bool = Field(False, description="Also press every button and report the ones that do nothing. Requests that write are cut.")
+    profile: Optional[Literal["hoard", "app", "page"]] = Field(None, description="hoard = a family app against the family theme (default for local addresses); app = any application; page = a web page.")
     wait_ms: int = Field(900, ge=0, le=15000)
     lang: Optional[Literal["es", "en"]] = None
 

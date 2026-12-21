@@ -65,9 +65,11 @@ def _target(svc, url, html, path, render_id, project_id, page) -> tuple[Optional
 def run(svc, *, url: Optional[str] = None, html: Optional[str] = None, path: Optional[str] = None, render_id: Optional[str] = None,
         project_id: Optional[str] = None, page: str = "/",
         widths: Optional[list[int]] = None, schemes: Optional[list[str]] = None, click: Optional[list[str]] = None, root: Optional[str] = None,
-        ignore: str = "", skip: Optional[list[str]] = None, wait_ms: int = 900, title: str = "", lang: Optional[str] = None) -> dict[str, Any]:
+        ignore: str = "", skip: Optional[list[str]] = None, press: bool = False, profile: Optional[str] = None, wait_ms: int = 900, title: str = "", lang: Optional[str] = None) -> dict[str, Any]:
     lang = i18n.norm_lang(lang)
     target, source, name = _target(svc, url, html, path, render_id, project_id, page)
+    if not profile:  # the family's apps answer to the family theme; what is made here, or found outside, to its own
+        profile = "hoard" if target and not project_id and urlparse(target).hostname in LOOPBACK else "app" if project_id else "page"
     look_id = uuid.uuid4().hex[:12]
     folder = _root(svc) / look_id
     folder.mkdir()
@@ -83,13 +85,14 @@ def run(svc, *, url: Optional[str] = None, html: Optional[str] = None, path: Opt
                 svc.check_url(target)
             worker = svc.app_browser if local else svc.browser
             out = worker.look(target=target or "", html=source, widths=sorted({int(w) for w in widths or (1440, 390)}, reverse=True), schemes=schemes or ["dark"],
-                              click=click or [], root=root, ignore=ignore, skip=skip or [], wait=wait_ms, out=folder, lang=lang)
+                              click=click or [], root=root, ignore=ignore, skip=skip or [], press=press, wait=wait_ms, out=folder, lang=lang,
+                              limits_={"profile": profile})
         if out.get("error"):
             raise ValueError(f"{out['error']}" + (f" ({out['hint']})" if out.get("hint") else ""))
     except Exception:
         shutil.rmtree(folder, ignore_errors=True)
         raise
-    out.update(id=look_id, title=title or name, source=name if source is not None else (target or name), lang=lang, created_ts=time.time(), ms=round((time.monotonic() - t0) * 1000))
+    out.update(id=look_id, profile=profile, title=title or name, source=name if source is not None else (target or name), lang=lang, created_ts=time.time(), ms=round((time.monotonic() - t0) * 1000))
     for s in out["screens"]:
         for key in ("shot", "marks"):
             if s.get(key):

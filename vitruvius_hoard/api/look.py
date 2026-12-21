@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from .. import i18n
-from ..look import RULES, limits, service
+from ..look import PROFILES, RULES, service
 from .deps import services
 from .studio import _lang, _run
 
@@ -29,6 +29,8 @@ class LookBody(BaseModel):
     root: Optional[str] = Field(None, max_length=300)
     ignore: str = Field("", max_length=600)
     skip: Optional[list[str]] = Field(None, max_length=60)
+    press: bool = False
+    profile: Optional[Literal["hoard", "app", "page"]] = None
     wait_ms: int = Field(900, ge=0, le=15000)
     title: str = Field("", max_length=200)
     lang: Optional[str] = Field(None, max_length=8)
@@ -47,7 +49,7 @@ def look_list(request: Request, limit: int = Query(20, ge=1, le=60), source: Opt
 @router.get("/rules")
 def look_rules(request: Request, lang: Optional[str] = Query(None, max_length=8)):
     es = i18n.norm_lang(lang, request.headers.get("accept-language")) == "es"
-    return {"limits": limits(), "rules": [{"rule": k, "level": v[0], "weight": v[1], "title": v[2 if es else 4], "fix": v[3 if es else 5]} for k, v in RULES.items()]}
+    return {"profiles": PROFILES, "rules": [{"rule": k, "level": v[0], "weight": v[1], "title": v[2 if es else 4], "fix": v[3 if es else 5]} for k, v in RULES.items()]}
 
 
 @router.get("/{look_id}")

@@ -9703,6 +9703,30 @@
           "description": "Rule ids to leave out.",
           "title": "Skip"
         },
+        "press": {
+          "default": false,
+          "description": "Also press every button and report the ones that do nothing. Requests that write are cut.",
+          "title": "Press",
+          "type": "boolean"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "enum": [
+                "hoard",
+                "app",
+                "page"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "hoard = a family app against the family theme (default for local addresses); app = any application; page = a web page.",
+          "title": "Profile"
+        },
         "wait_ms": {
           "default": 900,
           "maximum": 15000,

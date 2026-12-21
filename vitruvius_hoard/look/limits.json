@@ -1,0 +1,22 @@
+{
+  "hoard": {
+    "gradient_delta": 0.045, "gradient_chroma": 0.035, "glow_blur": 6, "glow_alpha": 0.36, "shadow_blur": 40, "radius": 11, "radii": 5, "glass": 8, "nesting": 3,
+    "type": 19.6, "sizes": 6, "weights": 3, "families": 1, "prose": 90, "tap": 36, "first": 0.3, "primary": 1, "accent_area": 0.03, "chroma": 0.07, "accents": 2,
+    "transition": 220, "rows": 20, "row_height": 44, "hole": 200, "press": 60, "off": [],
+    "system": {
+      "name": "Hoard", "prefix": "--hoard-", "needs": "--hoard-base", "accent": "--hoard-acento", "tone": "--hoard-tono",
+      "type_scale": ["--hoard-f0", "--hoard-f1", "--hoard-f2", "--hoard-f3", "--hoard-f4"], "type_also": [15.5, 16], "font": "Radio Canada", "reading_font": "Literata", "radii": [0, 1, 2, 3, 4, 5, 7, 9, 11]
+    }
+  },
+  "app": {
+    "gradient_delta": 0.05, "gradient_chroma": 0.04, "glow_blur": 8, "glow_alpha": 0.4, "shadow_blur": 40, "radius": 16, "radii": 5, "glass": 6, "nesting": 3,
+    "type": 32, "sizes": 8, "weights": 3, "families": 2, "prose": 160, "tap": 32, "first": 0.4, "primary": 1, "accent_area": 0.12, "chroma": 0.07, "accents": 3,
+    "transition": 320, "rows": 14, "row_height": 64, "hole": 260, "press": 60, "off": ["middot"], "system": null
+  },
+  "page": {
+    "gradient_delta": 0.06, "gradient_chroma": 0.05, "glow_blur": 10, "glow_alpha": 0.4, "shadow_blur": 60, "radius": 28, "radii": 6, "glass": 6, "nesting": 4,
+    "type": 160, "sizes": 10, "weights": 4, "families": 3, "prose": 400, "tap": 32, "first": 2, "primary": 2, "accent_area": 0.4, "chroma": 0.08, "accents": 3,
+    "transition": 700, "rows": 0, "row_height": 400, "hole": 500, "press": 60,
+    "off": ["middot", "explaining-subtitle", "explaining-text", "serif-title", "loose-rows", "content-low", "empty-hole", "wide-tracking", "slow-transition", "off-scale"], "system": null
+  }
+}

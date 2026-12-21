@@ -21,16 +21,33 @@ from typing import Any, Iterable, Optional
 
 HERE = Path(__file__).resolve().parent
 PROBE = (HERE / "probe.js").read_text(encoding="utf-8")
-LIMITS_FILE = HERE / "limits.json"
-DEFAULT_LIMITS: dict[str, float] = {
-    "gradient_delta": 0.045, "shadow_blur": 40, "radius": 14, "radii": 4, "glass": 6, "nesting": 3, "type": 28, "sizes": 7, "weights": 3,
-    "families": 2, "prose": 110, "tap": 28, "first": 0.34, "primary": 2, "chroma": 0.07, "accents": 2, "transition": 400,
-}
+PROFILES: dict[str, dict] = json.loads((HERE / "limits.json").read_text(encoding="utf-8"))
 
 # rule: (level, weight, es title, es fix, en title, en fix)
 RULES: dict[str, tuple[str, int, str, str, str, str]] = {
     "gradient-text": ("fail", 12, "Texto con degradado", "Un color plano del sistema.", "Gradient text", "One flat colour from the system."),
     "gradient": ("fail", 9, "Degradado de relleno", "Relleno plano; la profundidad sale del tono y del borde.", "Gradient fill", "Flat fill; depth comes from tone and edge."),
+    "grey-gradient": ("warn", 3, "Degradado gris en una superficie", "Superficie plana del sistema.", "Grey gradient on a surface", "Flat system surface."),
+    "no-system": ("warn", 6, "La pantalla no carga el tema", "Carga hoard-theme.css y pon class=\"h\" en <body>.", "The screen does not load the theme", "Load hoard-theme.css and put class=\"h\" on <body>."),
+    "off-token": ("warn", 5, "Color fuera del tema", "Usa la variable --hoard-* que toque; si el color es un dato, data-look=\"data\".", "Colour outside the theme", "Use the right --hoard-* variable; if the colour is data, data-look=\"data\"."),
+    "off-scale": ("warn", 5, "Tamaño de letra fuera de la escala", "Usa --hoard-f0 a --hoard-f4.", "Type size outside the scale", "Use --hoard-f0 to --hoard-f4."),
+    "off-font": ("warn", 5, "Tipografía que no es la del tema", "font-family: var(--hoard-sans).", "Typeface that is not the theme's", "font-family: var(--hoard-sans)."),
+    "off-radius": ("warn", 3, "Radio fuera de la escala", "3 insignia, 5 control, 7 menú, 11 ventana suelta.", "Radius outside the scale", "3 badge, 5 control, 7 menu, 11 loose window."),
+    "accent-area": ("fail", 6, "Demasiado acento", "El acento solo en la acción principal y lo elegido.", "Too much accent", "Accent only on the main action and what is selected."),
+    "middot": ("fail", 4, "Datos unidos con « · »", "Columnas, comas o dos líneas.", "Facts joined with “ · ”", "Columns, commas or two lines."),
+    "long-dash": ("fail", 4, "Frase con guion largo", "Dos frases, dos puntos o una coma.", "Sentence with a long dash", "Two sentences, a colon or a comma."),
+    "filler": ("fail", 5, "Dato de relleno", "Datos que parezcan de una persona.", "Filler data", "Data that could be a person's."),
+    "serif-title": ("fail", 5, "Serif en un título de interfaz", "La letra del sistema; la serif, solo para textos que se leen.", "Serif in an interface title", "The system face; serif only for reading."),
+    "mono-ornament": ("warn", 4, "Letra de ancho fijo de adorno", "Solo para código, rutas y cifras que se alinean.", "Decorative monospace", "Only for code, paths and aligned figures."),
+    "loose-rows": ("fail", 6, "Filas demasiado altas", "Fila de 30 px (36 con miniatura).", "Rows too tall", "30 px rows (36 with a thumbnail)."),
+    "empty-hole": ("warn", 4, "Hueco vacío en mitad del contenido", "Junta los bloques o enseña algo ahí.", "Empty hole in the middle of the content", "Bring the blocks together or show something there."),
+    "all-centred": ("fail", 5, "Todo centrado", "A la izquierda; las cifras, a la derecha.", "Everything centred", "Left-aligned; figures to the right."),
+    "figures-left": ("warn", 3, "Cifras sin alinear a la derecha", "Clase h-num en la columna.", "Figures not right-aligned", "Class h-num on the column."),
+    "colour-dots": ("fail", 5, "Puntos de color delante de las líneas", "Una insignia con palabra, solo si cambia lo que harías.", "Coloured dots before each line", "A badge with a word, only if it changes what you would do."),
+    "prose-on-glass": ("warn", 4, "Texto largo sobre cristal", "Lo que se lee, sobre --hoard-base.", "Long text on glass", "What is read goes on --hoard-base."),
+    "unnamed-icon": ("fail", 6, "Icono sin nombre", "aria-label o title.", "Icon without a name", "aria-label or title."),
+    "invisible-focus": ("fail", 5, "Foco que no se ve", "outline: 2px solid var(--hoard-acento) en :focus-visible.", "Focus that cannot be seen", "outline: 2px solid var(--hoard-acento) on :focus-visible."),
+    "dead-button": ("fail", 9, "Botón que no hace nada", "Dale su acción o quítalo.", "Button that does nothing", "Give it its action or remove it."),
     "glow": ("fail", 9, "Halo de color", "Quita la sombra de color; marca el estado con el tono o el borde.", "Coloured glow", "Drop the coloured shadow; show state with tone or edge."),
     "blob": ("fail", 9, "Mancha difuminada de fondo", "Quítala.", "Blurred blob in the background", "Remove it."),
     "grid-backdrop": ("fail", 7, "Cuadrícula o trama decorativa de fondo", "Quítala; un fondo liso.", "Decorative grid or pattern behind the page", "Remove it; a plain surface."),
@@ -57,7 +74,7 @@ RULES: dict[str, tuple[str, int, str, str, str, str]] = {
     "many-families": ("warn", 4, "Demasiadas familias tipográficas", "Una para la interfaz y, si hace falta, otra de ancho fijo.", "Too many typefaces", "One for the interface and, if needed, a monospace."),
     "centred-stack": ("fail", 6, "Pila centrada de título, frase y botón", "Alinéalo a la izquierda donde irá el contenido, con la acción al lado.", "Centred stack of title, sentence and button", "Align it left where the content will be, with the action beside it."),
     "content-low": ("warn", 5, "El contenido empieza demasiado abajo", "Sube la lista o el lienzo; cabecera en una sola línea.", "Content starts too low", "Move the list or canvas up; one-line header."),
-    "many-primaries": ("warn", 4, "Varios botones principales a la vez", "Uno relleno por pantalla; los demás, de texto.", "Several primary buttons at once", "One filled button per screen; the rest as text."),
+    "many-primaries": ("fail", 5, "Varios botones principales en la misma zona", "Uno relleno por zona.", "Several primary buttons in the same area", "One filled button per area."),
     "many-accents": ("fail", 7, "Más de un color de acento", "Un acento; verde, ámbar y rojo solo para estados pequeños. Si el color es un dato, data-look=\"data\".", "More than one accent colour", "One accent; green, amber and red only for small states. If the colour is data, data-look=\"data\"."),
     "stock-violet": ("warn", 6, "Violeta de serie como color principal", "Usa el acento de la app.", "Stock violet as the main colour", "Use the app's accent."),
     "endless-motion": ("fail", 6, "Movimiento que no acaba", "Que se mueva solo al cambiar algo.", "Motion that never ends", "Move only when something changes."),
@@ -69,7 +86,7 @@ RULES: dict[str, tuple[str, int, str, str, str, str]] = {
     "cut-text": ("fail", 7, "Texto cortado", "Que la caja crezca con el texto, o puntos suspensivos con el texto completo en title.", "Text cut off", "Let the box grow, or use an ellipsis with the full text in title."),
     "ellipsis-no-title": ("warn", 2, "Texto recortado sin forma de leerlo entero", "Pon el texto completo en title.", "Truncated text with no way to read it whole", "Put the full text in title."),
     "overlap": ("fail", 8, "Textos encimados", "Dales sitio propio.", "Text on top of text", "Give each its own space."),
-    "small-target": ("warn", 4, "Botón demasiado pequeño para el dedo", "Amplía la zona táctil.", "Target too small for a finger", "Enlarge the touch area."),
+    "small-target": ("fail", 5, "Botón demasiado pequeño para el dedo", "Amplía la zona táctil.", "Target too small for a finger", "Enlarge the touch area."),
     "raw-control": ("fail", 6, "Control del navegador sin estilo", "font: inherit y los tokens del sistema.", "Unstyled browser control", "font: inherit and the system tokens."),
     "leaked-value": ("fail", 9, "Valor interno a la vista", "Trata el dato que falta.", "Internal value on screen", "Handle the missing value."),
     "raw-key": ("fail", 8, "Clave sin traducir a la vista", "Añade el texto en los dos idiomas.", "Untranslated key on screen", "Add the text in both languages."),
@@ -87,11 +104,9 @@ WORDS = {
 
 
 def limits(over: Optional[dict] = None) -> dict[str, Any]:
-    out = dict(DEFAULT_LIMITS)
-    if LIMITS_FILE.is_file():
-        out.update(json.loads(LIMITS_FILE.read_text(encoding="utf-8")))
-    out.update(over or {})
-    return out
+    """The limits of a profile (``{"profile": "hoard" | "app" | "page", …}``) with whatever else is given on top."""
+    over = dict(over or {})
+    return {**PROFILES[over.pop("profile", None) or "hoard"], **over}
 
 
 # ------------------------------------------------------------------------------------------------ what was measured, in words
@@ -138,6 +153,33 @@ def measured(rule: str, g: dict, lang: str) -> str:
             unit = " px" if rule in ("huge-type", "content-low") else (" ms" if rule == "slow-transition" else "")
             tail = f": {', '.join(map(_n, get('sizes') or get('weights') or get('labels') or []))}" if (get("sizes") or get("weights") or get("labels")) else ""
             return f"{_n(have)}{unit} ({'máx.' if es else 'max'} {_n(get('max'))}){tail}"
+        if rule == "off-token":
+            use = {"fill": "relleno", "text": "texto"}.get(get("as"), get("as")) if es else get("as")
+            return f"{get('color')} α{get('alpha')} ({use}), {get('uses')} " + ("usos" if es else "uses")
+        if rule == "off-scale":
+            return f"{_n(get('size'))} px, {get('uses')} " + ("usos" if es else "uses") + (" (escala " if es else " (scale ") + ", ".join(map(_n, get("scale", []))) + ")"
+        if rule in ("off-font", "serif-title", "mono-ornament"):
+            return str(get("font"))
+        if rule == "off-radius":
+            return f"{_n(get('radius'))} px, {get('uses')} " + ("usos" if es else "uses")
+        if rule == "accent-area":
+            return f"{_n(get('share'))} % (" + ("máx." if es else "max") + f" {_n(get('max'))} %)"
+        if rule == "loose-rows":
+            return (f"{get('height')} px de alto, {get('seen')} a la vista de {get('n')}" if es else f"{get('height')}px tall, {get('seen')} in view of {get('n')}")
+        if rule == "empty-hole":
+            return f"{get('height')} px"
+        if rule == "all-centred":
+            return f"{get('n')} " + ("de" if es else "of") + f" {get('of')}"
+        if rule == "unnamed-icon":
+            return "×".join(map(str, get("size", []))) + " px"
+        if rule == "grey-gradient":
+            return f"{get('from')} → {get('to')}"
+        if rule == "no-system":
+            return str(get("needs"))
+        if rule == "invisible-focus":
+            return "sin cambio al enfocar" if es else "no change on focus"
+        if rule == "dead-button":
+            return "sin cambio en la página ni petición" if es else "no change in the page, no request"
         if rule == "caps":
             return f"{get('via')} {_n(get('size'))}px"
         if rule == "wide-tracking":
@@ -408,6 +450,8 @@ def check_page(page, *, scheme: str = "", root: Optional[str] = None, ignore: st
     data = page.evaluate(PROBE, cfg)
     tall = min(int(data["page"]["doc"][1]), 6000)
     shot = page.screenshot(type="png", animations="disabled", **({"clip": {"x": 0, "y": 0, "width": data["page"]["width"], "height": tall}, "full_page": True} if full else {}))
+    off = set(cfg["limits"].get("off") or [])
+    data["hits"] = [h for h in data["hits"] if h["rule"] not in off]
     screen = {"width": data["page"]["width"], "height": data["page"]["height"], "scheme": scheme, "hits": data["hits"], "hues": data["hues"], "stats": data["stats"],
               "page": data["page"], "name": name}
     np = _np()
@@ -421,7 +465,8 @@ def check_page(page, *, scheme: str = "", root: Optional[str] = None, ignore: st
         known = [h["box"] for h in data["hits"] if h["rule"] in ("gradient", "glow", "blob", "grid-backdrop", "floating-shadow") and h.get("box")]
         pad = [[b[0] - 60, b[1] - 60, b[2] + 120, b[3] + 120] for b in known]
         if not root:
-            screen["hits"] += ramps(np, img, data["media"] + pad)
+            chroma = float(cfg["limits"].get("gradient_chroma") or 0.035)
+            screen["hits"] += [r for r in ramps(np, img, data["media"] + pad) if r["got"]["chroma"] > chroma + 0.01]
     if out:
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)
@@ -513,6 +558,45 @@ def as_text(rep: dict, lang: str = "es", sites: int = 4) -> str:
     return "\n".join(lines)
 
 
+BUTTONS = """([root, ignore]) => [...document.querySelectorAll('button,[role=button],summary')].filter(b => b.offsetParent !== null && !b.disabled && b.getAttribute('aria-disabled') !== 'true'
+  && (!root || b.closest(root)) && !(ignore && b.closest(ignore)) && !b.closest('[data-look=content]')).map(b => { const r = b.getBoundingClientRect(); let s = b.tagName.toLowerCase(); if (b.id) s += '#' + b.id; for (const c of [...b.classList].slice(0, 2)) s += '.' + c;
+  return { sel: s, text: (b.getAttribute('aria-label') || b.textContent || b.title || '').trim().slice(0, 60), box: [r.x + scrollX, r.y + scrollY, r.width, r.height].map(Math.round), on: ['aria-pressed', 'aria-selected', 'aria-current', 'aria-checked'].some(a => /^(true|page)$/.test(b.getAttribute(a) || '')) }; })"""
+PRESS = """async ([i, root, ignore]) => { const b = [...document.querySelectorAll('button,[role=button],summary')].filter(b => b.offsetParent !== null && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && (!root || b.closest(root)) && !(ignore && b.closest(ignore)) && !b.closest('[data-look=content]'))[i];
+  if (!b) return null; const snap = () => location.href + document.documentElement.outerHTML + [...document.querySelectorAll('input,textarea,select')].map(e => e.value + e.checked).join() + [...document.querySelectorAll('*')].reduce((n, e) => n + e.scrollTop, scrollY) + (document.activeElement?.tagName || '');
+  const a = snap(); b.click(); await new Promise(r => setTimeout(r, 260)); return a !== snap(); }"""
+
+
+def press_all(page, most: int, root: Optional[str] = None, ignore: str = "") -> list[dict]:
+    """Press every button of the screen, one at a time from the same starting point. Nothing is written: requests other than reads are cut, and
+    trying one counts as doing something."""
+    asked: list[str] = []
+    page.route("**/*", lambda route: route.fallback() if route.request.method in ("GET", "HEAD", "OPTIONS") else (asked.append(route.request.url), route.abort())[1])
+    page.on("dialog", lambda d: (asked.append("dialog"), d.dismiss()))
+    page.on("popup", lambda p: (asked.append("popup"), p.close()))
+    page.on("download", lambda d: asked.append("download"))
+    page.on("filechooser", lambda f: asked.append("file"))
+    page.on("request", lambda q: asked.append(q.url) if q.resource_type in ("fetch", "xhr") else None)
+    here, out, dirty = page.url, [], False
+    buttons = page.evaluate(BUTTONS, [root, ignore])[:most]
+    for i, b in enumerate(buttons):
+        try:
+            if dirty:
+                page.goto("about:blank")
+                page.goto(here, wait_until="load", timeout=20000)
+                page.wait_for_timeout(500)
+                now = page.evaluate(BUTTONS, [root, ignore])
+                if i >= len(now) or now[i]["text"] != b["text"]:
+                    continue
+            asked.clear()
+            changed = page.evaluate(PRESS, [i, root, ignore])
+            dirty = bool(changed) or bool(asked)
+            if changed is False and not asked and not b["on"]:
+                out.append({"rule": "dead-button", "sel": b["sel"], "text": b["text"], "box": b["box"], "got": {}})
+        except Exception:  # noqa: BLE001 — it navigated or closed: it did something
+            dirty = True
+    return out
+
+
 SETTLE = "() => Promise.race([Promise.all([document.fonts ? document.fonts.ready : 0, ...document.getAnimations().filter(a => { const t = a.effect && a.effect.getComputedTiming(); return t && t.iterations !== Infinity; }).map(a => a.finished.catch(() => 0))]), new Promise(r => setTimeout(r, 1500))]).then(() => true)"
 SET_SCHEME = """(s) => { const r = document.documentElement; for (const k of ['data-theme', 'data-scheme', 'data-color-scheme', 'data-mode']) if (r.hasAttribute(k)) r.setAttribute(k, s);
   if (r.classList.contains('dark') || r.classList.contains('light')) { r.classList.remove('dark', 'light'); r.classList.add(s); } }"""
@@ -520,23 +604,23 @@ SET_SCHEME = """(s) => { const r = document.documentElement; for (const k of ['d
 
 def check(target: str, *, widths: Iterable[int] = (1440, 390), schemes: Iterable[str] = ("dark",), height: int = 0, wait: int = 900, click: Iterable[str] = (), root: Optional[str] = None,
           ignore: str = "", lang: str = "es", script: str = "", skip: Iterable[str] = (), limits_: Optional[dict] = None, out: Optional[Path] = None, name: str = "", html: Optional[str] = None,
-          browser=None, prepare=None, locale: str = "", headers: Optional[dict] = None) -> dict:
+          browser=None, prepare=None, locale: str = "", headers: Optional[dict] = None, press: bool = False) -> dict:
     """Open ``target`` (URL, HTML file or picture) at each width and scheme and measure it."""
     path = Path(target) if target and not re.match(r"^[a-z]+://", target) else None
     if path is not None and path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
         return look_at_picture(path, lang, limits_)
     if browser is not None:
-        return _with(browser, target, path, html, widths, schemes, height, wait, click, root, ignore, lang, script, skip, limits_, out, name, locale, headers, prepare)
+        return _with(browser, target, path, html, widths, schemes, height, wait, click, root, ignore, lang, script, skip, limits_, out, name, locale, headers, prepare, press)
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         try:
-            return _with(b, target, path, html, widths, schemes, height, wait, click, root, ignore, lang, script, skip, limits_, out, name, locale, headers, prepare)
+            return _with(b, target, path, html, widths, schemes, height, wait, click, root, ignore, lang, script, skip, limits_, out, name, locale, headers, prepare, press)
         finally:
             b.close()
 
 
-def _with(browser, target, path, html, widths, schemes, height, wait, click, root, ignore, lang, script, skip, limits_, out, name, locale, headers, prepare=None) -> dict:
+def _with(browser, target, path, html, widths, schemes, height, wait, click, root, ignore, lang, script, skip, limits_, out, name, locale, headers, prepare=None, press=False) -> dict:
     screens = []
     for width in widths:
         for scheme in schemes:
@@ -564,6 +648,8 @@ def _with(browser, target, path, html, widths, schemes, height, wait, click, roo
                 page.wait_for_timeout(int(wait))
                 page.evaluate(SETTLE)
                 screens.append(check_page(page, scheme=scheme, root=root, ignore=ignore, lang=lang, limits_=limits_, out=out, name=name))
+                if press and scheme == list(schemes)[0]:
+                    screens[-1]["hits"] += press_all(page, int(limits(limits_).get("press") or 60), root, ignore)
             finally:
                 ctx.close()
     return report(screens, lang=lang, source=target or "html", skip=skip)
@@ -585,6 +671,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--out", default="", help="folder for the captures, plain and marked")
     p.add_argument("--sites", type=int, default=4)
     p.add_argument("--json", action="store_true")
+    p.add_argument("--press", action="store_true", help="also press every button and report the ones that do nothing (writes are cut)")
+    p.add_argument("--profile", default="hoard", choices=sorted(PROFILES), help="hoard: a family app; app: any application; page: a web page")
     p.add_argument("--rules", action="store_true", help="list the rules and stop")
     if "--rules" in (argv if argv is not None else sys.argv[1:]):
         for r, v in RULES.items():
@@ -595,7 +683,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     for i, t in enumerate(a.target):
         t0 = time.monotonic()
         rep = check(t, widths=[int(x) for x in a.width.split(",")], schemes=a.scheme.split(","), height=a.height, wait=a.wait, click=a.click, root=a.root, ignore=a.ignore, lang=a.lang,
-                    script=a.js, skip=[x for x in a.skip.split(",") if x], out=Path(a.out) if a.out else None, name=f"p{i + 1}" if len(a.target) > 1 else "")
+                    script=a.js, skip=[x for x in a.skip.split(",") if x], out=Path(a.out) if a.out else None, name=f"p{i + 1}" if len(a.target) > 1 else "", press=a.press, limits_={"profile": a.profile})
         rep["ms"] = round((time.monotonic() - t0) * 1000)
         print(json.dumps(rep, ensure_ascii=False, indent=1) if a.json else as_text(rep, a.lang, a.sites))
         worst = max(worst, 1 if rep["faults"] else 0)

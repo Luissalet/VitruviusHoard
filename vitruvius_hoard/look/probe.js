@@ -45,6 +45,13 @@
   const own = (el) => { let s = ""; for (const n of el.childNodes) if (n.nodeType === 3) s += n.nodeValue + " "; return clean(s); };
   const baseBg = (() => { for (const el of [document.body, document.documentElement]) { const c = rgba(getComputedStyle(el).backgroundColor); if (c[3] > 0.5) return over(c, [255, 255, 255, 1]); }
     return matchMedia("(prefers-color-scheme: dark)").matches && /dark/.test(getComputedStyle(document.documentElement).colorScheme) ? [18, 18, 18, 1] : [255, 255, 255, 1]; })();
+  /* A sheet of paper, a reading face or a thumbnail is a person's content, not interface */
+  const vars = getComputedStyle(document.documentElement);
+  const S = L.system && L.system.needs && vars.getPropertyValue(L.system.needs).trim() ? L.system : null;
+  const papers = S ? [S.prefix + "papel", S.prefix + "papel-2"].map((p) => rgba(vars.getPropertyValue(p).trim())).filter((c) => c[3] > 0.9) : [];
+  const sheet = (el, cs, box) => { if (!S || (el.matches && el.matches("button,input,select,a,[role=button]"))) return false;
+    if (S.reading_font && cs.fontFamily.replace(/["']/g, "").startsWith(S.reading_font)) return true; if (parseFloat(cs.fontSize) < 9 && own(el)) return true;
+    const f = rgba(cs.backgroundColor); return f[3] > 0.9 && box.width * box.height > 1200 && papers.some((p) => dE(p, f) < 0.004); };
   const walk = (el, parent, clip, alpha, content) => {
     if (recs.length > 9000 || SKIP.has(el.tagName)) return;
     if (ignore && el.matches && el.matches(ignore)) return;
@@ -56,7 +63,7 @@
     const contents = cs.display === "contents";
     let r = [Math.max(b.left, clip[0]), Math.max(b.top, clip[1]), Math.min(b.right, clip[2]), Math.min(b.bottom, clip[3])];
     const shown = contents || (cs.visibility === "visible" && b.width > 0.5 && b.height > 0.5 && r[2] - r[0] > 0.5 && r[3] - r[1] > 0.5 && !(b.width <= 2 && b.height <= 2 && el.childElementCount + el.childNodes.length > 0));
-    const isContent = content || !!(el.matches && el.matches(CONTENT));
+    const isContent = content || !!(el.matches && el.matches(CONTENT)) || sheet(el, cs, b);
     let rec = parent;
     const svg = el instanceof SVGElement;
     if (shown && !contents) {
@@ -112,7 +119,11 @@
   const inter = (rec) => rec.el.matches?.('button,a[href],input,select,textarea,summary,[role=button],[role=tab],[role=option],[role=menuitem],[role=switch],[role=checkbox],[role=radio],[role=link],[tabindex="0"]');
   const areaOf = (rec) => rec.vis[2] * rec.vis[3];
   const under = (rec, q) => !!rec.el.closest?.(q);
-  const overlay = (rec) => { for (let p = rec; p; p = p.parent) if (/^(fixed|absolute)$/.test(p.cs.position) && (p.fill[3] > 0.6 || p.cs.backdropFilter !== "none")) return p; return null; };
+  const overlay = (rec) => { for (let p = rec; p; p = p.parent) if ((/^(fixed|absolute|sticky)$/.test(p.cs.position) && p.fill[3] > 0.3) || (p.cs.backdropFilter && p.cs.backdropFilter !== "none")) return p; return null; };
+  const covered = (rec) => { if (!rec.tb) return false; const [x, y, w, h] = [rec.tb[0] - sx, rec.tb[1] - sy, rec.tb[2], rec.tb[3]]; let on = 0, n = 0; for (const f of [0.1, 0.5, 0.9]) { const px = x + w * f, py = y + h / 2; if (px < 0 || py < 0 || px >= vw || py >= vh) continue; n++; let t = document.elementFromPoint(px, py); while (t && t.shadowRoot) { const q = t.shadowRoot.elementFromPoint(px, py); if (!q || q === t) break; t = q; } if (t && !(rec.el.contains(t) || t.contains(rec.el))) on++; } return n > 0 && on >= n / 2 && on > 0; };
+
+  const glassy = (rec) => !!rec.cs.backdropFilter && rec.cs.backdropFilter !== "none";
+  const root_px = (name) => { const v = vars.getPropertyValue(name).trim(); return /px$/.test(v) ? parseFloat(v) : null; };
 
   /* ---- fills, light and shadow */
   const layers = (rec) => {
@@ -136,7 +147,12 @@
         const tile = split(c.backgroundSize || "").some((s) => { const m = /^([\d.]+)px/.exec(s); return m && +m[1] <= 80; });
         if (text && rec.text) hit("gradient-text", rec, { from: a && hex(a), to: b && hex(b) });
         else if ((tile || /repeating-/.test(bgi)) && d > 0.012 && area > 40000) hit("grid-backdrop", rec, { tile: c.backgroundSize });
-        else if (d > L.gradient_delta && area > 500 && Math.min(rec.vis[2], rec.vis[3]) > 4) hit("gradient", rec, { from: hex(a), to: hex(b), delta: +d.toFixed(3), layer: ps || undefined });
+        else if (d > L.gradient_delta && area > 500 && Math.min(rec.vis[2], rec.vis[3]) > 4) {
+          const p = lch(a), q = lch(b), chroma = Math.max(p[1], q[1]); const turn = Math.min(Math.abs(p[2] - q[2]), 360 - Math.abs(p[2] - q[2]));
+          const key = rec.h <= 46 && inter(rec) && (chroma < L.gradient_chroma || turn < 40 || Math.min(p[1], q[1]) < 0.03);
+          if (chroma >= L.gradient_chroma && !key) hit("gradient", rec, { from: hex(a), to: hex(b), delta: +d.toFixed(3), layer: ps || undefined });
+          else if (!key && d > 0.12 && rec.w * rec.h < vw * vh * 0.8 && !rec.cs.maskImage.includes("gradient") && !glassy(rec)) hit("grey-gradient", rec, { from: hex(a), to: hex(b), delta: +d.toFixed(3), layer: ps || undefined });
+        }
       }
       for (const [prop, value] of [["box-shadow", c.boxShadow], ["text-shadow", c.textShadow]]) {
         if (!value || value === "none") continue;
@@ -145,8 +161,8 @@
           const [x = 0, y = 0, blur = 0, spread = 0] = px; const inset = /inset/.test(s);
           if (col[3] < 0.05) continue;
           const chroma = lch(col)[1];
-          if (chroma > 0.05 && blur >= 6 && col[3] * rec.op > 0.08) hit("glow", rec, { prop, color: hex(col), alpha: +col[3].toFixed(2), blur, layer: ps || undefined });
-          else if (prop === "text-shadow" && blur > 0 && col[3] > 0.15) hit("glow", rec, { prop, color: hex(col), alpha: +col[3].toFixed(2), blur });
+          if (chroma > 0.05 && blur > 0 && (blur > L.glow_blur || col[3] > L.glow_alpha) && col[3] * rec.op > 0.08) hit("glow", rec, { prop, color: hex(col), alpha: +col[3].toFixed(2), blur, layer: ps || undefined });
+          else if (prop === "text-shadow" && blur > 6 && col[3] > 0.15) hit("glow", rec, { prop, color: hex(col), alpha: +col[3].toFixed(2), blur });
           else if (!inset && blur + Math.max(0, spread) >= L.shadow_blur && col[3] >= 0.12 && !overlay(rec) && !/^(fixed|sticky|absolute)$/.test(rec.cs.position) && !under(rec, "dialog,[role=dialog],[role=menu]"))
             hit("floating-shadow", rec, { blur, y, alpha: +col[3].toFixed(2) });
         }
@@ -167,7 +183,7 @@
     if (painted && r > 0 && rec.w > 40 && rec.h > 16) { const k = Math.round(r); if (r < rec.h / 2 - 1) radii.set(k, (radii.get(k) || 0) + 1); }
     if (painted && t && t.length > 1 && rec.h >= 15 && rec.h <= 72 && r >= rec.h / 2 - 1.2 && rec.w >= rec.h * 1.6 && !rec.kids.some((k) => /^(INPUT|TEXTAREA)$/.test(k.el.tagName))
       && !under(rec, "[role=switch],[role=progressbar],[role=slider],meter,progress")) pills.push(rec);
-    if (painted && rec.w * rec.h >= 12000 && rec.w < vw * 0.96 && r > L.radius && !MEDIA.has(rec.el.tagName)) hit("big-radius", rec, { radius: Math.round(r) });
+    if (painted && r > L.radius + 0.6 && r < rec.h / 2 - 1.2 && rec.w >= 30 && rec.w < vw * 0.96 && !MEDIA.has(rec.el.tagName)) hit("big-radius", rec, { radius: Math.round(r), max: L.radius });
     const e = edges(rec); const lc = rgba(rec.cs.borderLeftColor);
     if (e[3] >= 3 && e[3] > e[1] + 1 && rec.h >= 32 && t && lch(lc)[1] > 0.05 && !under(rec, "blockquote")) hit("side-stripe", rec, { width: e[3], color: hex(lc) });
     if (e[0] >= 3 && e[0] > e[2] + 1 && rec.w >= 80 && rec.h >= 48 && t && lch(rgba(rec.cs.borderTopColor))[1] > 0.05 && r > 0) hit("side-stripe", rec, { width: e[0], color: hex(rgba(rec.cs.borderTopColor)), side: "top" });
@@ -224,10 +240,12 @@
       add(sizes, k); add(weights, rec.fw); const fam = (rec.cs.fontFamily || "").split(",")[0].replace(/["']/g, "").trim(); if (!/mono|code|consol|courier/i.test(fam)) add(families, fam);
     }
     const rg = document.createRange(); let tb = null;
-    for (const n of rec.el.childNodes) if (n.nodeType === 3 && n.nodeValue.trim()) { rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width > 1 && q.height > 1) { const c = [q.left, q.top, q.right, q.bottom]; tb = tb ? [Math.min(tb[0], c[0]), Math.min(tb[1], c[1]), Math.max(tb[2], c[2]), Math.max(tb[3], c[3])] : c; } }
+    for (const n of rec.el.childNodes) if (n.nodeType === 3 && n.nodeValue.trim()) { rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width > 1 && q.height > 1) { const c = [q.left, q.top, q.right, q.bottom]; (rec.lines = rec.lines || []).push(c); tb = tb ? [Math.min(tb[0], c[0]), Math.min(tb[1], c[1]), Math.max(tb[2], c[2]), Math.max(tb[3], c[3])] : c; } }
     if (tb) { const v = [rec.vis[0] - sx, rec.vis[1] - sy]; tb = [Math.max(tb[0], v[0]), Math.max(tb[1], v[1]), Math.min(tb[2], v[0] + rec.vis[2]), Math.min(tb[3], v[1] + rec.vis[3])]; }
+    if (rec.lines) rec.lines = rec.lines.map((c) => [Math.max(c[0], rec.vis[0] - sx), Math.max(c[1], rec.vis[1] - sy), Math.min(c[2], rec.vis[0] - sx + rec.vis[2]), Math.min(c[3], rec.vis[1] - sy + rec.vis[3])]);
     rec.tb = tb && tb[2] - tb[0] > 2 && tb[3] - tb[1] > 2 ? [tb[0] + sx, tb[1] + sy, tb[2] - tb[0], tb[3] - tb[1]] : null;
-    if (rec.tb && texts.length < 700 && !rec.el.closest?.("[disabled],[aria-disabled=true]")) {
+    if (rec.tb && covered(rec)) { rec.under = true; }
+    if (rec.tb && !rec.under && texts.length < 700 && !rec.el.closest?.("[disabled],[aria-disabled=true]")) {
       const ink = rgba(rec.cs.webkitTextFillColor || rec.cs.color);
       texts.push({ sel: sel(rec), text: t.slice(0, 60), box: rec.tb.map(Math.round), fs: rec.fs, fw: rec.fw, ink: ink.slice(0, 3).map(Math.round), alpha: +(ink[3] * rec.op).toFixed(3), content: rec.content });
     }
@@ -242,6 +260,12 @@
     if (/^(undefined|null|nan|\[object object\])$/i.test(t) || /\b(undefined|NaN)\b|\[object Object\]/.test(t)) hit("leaked-value", rec, { value: t.slice(0, 40) });
     else if (/^[a-z][a-zA-Z0-9]*([._][a-zA-Z0-9]+)+$/.test(t) && !/\.(\w{1,5})$/.test(t) && !under(rec, "td,[role=cell],kbd,samp")) hit("raw-key", rec, { value: t.slice(0, 60) });
     if (es ? EN.test(t) && !/^(error|no)$/i.test(t) : ES.test(t) && document.documentElement.lang) hit("untranslated", rec, { lang: es ? "es" : document.documentElement.lang });
+    if (/\s·\s/.test(t)) hit("middot", rec, { n: (t.match(/\s·\s/g) || []).length });
+    if (/\s—\s|\s–\s(?!\d)/.test(t) && t.length < 260) hit("long-dash", rec, {});
+    if (/^(lorem\b.*|(elemento|item|ítem|ejemplo|example|tarjeta|card|proyecto|project|usuario|user|título|title) \d{1,2}|foo|bar|baz|test|prueba \d*|john doe|jane doe|acme.*)$/i.test(t)) hit("filler", rec, { value: t.slice(0, 40) });
+    const fam0 = (rec.cs.fontFamily || "").split(",")[0].replace(/["']/g, "").trim();
+    if ((/^H[1-4]$/.test(rec.el.tagName) || (rec.fw >= 600 && rec.fs >= 15)) && (/(serif|georgia|literata|times|garamond|playfair|fraunces|charter|lora|merriweather)/i.test(fam0) && !/sans/i.test(fam0))) hit("serif-title", rec, { font: fam0 });
+    if (/mono|consol|courier|code/i.test(fam0) && letters.length >= 4 && !under(rec, "code,pre,kbd,samp,td,output,[data-look=code]") && !/[\/\\_:=.{}()<>]|\d/.test(t)) hit("mono-ornament", rec, { font: fam0 });
     const ph = PHRASES.find((p) => p.test(t)); if (ph && t.length < 260) hit("slogan", rec, { match: (ph.exec(t) || [""])[0] });
   }
   const heads = recs.filter((r) => !r.svg && !r.content && r.text && r.text.length <= 80 && (/^H[1-4]$/.test(r.el.tagName) || r.el.getAttribute("role") === "heading" || (r.fs >= 17 && r.fw >= 500)));
@@ -254,13 +278,30 @@
     if (words >= 6 && !/\d/.test(s.text) && !/[?:]$/.test(s.text) && !explained.has(s)) { explained.add(s); hit("explaining-subtitle", s, { under: h.text.slice(0, 50), words }); }
   }
   for (const r of flat) {
-    if (explained.has(r) || inter(r) || r.text.length < L.prose || under(r, "li,td,[role=row],[role=option],[role=listitem],[role=log],[role=dialog],[role=alert],[role=status],article,blockquote,label,figcaption,dd")) continue;
+    if (explained.has(r) || inter(r) || r.text.length < L.prose || under(r, "li,td,[role=row],[role=option],[role=listitem],[role=log],[class*=msg],[class*=mensaje],[class*=chat],[class*=conv],.h-suelto,[role=dialog],[role=alert],[role=status],article,blockquote,label,figcaption,dd")) continue;
     hit("explaining-text", r, { chars: r.text.length });
   }
   const used = [...sizes].map(([k, v]) => [k, v.n]).sort((a, b) => a[0] - b[0]);
-  if (used.length > L.sizes) hit("many-sizes", null, { n: used.length, max: L.sizes, sizes: used.map((u) => u[0]) });
+  if (S) {
+    const scale = [...S.type_scale.map(root_px).filter(Boolean), ...(S.type_also || [])];
+    const off = [...sizes].filter(([k]) => !scale.some((v) => Math.abs(v - k) <= 0.3)); for (const [k, v] of off.sort((a, b) => b[1].n - a[1].n).slice(0, 8)) hit("off-scale", v.rec, { size: k, uses: v.n, scale });
+    families.delete(S.reading_font); for (const [f, v] of families) if (f !== S.font) hit("off-font", v.rec, { font: f, uses: v.n, wants: S.font });
+    const off_r = new Map(); for (const rec of recs) { if (rec.svg || rec.content || MEDIA.has(rec.el.tagName) || !boxed(rec)) continue; const q = R(rec); if (q >= Math.min(rec.w, rec.h) / 2 - 1 || q > L.radius) continue; if (!S.radii.some((v) => Math.abs(v - q) <= 0.3)) { const o = off_r.get(q) || { n: 0, rec }; o.n++; off_r.set(q, o); } }
+    for (const [q, o] of off_r) hit("off-radius", o.rec, { radius: q, uses: o.n, scale: S.radii });
+    const mine = []; const all_vars = new Set(); const grab = (rules) => { for (const u of rules || []) { if (u.style) for (const p of u.style) if (p.startsWith(S.prefix)) { all_vars.add(vars.getPropertyValue(p).trim()); if (!u.selectorText || !/:root|theme/.test(u.selectorText) || /[ >]/.test(u.selectorText)) all_vars.add(u.style.getPropertyValue(p).trim()); } if (u.cssRules && u.cssRules.length) grab(u.cssRules); } };
+    for (const ss of document.styleSheets) { try { grab(ss.cssRules); } catch (e) { /* another origin */ } }
+    const bench = document.createElement("i"); bench.style.cssText = "position:absolute;visibility:hidden"; document.body.appendChild(bench); const bs = getComputedStyle(bench);
+    for (const v of all_vars) { if (/^(#|rgb|hsl|okl|color)/.test(v)) { bench.style.color = ""; bench.style.color = v; if (bench.style.color) mine.push(rgba(bs.color)); } } bench.remove();
+    const tone = rgba(vars.getPropertyValue(S.tone).trim() || "transparent");
+    const known = (c) => c[3] < 0.02 || mine.some((m) => Math.abs(m[3] - c[3]) < 0.04 && dE(m, c) < 0.02) || (tone[3] > 0 && dE(tone, c) < 0.03) || (lch(c)[1] < 0.012 && c[3] < 0.35);
+    const strange = new Map();
+    for (const rec of recs) { if (rec.svg || rec.content || MEDIA.has(rec.el.tagName) || rec.el.closest?.("[data-look=data],.h-canal")) continue;
+      for (const [as, c, on] of [["fill", rec.fill, filled(rec)], ["text", rgba(rec.cs.color), !!rec.text]]) if (on && !known(c)) { const k = as + hex(c); const o = strange.get(k) || { n: 0, rec, as, c }; o.n++; strange.set(k, o); } }
+    for (const o of [...strange.values()].sort((a, b) => b.n - a.n).slice(0, 10)) hit("off-token", o.rec, { color: hex(o.c), alpha: +o.c[3].toFixed(2), as: o.as, uses: o.n });
+  } else if (L.system) hits.push({ rule: "no-system", sel: "html", text: "", box: null, got: { needs: L.system.needs, system: L.system.name } });
+  if (!S && used.length > L.sizes) hit("many-sizes", null, { n: used.length, max: L.sizes, sizes: used.map((u) => u[0]) });
   if (weights.size > L.weights) hit("many-weights", null, { n: weights.size, max: L.weights, weights: [...weights.keys()].sort() });
-  if (families.size > L.families) hit("many-families", null, { families: [...families.keys()] });
+  if (!S && families.size > L.families) hit("many-families", null, { families: [...families.keys()] });
 
   /* centred stacks: heading, sentence and button on one axis */
   const stacked = new Set();
@@ -293,14 +334,39 @@
   const T = recs.filter((r) => r.tb && !r.content).sort((a, b) => a.tb[1] - b.tb[1]);
   for (let i = 0, n = 0; i < T.length && n < 12; i++) for (let j = i + 1; j < T.length; j++) {
     const a = T[i], b = T[j]; if (b.tb[1] > a.tb[1] + a.tb[3]) break; if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
-    const w = Math.min(a.tb[0] + a.tb[2], b.tb[0] + b.tb[2]) - Math.max(a.tb[0], b.tb[0]), h = Math.min(a.tb[1] + a.tb[3], b.tb[1] + b.tb[3]) - Math.max(a.tb[1], b.tb[1]);
-    if (w > 3 && h > Math.min(a.tb[3], b.tb[3]) * 0.45 && overlay(a) === overlay(b)) { hit("overlap", b, { with: a.text.slice(0, 40), px: [Math.round(w), Math.round(h)] }); n++; }
+    if (a.under || b.under) continue;
+    let w = 0, h = 0; for (const p of a.lines) for (const q of b.lines) { const ww = Math.min(p[2], q[2]) - Math.max(p[0], q[0]), hh = Math.min(p[3], q[3]) - Math.max(p[1], q[1]); if (ww > 3 && hh > Math.min(p[3] - p[1], q[3] - q[1]) * 0.45 && ww * hh > w * h) { w = ww; h = hh; } }
+    if (w > 3 && overlay(a) === overlay(b)) { hit("overlap", b, { with: a.text.slice(0, 40), px: [Math.round(w), Math.round(h)] }); n++; }
   }
   if (vw <= 520) for (const r of recs) if (!r.svg && inter(r) && !r.content && r.el.tagName !== "INPUT" && Math.min(r.w, r.h) < L.tap && !(r.el.tagName === "A" && r.parent && r.parent.text)) hit("small-target", r, { size: [Math.round(r.w), Math.round(r.h)], min: L.tap });
   if (!cfg.root) {
     const work = recs.filter((r) => !r.svg && r.w > 60 && r.h > 14 && !r.el.closest("nav,header,aside,[role=navigation],[role=banner],[role=tablist]") && (r.el.matches("tr,[role=row],[role=option],[role=listitem],canvas,iframe,video,textarea,[contenteditable]:not([contenteditable=false])") || (r.el.tagName === "LI" && r.parent && r.parent.kids.length >= 3) || (MEDIA.has(r.el.tagName) && r.w * r.h > 12000)));
-    const first = work.sort((a, b) => a.y - b.y)[0]; if (first && first.y > vh * L.first && first.y < vh * 2) hit("content-low", first, { y: Math.round(first.y), max: Math.round(vh * L.first) });
+    const same = new Map(); for (const r of recs) if (!r.svg && r.w > 200 && r.h > 18 && r.h < 400 && r.parent && r.el.className && !r.el.closest("nav,header,aside,[role=tablist]") && !/^(BUTTON|SECTION|HEADER|FORM|LABEL)$/.test(r.el.tagName)) { const k = r.el.className + "|" + Math.round(r.w); const g = same.get(k) || []; g.push(r); same.set(k, g); }
+    for (const g of same.values()) if (g.length >= 3 && g.every((r) => r.parent === g[0].parent)) work.push(g[0]); for (const r of recs) if (!r.svg && r.el.matches("article,[role=log],[role=grid],.h-tabla,.h-rueda .h-fila") && !r.el.closest("nav,aside")) work.push(r);
+    const first = work.sort((a, b) => a.y - b.y)[0]; const read = first && recs.filter((r) => r.tb && r.text.length > 40 && r.y < first.y && !r.el.closest("nav,header,aside")).length >= 3;
+    if (first && !read && first.y > vh * L.first && first.y < vh * 2) hit("content-low", first, { y: Math.round(first.y), max: Math.round(vh * L.first) });
   }
+
+  if (vw >= 1000) {
+    for (const rec of recs) {
+      if (rec.svg || rec.content || rec.kids.length < 8) continue;
+      const rows = rec.kids.filter((k) => !k.svg && k.h >= 18 && k.w > rec.w * 0.8 && deep(k)); if (rows.length < 8) continue;
+      const hs = rows.map((k) => k.h).sort((a, b) => a - b), mid = hs[hs.length >> 1]; if (hs[Math.floor(hs.length * 0.8)] - mid > 6) continue;
+      const seenRows = rows.filter((k) => k.vis[1] < vh && k.vis[1] + k.vis[3] > 0).length; const room = Math.min(vh, rec.vis[1] + rec.vis[3]) - Math.max(0, rec.vis[1]);
+      const pics = rows.filter((k) => mediaShare(k) > 0.02 || k.el.querySelector("img,canvas,video")).length > rows.length / 2;
+      if (!pics && mid > L.row_height) hit("loose-rows", rec, { height: Math.round(mid), max: L.row_height, seen: seenRows, n: rows.length });
+      else if (!pics && room > vh * 0.75 && rows.length > seenRows && seenRows < L.rows && mid > 32) hit("loose-rows", rec, { height: Math.round(mid), seen: seenRows, wants: L.rows, n: rows.length });
+    }
+    const col = cfg.root ? recs[0] : recs.find((r) => r.el.matches(".h-centro,main,[role=main]")); 
+    if (col) { const y1 = Math.min(vh, col.vis[1] + col.vis[3]); const spans = recs.filter((r) => !r.svg && r !== col && col.el.contains(r.el) && (r.tb || MEDIA.has(r.el.tagName) || (r.el.matches("input,textarea,button,select,[contenteditable]")) || r.content) && r.vis[1] < y1).map((r) => [r.vis[1], r.vis[1] + r.vis[3], r]).sort((a, b) => a[0] - b[0]);
+      let end = spans.length ? spans[0][1] : 0; for (const [a, z, r] of spans) { if (a - end > L.hole) { hits.push({ rule: "empty-hole", sel: sel(r), text: label(r), box: [Math.round(col.vis[0]), Math.round(end), Math.round(col.vis[2]), Math.round(a - end)], got: { height: Math.round(a - end), max: L.hole } }); break; } end = Math.max(end, z); } }
+  }
+  const lines = recs.filter((r) => r.tb && !r.content && !inter(r) && r.text.length > 12 && !under(r, "button,a,[role=button],th,dialog,[role=dialog],figure"));
+  const mid = lines.filter((r) => r.cs.textAlign === "center"); if (mid.length >= 4 && mid.length > lines.length * 0.4) hit("all-centred", mid[0], { n: mid.length, of: lines.length });
+  const nums = recs.filter((r) => /^(TD)$/.test(r.el.tagName) && /^[+\-−]?[\d.,\s]+\s?(€|%|\$|kg|g|mm|cm|GB|MB)?$/.test(deep(r)) && deep(r).length > 0 && !/^(right|end)$/.test(r.cs.textAlign)); if (nums.length >= 3) hit("figures-left", nums[0], { n: nums.length, align: nums[0].cs.textAlign });
+  const dots = new Map(); for (const r of recs) if (!r.svg && !r.text && !r.content && filled(r) && r.w >= 4 && r.w <= 12 && Math.abs(r.w - r.h) <= 1 && R(r) >= r.w / 2 - 0.6 && lch(r.paint)[1] > 0.05 && !inter(r)) { const k = sel(r); dots.set(k, [...(dots.get(k) || []), r]); }
+  for (const g of dots.values()) if (g.length >= 3) hit("colour-dots", g[0], { n: g.length });
+  for (const r of recs) if (r.text && r.text.length >= 220 && !r.content) { let p = r; while (p && !glassy(p) && p.fill[3] < 0.6) p = p.parent; if (p && glassy(p)) hit("prose-on-glass", r, { chars: r.text.length }); }
 
   /* ---- controls */
   const primary = [];
@@ -310,12 +376,20 @@
     else if (tag === "SELECT" && /auto|menulist/.test(r.cs.appearance) && lab(r.paint)[0] > 0.95 && lab(r.back)[0] < 0.5) hit("raw-control", r, { control: "select" });
     if ((tag === "BUTTON" || r.el.getAttribute("role") === "button" || (tag === "A" && boxed(r))) && filled(r) && lch(r.paint)[1] > 0.07 && r.w > 40 && r.vis[1] < vh + sy) primary.push(r);
   }
-  if (primary.length > L.primary) hit("many-primaries", primary[1], { n: primary.length, max: L.primary, labels: primary.slice(0, 6).map((p) => label(p).slice(0, 24)) });
+  const zones = new Map(); for (const p of primary) { const z = p.el.closest("dialog,[role=dialog],aside,header,footer,form,[role=toolbar],.h-inspector,.h-lateral,.h-herr,.h-centro,main") || document.body; zones.set(z, [...(zones.get(z) || []), p]); }
+  for (const g of zones.values()) if (g.length > L.primary) hit("many-primaries", g[1], { n: g.length, max: L.primary, labels: g.slice(0, 6).map((p) => label(p).slice(0, 24)) });
+  for (const r of recs) if (!r.svg && !r.content && r.el.matches("button,a[href],[role=button],[role=tab],[role=menuitem]") && !deep(r) && !(r.el.getAttribute("aria-label") || r.el.title || r.el.getAttribute("aria-labelledby") || [...r.el.querySelectorAll("img[alt],[aria-label],title")].some((k) => (k.alt || k.getAttribute("aria-label") || k.textContent || "").trim()))) hit("unnamed-icon", r, { size: [Math.round(r.w), Math.round(r.h)] });
+  if (S) { const ac = rgba(vars.getPropertyValue(S.accent).trim()); const lit = recs.filter((r) => !r.svg && filled(r) && dE(r.paint, ac) < 0.05 && r.vis[1] < vh); const share = lit.reduce((s, r) => s + areaOf(r), 0) / (vw * vh); if (share > L.accent_area) hit("accent-area", lit.sort((a, b) => areaOf(b) - areaOf(a))[0], { share: +(share * 100).toFixed(1), max: L.accent_area * 100 }); }
+  if (cfg.focus !== false) { const was = document.activeElement; let n = 0; const st = (e) => { const c = getComputedStyle(e); return [c.outlineStyle, c.outlineWidth, c.outlineColor, c.boxShadow, c.backgroundColor, c.backgroundImage, c.borderTopColor, c.color, c.textDecorationLine].join("|"); };
+    const around = (e) => { const p = e.parentElement, q = e.closest("label,.h-campo,[class*=field],[class*=input]"); return st(e) + (p ? st(p) : "") + (q && q !== e ? st(q) : "") + (e.nextElementSibling ? st(e.nextElementSibling) : ""); };
+    const css = document.createElement("style"); css.textContent = "*,*::before,*::after{transition:none!important}"; document.head.appendChild(css);
+    for (const r of recs) { if (n >= 80) break; if (r.svg || !inter(r) || r.content || r.el.disabled || r.el.tabIndex < 0) continue; n++; const a = around(r.el); try { r.el.focus({ preventScroll: true, focusVisible: true }); } catch (e) { continue; } if (document.activeElement !== r.el && !r.el.shadowRoot) continue; const b = around(r.el); if (a === b) hit("invisible-focus", r, {}); r.el.blur(); }
+    css.remove(); if (was && was.focus && was !== document.body) was.focus({ preventScroll: true }); scrollTo(sx, sy); }
 
   /* ---- colour: hues at work in the interface */
   const uses = [];
   for (const r of recs) {
-    if (r.content || (r.el.closest && r.el.closest("canvas,picture,[data-look=data]"))) continue;
+    if (r.content || (r.el.closest && r.el.closest("canvas,picture,[data-look=data],.h-canal"))) continue;
     const put = (c, area, as) => { if (c[3] < 0.15) return; const p = over(c, r.back), q = lch(p); if (q[1] > L.chroma && q[0] > 0.12 && q[0] < 0.97) uses.push({ hue: q[2], c: q[1], hex: hex(p), area, as, r }); };
     if (r.svg) { if (r.w <= 40) put(rgba(r.cs.color), 60, "icon"); continue; }
     if (filled(r)) put(r.fill, areaOf(r), "fill"); if (r.tb) put(rgba(r.cs.color), r.tb[2] * r.tb[3] * 0.2, "text");
