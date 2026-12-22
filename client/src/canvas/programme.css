@@ -40,7 +40,7 @@
   background: var(--surface-2); color: var(--light); border: 1px solid color-mix(in srgb, var(--light) 32%, var(--bg));
   border-bottom-width: 3px; border-radius: 5px 5px 8px 8px;
 }
-.programme-row button { min-height: 30px; padding: 0; font-size: var(--hoard-f1); line-height: 1; cursor: pointer }
+.programme-row button { min-height: 30px; padding: 0; font-size: .78rem; line-height: 1; cursor: pointer }
 .programme-row .programme-letter {
   font-size: .88rem; font-weight: 650; color: var(--accent); background: transparent; border-color: transparent;
 }
@@ -49,7 +49,7 @@
 }
 .programme-row button:hover { filter: brightness(1.2) }
 .programme-row button:focus-visible { z-index: 1; outline: 2px solid var(--light); outline-offset: 1px }
-.programme-key { justify-content: center; font-size: var(--hoard-f1); gap: 20px; margin: .7rem auto .4rem }
+.programme-key { justify-content: center; font-size: .8rem; gap: 20px; margin: .7rem auto .4rem }
 .programme-key span { display: flex; align-items: center; gap: 6px }
 .programme-key span::before { content: ""; width: 17px; height: 15px }
 .programme-hall p { font-size: .79rem; text-align: center }
@@ -70,6 +70,6 @@
   .canvas-programme h2 { font-size: 1rem }
   .canvas-programme .programme-hall { background: transparent; padding: 0; border: 0 }
   .programme-row { gap: 1px; grid-template-columns: repeat(3,minmax(0,1fr)) .21fr repeat(6,minmax(0,1fr)) .21fr repeat(2,minmax(0,1fr)) }
-  .programme-row button { font-size: var(--hoard-f0); min-height: 29px }
+  .programme-row button { font-size: .72rem; min-height: 29px }
   .programme-bar, .programme-footer { gap: 6px }
 }

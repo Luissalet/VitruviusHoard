@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, Moon, Sun } from "lucide-react";
+import { Languages, Loader2, Moon, Sun } from "lucide-react";
 import { ActivityPage } from "./ActivityPage";
 import { api } from "./api";
 import { CheckPage } from "./CheckPage";
@@ -44,16 +44,9 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
-  const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  const themeButton = (
-    <button type="button" className="h-btn h-btn-0 h-btn-i" aria-label={t(lang, "toggle_theme")} title={t(lang, "toggle_theme")} onClick={() => setTheme(dark ? "light" : "dark")}>
-      {dark ? <Sun size={16} /> : <Moon size={16} />}
-    </button>
-  );
-
   return (
     <div className="app-shell">
-      <Sidebar view={view} onChange={setView} lang={lang} setLang={setLang} themeButton={themeButton} />
+      <Sidebar view={view} onChange={setView} lang={lang} />
       <div className="main">
         <div className="header">
           <div className="header-title">{t(lang, opening ? "open_title" : TITLE_KEY[view])}</div>
@@ -64,6 +57,20 @@ export default function App() {
                 {t(lang, "jobs_running")}: {runningJobs.length}
               </span>
             )}
+            <button className="btn btn-ghost btn-icon" onClick={() => setLang(lang === "es" ? "en" : "es")} title={t(lang, "settings_language")}>
+              <Languages size={16} /> {lang === "es" ? "ES" : "EN"}
+            </button>
+            <button
+              className="btn btn-ghost btn-icon"
+              aria-label={t(lang, "toggle_theme")}
+              title={t(lang, "toggle_theme")}
+              onClick={() => {
+                const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+                setTheme(dark ? "light" : "dark");
+              }}
+            >
+              {theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches) ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
           </div>
         </div>
         <div className="content">

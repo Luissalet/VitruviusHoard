@@ -114,11 +114,11 @@ export default function StyleBrush({ active, revision, es, selection, operate, s
       </label>)}
     </div>
     {(styles["font-size"] || styles.padding) && <small>
-      {tr("Medidas al copiar", "Measured at copy time")}, {[styles["font-size"], styles.padding].filter(Boolean).join(" / ")}
+      {tr("Medidas al copiar", "Measured at copy time")} · {[styles["font-size"], styles.padding].filter(Boolean).join(" / ")}
     </small>}
     {hint ? <small role="status">{hint}</small> : <>
       <small role="status">
-        {tr("Coinciden con la muestra", "Matching the sample")}, {matches}/{selection.length}
+        {tr("Coinciden con la muestra", "Matching the sample")} · {matches}/{selection.length}
       </small>
       <div className="piece-options">
         {active && <Compare key={JSON.stringify([revision, selection.map(n => n.selector), enabled])}

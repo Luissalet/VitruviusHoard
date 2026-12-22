@@ -49,7 +49,7 @@ function Receipt({ bundle, es, notify, label }) {
   return <div className="export-receipt">
     <div role="status">
       <strong>{es ? "ZIP verificado" : "Verified ZIP"}</strong>
-      <p>{bundle.file_count} {es ? "archivos y manifiesto" : "files and manifest"}, {formatted} bytes</p>
+      <p>{bundle.file_count} {es ? "archivos y manifiesto" : "files and manifest"} · {formatted} bytes</p>
       <p>{bundle.includes_data ? (es ? "Incluye la base de datos." : "Includes the database.") :
         bundle.requestedData ? (es ? "Todavía no hay una base de datos que incluir." : "There is no database to include yet.") :
         (es ? "Sin copia de los datos." : "No data copy.")}</p>
@@ -58,7 +58,7 @@ function Receipt({ bundle, es, notify, label }) {
         (es ? "El ZIP cambió. Comprueba los datos incluidos." : "The ZIP changed. Check the included data.")}</p>}
     </div>
     <a className="btn btn-primary" href={bundle.download_url} download>
-      {es ? "Descargar ZIP" : "Download ZIP"}: {label}
+      {es ? "Descargar ZIP" : "Download ZIP"} · {label}
     </a>
     <div className="export-hash">
       <code>SHA-256<br />{bundle.sha256}</code>
@@ -89,7 +89,7 @@ export function ProjectExport({ project, revision, es, notify, dirty = false, di
     finally { setBusy(false); }
   };
   return <section className="project-export" aria-label={es ? "Paquete de la aplicación" : "Application package"}>
-    <h3 className="font-semibold">{project.name}, {label}</h3>
+    <h3 className="font-semibold">{project.name} · {label}</h3>
     {revision !== project.revision && <p className="help">{es ? "Vas a exportar una versión anterior." : "You are exporting an earlier revision."}</p>}
     {dirty && <p role="status">{es ? "Los cambios sin guardar quedan fuera del ZIP." : "Unsaved edits are excluded from the ZIP."}</p>}
     <div className="export-options">

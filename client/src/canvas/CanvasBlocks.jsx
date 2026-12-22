@@ -4,7 +4,7 @@ import { usePaletteDrag } from "./paletteDrag.js";
 import "./blocks.css";
 
 const PAGE = 36;
-const TABS = [["basic", "Básicas", "Basic"], ["blocks", "Bloques", "Blocks"], ["mine", "Mis piezas", "My pieces"], ["linked", "Enlazadas", "Linked"]];
+const TABS = [["basic", "Básicas", "Basic"], ["blocks", "Bloques", "Blocks"], ["mine", "Mis piezas", "My pieces"]];
 
 function remember(key, value) {
   try {
@@ -136,7 +136,7 @@ function Mine({ es, drag, onInsert, original, canKeep, keep, notify }) {
  * The drawer of pieces: plain components (`basic`, supplied by the host), the block library and the person's own pieces.
  * Clicking adds next to the selection or at the end of the page; dragging chooses the place.
  */
-export default function CanvasBlocks({ es, basic, linked, frameRef, send, insert, keep, canKeep, notify }) {
+export default function CanvasBlocks({ es, basic, frameRef, send, insert, keep, canKeep, notify }) {
   const [tab, setTab] = useState(() => remember("vitruvius.canvas.drawer") || "blocks");
   const [original, setOriginal] = useState(false);
   const drag = usePaletteDrag(frameRef, send);
@@ -147,7 +147,7 @@ export default function CanvasBlocks({ es, basic, linked, frameRef, send, insert
       {TABS.map(([id, spanish, english]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => choose(id)}>
         {es ? spanish : english}</button>)}
     </div>
-    {tab === "basic" ? basic : tab === "linked" ? linked : <>
+    {tab === "basic" ? basic : <>
       <label className="block-colours"><input type="checkbox" checked={!original} onChange={event => setOriginal(!event.target.checked)}/>
         {es ? "Con los colores del proyecto" : "In the project's colours"}</label>
       {tab === "blocks" ? <Library {...shared}/> : <Mine {...shared} {...{ canKeep, keep, notify }}/>}

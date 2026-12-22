@@ -12,7 +12,7 @@ const PASS_EN = { spacing: "Spacing", color: "Colour", icons: "Icons", copy: "Co
 const MODE = {
   heavy: ["Rediseño por pasadas", "Full fix passes", "chip-danger"],
   light: ["Retoque", "Light polish", "chip-amber"],
-  none: ["Sin clichés", "No clichés", "chip-ok"],
+  none: ["Sin señales de slop", "No slop", "chip-ok"],
 };
 
 export default function SlopAudit({ render, html, url, lang, notify, initialId, t }) {
@@ -83,16 +83,18 @@ export default function SlopAudit({ render, html, url, lang, notify, initialId, 
   return (
     <div className="panel mt-4" data-testid="slop-audit">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h3 className="text-[14px] font-semibold">{L("Auditoría de clichés", "Cliché audit")}</h3>
+        <h3 className="text-[14px] font-semibold">{L("Auditoría de slop", "Slop audit")}</h3>
         <div className="flex gap-2 flex-wrap">
           <button type="button" className="btn btn-primary" onClick={run} disabled={busy || !can} data-testid="slop-run">
-            {busy ? L("Auditando 8 anchos…", "Auditing 8 widths…") : L("Auditoría de clichés", "Cliché audit")}
+            {busy ? L("Auditando 8 anchos…", "Auditing 8 widths…") : L("Auditoría de slop", "Slop audit")}
           </button>
           <button type="button" className="btn" onClick={writeBrief} disabled={busyBrief || (!audit && !can)} data-testid="slop-brief">
             {busyBrief ? L("Escribiendo…", "Writing…") : L("Dirección en 5 líneas", "5-line direction")}
           </button>
         </div>
       </div>
+      {!audit && <div className="help mt-2">{L("Renderiza la página (o pega HTML / URL) y audítala a 320-1920 px: puntuación de slop, modo y pasadas de arreglo en orden.",
+        "Render the page (or paste HTML / a URL) and audit it at 320-1920 px: slop score, mode and the ordered fix passes.")}</div>}
       {brief && (
         <div className="card mt-3" data-testid="slop-brief-out">
           <div className="flex items-center justify-between gap-2"><span className="font-semibold text-[13px]">{L("Dirección", "Direction")}</span>
@@ -113,7 +115,7 @@ export default function SlopAudit({ render, html, url, lang, notify, initialId, 
               <div className="help">/ 100 slop</div>
             </div>
             <span className={`chip ${MODE[audit.mode][2]}`}>{L(MODE[audit.mode][0], MODE[audit.mode][1])}</span>
-            <span className="help">{audit.signs} {L("señales", "signs")}, {audit.findings.length} {L("hallazgos", "findings")}, {audit.rules_run} {L("reglas", "rules")}, {Math.round(audit.ms / 1000)} s</span>
+            <span className="help">{audit.signs} {L("señales", "signs")} · {audit.findings.length} {L("hallazgos", "findings")} · {audit.rules_run} {L("reglas", "rules")} · {Math.round(audit.ms / 1000)} s</span>
           </div>
           <p className="text-[13px] mt-2">{audit.plan.summary}</p>
           <div className="grid gap-4 mt-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -142,7 +144,7 @@ export default function SlopAudit({ render, html, url, lang, notify, initialId, 
             <div className="flex flex-col gap-3" style={{ maxHeight: 680, overflowY: "auto" }}>
               {grouped.map(([pass, rows]) => (
                 <div key={pass}>
-                  <div className="text-[12px] font-semibold mb-1" style={{ color: "var(--muted)" }}>{L(PASS_ES[pass], PASS_EN[pass])}, {rows.length}</div>
+                  <div className="text-[12px] font-semibold mb-1" style={{ color: "var(--muted)" }}>{L(PASS_ES[pass], PASS_EN[pass])} · {rows.length}</div>
                   {rows.map(({ f, i }) => (
                     <button key={i} type="button" className="card text-left w-full mb-2" onClick={() => pick(i)} data-testid="slop-finding"
                       style={selected === i ? { outline: "2px solid #e5534b" } : undefined}>
@@ -163,7 +165,7 @@ export default function SlopAudit({ render, html, url, lang, notify, initialId, 
             <div className="mt-4">
               <h4 className="text-[13px] font-semibold mb-1">{L("Plan por pasadas (en este orden)", "Fix passes (in this order)")}</h4>
               <ol className="text-[13px] flex flex-col gap-1" style={{ listStyle: "decimal", paddingLeft: 20 }}>
-                {audit.plan.passes.map((p) => <li key={p.pass}><strong>{p.title}</strong>, {p.steps.length} {L("cambios", "changes")}</li>)}
+                {audit.plan.passes.map((p) => <li key={p.pass}><strong>{p.title}</strong> · {p.steps.length} {L("cambios", "changes")}</li>)}
               </ol>
             </div>
           )}

@@ -87,7 +87,7 @@ export function CanvasStage({ zoom, width, minimum, enabled, frameRef, frameKey,
 
   useEffect(() => {
     if (!enabled) return undefined;
-    let wheel = null, raf = 0, fingers = null;
+    let wheel = null, raf = 0;
     const flush = () => {
       raf = 0;
       const { delta, at } = wheel;
@@ -104,24 +104,6 @@ export function CanvasStage({ zoom, width, minimum, enabled, frameRef, frameKey,
       const rect = box.current.getBoundingClientRect();
       return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom ? { x: x - rect.left, y: y - rect.top } : null;
     };
-    // Two fingers on the page: apart or together they zoom at the point between them, side by side they move the desk.
-    const pinch = (frame, { phase, x, y, ratio, dx, dy }) => {
-      if (phase === "start") {
-        const rect = frame.getBoundingClientRect(), by = rect.width / frame.offsetWidth || 1;
-        fingers = { zoom: zoom.get().zoom, at: inside(rect.left + x * by, rect.top + y * by), dx: 0, dy: 0 };
-      } else if (phase === "end") fingers = null;
-      else if (fingers && [ratio, dx, dy].every(Number.isFinite)) {
-        const across = dx - fingers.dx, down = dy - fingers.dy, now = zoom.get().zoom;
-        const at = fingers.at && { x: fingers.at.x + across, y: fingers.at.y + down };
-        Object.assign(fingers, { at, dx, dy });
-        box.current.scrollLeft -= across;
-        if (down) channel.current({ type: "inspect/pan", y: -down / now });
-        const next = clampZoom(fingers.zoom * ratio);
-        if (Math.abs(next / now - 1) < .01) return;
-        anchor.current = at && { ...at, scroll: box.current.scrollLeft };
-        zoom.set({ choice: next });
-      }
-    };
     // Both listeners cancel the browser's own zoom while a preview is open.
     const onWheel = (event) => {
       if (!event.ctrlKey) return;
@@ -137,9 +119,7 @@ export function CanvasStage({ zoom, width, minimum, enabled, frameRef, frameKey,
     const onMessage = (event) => {
       const frame = frameRef.current, data = event.data;
       if (!frame || event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin ||
-          data?.hoardDock !== 1) return;
-      if (data.type === "dock/pinch") return pinch(frame, data);
-      if (data.type !== "dock/zoom") return;
+          data?.hoardDock !== 1 || data.type !== "dock/zoom") return;
       if ([-1, 0, 1].includes(data.step)) key(data.step);
       else if (Number.isFinite(data.delta) && Number.isFinite(data.x) && Number.isFinite(data.y)) {
         const rect = frame.getBoundingClientRect(), by = rect.width / frame.offsetWidth || 1;

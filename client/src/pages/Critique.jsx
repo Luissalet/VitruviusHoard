@@ -4,10 +4,7 @@ import CaptureWarning from "../components/CaptureWarning.jsx";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from "../copilot-hooks.js";
-import { SeverityChip, ScoreDial } from "../components/ui.jsx";
-import LookCheck from "../components/LookCheck.jsx";
-import LookFamily from "../components/LookFamily.jsx";
-import { useHashQuery } from "./OpenItem.jsx";
+import { Empty, SeverityChip, ScoreDial } from "../components/ui.jsx";
 import GatePanel from "../components/GatePanel.jsx";
 import RulesPanel, { TierChip } from "../components/RulesPanel.jsx";
 import ThemeDealer from "../components/ThemeDealer.jsx";
@@ -191,7 +188,7 @@ function AssayView({ assay, t }) {
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h3 className="text-[13px] font-semibold">{t("assay_title")}</h3>
         <span className={`chip ${assay.works ? "chip-ok" : blockedOnly ? "" : "chip-danger"}`}>
-          {assay.unchecked ? t("assay_unchecked") : blockedOnly ? t("assay_blocked") : assay.works ? t("assay_works") : t("assay_broken")}, {assay.passed}/{assay.planned}
+          {assay.unchecked ? t("assay_unchecked") : blockedOnly ? t("assay_blocked") : assay.works ? t("assay_works") : t("assay_broken")} · {assay.passed}/{assay.planned}
         </span>
       </div>
       <div className="help mt-1">{t("assay_surface")}: {(assay.surface || []).map((s) => `${s.kind} “${s.label || s.selector}”`).join(", ") || "—"}</div>
@@ -235,10 +232,6 @@ function AssayView({ assay, t }) {
 
 export default function Critique({ param }) {
   const { t, notify, lang } = useApp();
-  const es = lang === "es";
-  const query = useHashQuery();
-  const [tab, setTab] = useState(/^[0-9a-f]{12,32}$/.test(param || "") ? "review" : "look");
-  useEffect(() => { if (/^look-/.test(param || "")) setTab("look"); if (param === "family") setTab("family"); }, [param]);
   const [draft, setDraft] = useState({ html: "", previous: [] });
   const html = draft.html;
   const setHtml = (value) => setDraft((current) => ({ ...current, html: value }));
@@ -378,65 +371,135 @@ export default function Critique({ param }) {
     }
   };
 
-  return <>
-    <header className="page-bar">
-      <h1>{t("nav_critique")}</h1>
-      <div className="h-seg" role="group" aria-label={t("nav_critique")}>
-        {[["look", "Aspecto", "Look"], ["family", "Familia", "Family"], ["review", "Crítica de una captura", "Capture review"], ["rules", "Reglas y temas", "Rules and themes"]].map(([id, a, b]) =>
-          <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); if (id === "family" || param === "family") window.location.hash = id === "family" ? "#/critique/family" : "#/critique"; }}>{es ? a : b}</button>)}
-      </div>
-    </header>
-    {tab === "look" && <LookCheck lang={lang} notify={notify} param={param} project={query.get("project")} />}
-    {tab === "family" && <LookFamily lang={lang} notify={notify} />}
-    {tab === "rules" && <div className="page"><ThemeDealer t={t} notify={notify} /><RulesPanel t={t} notify={notify} lang={lang} /></div>}
-    {tab === "review" && <div className="columns is-fill has-list has-side">
-      <nav className="column-list" aria-label={t("critique_history")}>
-        {history?.map((r) => <button key={r.id} type="button" className="h-fila" aria-current={r.id === render?.id ? "true" : undefined} onClick={() => openHistory(r.id)}>
-          <span className="h-crece">{(r.title || r.url || r.id).replace(/^https?:\/\//, "")}</span>{r.lint?.score !== undefined && <small>{r.lint.score}</small>}<small>{clock(r.created_ts, lang)}</small></button>)}
-        {history && !history.length && <p className="help px-2">{t("critique_history_empty")}</p>}
-      </nav>
-      <div className="column-main">
-        {render ? <RenderView render={render} t={t} lang={lang} /> : <div className="h-vacio"><b>{es ? "Ninguna captura abierta" : "No capture open"}</b></div>}
-        <CritiqueView critique={critique} t={t} lang={lang} />
-        <GatePanel critique={critique} t={t} waivers={waivers} setWaivers={setWaivers} onApply={() => doCritique(true)} busy={busyCritique} />
-        <AssayView assay={assay} t={t} />
-        <SlopAudit render={render} html={html} url={url} lang={lang} notify={notify} t={t} initialId={/^[0-9a-f]{12}$/.test(param || "") ? param : null} />
-      </div>
-      <aside className="column-side" aria-label={es ? "Qué se captura" : "What to capture"}>
-        <label className="label" htmlFor="critique-url">{es ? "Dirección" : "Address"}</label>
-        <input id="critique-url" className="h-campo" placeholder={t("critique_url_ph")} value={url} onChange={(e) => setUrl(e.target.value)} />
-        <label className="label mt-3" htmlFor="critique-html">{es ? "o su HTML" : "or its HTML"}</label>
-        <textarea id="critique-html" className="field field-code" rows={7} spellCheck="false" value={html} onChange={(e) => setHtml(e.target.value)} />
-        {draft.previous.length > 0 && <button type="button" className="h-btn h-btn-s mt-2" onClick={restoreDraft}>{es ? "Restaurar borrador" : "Restore draft"} ({draft.previous.length})</button>}
-        <PatternPicker onApply={applyPattern} suggestForm={render?.lint?.recommended_patterns?.some((pattern) => pattern.id === "form-controls")} />
-        <div className="mt-3">
-          <div className="h-dato"><span>{t("critique_widths")}</span><div className="flex gap-3">{WIDTHS.map((w) => <label key={w} className="flex items-center gap-1"><input type="checkbox" className="h-cas" checked={widths.includes(w)} onChange={() => toggleWidth(w)} />{w}</label>)}</div></div>
-          <div className="h-dato"><span>{t("critique_dark")}</span><input type="checkbox" className="h-int" checked={dark} aria-label={t("critique_dark")} onChange={(e) => setDark(e.target.checked)} /></div>
-          <label className="h-dato"><span>{es ? "Sistema" : "System"}</span><select id="critique-tokens" className="h-sel" aria-label={t("dq_tokens_system")} value={tokensId} onChange={(e) => setTokensId(e.target.value)}>
-            <option value="">{es ? "Solo reglas generales" : "General rules only"}</option>
-            {tokensList.map((x) => <option key={x.id} value={x.id}>{x.name || x.brief?.name || x.id}</option>)}
-          </select></label>
-          <div className="h-dato"><span title={t("dq_clean_review_help")}>{es ? "Sin contexto" : "Clean review"}</span><input type="checkbox" className="h-int" checked={cleanReview} aria-label={t("dq_clean_review")} onChange={(e) => setCleanReview(e.target.checked)} /></div>
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-[20px] font-semibold">{t("nav_critique")}</h1>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div>
+          <PatternPicker onApply={applyPattern}
+            suggestForm={render?.lint?.recommended_patterns?.some((pattern) => pattern.id === "form-controls")} />
+          {draft.previous.length > 0 && <div className="flex gap-3 items-center flex-wrap mb-4" role="status">
+            <span className="help">{lang === "es" ? `Fuente aplicada. ${draft.previous.length} ${draft.previous.length === 1 ? "borrador guardado" : "borradores guardados"} durante esta edición.` : `Source applied. ${draft.previous.length} ${draft.previous.length === 1 ? "draft retained" : "drafts retained"} during this edit.`}</span>
+            <button type="button" className="btn" onClick={restoreDraft}>{lang === "es" ? "Restaurar borrador" : "Restore draft"}</button>
+          </div>}
+          <div className="panel">
+            <div>
+              <label className="label" htmlFor="critique-html">{t("critique_html")}</label>
+              <textarea id="critique-html" className="field" rows={8} placeholder={t("critique_html_ph")} value={html} onChange={(e) => setHtml(e.target.value)} />
+            </div>
+            <div className="mt-3">
+              <label className="label" htmlFor="critique-url">{t("critique_url")}</label>
+              <input id="critique-url" className="field" placeholder={t("critique_url_ph")} value={url} onChange={(e) => setUrl(e.target.value)} />
+            </div>
+            <div className="flex items-center gap-4 flex-wrap mt-3">
+              <div>
+                <div className="label">{t("critique_widths")}</div>
+                <div className="flex gap-1">
+                  {WIDTHS.map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      className={`btn btn-sm ${widths.includes(w) ? "btn-active" : ""}`}
+                      aria-pressed={widths.includes(w)}
+                      onClick={() => toggleWidth(w)}
+                    >
+                      {w}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-[13px]">
+                <input type="checkbox" checked={dark} onChange={(e) => setDark(e.target.checked)} />
+                {t("critique_dark")}
+              </label>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2 mt-3">
+              <div>
+                <label className="label" htmlFor="critique-tokens">{t("dq_tokens_system")}</label>
+                <select id="critique-tokens" className="field" value={tokensId} onChange={(e) => setTokensId(e.target.value)}>
+                  <option value="">{t("dq_tokens_none")}</option>
+                  {tokensList.map((x) => <option key={x.id} value={x.id}>{x.name || x.brief?.name || x.id}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="flex items-center gap-2 text-[13px] mt-6">
+                  <input type="checkbox" checked={cleanReview} onChange={(e) => setCleanReview(e.target.checked)} />
+                  {t("dq_clean_review")}
+                </label>
+                <div className="help">{t("dq_clean_review_help")}</div>
+              </div>
+            </div>
+            <details className="mt-3">
+              <summary className="text-[13px] cursor-pointer">{t("dq_kept_title")}</summary>
+              <div className="grid gap-3 md:grid-cols-2 mt-2">
+                <div>
+                  <label className="label" htmlFor="kept-label">{t("dq_kept_label")}</label>
+                  <input id="kept-label" className="field" value={keptLabel} onChange={(e) => setKeptLabel(e.target.value)} />
+                  <button type="button" className="btn mt-2" onClick={saveKept} disabled={busyAssay || (!html.trim() && !url.trim())}>{t("dq_kept_save")}</button>
+                  {keptSaved && <div className="help mt-1" data-testid="kept-saved">{t("dq_kept_saved")}: {keptSaved.id} · {Object.entries(keptSaved.counts || {}).map(([k, n]) => `${n} ${k}`).join(", ")}</div>}
+                </div>
+                <div>
+                  <label className="label" htmlFor="kept-use">{t("dq_kept_use")}</label>
+                  <select id="kept-use" className="field" value={keptId} onChange={(e) => setKeptId(e.target.value)}>
+                    <option value="">{t("dq_kept_none")}</option>
+                    {keptList.map((k) => <option key={k.id} value={k.id}>{k.label || k.id} · {Object.entries(k.counts || {}).map(([a, n]) => `${n} ${a}`).join(", ")}</option>)}
+                  </select>
+                </div>
+              </div>
+            </details>
+            <details className="mt-3">
+              <summary className="text-[13px] cursor-pointer">{t("assay_expect")}</summary>
+              <div className="grid gap-3 md:grid-cols-2 mt-2">
+                <div><label className="label" htmlFor="check-control">{t("assay_control")}</label>
+                  <input id="check-control" className="field" placeholder="#save" value={checkControl} onChange={(e) => setCheckControl(e.target.value)} /></div>
+                <div><label className="label" htmlFor="check-text">{t("assay_expected_text")}</label>
+                  <input id="check-text" className="field" value={checkText} onChange={(e) => setCheckText(e.target.value)} /></div>
+              </div>
+            </details>
+            <div className="flex gap-2 flex-wrap mt-4">
+              <button type="button" className="btn btn-primary" onClick={doRender} disabled={busyRender || (!html.trim() && !url.trim())}>
+                {busyRender ? t("critique_rendering") : t("critique_render")}
+              </button>
+              <button type="button" className="btn" onClick={() => doCritique(false)} disabled={!render || busyCritique}>
+                {busyCritique ? t("critique_critiquing") : t("critique_with_vision")}
+              </button>
+              <button type="button" className="btn" onClick={doAssay} disabled={busyAssay || (!html.trim() && !url.trim())} title={t("assay_hint")}>
+                {busyAssay ? t("assay_running") : t("assay_button")}
+              </button>
+            </div>
+          </div>
+
+          {!render && <div className="mt-4"><Empty>{t("critique_empty")}</Empty></div>}
+          <RenderView render={render} t={t} lang={lang} />
+          <SlopAudit render={render} html={html} url={url} lang={lang} notify={notify} t={t} initialId={/^[0-9a-f]{12}$/.test(param || "") ? param : null} />
+          <GatePanel critique={critique} t={t} waivers={waivers} setWaivers={setWaivers} onApply={() => doCritique(true)} busy={busyCritique} />
+          <CritiqueView critique={critique} t={t} lang={lang} />
+          <AssayView assay={assay} t={t} />
         </div>
-        <div className="flex gap-2 flex-wrap mt-3">
-          <button type="button" className="h-btn h-btn-1" onClick={doRender} disabled={busyRender || (!html.trim() && !url.trim())}>{busyRender ? t("critique_rendering") : t("critique_render")}</button>
-          <button type="button" className="h-btn" onClick={() => doCritique(false)} disabled={!render || busyCritique}>{busyCritique ? t("critique_critiquing") : t("critique_with_vision")}</button>
-          <button type="button" className="h-btn" onClick={doAssay} disabled={busyAssay || (!html.trim() && !url.trim())} title={t("assay_hint")}>{busyAssay ? t("assay_running") : t("assay_button")}</button>
+
+        <div className="panel">
+          <h2 className="text-[14px] font-semibold mb-3">{t("critique_history")}</h2>
+          {!history?.length && <div className="help">{t("critique_history_empty")}</div>}
+          <div className="flex flex-col gap-2">
+            {history?.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                className="card text-left"
+                onClick={() => openHistory(r.id)}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[13px] truncate">{r.title || r.url || r.id}</span>
+                  <span className="help">{clock(r.created_ts, lang)}</span>
+                </div>
+                <div className="help mt-1">{(r.widths || []).join(", ")}px {r.lint?.score !== undefined ? `· ${r.lint.score}` : ""}</div>
+              </button>
+            ))}
+          </div>
         </div>
-        <details className="mt-4"><summary>{t("assay_expect")}</summary>
-          <label className="h-dato mt-2"><span>{t("assay_control")}</span><input id="check-control" className="h-campo" placeholder="#save" value={checkControl} onChange={(e) => setCheckControl(e.target.value)} /></label>
-          <label className="h-dato"><span>{t("assay_expected_text")}</span><input id="check-text" className="h-campo" value={checkText} onChange={(e) => setCheckText(e.target.value)} /></label>
-        </details>
-        <details className="mt-3"><summary>{t("dq_kept_title")}</summary>
-          <label className="h-dato mt-2"><span>{t("dq_kept_label")}</span><input id="kept-label" className="h-campo" value={keptLabel} onChange={(e) => setKeptLabel(e.target.value)} /></label>
-          <button type="button" className="h-btn h-btn-s mt-1" onClick={saveKept} disabled={busyAssay || (!html.trim() && !url.trim())}>{t("dq_kept_save")}</button>
-          {keptSaved && <div className="help mt-1" data-testid="kept-saved">{t("dq_kept_saved")}: {Object.entries(keptSaved.counts || {}).map(([k, n]) => `${n} ${k}`).join(", ")}</div>}
-          <label className="h-dato mt-1"><span>{t("dq_kept_use")}</span><select id="kept-use" className="h-sel" value={keptId} onChange={(e) => setKeptId(e.target.value)}>
-            <option value="">{t("dq_kept_none")}</option>
-            {keptList.map((k) => <option key={k.id} value={k.id}>{k.label || k.id}</option>)}
-          </select></label>
-        </details>
-      </aside>
-    </div>}
-  </>;
+      </div>
+      <ThemeDealer t={t} notify={notify} />
+      <RulesPanel t={t} notify={notify} lang={lang} />
+    </div>
+  );
 }

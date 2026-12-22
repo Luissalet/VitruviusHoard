@@ -2,60 +2,41 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../App.jsx';
 import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from '../copilot-hooks.js';
 import { api } from '../api.js';
-import Bench, { Earlier } from '../components/Bench.jsx';
-import './motion.css';
 
 const SOUND_OFF = { enabled: false, preset: 'crisp', auto: true, events: [] };
 const normalise = recipe => ({ width: 1280, height: 720, fps: 24, ...structuredClone(recipe), sound: { ...SOUND_OFF, ...(recipe.sound || {}) } });
 const ROLES = [['tick', 'Tic', 'Tick'], ['tick.crisp', 'Tic seco', 'Crisp tick'], ['tock', 'Toc', 'Tock'], ['hit', 'Golpe', 'Hit'], ['land', 'Aterrizaje', 'Land'], ['land.light', 'Aterrizaje suave', 'Soft land'], ['pop', 'Pop', 'Pop'], ['whoosh.short', 'Barrido corto', 'Short whoosh'], ['whoosh.long', 'Barrido largo', 'Long whoosh'], ['suck', 'Succión', 'Suck'], ['riser', 'Subida', 'Riser'], ['drop', 'Caída', 'Drop'], ['key', 'Tecla', 'Key'], ['key.space', 'Barra espaciadora', 'Space key'], ['key.return', 'Intro', 'Return key'], ['click', 'Clic', 'Click'], ['click.confirm', 'Clic de confirmación', 'Confirm click'], ['snap', 'Chasquido', 'Snap'], ['swell', 'Crescendo', 'Swell'], ['bell', 'Campanilla', 'Bell'], ['text', 'Texto', 'Text']];
 const PRESETS = [['crisp', 'Nítido', 'Crisp'], ['calm', 'Tranquilo', 'Calm'], ['minimal', 'Mínimo', 'Minimal'], ['launch', 'Lanzamiento', 'Launch']];
-const EFFECTS = [['none', 'Sin efecto', 'None'], ['fade', 'Aparecer', 'Fade'], ['rise', 'Subir', 'Rise'], ['slide', 'Deslizar', 'Slide'], ['scale', 'Ampliar', 'Scale'], ['reveal', 'Revelar', 'Reveal']];
-const KINDS = [['text', 'Texto', 'Text'], ['rect', 'Rectángulo', 'Rectangle'], ['circle', 'Círculo', 'Circle'], ['line', 'Línea', 'Line']];
-const FONTS = [['sans', 'Sin remates', 'Sans'], ['serif', 'Con remates', 'Serif'], ['mono', 'Ancho fijo', 'Monospaced']];
-const SIZES = { landscape: [1280, 720], portrait: [720, 1280], square: [1080, 1080] };
 const downloadUrl = path => (path && path.startsWith('/api/') ? '/design' + path : path);
-const seconds = value => `${Number(value).toFixed(Number(value) % 1 ? 1 : 0)} s`;
 
 async function request(path, body) {
   const response = await fetch('/design/api/motions' + path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!response.ok) { const text = await response.text(); throw new Error(text.slice(0, 500)); }
-  return path.startsWith('/preview') ? response.text() : response.json();
+  return path === '/preview' ? response.text() : response.json();
 }
 
 export default function Motion() {
   const { lang } = useApp(), es = lang === 'es';
-  const label = (a, b) => es ? a : b;
   const [recipes, setRecipes] = useState({}), [saved, setSaved] = useState([]), [draft, setDraft] = useState(null), [record, setRecord] = useState(null);
-  const [baseline, setBaseline] = useState(null), [current, setCurrent] = useState(0), [time, setTime] = useState(0);
-  const draftRef = useRef(draft), frame = useRef(null);
+  const [baseline, setBaseline] = useState(null);
+  const draftRef = useRef(draft);
   draftRef.current = draft;
   const [mixResult, setMixResult] = useState(null), [soundInfo, setSoundInfo] = useState(null);
   const [html, setHtml] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [download, setDownload] = useState(null), [dirty, setDirty] = useState(false);
   const stateRef = useRef({ record, draft, dirty });
   stateRef.current = { record, draft, dirty };
-  const timeRef = useRef(0);
-  timeRef.current = time;
-  const [checks, setChecks] = useState(null), [stills, setStills] = useState([]);
-  // The picture and the motion rules (durations, time to read, safe zone) follow every edit a moment later, at the same second.
+  const [checks, setChecks] = useState(null);
+  // Motion rules with ids (durations, time to read, safe zone of the format): re-checked a moment after each edit.
   useEffect(() => {
     if (!draft) return undefined;
-    let live = true;
     const timer = setTimeout(() => {
-      request(`/preview?lang=${es ? 'es' : 'en'}&at=${timeRef.current}`, draft).then(page => { if (live) { setHtml(page); setError(''); } }).catch(e => live && setError(e.message));
-      request('/stills', draft).then(r => live && setStills(r.scenes)).catch(() => {});
       fetch('/api/craft/motion-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ composition: draft }) })
-        .then(r => (r.ok ? r.json() : null)).then(r => live && setChecks(r)).catch(() => live && setChecks(null));
-    }, 350);
-    return () => { live = false; clearTimeout(timer); };
-  }, [draft, es]);
-  useEffect(() => {
-    const hear = event => { if (event.source === frame.current?.contentWindow && typeof event.data?.motionTime === 'number') setTime(event.data.motionTime); };
-    window.addEventListener('message', hear);
-    return () => window.removeEventListener('message', hear);
-  }, []);
+        .then(r => (r.ok ? r.json() : null)).then(setChecks).catch(() => setChecks(null));
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [draft]);
   const refresh = async () => setSaved((await request('')).compositions);
-  const load = (composition, row = null) => { setDraft(composition); setBaseline(composition); setRecord(row); setDirty(false); setDownload(null); setMixResult(null); setCurrent(0); setTime(0); };
-  useEffect(() => { request('/sound/status').catch(() => null).then(setSoundInfo); request('/templates').then(r => { setRecipes(r.templates); load(normalise(r.templates.launch)); }).catch(e => setError(e.message)); refresh().catch(e => setError(e.message)); }, []);
+  useEffect(() => { request('/sound/status').catch(() => null).then(setSoundInfo); request('/templates').then(r => { setRecipes(r.templates); const first = normalise(r.templates.launch); setDraft(first); setBaseline(first); }).catch(e => setError(e.message)); refresh().catch(e => setError(e.message)); }, []);
   // An agent turn may have saved a newer revision: show it in place unless there are unsaved edits (a later save then reports the revision conflict).
   async function reloadFromAgent() {
     const before = stateRef.current;
@@ -67,7 +48,7 @@ export default function Motion() {
     if (changed()) return;
     const latest = await api.motion(before.record.id);
     if (changed() || latest.revision <= stateRef.current.record.revision) return;
-    setRecord(latest); setDraft(latest.composition); setBaseline(latest.composition); setDownload(null);
+    setRecord(latest); setDraft(latest.composition); setBaseline(latest.composition); setHtml(''); setDownload(null);
   }
   useCopilotRefresh(reloadFromAgent);
   useCopilotObjects(record ? [{ kind: 'motion', id: record.id }] : []);
@@ -75,94 +56,77 @@ export default function Motion() {
   const edit = value => { setDraft(value); setDirty(true); setDownload(null); };
   async function work(fn) { setError(''); setBusy(true); try { await fn(); } catch(e) { setError(e.message); } finally { setBusy(false); } }
   async function save() { const submitted = draftRef.current; const r = await request('', { composition: submitted, ...(record ? { id: record.id, expected_revision: record.revision } : {}) }); setRecord(r); setBaseline(submitted); setDirty(JSON.stringify(draftRef.current) !== JSON.stringify(submitted)); await refresh(); return r; }
-  const exportVideo = () => work(async () => { const r = dirty || !record ? await save() : record; const result = await request('/render', { id: r.id, revision: r.revision, video: true }); if (result.error) throw new Error(result.error); setDownload(downloadUrl(result.download)); });
-  if (!draft) return <><header className="page-bar"><h1>{label('Movimiento', 'Motion')}</h1></header>{error && <p role="alert" className="error p-4">{error}</p>}</>;
-
-  const index = Math.min(current, draft.scenes.length - 1), scene = draft.scenes[index];
-  const starts = draft.scenes.reduce((list, s) => [...list, list[list.length - 1] + (Number(s.duration) || 0)], [0]);
-  const total = starts[starts.length - 1];
-  const sound = draft.sound || SOUND_OFF;
-  const sceneEdit = patch => edit({ ...draft, scenes: draft.scenes.map((s, i) => i === index ? { ...s, ...patch } : s) });
-  const layerEdit = (layer, patch) => sceneEdit({ layers: scene.layers.map((l, i) => i === layer ? { ...l, ...patch } : l) });
+  function sceneEdit(index, field, value) { edit({ ...draft, scenes: draft.scenes.map((s,i) => i === index ? { ...s, [field]: value } : s) }); }
+  function layerEdit(index, layer, field, value) { const s = draft.scenes[index]; sceneEdit(index, 'layers', s.layers.map((l,i) => i === layer ? { ...l, [field]: value } : l)); }
+  const label = (a,b) => es ? a : b;
+  const sound = draft?.sound || SOUND_OFF;
   const soundEdit = patch => { edit({ ...draft, sound: { ...sound, ...patch } }); setMixResult(null); };
-  const eventEdit = (at, patch) => soundEdit({ events: sound.events.map((e, i) => i === at ? { ...e, ...patch } : e) });
+  const eventEdit = (index, patch) => soundEdit({ events: sound.events.map((e, i) => i === index ? { ...e, ...patch } : e) });
+  const total = draft ? draft.scenes.reduce((n, s) => n + (Number(s.duration) || 0), 0) : 0;
   const roleName = rol => { const r = ROLES.find(x => x[0] === rol); return r ? label(r[1], r[2]) : rol; };
-  const go = t => { setTime(t); frame.current?.contentWindow?.postMessage({ motionSeek: t }, '*'); };
-  const pick = i => { setCurrent(i); go(Math.min(total, starts[i] + Math.min(draft.scenes[i].duration * 0.98, 1.2))); };
-  const move = by => { const list = [...draft.scenes], [taken] = list.splice(index, 1); list.splice(index + by, 0, taken); edit({ ...draft, scenes: list }); setCurrent(index + by); };
-  const shape = draft.height > draft.width ? 'portrait' : draft.height === draft.width ? 'square' : 'landscape';
-  const options = list => list.map(([v, a, b]) => <option key={v} value={v}>{label(a, b)}</option>);
-
-  const side = <>
-    <section className="motion-part" aria-label={label('Escena', 'Scene')}>
-      <h3 className="section-title">{label('Escena', 'Scene')} {index + 1}</h3>
-      <div className="motion-row"><label className="is-wide">{label('Nombre', 'Name')}<input className="field" value={scene.name} onChange={e => sceneEdit({ name: e.target.value })} /></label>
-        <label>{label('Segundos', 'Seconds')}<input className="field" type="number" min="0.2" max="30" step="0.1" value={scene.duration} onChange={e => sceneEdit({ duration: Number(e.target.value) })} /></label>
-        <label>{label('Fondo', 'Background')}<input type="color" value={scene.background || '#0b1130'} onChange={e => sceneEdit({ background: e.target.value })} /></label></div>
-      {scene.layers.map((l, j) => <div key={j} className="motion-layer">
-        {(l.kind || 'text') === 'text' ? <textarea className="field" aria-label={label('Texto', 'Text')} value={l.text} rows={2} onChange={e => layerEdit(j, { text: e.target.value })} /> : <b>{label(...KINDS.find(k => k[0] === l.kind).slice(1))}</b>}
-        <div className="motion-row"><label className="is-wide">{label('Entrada', 'Entrance')}<select className="field" value={l.effect || 'rise'} onChange={e => layerEdit(j, { effect: e.target.value })}>{options(EFFECTS)}</select></label>
-          <label>{label('Espera', 'Delay')}<input type="number" className="field" value={l.delay || 0} min="0" max="59" step="0.1" onChange={e => layerEdit(j, { delay: Number(e.target.value) })} /></label>
-          <label>{label('Color', 'Colour')}<input type="color" value={l.color || '#f5f0df'} onChange={e => layerEdit(j, { color: e.target.value })} /></label></div>
-        <details><summary>{label('Posición y tamaño', 'Position and size')}</summary>
-          <div className="motion-grid">{[['x', 'X', 0, 1, .01, .5], ['y', 'Y', 0, 1, .01, .5], ['width', label('Anchura', 'Width'), .01, 1, .01, .8], ['height', label('Altura', 'Height'), .01, 1, .01, .15], ['size', label('Texto (px)', 'Text (px)'), 8, 300, 1, 56], ['enter', label('Entrada (s)', 'Entrance (s)'), .1, 10, .1, .6]].map(([key, title, min, max, step, fallback]) => <label key={key}>{title}<input className="field" type="number" min={min} max={max} step={step} value={l[key] ?? fallback} onChange={e => layerEdit(j, { [key]: Number(e.target.value) })} /></label>)}
-            <label>{label('Elemento', 'Element')}<select className="field" value={l.kind || 'text'} onChange={e => layerEdit(j, { kind: e.target.value })}>{options(KINDS)}</select></label>
-            {(l.kind || 'text') === 'text' && <label>{label('Letra', 'Typeface')}<select className="field" value={l.font || 'serif'} onChange={e => layerEdit(j, { font: e.target.value })}>{options(FONTS)}</select></label>}</div></details>
-        {scene.layers.length > 1 && <button type="button" className="btn btn-sm" onClick={() => sceneEdit({ layers: scene.layers.filter((_, n) => n !== j) })}>{label('Quitar elemento', 'Remove element')}</button>}
-      </div>)}
-      <div className="motion-acts"><button type="button" className="btn btn-sm" disabled={scene.layers.length >= 40} onClick={() => sceneEdit({ layers: [...scene.layers, { kind: 'text', text: label('Nuevo texto', 'New text'), y: 0.7, size: 40, font: 'sans', effect: 'fade', delay: Math.min(0.5, scene.duration / 2) }] })}>{label('Añadir texto', 'Add text')}</button>
-        <button type="button" className="btn btn-sm" disabled={!index} onClick={() => move(-1)}>{label('Antes', 'Earlier')}</button>
-        <button type="button" className="btn btn-sm" disabled={index === draft.scenes.length - 1} onClick={() => move(1)}>{label('Después', 'Later')}</button>
-        {draft.scenes.length > 1 && <button type="button" className="btn btn-sm" onClick={() => { edit({ ...draft, scenes: draft.scenes.filter((_, n) => n !== index) }); setCurrent(Math.max(0, index - 1)); }}>{label('Quitar escena', 'Remove scene')}</button>}</div>
-    </section>
-    <section className="motion-part" data-testid="sound-panel">
-      <h3 className="section-title">{label('Sonido', 'Sound')}</h3>
-      {soundInfo && soundInfo.available === false && <p className="help" role="note">{label('Motor de sonido sin instalar', 'Sound engine not installed')}</p>}
-      <label className="motion-check"><input type="checkbox" checked={!!sound.enabled} onChange={e => soundEdit({ enabled: e.target.checked })} />{label('Vídeo con sonido', 'Video with sound')}</label>
-      {sound.enabled && <>
-        <label>{label('Estilo', 'Style')}<select className="field" value={sound.preset} onChange={e => soundEdit({ preset: e.target.value })}>{options(PRESETS)}</select></label>
-        <label className="motion-check"><input type="checkbox" checked={sound.auto} onChange={e => soundEdit({ auto: e.target.checked })} />{label('Sonorizar escenas, textos y formas', 'Sound scenes, texts and shapes')}</label>
-        {sound.events.map((ev, i) => <div key={i} className="motion-row">
-          <label>{label('Segundo', 'Second')}<input className="field" type="number" min="0" max={Math.max(0, total - 0.01)} step="0.05" value={ev.t} onChange={e => eventEdit(i, { t: Number(e.target.value) })} /></label>
-          <label className="is-wide">{label('Efecto', 'Effect')}<select className="field" value={ev.rol} onChange={e => eventEdit(i, { rol: e.target.value })}>{options(ROLES)}</select></label>
-          <button type="button" className="btn btn-sm" onClick={() => soundEdit({ events: sound.events.filter((_, n) => n !== i) })}>{label('Quitar', 'Remove')}</button>
-        </div>)}
-        <div className="motion-acts">
-          <button type="button" className="btn btn-sm" disabled={sound.events.length >= 200} onClick={() => soundEdit({ events: [...sound.events, { t: Math.round(Math.min(time, Math.max(0, total - 0.05)) * 20) / 20, rol: 'hit' }] })}>{label('Añadir efecto aquí', 'Add an effect here')}</button>
-          <button type="button" className="btn btn-sm" disabled={busy || (soundInfo && soundInfo.available === false)} onClick={() => work(async () => setMixResult(await request('/sound/render', { composition: draft })))}>{label('Mezclar y escuchar', 'Mix and listen')}</button>
-        </div>
-        {mixResult && (mixResult.silent ? <p className="help" role="status">{label('No hay efectos que sonorizar en esta composición.', 'There is nothing to sound in this composition.')}</p> : <div className="motion-mix" data-testid="mix-result">
-          <audio controls src={downloadUrl(mixResult.download)} aria-label={label('Mezcla de sonido', 'Sound mix')} />
-          <dl><dt>{label('Volumen', 'Loudness')}</dt><dd>{mixResult.loudness?.lufs} LUFS</dd><dt>{label('Pico real', 'True peak')}</dt><dd>{mixResult.loudness?.true_peak_dbtp} dBTP</dd><dt>{label('Efectos', 'Effects')}</dt><dd>{mixResult.events.length}</dd><dt>{label('Desfase máximo', 'Largest offset')}</dt><dd>{mixResult.max_error_ms} ms</dd></dl>
-          <details><summary>{label('Cada efecto', 'Every effect')}</summary><ul className="help">{mixResult.events.map((e, i) => <li key={i}>{Number(e.t).toFixed(2)} s {roleName(e.rol)}{e.measured_s != null ? ` (${label('medido', 'measured')} ${e.measured_s.toFixed(3)} s)` : ''}</li>)}{(mixResult.skipped || []).map((e, i) => <li key={'s' + i}>{Number(e.t).toFixed(2)} s {roleName(e.rol)}: {label('el estilo no lo usa', 'not used by the style')}</li>)}</ul></details>
-        </div>)}
-      </>}
-    </section>
-    <Earlier title={label('Guardados', 'Saved')} thing={['motion', 'design']} es={es} disabled={busy || dirty} current={record?.id} rows={saved.map(r => ({ id: r.id, title: r.title, detail: `v${r.revision}` }))} onOpen={id => work(async () => { const r = await request('/' + id); load(r.composition, r); })} />
-    <Earlier title={label('Empezar desde', 'Start from')} es={es} disabled={busy || dirty} rows={Object.keys(recipes).map(k => ({ id: k, title: recipes[k].title }))} onOpen={k => load(normalise(recipes[k]))} />
-  </>;
-
-  return <Bench title={label('Movimiento', 'Motion')} side={side} tabs={<>
-    <input className="field is-wide" aria-label={label('Título', 'Title')} value={draft.title} maxLength={120} onChange={e => edit({ ...draft, title: e.target.value })} />
-    <div className="h-seg" role="group" aria-label={label('Formato', 'Format')}>{[['landscape', '16:9'], ['portrait', '9:16'], ['square', '1:1']].map(([k, text]) => <button key={k} type="button" aria-pressed={shape === k} onClick={() => edit({ ...draft, width: SIZES[k][0], height: SIZES[k][1] })}>{text}</button>)}</div></>}
-    actions={<>
-      <span className="help" role="status">{dirty ? label('Sin guardar', 'Not saved') : record ? `v${record.revision}` : ''}</span>
-      {dirty && <button type="button" className="btn" disabled={busy} onClick={() => { setDraft(baseline); setDirty(false); }}>{label('Deshacer cambios', 'Undo changes')}</button>}
-      <button type="button" className="btn" disabled={busy} onClick={() => work(save)}>{label('Guardar versión', 'Save version')}</button>
-      {download ? <a href={download} download className="btn btn-primary">{label('Descargar vídeo', 'Download video')}</a> : <button type="button" className="btn btn-primary" disabled={busy} onClick={exportVideo}>{busy ? label('Trabajando…', 'Working…') : label('Exportar MP4', 'Export MP4')}</button>}
-    </>}>
+  return <section className="space-y-6">
+    <h1 className="text-3xl font-semibold">{label('Movimiento', 'Motion')}</h1>
+    <p className="help">{label('Compón escenas, revisa los tiempos y exporta un vídeo. Las versiones anteriores se conservan.', 'Compose scenes, review timing and export a video. Previous versions are kept.')}</p>
     {error && <p role="alert" className="error">{error}</p>}
-    <iframe ref={frame} title={label('Composición animada', 'Motion composition')} sandbox="allow-scripts allow-downloads" srcDoc={html} className="motion-stage" data-shape={shape} />
-    <div className="motion-line" role="group" aria-label={label('Escenas', 'Scenes')}>
-      {draft.scenes.map((s, i) => <button key={i} type="button" className="motion-scene" aria-pressed={i === index} style={{ flexGrow: Math.max(0.2, s.duration || 0.2), '--escena': s.background || '#0b1130' }} onClick={() => pick(i)}>{stills[i] ? <img alt="" src={`data:image/svg+xml;utf8,${encodeURIComponent(stills[i])}`} /> : <i aria-hidden="true" />}<span>{s.name}</span><small>{seconds(s.duration || 0)}</small></button>)}
-      {sound.enabled && sound.events.map((e, i) => <i key={'e' + i} className="motion-beat" title={`${roleName(e.rol)} ${e.t} s`} style={{ left: `${(100 * e.t) / (total || 1)}%` }} />)}
-      <i className="motion-head" aria-hidden="true" style={{ left: `${(100 * time) / (total || 1)}%` }} />
+    <div className="flex flex-wrap gap-3">
+      <label>{label('Punto de partida', 'Starting point')} <select className="field" disabled={busy || dirty} defaultValue="launch" onChange={e => { const next = normalise(recipes[e.target.value]); setDraft(next); setBaseline(next); setRecord(null); setHtml(''); setDownload(null); }}>{Object.keys(recipes).map(k => <option key={k} value={k}>{recipes[k].title}</option>)}</select></label>
+      <label>{label('Guardados', 'Saved')} <select className="field" disabled={busy || dirty} value={record?.id || ''} onChange={e => e.target.value && work(async() => { const r = await request('/' + e.target.value); setRecord(r); setDraft(r.composition); setBaseline(r.composition); setHtml(''); setDownload(null); })}><option value="">{label('Seleccionar', 'Choose')}</option>{saved.map(r => <option key={r.id} value={r.id}>{r.title} · v{r.revision}</option>)}</select></label>
     </div>
-    <div className="motion-acts"><button type="button" className="btn btn-sm" disabled={draft.scenes.length >= 30} onClick={() => { edit({ ...draft, scenes: [...draft.scenes, { name: label('Nueva escena', 'New scene'), duration: 3, background: scene.background || '#0b1130', layers: [{ text: label('Tu mensaje', 'Your message'), font: 'sans' }] }] }); setCurrent(draft.scenes.length); }}>{label('Añadir escena', 'Add scene')}</button></div>
-    {checks && <section data-testid="motion-rules">
-      <div className="motion-rules"><h3 className="section-title">{label('Ritmo', 'Pace')}</h3><a href="/craft/motion/index.html" target="_blank" rel="noopener">{label('Curvas y duraciones', 'Curves and durations')}</a></div>
-      {checks.ok ? <p className="help" role="status">{label('Sin avisos', 'No notices')}</p>
-        : <ul className="bench-lines">{checks.findings.map((f, i) => <li key={i}><span className={`h-ins ${f.severity === 'error' ? 'h-ins-x' : ''}`}>{f.severity === 'error' ? label('Fallo', 'Fault') : label('Aviso', 'Notice')}</span><span title={f.rule}>{f.message}</span><p className="help">{f.where}</p></li>)}</ul>}
-    </section>}
-  </Bench>;
+    {draft && <>
+      <div className="grid gap-4 lg:grid-cols-[minmax(300px,1fr)_minmax(0,1.4fr)]">
+        <div className="space-y-5">
+          <label className="block">{label('Título','Title')}<input className="field w-full" value={draft.title} maxLength={120} onChange={e => edit({...draft,title:e.target.value})}/></label>
+          <label className="block">{label('Formato','Format')}<select className="field w-full" value={draft.height > draft.width ? 'portrait' : draft.height === draft.width ? 'square' : 'landscape'} onChange={e => { const sizes={portrait:[720,1280],square:[1080,1080],landscape:[1280,720]}; const [width,height]=sizes[e.target.value]; edit({...draft,width,height}); }}><option value="landscape">16:9</option><option value="portrait">9:16</option><option value="square">1:1</option></select></label>
+          <fieldset className="border-t pt-4 space-y-3" style={{borderColor:'var(--line)'}} data-testid="sound-panel">
+            <legend className="font-semibold">{label('Sonido','Sound')}</legend>
+            {soundInfo && soundInfo.available === false && <p className="help" role="note">{label('El motor de sonido no está instalado en esta copia; el vídeo se exporta sin audio.','The sound engine is not installed in this copy; the video is exported silent.')}</p>}
+            <label className="flex items-center gap-2"><input type="checkbox" checked={!!sound.enabled} onChange={e => soundEdit({ enabled: e.target.checked })}/>{label('Añadir sonido al exportar el MP4','Add sound when exporting the MP4')}</label>
+            {sound.enabled && <>
+              <div className="flex flex-wrap gap-3">
+                <label>{label('Estilo','Style')} <select className="field" value={sound.preset} onChange={e => soundEdit({ preset: e.target.value })}>{PRESETS.map(([v,a,b]) => <option key={v} value={v}>{label(a,b)}</option>)}</select></label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={sound.auto} onChange={e => soundEdit({ auto: e.target.checked })}/>{label('Sonorizar cambios de escena, textos y formas','Sound scene changes, texts and shapes')}</label>
+              </div>
+              {sound.events.map((ev, i) => <div key={i} className="flex flex-wrap items-end gap-2">
+                <label>{label('Segundo','Second')}<input className="field w-24" type="number" min="0" max={Math.max(0, total - 0.01)} step="0.05" value={ev.t} onChange={e => eventEdit(i, { t: Number(e.target.value) })}/></label>
+                <label>{label('Efecto','Effect')}<select className="field" value={ev.rol} onChange={e => eventEdit(i, { rol: e.target.value })}>{ROLES.map(([v,a,b]) => <option key={v} value={v}>{label(a,b)}</option>)}</select></label>
+                <button type="button" className="btn btn-sm" onClick={() => soundEdit({ events: sound.events.filter((_, n) => n !== i) })}>{label('Quitar efecto','Remove effect')}</button>
+              </div>)}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn btn-sm" disabled={sound.events.length >= 200} onClick={() => soundEdit({ events: [...sound.events, { t: Math.min(0.5, Math.max(0, total - 0.05)), rol: 'hit' }] })}>{label('Añadir efecto en un segundo','Add an effect at a second')}</button>
+                <button type="button" className="btn btn-sm" disabled={busy || (soundInfo && soundInfo.available === false)} onClick={() => work(async () => setMixResult(await request('/sound/render', { composition: draft })))}>{label('Mezclar y escuchar','Mix and listen')}</button>
+              </div>
+              {mixResult && (mixResult.silent ? <p className="help" role="status">{label('No hay efectos que sonorizar en esta composición.','There is nothing to sound in this composition.')}</p> : <div className="space-y-2" data-testid="mix-result">
+                <audio controls src={downloadUrl(mixResult.download)} className="w-full" aria-label={label('Mezcla de sonido','Sound mix')}/>
+                <p className="help" role="status">{mixResult.loudness?.lufs} LUFS · {label('pico real','true peak')} {mixResult.loudness?.true_peak_dbtp} dBTP · {mixResult.events.length} {label('efectos','effects')} · {label('error máximo de sincronía','max sync error')} {mixResult.max_error_ms} ms</p>
+                <ul className="help">{mixResult.events.map((e, i) => <li key={i}>{Number(e.t).toFixed(2)} s · {roleName(e.rol)}{e.measured_s != null ? ` → ${e.measured_s.toFixed(3)} s` : ''}</li>)}{(mixResult.skipped || []).map((e, i) => <li key={'s' + i}>{Number(e.t).toFixed(2)} s · {roleName(e.rol)} · {label('el estilo no usa este efecto','the style does not use this effect')}</li>)}</ul>
+              </div>)}
+            </>}
+          </fieldset>
+          {draft.scenes.map((s,i) => <fieldset key={i} className="border-t pt-4 space-y-3" style={{borderColor:'var(--line)'}}>
+            <legend className="font-semibold">{label('Escena','Scene')} {i+1}</legend>
+            <div className="flex gap-2"><input aria-label={label('Nombre de escena','Scene name')} className="field min-w-0 flex-1" value={s.name} onChange={e=>sceneEdit(i,'name',e.target.value)}/><label>{label('Segundos','Seconds')}<input className="field w-20" type="number" min="0.2" max="30" step="0.1" value={s.duration} onChange={e=>sceneEdit(i,'duration',Number(e.target.value))}/></label><label>{label('Fondo','Background')}<input type="color" value={s.background || '#0b1130'} onChange={e=>sceneEdit(i,'background',e.target.value)}/></label></div>
+            {s.layers.map((l,j) => <div key={j} className="space-y-2">
+              {(l.kind || 'text') === 'text' && <textarea className="field w-full" aria-label={label('Texto','Text')} value={l.text} rows={2} onChange={e=>layerEdit(i,j,'text',e.target.value)}/>}
+              <div className="flex flex-wrap gap-3"><label>{label('Entrada','Entrance')} <select className="field" value={l.effect || 'rise'} onChange={e=>layerEdit(i,j,'effect',e.target.value)}>{[['none','Sin efecto','None'],['fade','Aparecer','Fade'],['rise','Subir','Rise'],['slide','Deslizar','Slide'],['scale','Ampliar','Scale'],['reveal','Revelar','Reveal']].map(([v,a,b])=><option key={v} value={v}>{label(a,b)}</option>)}</select></label><label>{label('Color','Colour')} <input type="color" value={l.color || '#f5f0df'} onChange={e=>layerEdit(i,j,'color',e.target.value)}/></label><label>{label('Espera (s)','Delay (s)')} <input type="number" className="field w-20" value={l.delay || 0} min="0" max="59" step="0.1" onChange={e=>layerEdit(i,j,'delay',Number(e.target.value))}/></label></div>
+              <details className="help"><summary>{label('Posición y tamaño', 'Position and size')}</summary><div className="grid grid-cols-2 gap-3 py-3">{[['x','X',0,1,.01,.5],['y','Y',0,1,.01,.5],['width',label('Anchura','Width'),.01,1,.01,.8],['height',label('Altura','Height'),.01,1,.01,.15],['size',label('Texto (px)','Text (px)'),8,300,1,56],['enter',label('Entrada (s)','Entrance (s)'),.1,10,.1,.6]].map(([key,title,min,max,step,fallback]) => <label key={key}>{title}<input className="field w-full" type="number" min={min} max={max} step={step} value={l[key] ?? fallback} onChange={e=>layerEdit(i,j,key,Number(e.target.value))}/></label>)}<label>{label('Elemento','Element')}<select className="field" value={l.kind || 'text'} onChange={e=>layerEdit(i,j,'kind',e.target.value)}>{['text','rect','circle','line'].map(kind=><option key={kind}>{kind}</option>)}</select></label>{s.layers.length>1 && <button className="btn btn-sm" onClick={()=>sceneEdit(i,'layers',s.layers.filter((_,n)=>n!==j))}>{label('Quitar elemento','Remove element')}</button>}</div></details>
+            </div>)}
+            <button className="btn btn-sm" disabled={s.layers.length >= 40} onClick={()=>sceneEdit(i,'layers',[...s.layers,{kind:'text',text:label('Nuevo texto','New text'),y:0.7,size:40,effect:'fade',delay:Math.min(0.5,s.duration/2)}])}>{label('Añadir texto','Add text')}</button>
+            {draft.scenes.length>1 && <button className="btn btn-sm ml-2" onClick={()=>edit({...draft,scenes:draft.scenes.filter((_,n)=>n!==i)})}>{label('Quitar escena','Remove scene')}</button>}
+          </fieldset>)}
+          <button className="btn" disabled={draft.scenes.length>=30} onClick={()=>edit({...draft,scenes:[...draft.scenes,{name:label('Nueva escena','New scene'),duration:3,layers:[{text:label('Tu mensaje','Your message')}]}]})}>{label('Añadir escena','Add scene')}</button>
+        </div>
+        <div className="lg:sticky lg:top-6 self-start space-y-4">
+          <div className="flex gap-3 flex-wrap"><button className="btn" disabled={busy} onClick={()=>work(async()=>setHtml(await request('/preview',draft)))}>{label('Previsualizar','Preview')}</button><button className="btn" disabled={busy} onClick={()=>work(save)}>{label('Guardar versión','Save version')}</button><button className="btn" disabled={busy} onClick={()=>work(async()=>{const r=dirty||!record?await save():record;const result=await request('/render',{id:r.id,revision:r.revision,video:true});if(result.error)throw new Error(result.error);setDownload(downloadUrl(result.download));})}>{busy?label('Trabajando…','Working…'):label('Exportar MP4','Export MP4')}</button></div>
+          <p className="help" role="status">{dirty?label('Cambios sin guardar','Unsaved changes'):record?`v${record.revision}`:label('Sin guardar','Not saved')} · {sound.enabled ? label('MP4 con sonido a -14 LUFS.','MP4 with sound at -14 LUFS.') : label('MP4 sin sonido; activa Sonido o añade audio en Lumiere.','Silent MP4; turn Sound on or add audio in Lumiere.')}</p>
+          {download && <a href={download} download className="btn">{label('Descargar vídeo','Download video')}</a>}
+          {checks && <div className="rounded-lg border p-3 space-y-2" style={{borderColor:'var(--line)'}} data-testid="motion-rules">
+            <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-semibold">{label('Reglas de movimiento','Motion rules')}</h2><a className="help underline" href="/craft/motion/index.html" target="_blank" rel="noopener">{label('Ver curvas, duraciones y zonas seguras','See curves, durations and safe zones')}</a></div>
+            {checks.ok ? <p className="help" role="status">{label('Cumple las reglas: entradas, tiempo de lectura, final y zona segura.','Meets the rules: entrances, reading time, ending and safe zone.')}</p>
+              : <ul className="space-y-1">{checks.findings.map((f, i) => <li key={i} className="text-sm"><span className={f.severity === 'error' ? 'error' : ''}>{f.message}</span> <span className="help">· {f.where} · <code>{f.rule}</code></span></li>)}</ul>}
+          </div>}
+          {html ? <iframe title={label('Composición animada','Motion composition')} sandbox="allow-scripts allow-downloads" srcDoc={html} className="w-full border-0 h-[760px]"/> : <p className="help py-20 text-center">{label('Previsualiza para ver las escenas y ajustar su ritmo.','Preview to see your scenes and adjust their rhythm.')}</p>}
+        </div>
+      </div>
+    </>}
+  </section>;
 }

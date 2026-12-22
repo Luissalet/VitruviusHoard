@@ -116,7 +116,7 @@ export default function CanvasCompanion({ es, url, revision, change, page, mainR
 
   return <section className="canvas-companion" aria-label={es ? "Vista móvil" : "Phone view"}>
     <header>
-      <span>{es ? "Móvil" : "Phone"}, {COMPANION_WIDTH} px</span>
+      <span>{es ? "Móvil" : "Phone"} · {COMPANION_WIDTH} px</span>
       <button type="button" aria-label={es ? "Cerrar la vista móvil" : "Close phone view"} title={es ? "Cerrar" : "Close"} onClick={onClose}>
         <Icon size={15} d="M6 6l12 12M18 6L6 18"/>
       </button>

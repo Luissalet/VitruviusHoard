@@ -5,7 +5,6 @@ import { CodeEditor } from "./CodeEditor";
 import { codeFields } from "./copilot-context";
 import { useContextProvider, useCopilotRefresh } from "./hooks";
 import type { Lang } from "./i18n";
-import { findingKind, findingText } from "./finding";
 import { t } from "./i18n";
 import type { CheckResult, Environment, Finding } from "./types";
 
@@ -114,9 +113,9 @@ export function CheckPage({ lang }: { lang: Lang }) {
             >
               {environments.map((e) => (
                 <option key={e.id} value={e.id}>
-                  {e.is_builtin ? t(lang, "env_builtin") : e.label}
-                  {e.python_version ? ` (Python ${e.python_version})` : ""}
-                  {e.node_modules_path ? ", node_modules" : ""}
+                  {e.label}
+                  {e.python_version ? ` · Python ${e.python_version}` : ""}
+                  {e.node_modules_path ? " · node_modules" : ""}
                   {e.default_for?.includes(language) ? ` (${t(lang, "check_env_default")})` : ""}
                 </option>
               ))}
@@ -201,9 +200,9 @@ export function CheckPage({ lang }: { lang: Lang }) {
               {findings.map((f, i) => (
                 <div className={`finding ${f.severity === "warning" ? "warning" : ""}`} key={i}>
                   <div className="finding-loc">
-                    {t(lang, "check_line")} {f.line}:{f.col + 1}, {findingKind(lang, f.code)}
+                    {t(lang, "check_line")} {f.line}:{f.col + 1} · {f.code}
                   </div>
-                  <div>{findingText(lang, f.message)}</div>
+                  <div>{f.message}</div>
                   {f.suggestion && (
                     <div className="finding-suggestion">
                       {t(lang, "did_you_mean")} <code>{f.suggestion}</code>?

@@ -2,79 +2,180 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from "../copilot-hooks.js";
-import { ConfirmButton } from "../components/ui.jsx";
-import "./library.css";
-import "../components/house.css";
+import { Empty, ConfirmButton } from "../components/ui.jsx";
 import DesignGalleries from "../components/DesignGalleries.jsx";
 import { fileRelPath } from "../format.js";
 
 function metadataText(value) {
-  // A structured licence or revision ({"spdx": "MIT"}) is read by its values, not as JSON.
-  if (value == null) return "";
-  return typeof value === "object" ? Object.values(value).map(metadataText).filter(Boolean).join(", ") : String(value);
+  return value == null ? "" : typeof value === "string" ? value : JSON.stringify(value);
 }
 
-function ReferenceCard({ ref, onOpen, es, active }) {
+function ReferenceCard({ ref, t, onOpen, es }) {
+  const collection = ref.analysis?.collection;
+  let origin = "";
+  try { origin = new URL(ref.url).hostname; } catch { origin = es ? "Archivo local" : "Local file"; }
+  const license = metadataText(collection?.license);
+  const licenseLabel = !license || (typeof collection?.license === "string" && /no license|unknown|sin licencia/i.test(license))
+    ? (es ? "Sin licencia declarada" : "No declared license") : license;
   const [hover, setHover] = useState(false);
   const poster = ref.files?.poster || ref.files?.desktop;
   const video = ref.files?.video;
-  let origin = "";
-  try { origin = new URL(ref.url).hostname; } catch { origin = es ? "Archivo local" : "Local file"; }
-  return <button type="button" className="thing" aria-pressed={active} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onClick={() => onOpen(ref.id)}
-    data-hoard-thing={"hoard://vitruvius/reference/" + ref.id} data-hoard-type="image" data-hoard-title={ref.title || ref.url}>
-    <span className="thumb" data-look="content" style={{ overflow: "hidden", minHeight: poster ? undefined : 120 }}>
-      {hover && video ? <video src={api.referenceFileUrl(ref.id, fileRelPath(video, ref.id))} poster={poster ? api.referenceFileUrl(ref.id, fileRelPath(poster, ref.id)) : undefined} muted loop autoPlay playsInline />
-        : poster ? <img loading="lazy" src={api.referenceFileUrl(ref.id, fileRelPath(poster, ref.id))} alt={ref.title || ref.url} /> : null}
-    </span>
-    <b>{ref.title || ref.url}</b><small>{ref.analysis?.collection?.name || origin}</small>
-  </button>;
+  return (
+    <button
+      type="button"
+      className="card text-left p-0 overflow-hidden"
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onClick={() => onOpen(ref.id)}
+    >
+      <div className="relative" style={{ aspectRatio: "16/10", background: "var(--surface-2)" }}>
+        {hover && video ? (
+          <video
+            src={api.referenceFileUrl(ref.id, fileRelPath(video, ref.id))}
+            poster={poster ? api.referenceFileUrl(ref.id, fileRelPath(poster, ref.id)) : undefined}
+            muted
+            loop
+            autoPlay
+            playsInline
+            className="w-full h-full object-cover"
+          />
+        ) : poster ? (
+          <img loading="lazy" src={api.referenceFileUrl(ref.id, fileRelPath(poster, ref.id))} alt={ref.title || ref.url} className="w-full h-full object-cover" />
+        ) : null}
+      </div>
+      <div className="p-3">
+        <div className="font-semibold text-[13px] truncate">{ref.title || ref.url}</div>
+        {collection && <div className="help mt-2">
+          <p className="break-words">{collection.name} · {origin}</p>
+          <p className="truncate" title={license || licenseLabel}>{licenseLabel}</p>
+        </div>}
+        <div className="flex flex-wrap gap-1 mt-2">
+          {(ref.tags || []).map((tag) => <span key={tag} className="chip">{tag}</span>)}
+        </div>
+        <div className="flex flex-wrap gap-1 mt-2">
+          {(ref.fonts || []).slice(0, 3).map((f) => <span key={f} className="chip chip-accent">{f}</span>)}
+          {(ref.libs || []).slice(0, 3).map((l) => <span key={l} className="chip">{l}</span>)}
+        </div>
+      </div>
+    </button>
+  );
 }
 
 function GalleryFragments({ gallery, fragments, es, refId }) {
   const L = (a, b) => (es ? a : b);
   const signals = Object.entries(fragments.signals || {}).filter(([, n]) => n > 0);
-  return <div className="grid gap-2" data-testid="reference-fragments">
-    <h3>{L("Muestra de", "Sample of")} {gallery.name}</h3>
-    <p className="help">[vitruvius: gallery/{gallery.id} § {refId}]</p>
-    {fragments.hero?.headline && <p>{fragments.hero.headline}{fragments.hero.lede ? `. ${fragments.hero.lede}` : ""}</p>}
-    {!!fragments.headings?.length && <ul className="brief-list">{fragments.headings.slice(0, 10).map((h, i) => <li key={i}>{h.text}</li>)}</ul>}
-    {!!fragments.ctas?.length && <p>{L("Botones", "Buttons")}: {fragments.ctas.join(", ")}</p>}
-    {!!fragments.nav_links?.length && <p>{L("Navegación", "Navigation")}: {fragments.nav_links.join(", ")}</p>}
-    {!!fragments.footer?.links?.length && <p>{L("Pie de página", "Footer")}: {fragments.footer.links.join(", ")}</p>}
-    {fragments.footer?.html && <details><summary>{L("HTML del pie", "Footer HTML")}</summary><pre className="mono whitespace-pre-wrap" style={{ maxHeight: 200, overflow: "auto" }}>{fragments.footer.html}</pre></details>}
-    {!!signals.length && <p>{L("Señales CSS", "CSS signals")}: {signals.map(([k, n]) => `${k} ${n}`).join(", ")}</p>}
-    {gallery.license && <p className="help">{gallery.license}</p>}
-  </div>;
-}
-
-function Detail({ id, t, onClose, onDeleted, es }) {
-  const [ref, setRef] = useState(null);
-  useEffect(() => { let on = true; api.reference(id).then((r) => on && setRef(r)).catch(() => on && setRef(null)); return () => { on = false; }; }, [id]);
-  if (!ref) return null;
-  const collection = ref.analysis?.collection;
-  return <div className="gallery-detail" role="region" aria-label={ref.title || ref.url} data-hoard-thing={"hoard://vitruvius/reference/" + ref.id} data-hoard-type="image" data-hoard-title={ref.title || ref.url}>
-    <div className="flex items-start gap-2"><h2 className="h-crece section-title">{ref.title || ref.url}</h2><button type="button" className="h-btn h-btn-0 h-btn-s" onClick={onClose}>{t("close")}</button></div>
-    <a href={ref.url} target="_blank" rel="noreferrer" className="help break-all">{ref.url}</a>
-    <div className="flex gap-3 items-start" data-look="content">
-      {ref.files?.desktop && <img src={api.referenceFileUrl(ref.id, fileRelPath(ref.files.desktop, ref.id))} alt={t("gallery_detail_desktop")} className="thumb" style={{ flex: "1 1 68%", minWidth: 0 }} />}
-      {ref.files?.mobile && <img src={api.referenceFileUrl(ref.id, fileRelPath(ref.files.mobile, ref.id))} alt={t("gallery_detail_mobile")} className="thumb" style={{ flex: "0 1 26%", minWidth: 0 }} />}
+  return (
+    <div className="mb-4 text-[13px] flex flex-col gap-2" data-testid="reference-fragments">
+      <h3 className="font-semibold">{L("Muestra de", "Sample of")} {gallery.name}</h3>
+      <p className="help">[vitruvius: gallery/{gallery.id} § {refId}] · {(gallery.areas || []).join(", ")}</p>
+      {fragments.hero?.headline && <p><strong>Hero:</strong> {fragments.hero.headline}{fragments.hero.lede ? ` — ${fragments.hero.lede}` : ""}</p>}
+      {!!fragments.headings?.length && <div><strong>{L("Titulares", "Headings")}</strong>
+        <ul className="list-disc pl-5">{fragments.headings.slice(0, 10).map((h, i) => <li key={i}>h{h.level} · {h.text}</li>)}</ul></div>}
+      {!!fragments.ctas?.length && <div><strong>CTA</strong>
+        <div className="flex flex-wrap gap-1 mt-1">{fragments.ctas.map((c) => <span key={c} className="chip">{c}</span>)}</div></div>}
+      {!!fragments.nav_links?.length && <p><strong>{L("Navegación", "Navigation")}:</strong> {fragments.nav_links.join(" · ")}</p>}
+      {!!fragments.footer?.links?.length && <p><strong>{L("Pie de página", "Footer")}:</strong> {fragments.footer.links.join(" · ")}</p>}
+      {fragments.footer?.html && <details><summary className="cursor-pointer">{L("HTML del pie (extracto)", "Footer HTML (excerpt)")}</summary>
+        <pre className="text-[11px] whitespace-pre-wrap break-all mt-1" style={{ maxHeight: 200, overflow: "auto" }}>{fragments.footer.html}</pre></details>}
+      {!!signals.length && <p><strong>{L("Señales CSS", "CSS signals")}:</strong> {signals.map(([k, n]) => `${k} ${n}`).join(" · ")}</p>}
+      {gallery.license && <p className="help">{gallery.license}</p>}
     </div>
-    {ref.description && <p>{ref.description}</p>}
-    {!!ref.palette?.length && <div><h3>{t("gallery_detail_palette")}</h3><div className="catalog-strip" style={{ height: 34 }} data-look="data">{ref.palette.map((hex, i) => <i key={i} style={{ background: hex }} title={hex} />)}</div></div>}
-    {!!ref.fonts?.length && <p>{t("gallery_detail_fonts")}: {ref.fonts.join(", ")}</p>}
-    {!!ref.libs?.length && <p>{t("gallery_detail_libs")}: {ref.libs.join(", ")}</p>}
-    {!!ref.tags?.length && <p className="help">{ref.tags.join(", ")}</p>}
-    {(ref.motion?.animations || ref.motion?.transitions) ? <p>{t("gallery_detail_motion")}: {ref.motion.animations ?? 0} {t("gallery_motion_animations")}, {ref.motion.transitions ?? 0} {t("gallery_motion_transitions")}{ref.motion.scroll_driven ? `, ${t("gallery_motion_scroll")}` : ""}{ref.motion.reduced_motion_respected ? `, ${t("gallery_motion_reduced")}` : ""}</p> : null}
-    {(ref.vibe || ref.analysis?.raw) && <div><h3>{t("gallery_detail_analysis")}</h3><p>{ref.vibe}</p>{ref.analysis?.raw && <p>{ref.analysis.raw}</p>}</div>}
-    {collection && <div className="help"><p>{collection.name}, {collection.key}</p>{collection.source_revision && <p className="break-all">{metadataText(collection.source_revision)}</p>}{collection.license && <p>{es ? "Licencia" : "Licence"}: {metadataText(collection.license)}</p>}
-      {collection.related_patterns != null && <p>{es ? "Patrones" : "Patterns"}: {[collection.related_patterns].flat().map(metadataText).join(", ")}</p>}</div>}
-    {ref.analysis?.gallery && <GalleryFragments gallery={ref.analysis.gallery} fragments={ref.analysis.fragments || {}} es={es} refId={ref.id} />}
-    {ref.note && <p>{ref.note}</p>}
-    <div><ConfirmButton t={t} onConfirm={() => onDeleted(ref.id)} className="h-btn h-btn-x" /></div>
-  </div>;
+  );
 }
 
-export default function Gallery({ param }) {
+function Drawer({ id, t, onClose, onDeleted, es }) {
+  const [ref, setRef] = useState(null);
+  useEffect(() => {
+    api.reference(id).then(setRef).catch(() => setRef(null));
+  }, [id]);
+  if (!ref) return null;
+  return (
+    <>
+      <div className="drawer-backdrop" onClick={onClose} />
+      <div className="drawer" role="dialog" aria-label={ref.title || ref.url}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-[15px] font-semibold truncate">{ref.title || ref.url}</h2>
+          <button type="button" className="btn btn-sm" onClick={onClose} aria-label={t("close")}>{t("close")}</button>
+        </div>
+        <a href={ref.url} target="_blank" rel="noreferrer" className="help block mb-4 truncate">{ref.url}</a>
+
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          {ref.files?.desktop && (
+            <figure>
+              <img src={api.referenceFileUrl(ref.id, fileRelPath(ref.files.desktop, ref.id))} alt="" className="w-full rounded-md border" style={{ borderColor: "var(--line)" }} />
+              <figcaption className="help text-center mt-1">{t("gallery_detail_desktop")}</figcaption>
+            </figure>
+          )}
+          {ref.files?.mobile && (
+            <figure>
+              <img src={api.referenceFileUrl(ref.id, fileRelPath(ref.files.mobile, ref.id))} alt="" className="w-full rounded-md border" style={{ borderColor: "var(--line)" }} />
+              <figcaption className="help text-center mt-1">{t("gallery_detail_mobile")}</figcaption>
+            </figure>
+          )}
+        </div>
+
+        {!!ref.palette?.length && (
+          <div className="mb-4">
+            <h3 className="text-[13px] font-semibold mb-2">{t("gallery_detail_palette")}</h3>
+            <div className="flex flex-wrap gap-2">
+              {ref.palette.map((hex, i) => (
+                <span key={i} className="swatch" style={{ background: hex, width: 32, height: 24, display: "inline-block" }} title={hex} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!!ref.fonts?.length && (
+          <div className="mb-4">
+            <h3 className="text-[13px] font-semibold mb-2">{t("gallery_detail_fonts")}</h3>
+            <div className="flex flex-wrap gap-1">{ref.fonts.map((f) => <span key={f} className="chip">{f}</span>)}</div>
+          </div>
+        )}
+
+        {!!ref.libs?.length && (
+          <div className="mb-4">
+            <h3 className="text-[13px] font-semibold mb-2">{t("gallery_detail_libs")}</h3>
+            <div className="flex flex-wrap gap-1">{ref.libs.map((l) => <span key={l} className="chip">{l}</span>)}</div>
+          </div>
+        )}
+
+        {ref.motion && (
+          <div className="mb-4">
+            <h3 className="text-[13px] font-semibold mb-2">{t("gallery_detail_motion")}</h3>
+            <div className="help">
+              {ref.motion.animations ?? 0} {t("gallery_motion_animations")} · {ref.motion.transitions ?? 0} {t("gallery_motion_transitions")}
+              {ref.motion.scroll_driven ? ` · ${t("gallery_motion_scroll")}` : ""}
+              {ref.motion.reduced_motion_respected ? ` · ${t("gallery_motion_reduced")}` : ""}
+            </div>
+          </div>
+        )}
+
+        {(ref.vibe || ref.analysis) && (
+          <div className="mb-4">
+            <h3 className="text-[13px] font-semibold mb-2">{t("gallery_detail_analysis")}</h3>
+            <p className="text-[13px]">{ref.vibe}</p>
+            {ref.analysis?.raw && <p className="text-[13px] mt-1">{ref.analysis.raw}</p>}
+          </div>
+        )}
+
+        {ref.analysis?.collection && <div className="mb-4 text-[13px]">
+          <h3 className="font-semibold">{ref.analysis.collection.name}</h3>
+          <p>{ref.analysis.collection.key}</p>
+          {ref.url && <a href={ref.url} target="_blank" rel="noreferrer" className="break-all">{ref.url}</a>}
+          {ref.analysis.collection.source_revision && <p className="help break-all">Revision: {metadataText(ref.analysis.collection.source_revision)}</p>}
+          {ref.analysis.collection.license && <p className="help">License: {metadataText(ref.analysis.collection.license)}</p>}
+          {ref.analysis.collection.related_patterns != null && <p className="help">Patterns: {Array.isArray(ref.analysis.collection.related_patterns) ? ref.analysis.collection.related_patterns.map(metadataText).join(", ") : metadataText(ref.analysis.collection.related_patterns)}</p>}
+        </div>}
+        {ref.analysis?.gallery && <GalleryFragments gallery={ref.analysis.gallery} fragments={ref.analysis.fragments || {}} es={es} refId={ref.id} />}
+        {ref.note && <p className="help mb-4">{ref.note}</p>}
+
+        <ConfirmButton t={t} onConfirm={() => onDeleted(ref.id)} />
+      </div>
+    </>
+  );
+}
+
+export default function Gallery() {
   const { t, notify, lang } = useApp();
   const es = lang === "es";
   const [collections, setCollections] = useState([]);
@@ -102,12 +203,7 @@ export default function Gallery({ param }) {
     current: { url: addUrl, tags: addTags, note: addNote, video, analyze },
   });
   const [busy, setBusy] = useState(false);
-  const [openId, setOpenId] = useState(param);
-  const [tab, setTab] = useState("refs");
-  const [side, setSide] = useState("");
-  const [more, setMore] = useState(false);
-  useEffect(() => { if (param) setOpenId(param); }, [param]);
-  const show = (id) => { setOpenId(id); setSide(""); window.history.replaceState(null, "", "#/gallery" + (id ? "/" + id : "")); };
+  const [openId, setOpenId] = useState(null);
 
   const load = async (more = false) => {
     const revision = ++requestId.current;
@@ -166,63 +262,76 @@ export default function Gallery({ param }) {
   const deleteReference = async (id) => {
     try {
       await api.referenceDelete(id);
-      show(null);
+      setOpenId(null);
       load();
     } catch (e) {
       notify(e.message);
     }
   };
 
-  const filtered = query || tag || vibe || lib || collection;
-  return <>
-    <header className="page-bar">
-      <h1>{t("nav_gallery")}</h1>
-      <div className="h-seg" role="group" aria-label={t("nav_gallery")}>
-        <button type="button" aria-pressed={tab === "refs"} onClick={() => setTab("refs")}>{es ? "Referencias" : "References"}</button>
-        <button type="button" aria-pressed={tab === "sources"} onClick={() => setTab("sources")}>{es ? "Dónde mirar" : "Where to look"}</button>
-      </div>
-      <span className="h-crece" />
-      <button type="button" className="btn btn-primary" aria-expanded={side === "add"} onClick={() => { setTab("refs"); show(null); setSide(side === "add" ? "" : "add"); }}>{t("gallery_add")}</button>
-    </header>
-    {tab === "sources" && <div className="page"><DesignGalleries lang={lang} notify={notify} onOpen={(id) => { setTab("refs"); show(id); }} onChanged={() => load()} /></div>}
-    {tab === "refs" && <div className={`columns is-fill ${openId || side ? "has-side" : ""}`}>
-      <div className="column-main">
-        <form onSubmit={runFilter} className="house-tools" style={{ padding: "0 0 10px", marginBottom: 14 }}>
-          <input className="h-campo" style={{ maxWidth: 260 }} type="search" placeholder={t("gallery_filter_query")} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("gallery_filter_query")} />
-          <select className="h-sel" style={{ width: 210 }} aria-label={es ? "Colección" : "Collection"} value={collection} onChange={(event) => setCollection(event.target.value)}>
-            <option value="">{es ? "Todas las colecciones" : "All collections"}</option>
-            {collections.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.count})</option>)}
-          </select>
-          {more && [[tag, setTag, t("gallery_filter_tag")], [vibe, setVibe, t("gallery_filter_vibe")], [lib, setLib, t("gallery_filter_lib")]].map(([value, set, label]) =>
-            <input key={label} className="h-campo" style={{ width: 130 }} placeholder={label} aria-label={label} value={value} onChange={(e) => set(e.target.value)} />)}
-          <button type="submit" className="h-btn">{es ? "Buscar" : "Search"}</button>
-          <button type="button" className="h-btn h-btn-0" aria-pressed={more} onClick={() => setMore(!more)}>{es ? "Más filtros" : "More filters"}</button>
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-[20px] font-semibold">{t("nav_gallery")}</h1>
+
+      <DesignGalleries lang={lang} notify={notify} onOpen={setOpenId} onChanged={() => load()} />
+
+      <form onSubmit={addReference} className="panel flex flex-col gap-2">
+        <div className="grid md:grid-cols-3 gap-2">
+          <input className="field" placeholder={t("gallery_add_url")} value={addUrl} onChange={(e) => setAddUrl(e.target.value)} aria-label={t("gallery_add_url")} />
+          <input className="field" placeholder={t("gallery_add_tags")} value={addTags} onChange={(e) => setAddTags(e.target.value)} aria-label={t("gallery_add_tags")} />
+          <input className="field" placeholder={t("gallery_add_note")} value={addNote} onChange={(e) => setAddNote(e.target.value)} aria-label={t("gallery_add_note")} />
+        </div>
+        <div className="flex items-center gap-4 flex-wrap">
+          <label className="flex items-center gap-2 text-[13px]">
+            <input type="checkbox" checked={video} onChange={(e) => setVideo(e.target.checked)} />
+            {t("gallery_add_video")}
+          </label>
+          <label className="flex items-center gap-2 text-[13px]">
+            <input type="checkbox" checked={analyze} onChange={(e) => setAnalyze(e.target.checked)} />
+            {t("gallery_add_analyze")}
+          </label>
+          <button type="submit" className="btn btn-primary" disabled={busy || !addUrl.trim()}>
+            {busy ? t("gallery_capturing") : t("gallery_add")}
+          </button>
+        </div>
+      </form>
+
+      <details className="panel">
+        <summary className="cursor-pointer font-semibold">{es ? "Importar colección local" : "Import local collection"}</summary>
+        <p className="help mt-2">{es ? "Importa capturas y metadatos desde un manifiesto JSON. Las imágenes se copian a esta galería; repetir la importación reutiliza las versiones ya guardadas." : "Import snapshots and metadata from a JSON manifest. Images are copied into this gallery; repeat imports reuse saved versions."}</p>
+        <form onSubmit={importCollection} className="flex gap-2 mt-3 flex-wrap">
+          <label className="label w-full" htmlFor="collection-path">{es ? "Ruta del manifiesto" : "Manifest path"}</label>
+          <input id="collection-path" className="field flex-1 min-w-0" value={manifestPath} onChange={(event) => setManifestPath(event.target.value)} placeholder="C:/references/collection.json" />
+          <button className="btn" disabled={importing || !manifestPath.trim()}>{importing ? (es ? "Importando…" : "Importing…") : (es ? "Importar" : "Import")}</button>
         </form>
-        {items?.length === 0 && <div className="h-vacio"><b>{filtered ? t("gallery_no_results") : (es ? "Ninguna referencia" : "No references")}</b>{filtered ? <button type="button" className="h-btn" onClick={() => { setQuery(""); setTag(""); setVibe(""); setLib(""); setCollection(""); setTimeout(() => load(), 0); }}>{es ? "Quitar filtros" : "Clear filters"}</button> : null}</div>}
-        {!!items?.length && <div className="gallery-wall">{items.map((ref) => <ReferenceCard key={ref.id} ref={ref} es={es} active={openId === ref.id} onOpen={show} />)}</div>}
-        {nextBefore && <button className="btn" disabled={loading} onClick={() => load(true)}>{loading ? (es ? "Cargando…" : "Loading…") : (es ? "Ver más referencias" : "Load more references")}</button>}
-      </div>
-      {(openId || side) && <aside className="column-side" aria-label={es ? "Detalle" : "Details"}>
-        {openId && <Detail key={openId} id={openId} t={t} es={es} onClose={() => show(null)} onDeleted={deleteReference} />}
-        {side === "add" && !openId && <>
-          <form onSubmit={addReference}>
-            <h3 className="section-title">{es ? "Capturar una web" : "Capture a website"}</h3>
-            <label className="h-dato"><span>{es ? "Dirección" : "Address"}</span><input className="h-campo" type="url" autoFocus value={addUrl} onChange={(e) => setAddUrl(e.target.value)} aria-label={t("gallery_add_url")} /></label>
-            <label className="h-dato"><span>{es ? "Etiquetas" : "Tags"}</span><input className="h-campo" value={addTags} onChange={(e) => setAddTags(e.target.value)} aria-label={t("gallery_add_tags")} /></label>
-            <label className="h-dato"><span>{es ? "Nota" : "Note"}</span><input className="h-campo" value={addNote} onChange={(e) => setAddNote(e.target.value)} aria-label={t("gallery_add_note")} /></label>
-            <label className="h-dato"><span>{t("gallery_add_video")}</span><input type="checkbox" className="h-int" checked={video} onChange={(e) => setVideo(e.target.checked)} /></label>
-            <label className="h-dato"><span>{t("gallery_add_analyze")}</span><input type="checkbox" className="h-int" checked={analyze} onChange={(e) => setAnalyze(e.target.checked)} /></label>
-            <button type="submit" className="h-btn h-btn-1 mt-2" disabled={busy || !addUrl.trim()}>{busy ? t("gallery_capturing") : t("gallery_add")}</button>
-          </form>
-          <form onSubmit={importCollection} className="mt-8">
-            <h3 className="section-title">{es ? "Importar una colección del disco" : "Import a collection from disk"}</h3>
-            <label className="h-dato"><span>{es ? "Manifiesto" : "Manifest"}</span><input id="collection-path" className="h-campo" value={manifestPath} onChange={(event) => setManifestPath(event.target.value)} placeholder="C:/references/collection.json" /></label>
-            <button className="h-btn mt-2" disabled={importing || !manifestPath.trim()}>{importing ? (es ? "Importando…" : "Importing…") : (es ? "Importar" : "Import")}</button>
-            {importResult && <div className="help mt-3" role="status">{importResult.collection.name}: {importResult.imported} {es ? "nuevas" : "new"}, {importResult.reused} {es ? "ya estaban" : "already here"}, {importResult.errors.length} {es ? "errores" : "errors"}.
-              {importResult.errors.map((error) => <p key={error.index}>{error.key || error.index}: {error.error}</p>)}</div>}
-          </form>
-        </>}
-      </aside>}
-    </div>}
-  </>;
+        {importResult && <div className="help mt-3" role="status">{importResult.collection.name}: {importResult.imported} {es ? "nuevas" : "new"}, {importResult.reused} {es ? "reutilizadas" : "reused"}, {importResult.errors.length} {es ? "errores" : "errors"}.
+          {importResult.errors.map((error) => <p key={error.index}>{error.key || error.index}: {error.error}</p>)}
+        </div>}
+      </details>
+
+      <form onSubmit={runFilter} className="panel flex flex-wrap gap-2">
+        <input className="field" style={{ maxWidth: 220 }} placeholder={t("gallery_filter_query")} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("gallery_filter_query")} />
+        <input className="field" style={{ maxWidth: 160 }} placeholder={t("gallery_filter_tag")} value={tag} onChange={(e) => setTag(e.target.value)} aria-label={t("gallery_filter_tag")} />
+        <input className="field" style={{ maxWidth: 160 }} placeholder={t("gallery_filter_vibe")} value={vibe} onChange={(e) => setVibe(e.target.value)} aria-label={t("gallery_filter_vibe")} />
+        <input className="field" style={{ maxWidth: 160 }} placeholder={t("gallery_filter_lib")} value={lib} onChange={(e) => setLib(e.target.value)} aria-label={t("gallery_filter_lib")} />
+        <select className="field" style={{ maxWidth: 260 }} aria-label={es ? "Colección" : "Collection"} value={collection} onChange={(event) => setCollection(event.target.value)}>
+          <option value="">{es ? "Todas las colecciones" : "All collections"}</option>
+          {collections.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.count})</option>)}
+        </select>
+        <button type="submit" className="btn">{es ? "Buscar" : "Search"}</button>
+      </form>
+
+      {items === null && <Empty>{t("gallery_empty")}</Empty>}
+      {items?.length === 0 && <Empty>{t("gallery_no_results")}</Empty>}
+      {!!items?.length && (
+        <div className="grid-cards">
+          {items.map((ref) => <ReferenceCard key={ref.id} ref={ref} t={t} es={es} onOpen={setOpenId} />)}
+        </div>
+      )}
+
+      {nextBefore && <button className="btn self-start" disabled={loading} onClick={() => load(true)}>{loading ? (es ? "Cargando…" : "Loading…") : (es ? "Ver más referencias" : "Load more references")}</button>}
+
+      {openId && <Drawer id={openId} t={t} es={es} onClose={() => setOpenId(null)} onDeleted={deleteReference} />}
+    </div>
+  );
 }

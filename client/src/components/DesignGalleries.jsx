@@ -10,6 +10,46 @@ const AREAS = [
   ["imagery", "Imagen", "Imagery"], ["iconography", "Iconografía", "Iconography"], ["content", "Contenido", "Content"],
 ];
 
+function GalleryCard({ g, L, es, busy, onCapture, onOpen }) {
+  const sample = g.samples?.[0];
+  const shot = sample?.files?.desktop;
+  return (
+    <div className="card p-0 overflow-hidden flex flex-col" data-testid="design-gallery" data-gallery={g.id}>
+      <button type="button" className="text-left" onClick={() => sample && onOpen(sample.id)} disabled={!sample}
+        style={{ aspectRatio: "16/9", background: "var(--surface-2)", display: "block" }} aria-label={sample ? (sample.title || g.name) : g.name}>
+        {shot
+          ? <img loading="lazy" src={api.referenceFileUrl(sample.id, fileRelPath(shot, sample.id))} alt="" className="w-full h-full object-cover object-top" />
+          : <span className="help flex items-center justify-center h-full">{L("Sin muestra capturada", "No sample captured")}</span>}
+      </button>
+      <div className="p-3 flex flex-col gap-2 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <a href={g.url} target="_blank" rel="noreferrer" className="font-semibold text-[13px] truncate">{g.name}</a>
+          <span className="chip">{g.kind}</span>
+        </div>
+        <p className="text-[13px]">{es ? g.provides_es : g.provides}</p>
+        {(g.when || g.when_es) && <p className="help"><strong>{L("Cuándo", "When")}:</strong> {es ? g.when_es : g.when}</p>}
+        <div className="flex flex-wrap gap-1">{g.areas.map((a) => <span key={a} className="chip chip-accent">{a}</span>)}</div>
+        {sample && (
+          <div className="help" data-testid="gallery-fragments">
+            {sample.fragments.headings.length > 0 && <p className="truncate" title={sample.fragments.headings.map((h) => h.text).join(" · ")}>
+              {L("Titulares", "Headings")}: {sample.fragments.headings.slice(0, 3).map((h) => h.text).join(" · ")}</p>}
+            {sample.fragments.ctas.length > 0 && <p className="truncate">CTA: {sample.fragments.ctas.slice(0, 4).join(" · ")}</p>}
+            {sample.fragments.footer_links.length > 0 && <p className="truncate">{L("Pie", "Footer")}: {sample.fragments.footer_links.slice(0, 6).join(" · ")}</p>}
+            <p className="truncate" title={sample.cite}>{sample.cite}</p>
+          </div>
+        )}
+        <p className="help truncate" title={g.license}>{g.license}</p>
+        <div className="flex gap-2 mt-auto">
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onCapture(g.id)} data-testid="gallery-capture">
+            {busy ? L("Capturando…", "Capturing…") : sample ? L("Volver a capturar", "Capture again") : L("Capturar muestra", "Capture sample")}
+          </button>
+          {sample && <button type="button" className="btn btn-sm" onClick={() => onOpen(sample.id)}>{L("Ver muestra", "Open sample")}</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function DesignGalleries({ lang, notify, onOpen, onChanged }) {
   const es = lang === "es";
   const L = (a, b) => (es ? a : b);
@@ -42,32 +82,29 @@ export default function DesignGalleries({ lang, notify, onOpen, onChanged }) {
   };
 
   return (
-    <section data-testid="design-galleries">
-      <form className="house-tools" style={{ padding: "0 0 10px" }} onSubmit={(e) => { e.preventDefault(); load(); }}>
-        <input className="h-campo" style={{ maxWidth: 280 }} type="search" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="gallery-query"
-          placeholder={L("Pies de página, botones, scroll", "Footers, buttons, scroll")} aria-label={L("Buscar galería", "Search galleries")} />
-        <select className="h-sel" style={{ width: 180 }} value={area} onChange={(e) => setArea(e.target.value)} aria-label={L("Área", "Area")}>
-          {AREAS.map(([v, a, b]) => <option key={v} value={v}>{L(a, b)}</option>)}
-        </select>
-        <button type="submit" className="h-btn" data-testid="gallery-search">{L("Buscar", "Search")}</button>
-        <span className="h-crece" />
-        <button type="button" className="h-btn" disabled={all || !rows} onClick={captureAll} data-testid="gallery-capture-all">
+    <section className="panel flex flex-col gap-3" data-testid="design-galleries">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <h2 className="text-[15px] font-semibold">{L("Galerías de diseño", "Design galleries")}</h2>
+        <button type="button" className="btn btn-sm" disabled={all || !rows} onClick={captureAll} data-testid="gallery-capture-all">
           {all ? L("Capturando muestras…", "Capturing samples…") : L("Capturar todas las muestras", "Capture every sample")}
         </button>
+      </div>
+      <p className="help">{L("Fuentes de referencia por parte de la página: scroll, shaders, pies de página, CTA, estilos de producto, heros, iconos 3D y cristal. Cada muestra guarda la captura y sus fragmentos para citarlos en el brief y la crítica.",
+        "Reference sources by part of the page: scroll, shaders, footers, CTAs, product styles, heroes, 3D icons and glass. Each sample keeps its capture and fragments so the brief and the critique can cite them.")}</p>
+      <form className="flex gap-2 flex-wrap" onSubmit={(e) => { e.preventDefault(); load(); }}>
+        <input className="field" style={{ maxWidth: 280 }} value={query} onChange={(e) => setQuery(e.target.value)} data-testid="gallery-query"
+          placeholder={L("p. ej. footers, ejemplos de CTA", "e.g. footers, CTA examples")} aria-label={L("Buscar galería", "Search galleries")} />
+        <select className="field" style={{ maxWidth: 200 }} value={area} onChange={(e) => setArea(e.target.value)} aria-label={L("Área", "Area")}>
+          {AREAS.map(([v, a, b]) => <option key={v} value={v}>{L(a, b)}</option>)}
+        </select>
+        <button type="submit" className="btn" data-testid="gallery-search">{L("Buscar", "Search")}</button>
       </form>
-      {rows && rows.length === 0 && <div className="h-vacio"><b>{L("Ninguna galería encaja con esa búsqueda", "No gallery fits that search")}</b></div>}
-      {!!rows?.length && <table className="h-tabla gallery-sources"><tbody>
-        {rows.filter((g) => g.curated).map((g) => { const sample = g.samples?.[0], shot = sample?.files?.desktop; return <tr key={g.id} data-testid="design-gallery" data-gallery={g.id}>
-          <td style={{ width: 108 }}><span className="thumb" data-look="content">{shot && <img loading="lazy" src={api.referenceFileUrl(sample.id, fileRelPath(shot, sample.id))} alt={sample.title || g.name} />}</span></td>
-          <td style={{ width: 180 }}><a href={g.url} target="_blank" rel="noreferrer">{g.name}</a></td>
-          <td data-look="content"><p>{es ? g.provides_es : g.provides}</p>{sample && <p className="help" data-testid="gallery-fragments">{[...sample.fragments.headings.slice(0, 3).map((h) => h.text), ...sample.fragments.ctas.slice(0, 3)].join(", ")} <span title={sample.cite}>{sample.cite}</span></p>}</td>
-          <td className="help" style={{ width: 170 }} title={g.license}>{g.areas.map((a) => L(...(AREAS.find(([id]) => id === a)?.slice(1) || [a, a]))).join(", ")}</td>
-          <td className="h-num" style={{ width: 230 }}>{sample && <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => onOpen(sample.id)}>{L("Ver muestra", "Open sample")}</button>}
-            <button type="button" className="h-btn h-btn-s" disabled={!!busy[g.id]} onClick={() => capture(g.id)} data-testid="gallery-capture">{busy[g.id] ? L("Capturando…", "Capturing…") : sample ? L("Volver a capturar", "Capture again") : L("Capturar muestra", "Capture sample")}</button></td>
-        </tr>; })}
-      </tbody></table>}
-      {!!rows?.some((g) => !g.curated) && <><h3 className="section-title mt-6">{L("También", "Also")}</h3>
-        <div className="gallery-more">{rows.filter((g) => !g.curated).map((g) => <a key={g.id} href={g.url} target="_blank" rel="noreferrer">{g.name}</a>)}</div></>}
+      {rows && rows.length === 0 && <p className="help">{L("Ninguna galería encaja con esa búsqueda.", "No gallery fits that search.")}</p>}
+      {!!rows?.length && (
+        <div className="grid-cards">
+          {rows.map((g) => <GalleryCard key={g.id} g={g} L={L} es={es} busy={!!busy[g.id]} onCapture={capture} onOpen={onOpen} />)}
+        </div>
+      )}
     </section>
   );
 }

@@ -1,9 +1,0 @@
-.figma-dialog { width: min(640px, calc(100vw - 24px)); max-height: 90dvh; margin: 8dvh auto auto; padding: 0; overflow: auto; border: 0; border-radius: var(--hoard-r3); background: var(--hoard-alza); color: var(--hoard-tinta); box-shadow: 0 0 0 1px var(--hoard-linea), var(--hoard-s3); }
-.figma-dialog::backdrop { background: var(--hoard-velo); }
-.figma-dialog > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; background: var(--hoard-alza); border-bottom: 1px solid var(--hoard-linea); }
-.figma-dialog h2 { font-size: var(--hoard-f3); line-height: 22px; font-weight: 600; }
-.figma-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 14px 16px 18px; }
-.figma-body .field.field { width: 100%; max-width: none; }
-.figma-body summary { cursor: pointer; color: var(--hoard-tinta-2); }
-.figma-result { padding-top: 14px; border-top: 1px solid var(--hoard-linea); }
-@media (max-width: 767px) { .figma-dialog { margin-top: 12px; } .figma-body summary { min-height: 36px; line-height: 36px; } }

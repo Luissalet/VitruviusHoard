@@ -73,7 +73,7 @@ export default function DiagramShare({ row, node, dirty, pending }) {
       {projects?.length > 0 && <>
         <select className="field" aria-label={es ? "Proyecto de Atlas" : "Atlas project"} disabled={busy} value={project} onChange={e => { setProject(e.target.value); setLinked(""); setMessage(""); }}>
           <option value="">{es ? "Selecciona un proyecto…" : "Select project…"}</option>
-          {projects.map(p => <option key={p.id} value={p.id}>{p.name}, {p.id}</option>)}
+          {projects.map(p => <option key={p.id} value={p.id}>{p.name} · {p.id}</option>)}
         </select>
         {node && !dirty && <label><input type="checkbox" checked={shape} disabled={busy} onChange={e => setShape(e.target.checked)} /> {es ? "Enlazar la forma seleccionada" : "Link selected shape"}</label>}
         <button className="btn btn-primary btn-sm" disabled={!project || pending || dirty || busy} onClick={() => run("link")}>{es ? "Enlazar en Atlas" : "Link in Atlas"}</button>

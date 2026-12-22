@@ -82,7 +82,7 @@ export default function RulesPanel({ t, notify, lang }) {
                 <p>{r.description}</p>
                 {r.fix && <p className="help mt-1">{r.fix}</p>}
                 {r.reference && <p className="help mt-1">{t("dq_rules_reference")}: {r.reference}</p>}
-                <p className="help mt-1">{t("dq_rules_source")}: {r.source}{r.source_id ? `, ${r.source_id}` : ""}{r.judged ? `, ${t("dq_rules_judged")}` : ""}</p>
+                <p className="help mt-1">{t("dq_rules_source")}: {r.source}{r.source_id ? ` · ${r.source_id}` : ""}{r.judged ? ` · ${t("dq_rules_judged")}` : ""}</p>
               </div>
             )}
           </div>

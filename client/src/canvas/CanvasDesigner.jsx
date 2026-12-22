@@ -135,7 +135,7 @@ function SpacingEditor({ selection, es, apply, preview, endPreview }) {
       const label = kind === "padding" ? (es ? "Relleno interior" : "Padding") : (es ? "Margen" : "Margin");
       const prop = side === "all" ? kind : kind + "-" + side;
       const {initial, mixed, text} = spacingValue(selection, kind, side);
-      return <Range key={prop} name={side === "all" ? label : label + ", " + sideName} initial={initial}
+      return <Range key={prop} name={side === "all" ? label : label + " · " + sideName} initial={initial}
         reading={mixed ? (es ? "Varios" : "Mixed") : text} min={kind === "margin" ? -96 : 0} max={96}
         endPreview={endPreview} onPreview={n => preview({[prop]: n + "px"})} onCommit={n => apply({[prop]: n + "px"})} />;
     })}
@@ -320,7 +320,7 @@ function ProjectColors({ es, selection, onApply }) {
         {colors.map(([name, value], index) => {
           const caption = names[index];
           const qualifier = name.match(/\d+$/)?.[0] || colorValue(value, value);
-          const label = names.indexOf(caption) === index ? caption : caption + ", " + qualifier;
+          const label = names.indexOf(caption) === index ? caption : caption + " · " + qualifier;
           return (
             <button type="button" key={name} title={label} aria-label={label}
               aria-pressed={selection.every(item => item.color_bindings?.[property] === name)}
@@ -332,7 +332,7 @@ function ProjectColors({ es, selection, onApply }) {
   );
 }
 
-export function CanvasDesigner({ extra, active, revision, es, selection, operate, send, section, onSection, layers, frameRef, blankPage }) {
+export function CanvasDesigner({ active, revision, es, selection, operate, send, section, onSection, layers, frameRef, blankPage }) {
   const live = selection.filter((item) => !item.expired),
     item = live[0],
     css = item?.computed || {};
@@ -412,7 +412,6 @@ export function CanvasDesigner({ extra, active, revision, es, selection, operate
           )}
         </p>
       )}
-      {extra}
       <StyleBrush {...{ active, revision, es, selection, operate, send }} />
       {item && (
         <>

@@ -1,5 +1,5 @@
 // Thin fetch wrapper: JSON in/out, `{ error }` bodies become exceptions.
-export async function request(method, path, { params, body } = {}) {
+async function request(method, path, { params, body } = {}) {
   const url = new URL(path.startsWith("/api/") ? "/design" + path : path, window.location.origin);
   for (const [key, value] of Object.entries(params || {})) {
     if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, value);
@@ -165,22 +165,6 @@ export const api = {
   appTemplates: () => request("GET", "/design/api/app-projects/templates"),
   appProjects: (archived = false) => request("GET", "/design/api/app-projects", { params: { archived: archived || undefined } }),
   appProject: (id, revision) => request("GET", `/design/api/app-projects/${encodeURIComponent(id)}`, { params: { revision } }),
-  appProjectProposals: (id, lang) => request("GET", `/design/api/app-projects/${encodeURIComponent(id)}/proposals`, { params: { lang } }),
-  appProjectAgentEdits: (id, mode) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/agent-edits`, { body: { mode } }),
-  proposalDecide: (id, body) => request("POST", `/design/api/family/proposals/${encodeURIComponent(id)}/decide`, { body }),
-  proposalWhy: (id, body) => request("POST", `/design/api/family/proposals/${encodeURIComponent(id)}/why`, { body }),
-  proposalUndo: (id, changes) => request("POST", `/design/api/family/proposals/${encodeURIComponent(id)}/undo`, { body: changes ? { changes } : {} }),
-  house: (lang) => request("GET", "/design/api/house", { params: { lang } }),
-  houseSheetUrl: (screen, lang, scheme, app) => `/design/api/house/sheet?screen=${screen}&lang=${lang}&scheme=${scheme}&app=${encodeURIComponent(app || "")}`,
-  houseCreate: (body) => request("POST", "/design/api/house/projects", { body }),
-  houseApply: (body) => request("POST", "/design/api/house/apply", { body }),
-  look: (body) => request("POST", "/design/api/look", { body }),
-  lookFix: (body) => request("POST", "/design/api/look/fix", { body }),
-  lookFamily: (params) => request("GET", "/design/api/look/family", { params }),
-  lookFamilyStart: (body) => request("POST", "/design/api/look/family", { body }),
-  lookFamilyStop: (params) => request("POST", "/design/api/look/family/stop", { params }),
-  looks: (params) => request("GET", "/design/api/look", { params }),
-  lookGet: (id, lang) => request("GET", `/design/api/look/${encodeURIComponent(id)}`, { params: { lang } }),
   appProjectCompare: (id, params) => request("GET", `/design/api/app-projects/${encodeURIComponent(id)}/compare`, { params }),
   appProjectVariant: (id, body) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/variants`, { body }),
   projectWorkspace: (id) => request("GET", `/design/api/app-projects/${encodeURIComponent(id)}/shared-workspace`),

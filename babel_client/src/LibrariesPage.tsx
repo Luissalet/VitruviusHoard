@@ -190,16 +190,16 @@ function EnvCard({ env, lang, onChanged, reloadKey }: { env: Environment; lang: 
       <div className="env-card-header">
         <div style={{ minWidth: 0 }}>
           <div className="env-title">
-            {env.is_builtin ? t(lang, "env_builtin") : env.label}
+            {env.label}
             {(env.default_for ?? (env.is_default ? ["python"] : [])).map((l) => (
               <span className="tag tag-accent" key={l}>
-                {t(lang, "libraries_default")}: {l === "python" ? "Python" : "TypeScript"}
+                {t(lang, "libraries_default")} · {l === "python" ? "Python" : "TypeScript"}
               </span>
             ))}
           </div>
           <div className="env-sub mono">
-            {env.python_path && `Python ${env.python_version}, ${env.python_path}`}
-            {env.python_path && env.node_modules_path && ", "}
+            {env.python_path && `Python ${env.python_version} · ${env.python_path}`}
+            {env.python_path && env.node_modules_path && " · "}
             {env.node_modules_path && `node_modules: ${env.node_modules_path}`}
           </div>
         </div>
@@ -275,7 +275,7 @@ function EnvCard({ env, lang, onChanged, reloadKey }: { env: Environment; lang: 
           {env.python_path && <option value="python">python</option>}
           {env.node_modules_path && <option value="js">npm</option>}
         </select>
-        <button className="btn" onClick={indexOne} disabled={busy || !newImport.trim()}>
+        <button className="btn btn-primary" onClick={indexOne} disabled={busy || !newImport.trim()}>
           {t(lang, "libraries_index_now")}
         </button>
       </div>

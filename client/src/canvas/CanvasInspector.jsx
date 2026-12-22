@@ -305,15 +305,15 @@ export function CanvasHistory({ project, visibleRevision, onChange, es }) {
             <strong>{stepLabel(entry.step)}</strong>
             {entry.undone && <span className="chip">{es ? "Deshecho" : "Undone"}</span>}
             <span className={status ? "chip chip-accent" : "help"}>
-              {revisionLabel(entry.revision)}{status && `, ${status}`}
+              {revisionLabel(entry.revision)}{status && ` · ${status}`}
             </span>
           </div>
           <div className="canvas-history-meta">
-            <span>{labels[entry.action || "legacy"]}, {authorLabel(entry)}</span>
+            <span>{labels[entry.action || "legacy"]} · {authorLabel(entry)}</span>
             {entry.ts && <time dateTime={new Date(entry.ts * 1000).toISOString()}>{date.format(entry.ts * 1000)}</time>}
           </div>
           {(targetName || count > 0) && <>
-            <p className="canvas-step-target">{targetName}{count > 0 && <span>{targetName && ", "}{filesLabel}</span>}</p>
+            <p className="canvas-step-target">{targetName}{count > 0 && <span>{targetName && " · "}{filesLabel}</span>}</p>
             <PreviewTargetDetails es={es} locator={entry.target} files={entry.files} />
           </>}
           {entry.removed_controls?.map(({ file, form, control }) => {
@@ -326,7 +326,7 @@ export function CanvasHistory({ project, visibleRevision, onChange, es }) {
           })}
           <CanvasMaterials materials={entry.materials} es={es} />
           {entry.action === "edit" && entry.id && !entry.undone && <button type="button" className="btn-link canvas-step-undo"
-            aria-disabled={savingHistory} aria-label={`${es ? "Deshacer" : "Undo"}, ${stepLabel(entry.step)}`}
+            aria-disabled={savingHistory} aria-label={`${es ? "Deshacer" : "Undo"} · ${stepLabel(entry.step)}`}
             onClick={() => { if (!savingHistory) void changeHistory("undo", entry); }}>{es ? "Deshacer paso" : "Undo step"}</button>}
         </li>;
       })}

@@ -49,6 +49,9 @@ function FolderCard({ lang }: { lang: Lang }) {
   return (
     <div className="card">
       <div className="section-title">{t(lang, "folders_title")}</div>
+      <div className="text-dim small" style={{ marginBottom: 10 }}>
+        {t(lang, "folders_intro")}
+      </div>
       <div className="field-row">
         <input
           className="input"
@@ -204,7 +207,7 @@ export function DocsetsPage({ lang }: { lang: Lang }) {
               <div>
                 <span className="lib-name">{item.name}</span>
                 <span className="text-dim" style={{ marginLeft: 8, fontSize: 12 }}>
-                  {item.version}, {item.db_size_kb} KB
+                  {item.version} · {item.db_size_kb} KB
                 </span>
               </div>
               {job && job.status === "error" ? (

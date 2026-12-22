@@ -76,7 +76,7 @@ export default function ThemeDealer({ t, notify }) {
           {hand.deal.map((d) => (
             <div key={d.slug} className="card">
               <div className="font-semibold text-[13px]">{d.name}</div>
-              <div className="help">{d.genre}, {d.posture}</div>
+              <div className="help">{d.genre} · {d.posture}</div>
               <div className="flex flex-wrap gap-1 mt-2">
                 <Swatch label="paper" value={d.paper.band} color={`oklch(${d.paper.L}% 0.02 ${d.paper.hue})`} />
                 <Swatch label="display" value={d.display.face} />
@@ -95,7 +95,7 @@ export default function ThemeDealer({ t, notify }) {
       {!memory.length && <div className="help">{t("dq_themes_empty")}</div>}
       <div className="flex flex-col gap-1">
         {memory.map((m) => (
-          <div key={m.id} className="help"><strong>{m.name}</strong>, <span className="mono">{m.axes}</span>{m.prompt ? `, ${m.prompt}` : ""}</div>
+          <div key={m.id} className="help"><strong>{m.name}</strong> · <span className="mono">{m.axes}</span>{m.prompt ? ` · ${m.prompt}` : ""}</div>
         ))}
       </div>
     </div>

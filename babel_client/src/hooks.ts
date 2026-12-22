@@ -33,10 +33,9 @@ export type Theme = "light" | "dark" | "system";
 export function useTheme(): [Theme, (t: Theme) => void] {
   const [theme, setThemeState] = useState<Theme>(() => {
     try {
-      // one choice for the whole workshop; the older key of these screens is read when there is none
-      return ((localStorage.getItem("vitruvius-theme") ?? localStorage.getItem("babel.theme")) as Theme) ?? "dark";
+      return (localStorage.getItem("babel.theme") as Theme) ?? "system";
     } catch {
-      return "dark";
+      return "system";
     }
   });
 
@@ -49,8 +48,6 @@ export function useTheme(): [Theme, (t: Theme) => void] {
     }
     try {
       localStorage.setItem("babel.theme", theme);
-      if (theme === "system") localStorage.removeItem("vitruvius-theme");
-      else localStorage.setItem("vitruvius-theme", theme);
     } catch {
       /* ignore */
     }

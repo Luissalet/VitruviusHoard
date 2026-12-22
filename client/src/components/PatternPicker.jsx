@@ -53,7 +53,7 @@ export default function PatternPicker({ onApply, suggestForm }) {
         </div>
       </form>
       {ready && <div className="mt-3 flex items-center gap-3 flex-wrap" role="status">
-        <span className="help break-words min-w-0">{es ? ready.pattern.name_es : ready.pattern.name}, {ready.parameters.text}</span>
+        <span className="help break-words min-w-0">{es ? ready.pattern.name_es : ready.pattern.name} · {ready.parameters.text}</span>
         <button className="btn btn-primary" type="button" onClick={() => onApply(ready.html)}>{es ? "Usar esta fuente en el editor" : "Use this source in the editor"}</button>
         <a className="btn" href={`data:text/html;charset=utf-8,${encodeURIComponent(ready.html)}`} download={`${ready.pattern.id}.html`}>{es ? "Descargar HTML" : "Download HTML"}</a>
       </div>}

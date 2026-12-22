@@ -216,7 +216,7 @@ export function SearchPage({ lang }: { lang: Lang }) {
           </option>
           {environments.map((e) => (
             <option key={e.id} value={e.id}>
-              {e.is_builtin ? t(lang, "env_builtin") : e.label}
+              {e.label}
             </option>
           ))}
         </select>

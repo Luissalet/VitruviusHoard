@@ -98,10 +98,10 @@ export function LibraryItem() {
 
   const item = data?.item || {};
   return (
-    <section className="page library-item" aria-labelledby="library-item-title" data-testid="library-item" data-kind={kind} data-id={id}>
+    <section className="panel" aria-labelledby="library-item-title" data-testid="library-item" data-kind={kind} data-id={id}>
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap min-w-0">
-          <span className="chip">{t(`item_kind_${kind.replace("-", "_")}`)}</span>
+          <span className="chip chip-accent">{t(`item_kind_${kind.replace("-", "_")}`)}</span>
           <h2 ref={heading} id="library-item-title" className="min-w-0 text-[16px] font-semibold break-words">{data?.title || (error ? "" : t("open_resolving"))}</h2>
         </div>
         <a className="btn btn-sm" href="#/library">{t("close")}</a>
@@ -115,7 +115,7 @@ export function LibraryItem() {
               <Field label={t("item_status")}><StatusPill status={data.source.status} t={t} /></Field>
               <Field label={t("item_license")}>{data.source.license && <LicenseBadge license={data.source.license} t={t} />}</Field>
               <Field label={t("item_category")}>{data.source.category}</Field>
-              <Field label={t("item_counts")}>{`${data.source.docs ?? 0} ${t("docs")}, ${data.source.chunks ?? 0} ${t("chunks")}`}</Field>
+              <Field label={t("item_counts")}>{`${data.source.docs ?? 0} ${t("docs")} · ${data.source.chunks ?? 0} ${t("chunks")}`}</Field>
               <Field label={t("item_note")}>{data.source.note && <LinkedText text={data.source.note} lang={lang} />}</Field>
             </>
           )}
@@ -128,7 +128,7 @@ export function LibraryItem() {
                   const hit = String(c.id) === chunk;
                   return (
                     <li key={c.id} id={"chunk-" + c.id} ref={hit ? target : undefined}
-                        className="library-chunk" aria-current={hit ? "location" : undefined}>
+                        className="card" aria-current={hit ? "location" : undefined}>
                       {c.heading && <div className="text-[12px] font-semibold" style={{ color: "var(--light)" }}>{c.heading}</div>}
                       <LinkedText as="div" className="mt-1 text-[13px] whitespace-pre-wrap break-words" style={{ color: "var(--ink)" }} text={c.text} lang={lang} />
                     </li>

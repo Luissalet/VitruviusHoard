@@ -20,7 +20,7 @@ function Sample({ es, style, selected, choose }) {
       <b style={{ backgroundColor: colors.primary, color: colors["on-primary"] }}>{colors.primary}</b>
     </span>
     <small>{adjusted ? tr("Acento ajustado", "Adjusted accent") : tr("Color exacto", "Exact colour")}</small>
-    <small>{tr("Texto", "Text")} {ratios.text}∶1, {tr("Botón", "Button")} {ratios.button}∶1</small>
+    <small>{tr("Texto", "Text")} {ratios.text}∶1 · {tr("Botón", "Button")} {ratios.button}∶1</small>
   </button>;
 }
 

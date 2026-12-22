@@ -126,7 +126,7 @@ export default function Benchmark({ es, notify, openRemake }) {
             className="help"
             style={{ overflowWrap: "anywhere", minWidth: 0 }}
           >
-            {es ? "Evaluación en curso" : "Evaluation in progress"},{" "}
+            {es ? "Evaluación en curso" : "Evaluation in progress"} ·{" "}
             {activeRun.version}
           </span>
           <button
@@ -249,8 +249,8 @@ export default function Benchmark({ es, notify, openRemake }) {
               </option>
               {history.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.version}, {state(item.status)},{" "}
-                  {item.summary.measured}/{item.summary.selected},{" "}
+                  {item.version} · {state(item.status)} ·{" "}
+                  {item.summary.measured}/{item.summary.selected} ·{" "}
                   {new Date(item.created_ts * 1000).toLocaleString()}
                 </option>
               ))}
@@ -285,7 +285,7 @@ export default function Benchmark({ es, notify, openRemake }) {
             </span>
           </div>
           <p className="help m-0">
-            {run.settings.mode}, {run.settings.max_rounds}{" "}
+            {run.settings.mode} · {run.settings.max_rounds}{" "}
             {run.settings.max_rounds === 1
               ? es
                 ? "ronda"
@@ -293,7 +293,7 @@ export default function Benchmark({ es, notify, openRemake }) {
               : es
                 ? "rondas"
                 : "rounds"}{" "}
-            {run.settings.widths.join(" / ")} px,{" "}
+            · {run.settings.widths.join(" / ")} px ·{" "}
             {es ? "umbral" : "threshold"} {run.settings.pass_score} %
           </p>
           <details className="help">
@@ -441,7 +441,7 @@ export default function Benchmark({ es, notify, openRemake }) {
                   .filter((item) => item.id !== run.id)
                   .map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.version},{" "}
+                      {item.version} ·{" "}
                       {new Date(item.created_ts * 1000).toLocaleString()}
                     </option>
                   ))}
@@ -469,7 +469,7 @@ export default function Benchmark({ es, notify, openRemake }) {
               data-testid="benchmark-comparison"
             >
               {comparison.comparable
-                ? `${es ? "Variación media" : "Mean change"} ${comparison.mean_delta == null ? "—" : `${comparison.mean_delta > 0 ? "+" : ""}${comparison.mean_delta.toFixed(2)}`}, ${comparison.paired_measured}/${comparison.selected} ${es ? "pares medidos" : "measured pairs"}`
+                ? `${es ? "Variación media" : "Mean change"} ${comparison.mean_delta == null ? "—" : `${comparison.mean_delta > 0 ? "+" : ""}${comparison.mean_delta.toFixed(2)}`} · ${comparison.paired_measured}/${comparison.selected} ${es ? "pares medidos" : "measured pairs"}`
                 : `${es ? "Configuraciones incompatibles" : "Incompatible configurations"} (${comparison.differences.join(", ")})`}
             </p>
           )}

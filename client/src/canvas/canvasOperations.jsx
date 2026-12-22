@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { autoPlacement, canvasHistoryEntries, latestUndoableEdit, pieceFields } from "./canvasPanel.js";
 
-export const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired, computed, label }) => ({
+const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired, computed, label }) => ({
   selector,
   vsrc,
   tag,
@@ -50,7 +50,6 @@ export function useCanvasViewport(frameRef, running, frameKey, sheetOpen, naviga
       // The canvas may scale the frame and scroll it sideways: the page gets what is on screen, in its own pixels.
       const scale = rect.width / frame.offsetWidth || 1;
       const desk = frame.closest(".canvas-stage")?.getBoundingClientRect() || rect;
-      if (frame.contentDocument?.URL === "about:blank") return; // nothing to tell a page that has not arrived
       frame.contentWindow?.postMessage(
         {
           hoardDock: 1,
@@ -365,7 +364,7 @@ export function useCanvasOperations({
     canRedo: Boolean(entries[0]?.redoRevision) };
 }
 
-export function PieceMenu({ at, onClose, show, add, operate, history, clipboard, keep, send, es, multiple, site }) {
+export function PieceMenu({ at, onClose, show, add, operate, history, clipboard, keep, send, es, multiple }) {
   const ref = useRef(null);
   const [point, setPoint] = useState(at);
   useEffect(() => {
@@ -404,7 +403,6 @@ export function PieceMenu({ at, onClose, show, add, operate, history, clipboard,
     ], true],
     [[
       [tr("Duplicar", "Duplicate"), () => operate([{ op: "duplicate" }]), "Ctrl D"],
-      ...(site ? site.entries : []),
       [tr("Guardar en Mis piezas", "Save to My pieces"), () => keep()],
       [tr("Borrar", "Delete"), () => operate([{ op: "delete" }]), tr("Supr", "Del")],
     ]],

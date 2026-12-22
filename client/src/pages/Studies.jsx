@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
-import Bench, { Earlier } from "../components/Bench.jsx";
 
 const num = (v) => (typeof v === "number" ? Math.round(v * 1000) / 1000 : String(v));
 
@@ -34,7 +33,7 @@ function Study({ id, t, notify }) {
       <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))" }}>
         {study.criteria.map((c) => (
           <div key={c.id}>
-            <label className="label" htmlFor={`w-${c.id}`}>{c.name}, {c.source}, {c.direction}</label>
+            <label className="label" htmlFor={`w-${c.id}`}>{c.name} · {c.source} · {c.direction}</label>
             <input id={`w-${c.id}`} className="field" type="range" min="0" max="10" step="0.5" value={weights[c.id] ?? 1} onChange={(e) => change(c.id, e.target.value)} />
           </div>
         ))}
@@ -96,19 +95,28 @@ export default function Studies() {
   const { t, notify } = useApp();
   const [studies, setStudies] = useState([]);
   const [open, setOpen] = useState(null);
-  const [tab, setTab] = useState("study");
   const [instruments, setInstruments] = useState([]);
   useEffect(() => {
     api.studies().then((r) => setStudies(r.studies)).catch((e) => notify(e.message));
     api.instruments().then((r) => setInstruments(r.instruments)).catch((e) => notify(e.message));
   }, [notify]);
-  const study = open || studies[0]?.id;
-  return <Bench title={t("st_title")} side={<>
-      <Earlier title={t("st_alternatives")} rows={studies.map((s) => ({ id: s.id, title: s.brief }))} current={tab === "study" ? study : ""} onOpen={(id) => { setTab("study"); setOpen(id); }} />
-      <Earlier title={t("st_instruments")} rows={instruments.map((i) => ({ id: i.id, title: i.name, detail: i.kind, mark: i.examples_ok === false ? t("st_examples_bad") : "", good: i.examples_ok }))} current={tab} onOpen={(id) => setTab(id)} />
-      {!studies.length && !instruments.length && <p className="help">{t("st_intro")}</p>}
-    </>}>
-    {tab === "study" && study ? <Study key={study} id={study} t={t} notify={notify} /> : instruments.filter((i) => i.id === tab).map((i) => <Instrument key={i.id} item={i} t={t} notify={notify} />)}
-    {!studies.length && (tab === "study") && <div className="h-vacio"><b>{t("st_none")}</b><button type="button" className="btn" onClick={() => window.hoardGestures?.ask?.([], t("st_ask"))}>{t("st_ask_button")}</button></div>}
-  </Bench>;
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="text-[22px] font-semibold">{t("st_title")}</h1>
+        <p className="help mt-1" style={{ maxWidth: 760 }}>{t("st_intro")}</p>
+      </div>
+      <h2 className="text-[15px] font-semibold">{t("st_alternatives")}</h2>
+      {studies.length === 0 && <p className="help">{t("st_none")}</p>}
+      {studies.map((s) => (
+        <div key={s.id}>
+          <button type="button" className="btn" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>{s.brief}</button>
+          {open === s.id && <Study id={s.id} t={t} notify={notify} />}
+        </div>
+      ))}
+      <h2 className="text-[15px] font-semibold">{t("st_instruments")}</h2>
+      {instruments.length === 0 && <p className="help">{t("st_none")}</p>}
+      {instruments.map((i) => <Instrument key={i.id} item={i} t={t} notify={notify} />)}
+    </div>
+  );
 }

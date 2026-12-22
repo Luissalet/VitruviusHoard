@@ -1,8 +1,8 @@
 .material-picker { display: grid; gap: .4rem; }
 .material-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
-.material-family-name { font-size: var(--hoard-f0); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.material-tuning { display: grid; gap: .45rem; padding: .45rem .5rem; border: 1px solid var(--line); border-radius: var(--hoard-r2); }
-.material-light { display: flex; align-items: center; gap: .45rem; font-size: var(--hoard-f1); }
+.material-family-name { font-size: .72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.material-tuning { display: grid; gap: .45rem; padding: .45rem .5rem; border: 1px solid var(--line); border-radius: 6px; }
+.material-light { display: flex; align-items: center; gap: .45rem; font-size: .8rem; }
 /* Glass thumbnails: a colourful scene with a word behind, and the effect itself on top. */
 .glass-sample {
   overflow: hidden;
@@ -15,7 +15,7 @@
 }
 .glass-sample > i {
   position: absolute; left: 50%; top: 50%; width: 60px; height: 18px; max-width: calc(100% - 8px);
-  translate: -50% -50%; border-radius: var(--hoard-r2);
+  translate: -50% -50%; border-radius: 6px;
 }
 .glass-frosted > i {
   backdrop-filter: blur(4px) saturate(160%) brightness(1.05);

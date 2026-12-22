@@ -4,7 +4,6 @@ import App from "./App";
 import { startCopilot } from "./copilot";
 import "./hoard-theme.css";
 import "./styles.css";
-import "./family.css";
 
 startCopilot();
 

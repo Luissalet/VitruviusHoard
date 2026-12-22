@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import ProjectCover from "../components/ProjectCover.jsx";
 import CanvasPalette from "../canvas/CanvasPalette.jsx";
 import CanvasCompanion from "../canvas/CanvasCompanion.jsx";
 import CanvasBlocks from "../canvas/CanvasBlocks.jsx";
@@ -11,7 +10,6 @@ import CanvasDefaults from "../canvas/CanvasDefaults.jsx";
 import CanvasProgramme from "../canvas/CanvasProgramme.jsx";
 import CanvasStart from "../canvas/CanvasStart.jsx";
 import { MaterialAppearanceStatus, PieceMenu, useCanvasOperations, useCanvasViewport } from "../canvas/canvasOperations.jsx";
-import { AgentEditsChoice, ProposalBar, ProposalPanel, useCanvasProposals } from "../canvas/CanvasProposals.jsx";
 import "../canvas/builder.css";
 import "../canvas/stage.css";
 import { api } from "../api.js";
@@ -27,14 +25,6 @@ import ProjectCritiqueLoop from "../components/ProjectCritiqueLoop.jsx";
 import { PreviewFrames, previewAllow, useProjectPreviewCanvas } from "../canvas/projectPreview.jsx";
 import { recentProjectId, rememberProject } from "../canvas/recentProject.js";
 import CanvasSelectionArea, { AreaSelectionButton } from "../canvas/CanvasSelectionArea.jsx";
-import { useSite } from "../sites/useSite.js";
-import PageSwitch from "../sites/PageSwitch.jsx";
-import PagesBoard from "../sites/PagesBoard.jsx";
-import ContentBoard from "../sites/ContentBoard.jsx";
-import LinkThread from "../sites/LinkThread.jsx";
-import LinkedShelf from "../sites/LinkedShelf.jsx";
-import SitePanel from "../sites/SitePanel.jsx";
-import "../sites/site.css";
 import { canvasContext, canvasRevisionLabel, insertEdit, isCanvasMessage, modeFromPage, modeMessages, previewPick, supportedModes } from "../canvas/canvasPanel.js";
 
 const RAIL_TABS = ["activity", "design", "elements", "responsive"];
@@ -251,7 +241,7 @@ export default function Canvas({ param }) {
     if (!sameOpening) {
       firstMobileSelection.current = true;
       setMobileTools(false);
-      if (editing) setRail((tab) => tab === "proposals" ? tab : "design");
+      if (editing) setRail("design");
     }
     lastPreview.current = hasFrame ? { project: param, session: previewSession } : null;
     capabilities.current = null;
@@ -275,15 +265,6 @@ export default function Canvas({ param }) {
 
   const builder=useCanvasOperations({project,frameRef,visibleRevision,selection,send,lang,notify,
     onRevision:syncRevision,show:showTools});
-  const site = useSite({ projectId: project?.id === param ? param : null, revision: project?.revision, visibleRevision, frameRef, frameKey, url: visible?.url,
-    page: pagePath, desk, selection, send, lang, notify, onRevision: syncRevision });
-  const proposed = useCanvasProposals({ projectId: project?.id === param ? param : null, revision: visibleRevision, frameRef, frameKey, send, lang, notify, site,
-    onRevision: syncRevision, onArrive: () => { setPanelOpen(true); setRail("proposals"); } });
-  const [linkFocus, setLinkFocus] = useState(0);
-  const askLink = () => { showTools("design"); setLinkFocus((turn) => turn + 1); };
-  const board = hasFrame && site.site && site.view !== "page" ? site.view : null;
-  const railTabs = proposed.proposals.length ? ["proposals", ...RAIL_TABS] : RAIL_TABS;
-  useEffect(() => { if (rail === "proposals" && !proposed.proposals.length && proposed.data) setRail("activity"); }, [rail, proposed.proposals.length, proposed.data]);
   function clearModeChange() {
     clearTimeout(modeChange.current?.timer);
     modeChange.current = null;
@@ -464,7 +445,6 @@ export default function Canvas({ param }) {
   };
   // A toolbar button sets its mode: a second click keeps it. Navigate, Esc and the shortcuts leave a mode.
   const pickMode = (next) => {
-    site.setView("page");
     if (next !== (modeChange.current?.mode || held.current)) choose(next);
   };
   useEffect(() => {
@@ -538,31 +518,12 @@ export default function Canvas({ param }) {
         ? (es ? "Esta vista previa solo admite navegar." : "This preview only supports navigating.")
         : MODE_TEXT[mode][es ? 2 : 3];
 
-  // The proposal reaches the canvas like the ones of the conversation: seen on the page, not saved yet.
-  const dress = async () => {
-    setBusy("dress");
-    try {
-      const made = await api.houseApply({ project_id: project.id, lang: es ? "es" : "en", mode: "propose" });
-      if (!made.changed) notify(tr("Esta aplicación ya lleva el tema", "This application already wears the theme"));
-      else if (!running) await run("start");
-    } catch (error) { notify(error.message); }
-    finally { setBusy(""); }
-  };
   const run = async (operation) => {
     const id = project.id; setBusy(operation);
     try { const result = await api.appProjectPreview(id, { operation, revision: project.revision }); if (currentId.current === id) setPreview(result); }
     catch (error) { notify(error.message); }
     finally { setBusy(""); }
   };
-
-  // The page opens with the canvas. Once per visit: a preview the person stops stays stopped.
-  const opened = useRef(null);
-  useEffect(() => {
-    if (!param) { opened.current = null; return; }
-    if (project?.id !== param || !preview || opened.current === param) return;
-    opened.current = param;
-    if (preview.state !== "running" && preview.state !== "starting" && !project.archived) run("start");
-  }, [param, project?.id, preview?.state]);
 
   const editMode = () => { if ((modeChange.current?.mode || held.current) !== "select") queueMode("select"); };
   const openDrawer = (open) => {
@@ -587,23 +548,18 @@ export default function Canvas({ param }) {
     editMode();
     showTools("design");
   };
-  const mirror = companion && wide && hasFrame && !board;
-  const siteEntries = (item) => [
-    [tr("Enlazar con…", "Link to…"), askLink],
-    ...(item.linked ? item.linked.record ? [] : [[tr("Desenlazar de su pieza", "Unlink from its piece"), () => site.change("pieces", { action: "unlink", targets: [{ ...item.linked.holder, revision: item.revision }] })]]
-      : [[tr("Hacer pieza enlazada", "Make a linked piece"), () => site.change("pieces", { action: "link", targets: "selection" })]]),
-  ];
+  const mirror = companion && wide && hasFrame;
   const pickFromMirror = (data) => send({ type: "inspect/choose", selector: data.selector, page: data.page,
     revision: data.revision, additive: data.additive === true });
 
-  return <div className={`canvas-page flex flex-col${param ? " gap-3 canvas-desk" : ""}`}>
-    <div className={param ? "canvas-heading flex items-center gap-3 flex-wrap" : "canvas-heading page-bar"}>
+  return <div className={`canvas-page flex flex-col gap-3${param ? " canvas-desk" : ""}`}>
+    <div className="canvas-heading flex items-center gap-3 flex-wrap">
       {param && <button type="button" className="btn btn-sm canvas-sections-toggle" aria-expanded={!folded} onClick={toggleSections}
         aria-label={folded ? tr("Mostrar los nombres de las secciones", "Show section names") : tr("Dejar solo los iconos de las secciones", "Show section icons only")}
         title={folded ? tr("Desplegar las secciones", "Expand sections") : tr("Plegar las secciones", "Fold sections")}>
         <Icon size={16} d="M4 5h16v14H4zM9 5v14"/>
       </button>}
-      <h1 className="font-semibold">{tr("Lienzo", "Canvas")}</h1>
+      <h1 className="text-[20px] font-semibold">{tr("Lienzo", "Canvas")}</h1>
       {(projects.length > 0 || param) && <label className="label flex-row items-center gap-2"><span className="canvas-application-label">{tr("Aplicación", "Application")}</span>
         <select aria-label={tr("Aplicación", "Application")} className="field" value={param || ""} onChange={(event) => {
           const id = event.target.value;
@@ -620,7 +576,7 @@ export default function Canvas({ param }) {
           <Icon size={14} d="m6 9 6 6 6-6"/></button>
         <div id="canvas-project-actions" className="canvas-project-actions" data-expanded={projectActions}>
           {running && <span className="help canvas-version" role="status">{previewRevisionLabel
-            ? <><span className="canvas-version-prefix">{tr("Vista previa", "Preview")}, </span>{previewRevisionLabel}</>
+            ? <><span className="canvas-version-prefix">{tr("Vista previa", "Preview")} · </span>{previewRevisionLabel}</>
             : tr("Vista previa abierta", "Preview open")}</span>}
           {project?.template === "platea" &&
             <CanvasProgramme key={`programme-${project.id}`} id={project.id} es={es} notify={notify} onSaved={syncRevision}
@@ -635,7 +591,6 @@ export default function Canvas({ param }) {
             <a className="btn btn-sm" href="#/canvas?new=1">{tr("Nueva aplicación", "New application")}</a>
             {project && <>
               <a className="btn" href={`#/projects/${project.id}`}>{tr("Editar archivos", "Edit files")}</a>
-              <button className="btn" type="button" disabled={!!busy} onClick={dress}>{tr("Vestir con el tema Hoard", "Dress in the Hoard theme")}</button>
               {running && <button className="btn" type="button" disabled={!!busy} onClick={() => run("stop")}>{tr("Detener vista previa", "Stop preview")}</button>}
             </>}
           </div>
@@ -653,7 +608,6 @@ export default function Canvas({ param }) {
           <button type="button" className="btn btn-sm canvas-drawer-toggle" aria-expanded={drawer} aria-controls="canvas-drawer"
             title={tr("Piezas para añadir a la página", "Pieces to add to the page")} onClick={() => openDrawer(!drawer)}>
             <Icon size={16} d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7"/>{tr("Piezas", "Pieces")}</button>
-          {hasFrame && <PageSwitch state={site} es={es}/>}
           {hasFrame && <>
           <div role="toolbar" aria-label={tr("Modo del lienzo", "Canvas mode")} aria-describedby="canvas-mode-status" className="canvas-modes" onKeyDown={moveModeFocus}>
             {(modes || CONNECTING_MODES).map((item) => <button key={item} type="button" className="canvas-mode" aria-pressed={mode === item}
@@ -694,12 +648,11 @@ export default function Canvas({ param }) {
           <button type="button" className="btn btn-sm" onClick={builder.restoreSize}>{es ? "Recuperar" : "Restore"} {builder.overlap.other.label}</button>
           <button type="button" className="btn btn-sm" onClick={builder.keepSize}>{es ? "Mantener mi medida" : "Keep my size"}</button>
         </div>}
-        {hasFrame && <ProposalBar state={proposed} es={es} show={() => showTools("proposals")}/>}
         {builder.menu && <PieceMenu at={builder.menu} es={es} multiple={live.length>1}
           onClose={builder.close} show={showTools} add={() => openDrawer(true)} send={send} operate={builder.operate} history={builder.history}
-          clipboard={builder.clipboard} keep={builder.keep} site={live.length === 1 && site.site && { entries: siteEntries(live[0]) }}/>}
+          clipboard={builder.clipboard} keep={builder.keep}/>}
         <div className="canvas-workspace" data-tools-open={mobileTools && panelOpen} data-panel-closed={!panelOpen || undefined}
-          data-drawer-open={drawer || undefined} data-board={board || undefined}>
+          data-drawer-open={drawer || undefined}>
           <div className="canvas-drawer-slot" id="canvas-drawer" role="region" aria-label={tr("Piezas", "Pieces")} inert={!drawer}>
             {drawer && <div className="canvas-drawer">
               <header><h2>{tr("Piezas", "Pieces")}</h2>
@@ -707,15 +660,11 @@ export default function Canvas({ param }) {
                   <Icon size={15} d="M6 6l12 12M18 6L6 18"/></button></header>
               {running ? <CanvasBlocks es={es} send={send} frameRef={frameRef} insert={builder.insert} keep={builder.keep}
                 canKeep={live.length > 0} notify={notify}
-                linked={<LinkedShelf state={site} es={es} frameRef={frameRef} send={send} insert={builder.insert}/>}
                 basic={<ComponentPalette es={es} blankPage={blankHere} selection={live[0]} multiple={live.length > 1}
                   onInsert={insertPiece} send={send} frameRef={frameRef}/>}/>
                 : <p className="canvas-empty">{tr("Abre la vista previa para añadir piezas.", "Open the preview to add pieces.")}</p>}
             </div>}
           </div>
-          {board === "pages" && <PagesBoard key={project.id} state={site} es={es} url={visible.url} visibleRevision={visibleRevision}/>}
-          {board === "content" && <ContentBoard key={project.id} state={site} id={project.id} revision={project.revision} es={es} notify={notify} selection={selection}/>}
-          {hasFrame && <LinkThread state={site} frameRef={frameRef} es={es} url={visible.url} visibleRevision={visibleRevision} onOpen={askLink}/>}
           {running
             ? <CanvasStage zoom={zoom} width={canvasWidth} minimum={wide ? DESKTOP_PAGE : 0} enabled={desk} frameRef={frameRef} frameKey={frameKey} focus={live[0]?.box} send={send}
                 floating={emptyCanvas && !mobileTools && !drawer && !areaActive && <button type="button" className="btn canvas-first-piece"
@@ -726,11 +675,11 @@ export default function Canvas({ param }) {
                 {areaActive && mode === "select" && !requestedMode &&
                   <CanvasSelectionArea frameRef={frameRef} send={send} close={() => setAreaActive(false)} />}
               </CanvasStage>
-            : <div className="canvas-stage"><div className="canvas-opening">
-                <ProjectCover item={project} alt="" large />
+            : <div className="canvas-stage"><Empty>
+                <p>{tr("Abre la vista previa para trabajar sobre la aplicación.", "Open the preview to work on the application.")}</p>
                 <button type="button" className="btn btn-primary canvas-preview-start" disabled={!!busy} onClick={() => run("start")}>
                   {busy === "start" ? tr("Abriendo…", "Opening…") : tr("Abrir vista previa", "Open preview")}</button>
-              </div></div>}
+              </Empty></div>}
           {mirror && <CanvasCompanion key={project.id} es={es} url={visible.url} revision={visibleRevision} change={visible.change} page={pagePath}
             mainRef={frameRef} mainKey={frameKey} picking={mode === "select" && !requestedMode} selection={selection}
             onPick={pickFromMirror} onZoom={(direction) => zoom.step(direction)} onClose={() => setCompanion(false)}/>}
@@ -744,23 +693,19 @@ export default function Canvas({ param }) {
               <div className="canvas-rail-tabs" role="tablist" aria-label={es ? "Vistas del panel" : "Panel views"} onKeyDown={(event) => {
                 if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                 event.preventDefault();
-                const tabs=railTabs;
+                const tabs=RAIL_TABS;
                 const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1)
                   : tabs[(tabs.indexOf(rail)+(event.key==="ArrowLeft"?tabs.length-1:1))%tabs.length];
                 setRail(next); document.getElementById(`canvas-tab-${next}`)?.focus();
               }}>
-                {railTabs.map((tab) => <button key={tab} id={`canvas-tab-${tab}`} type="button" role="tab"
+                {RAIL_TABS.map((tab) => <button key={tab} id={`canvas-tab-${tab}`} type="button" role="tab"
                   aria-selected={rail === tab} aria-controls={`canvas-pane-${tab}`} tabIndex={rail === tab ? 0 : -1}
                   onClick={() => showTools(tab)}>
-                  {tab === "proposals" ? (es ? `Cambios ${proposed.walk.length}` : `Changes ${proposed.walk.length}`) : tab === "activity" ? (es ? "Conversación" : "Conversation") : tab==="design" ? (es ? "Diseño" : "Design") : tab === "elements" ? (es ? "Elementos" : "Elements") : (es ? "Tamaños" : "Sizes")}
+                  {tab === "activity" ? (es ? "Conversación" : "Conversation") : tab==="design" ? (es ? "Diseño" : "Design") : tab === "elements" ? (es ? "Elementos" : "Elements") : (es ? "Tamaños" : "Sizes")}
                 </button>)}
               </div>
               <MaterialAppearanceStatus projectId={project.id} selection={selection} es={es} />
-              {proposed.proposals.length > 0 && <div id="canvas-pane-proposals" role="tabpanel" aria-labelledby="canvas-tab-proposals" hidden={rail !== "proposals"}>
-                <ProposalPanel state={proposed} es={es}/>
-              </div>}
               <div id="canvas-pane-activity" role="tabpanel" aria-labelledby="canvas-tab-activity" hidden={rail !== "activity"}>
-                <AgentEditsChoice state={proposed} es={es}/>
                 <CanvasConversation es={es} projectId={project.id} active={rail === "activity" && panelOpen && (desk || mobileTools)} />
                 <CanvasTimeline steps={liveSteps.filter((step) => step.projectId === param
                   && (step.kind !== "edit" || step.revision === visible?.revision))} es={es} />
@@ -769,7 +714,7 @@ export default function Canvas({ param }) {
                 <CanvasHistory key={project.id} project={project} visibleRevision={visibleRevision} onChange={updateHistory} es={es} />
               </div>
               <div id="canvas-pane-design" role="tabpanel" aria-labelledby="canvas-tab-design" hidden={rail!=="design"}>
-                {running ? <CanvasDesigner extra={<SitePanel state={site} selection={mode === "select" ? selection : []} es={es} send={send} linkFocus={linkFocus}/>} key={project.id} revision={mode === "select" ? project.revision : null}
+                {running ? <CanvasDesigner key={project.id} revision={mode === "select" ? project.revision : null}
                   active={panelOpen && rail === "design"} blankPage={blankHere} es={es} selection={selection} operate={builder.operate} send={send}
                   section={section} onSection={setSection} layers={elements} frameRef={frameRef}/> : <p className="canvas-empty">{es?"Abre la vista previa para editar.":"Open the preview to edit."}</p>}
                 <p className="piece-status" role="status">{builder.status}</p>

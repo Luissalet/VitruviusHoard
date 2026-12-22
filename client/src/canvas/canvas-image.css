@@ -3,11 +3,11 @@
   gap: .5rem;
   min-width: 0;
 }
-.image-editor { margin: 0; padding: 0; border: 0; font-size: var(--hoard-f2); }
+.image-editor { margin: 0; padding: 0; border: 0; font-size: .85rem; }
 .image-editor textarea { width: 100%; resize: vertical; }
 .image-frame-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); gap: .5rem; }
 .image-frame-fields select { width: 100%; min-width: 0; padding: .3rem; }
-.image-position { display: grid; place-items: center; padding: .6rem; background: var(--surface); border-radius: var(--hoard-r2); }
+.image-position { display: grid; place-items: center; padding: .6rem; background: var(--surface); border-radius: .4rem; }
 .image-position > div { position: relative; cursor: crosshair; }
 .image-position > div:not(:has(img)) {
   width: 100%; height: 7rem; border: 1px solid var(--line);

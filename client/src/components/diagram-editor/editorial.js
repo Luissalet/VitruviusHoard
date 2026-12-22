@@ -1,8 +1,8 @@
 import { clone, uid } from './model.js';
 
 export const editorialNames = {
-  es: { editorialComparison: 'Infografía: comparación', editorialTimeline: 'Infografía: cronología', editorialProcess: 'Infografía: proceso', editorialRelations: 'Infografía: relaciones' },
-  en: { editorialComparison: 'Infographic: comparison', editorialTimeline: 'Infographic: timeline', editorialProcess: 'Infographic: process', editorialRelations: 'Infographic: relationships' },
+  es: { editorialComparison: 'Infografía · comparación', editorialTimeline: 'Infografía · cronología', editorialProcess: 'Infografía · proceso', editorialRelations: 'Infografía · relaciones' },
+  en: { editorialComparison: 'Infographic · comparison', editorialTimeline: 'Infographic · timeline', editorialProcess: 'Infographic · process', editorialRelations: 'Infographic · relationships' },
 };
 
 export function selectedPage(content, id) {
@@ -18,7 +18,7 @@ export function editorialTemplate(kind) {
     diagram.nodes.push({ id, label, shape: 'box' });
     view.nodes[id] = { page_id:'page-1', x, y, width, height, font_size:22, align:'left', border:false, ...style };
   };
-  add('title', title.replace('Infografía: ', ''), 48, 32, 864, 80, { font_size:40, font_weight:700 });
+  add('title', title.replace('Infografía · ', ''), 48, 32, 864, 80, { font_size:40, font_weight:700 });
   if (kind === 'editorialComparison') {
     add('question', 'Compara con los mismos criterios: utilidad, coste y límites.', 48, 118, 864, 68);
     add('a', 'Opción A\nDescribe aquí su utilidad y sus límites.', 48, 230, 408, 260, { border:true, font_size:26 });
