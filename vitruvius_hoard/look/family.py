@@ -6,7 +6,6 @@ What the last review of each one said lives in ``data/looks/family.json``; the r
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import threading
@@ -14,6 +13,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from ..hoard_link.atomic import replace_with_retry
 from .. import i18n
 from ..hoard_link import family as link
 from . import service
@@ -45,7 +45,7 @@ def _keep(svc, row: dict[str, Any]) -> None:
         apps[row["id"]] = row
         fresh = path.with_suffix(".tmp")
         fresh.write_text(json.dumps({"apps": apps}, ensure_ascii=False), encoding="utf-8")
-        os.replace(fresh, path)
+        replace_with_retry(fresh, path)
 
 
 def listed() -> Optional[list[dict[str, Any]]]:
