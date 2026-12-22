@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import ProjectCover from "../components/ProjectCover.jsx";
 import CanvasPalette from "../canvas/CanvasPalette.jsx";
 import CanvasCompanion from "../canvas/CanvasCompanion.jsx";
 import CanvasBlocks from "../canvas/CanvasBlocks.jsx";
@@ -544,6 +545,15 @@ export default function Canvas({ param }) {
     finally { setBusy(""); }
   };
 
+  // The page opens with the canvas. Once per visit: a preview the person stops stays stopped.
+  const opened = useRef(null);
+  useEffect(() => {
+    if (!param) { opened.current = null; return; }
+    if (project?.id !== param || !preview || opened.current === param) return;
+    opened.current = param;
+    if (preview.state !== "running" && preview.state !== "starting" && !project.archived) run("start");
+  }, [param, project?.id, preview?.state]);
+
   const editMode = () => { if ((modeChange.current?.mode || held.current) !== "select") queueMode("select"); };
   const openDrawer = (open) => {
     setDrawer(open);
@@ -705,11 +715,11 @@ export default function Canvas({ param }) {
                 {areaActive && mode === "select" && !requestedMode &&
                   <CanvasSelectionArea frameRef={frameRef} send={send} close={() => setAreaActive(false)} />}
               </CanvasStage>
-            : <div className="canvas-stage"><Empty>
-                <p>{tr("Abre la vista previa para trabajar sobre la aplicación.", "Open the preview to work on the application.")}</p>
+            : <div className="canvas-stage"><div className="canvas-opening">
+                <ProjectCover item={project} alt="" large />
                 <button type="button" className="btn btn-primary canvas-preview-start" disabled={!!busy} onClick={() => run("start")}>
                   {busy === "start" ? tr("Abriendo…", "Opening…") : tr("Abrir vista previa", "Open preview")}</button>
-              </Empty></div>}
+              </div></div>}
           {mirror && <CanvasCompanion key={project.id} es={es} url={visible.url} revision={visibleRevision} change={visible.change} page={pagePath}
             mainRef={frameRef} mainKey={frameKey} picking={mode === "select" && !requestedMode} selection={selection}
             onPick={pickFromMirror} onZoom={(direction) => zoom.step(direction)} onClose={() => setCompanion(false)}/>}

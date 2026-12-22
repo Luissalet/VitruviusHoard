@@ -12,7 +12,7 @@ const PASS_EN = { spacing: "Spacing", color: "Colour", icons: "Icons", copy: "Co
 const MODE = {
   heavy: ["Rediseño por pasadas", "Full fix passes", "chip-danger"],
   light: ["Retoque", "Light polish", "chip-amber"],
-  none: ["Sin señales de slop", "No slop", "chip-ok"],
+  none: ["Sin clichés", "No clichés", "chip-ok"],
 };
 
 export default function SlopAudit({ render, html, url, lang, notify, initialId, t }) {
@@ -83,18 +83,16 @@ export default function SlopAudit({ render, html, url, lang, notify, initialId, 
   return (
     <div className="panel mt-4" data-testid="slop-audit">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h3 className="text-[14px] font-semibold">{L("Auditoría de slop", "Slop audit")}</h3>
+        <h3 className="text-[14px] font-semibold">{L("Auditoría de clichés", "Cliché audit")}</h3>
         <div className="flex gap-2 flex-wrap">
           <button type="button" className="btn btn-primary" onClick={run} disabled={busy || !can} data-testid="slop-run">
-            {busy ? L("Auditando 8 anchos…", "Auditing 8 widths…") : L("Auditoría de slop", "Slop audit")}
+            {busy ? L("Auditando 8 anchos…", "Auditing 8 widths…") : L("Auditoría de clichés", "Cliché audit")}
           </button>
           <button type="button" className="btn" onClick={writeBrief} disabled={busyBrief || (!audit && !can)} data-testid="slop-brief">
             {busyBrief ? L("Escribiendo…", "Writing…") : L("Dirección en 5 líneas", "5-line direction")}
           </button>
         </div>
       </div>
-      {!audit && <div className="help mt-2">{L("Renderiza la página (o pega HTML / URL) y audítala a 320-1920 px: puntuación de slop, modo y pasadas de arreglo en orden.",
-        "Render the page (or paste HTML / a URL) and audit it at 320-1920 px: slop score, mode and the ordered fix passes.")}</div>}
       {brief && (
         <div className="card mt-3" data-testid="slop-brief-out">
           <div className="flex items-center justify-between gap-2"><span className="font-semibold text-[13px]">{L("Dirección", "Direction")}</span>

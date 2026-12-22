@@ -121,22 +121,22 @@
   }
 }
 /* The tools lose their text, never their place: names stay for assistive technology and in the tooltips. */
-@container canvas-bar (max-width: 1290px) {
+@container canvas-bar (max-width: 1615px) {
   .canvas-width .canvas-label, .canvas-companion-toggle .canvas-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@container canvas-bar (max-width: 1120px) {
+@container canvas-bar (max-width: 1430px) {
   .canvas-mode-bar .palette-toggle { font-size: 0 !important; gap: 0 !important; }
   .palette-toggle :is(i, .typeface-mark) { margin: 0; }
   .canvas-panel-toggle .canvas-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@container canvas-bar (max-width: 980px) {
+@container canvas-bar (max-width: 1125px) {
   .canvas-mode .canvas-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@container canvas-bar (max-width: 800px) {
+@container canvas-bar (max-width: 935px) {
   .canvas-drawer-toggle { font-size: 0 !important; gap: 0 !important; }
 }
 /* The smallest windows with the sections unfolded: the row scrolls instead of hiding its last tools. */
-@media (min-width: 768px) and (max-width: 1023px) {
+@media (min-width: 768px) and (max-width: 1180px) {
   .canvas-desk .canvas-mode-bar:not(:has(> .canvas-palette)) { overflow-x: auto; scrollbar-width: none; margin: -4px; padding: 4px; }
   .canvas-desk .canvas-mode-bar > .canvas-bar-gap { min-width: 6px; }
 }

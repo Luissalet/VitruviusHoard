@@ -652,7 +652,8 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
 .canvas-size-overlap { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; border-inline-start:3px solid var(--accent); padding:.5rem .75rem; background:var(--surface-2); }
 
 .canvas-first-piece { position:absolute; inset-inline-start:50%; top:1.25rem; transform:translateX(-50%); z-index:1; white-space:nowrap; }
-.canvas-preview-start { margin-top: .75rem; }
+.canvas-opening { display: grid; justify-items: center; gap: 12px; padding: 16px; }
+.canvas-opening .project-cover { width: 100%; max-width: 1100px; opacity: .55; }
 
 .piece-gradient { min-width: 0; display: grid; gap: .5rem; border: 1px solid var(--line); padding: .6rem; border-radius: .45rem; }
 .piece-gradient legend { padding-inline: .25rem; }

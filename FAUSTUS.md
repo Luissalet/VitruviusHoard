@@ -14,6 +14,18 @@ Llama a `design_critique` con el `render_id` de tu proyecto. Para corregir entre
 
 Read the current `id`, `revision`, `uri` and shape IDs with `diagram_document_get`. List active shared projects with `diagram_atlas_projects`, then use `diagram_document_link` with `id`, `revision`, `project_id` and optionally `node_id` to save a live reference. The returned URI opens the latest saved diagram and selects the shape when present. To publish the title, type and shape labels in central memory, call `diagram_document_publish` separately. A queued card is pending delivery. See [Editable diagrams](docs/DIAGRAM_EDITOR.md).
 
+## Check and correct the look of a screen
+
+`design_look_check` measures a screen without a model: pass `url`, `path`, `html`, `render_id` or `project_id`. Read `faults`: each one names the rule, the selector, the text, the box, the measured value and the fix. `profile: "hoard"` compares with the family theme. Use `press: true` to find buttons that do nothing.
+
+For an application made here, `design_look_fix` finds the stylesheet line that writes each measured value and proposes one change per fault. They wait on the canvas for the person. `by_hand` lists what needs judgement. `mode: "apply"` writes them now, one revision each.
+
+`design_house_system` returns the values, rules, pieces and screens of the family's look; `design_house_apply` creates an application from one of its screens (`list`, `editor`, `board`, `viewer`) or puts the theme on an existing one. See [Look](docs/LOOK.md).
+
+## Changes that wait for the person
+
+In an application project the editing tools (`app_project_patch`, `app_project_canvas_operate`, `app_project_canvas_edit`, `app_project_update`, the `app_site` tools and the others listed in [Canvas](docs/APP_CANVAS.md#changes-to-keep-or-discard)) write to a branch while the person has **Is proposed** selected. The receipt says `proposed` with the identifier: do not repeat the edit, and do not say that it is done. Later edits see the earlier ones. The person keeps or discards each change on the canvas; read what they decided with `proposal_get` before going on.
+
 ## App project canvas
 
 For the [style brush](docs/APP_CANVAS.md#style-brush), read the source with `app_project_selection`. Merge the requested `style_groups` maps from one live item into a single `style` operation on the other targets via `app_project_canvas_operate` with `expected_revision`. Default to `colors` and `edges`. Check `style_locks` on each target and omit protected groups. Skip unchecked targets and those with `all` or `unknown`. Include `type` or `padding` only for measured sizes. Inspect `verified` and check the result across widths.

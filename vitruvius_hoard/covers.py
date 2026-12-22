@@ -22,7 +22,7 @@ class Covers:
     def __init__(self, services: Any):
         self.services = services
         self.folder = Path(services.config.data_dir) / "covers"
-        self._waiting: dict[str, str] = {}  # project -> revision, in the order they were asked for
+        self._waiting: dict[tuple[str, str], None] = {}  # (project, revision), in the order they were asked for
         self._failed: dict[tuple[str, str], float] = {}
         self._lock = threading.Lock()
         self._thread: Optional[threading.Thread] = None
@@ -46,7 +46,10 @@ class Covers:
         with self._lock:
             if time.time() - self._failed.get((project_id, revision), 0) < 600:
                 return
-            self._waiting[project_id] = revision
+            mine = [key for key in self._waiting if key[0] == project_id]
+            if (project_id, revision) not in self._waiting and len(mine) > 1:  # two are enough to compare; older asks are stale
+                del self._waiting[mine[0]]
+            self._waiting[(project_id, revision)] = None
             if self._thread is None or not self._thread.is_alive():
                 self._thread = threading.Thread(target=self._work, name="covers", daemon=True)
                 self._thread.start()
@@ -57,8 +60,8 @@ class Covers:
                 if not self._waiting:
                     self._thread = None
                     return
-                project_id = next(iter(self._waiting))
-                revision = self._waiting.pop(project_id)
+                project_id, revision = next(iter(self._waiting))
+                del self._waiting[(project_id, revision)]
             try:
                 self.make(project_id, revision)
             except Exception:  # noqa: BLE001 - a project that does not start has no cover; its page still says why
@@ -88,7 +91,7 @@ class Covers:
             part.replace(path)
         finally:
             shutil.rmtree(work, ignore_errors=True)
-        for old in self.folder.glob(project_id + "-*.jpg"):
-            if old != path:
-                old.unlink(missing_ok=True)
+        # The last ones stay: two revisions are compared side by side.
+        for old in sorted(self.folder.glob(project_id + "-*.jpg"), key=lambda f: f.stat().st_mtime, reverse=True)[4:]:
+            old.unlink(missing_ok=True)
         return path

@@ -48,7 +48,7 @@ const MODULES = [
 
 // Not in the navigation: #/open?uri=hoard://vitruvius/... resolves a central-memory item and goes to it.
 const OPEN_PAGE = { path: "open", component: OpenItem };
-const COMPARE_PAGE = { path: "project-compare", component: ProjectCompare };
+const COMPARE_PAGE = { path: "project-compare", component: ProjectCompare, own: true };
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);

@@ -3226,12 +3226,12 @@ def test_canvas_assistant_end_to_end(instance):
             }""")
             call(f"{url}/design/api/app-projects/{project}/agent-edits", method="POST", body={"mode": "direct"})   # proposed edits have their own tests
             page = context.new_page()
-            page.on("console", lambda message: message.type == "error" and errors.append(message.text))
+            hub = "/api/family/hub/"      # there is no Hub here: its tray does not answer
+            page.on("console", lambda message: message.type == "error" and hub not in message.location["url"] and errors.append(f"{message.text} {message.location['url']}"))
             page.on("pageerror", lambda error: errors.append(str(error)))
 
             # 1. The project opens in the canvas; the preview carries the bridge's two metas.
             page.goto(f"{url}/design/#/canvas/{project}", wait_until="domcontentloaded")
-            page.get_by_role("button", name="Abrir vista previa").click(timeout=30000)
             frame_element = page.locator(".canvas-workspace iframe:not([aria-hidden='true'])")
             expect(frame_element).to_be_visible(timeout=30000)
             preview = frame_element.element_handle().content_frame()
@@ -3328,7 +3328,7 @@ def test_canvas_assistant_end_to_end(instance):
 
             # 6. The page of the modules opens the shared launcher.
             root = context.new_page()
-            root.on("console", lambda message: message.type == "error" and errors.append("root: " + message.text))
+            root.on("console", lambda message: message.type == "error" and hub not in message.location["url"] and errors.append(f"root: {message.text} {message.location['url']}"))
             root.on("pageerror", lambda error: errors.append("root: " + str(error)))
             root.goto(url + "/modules", wait_until="domcontentloaded")
             root.locator(".hoard-copilot-toggle").click()

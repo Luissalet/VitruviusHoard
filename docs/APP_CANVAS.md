@@ -292,3 +292,15 @@ shared package.
 `tests/test_canvas_copilot_e2e.py` (with `VITRUVIUS_BROWSER_TESTS=1`) walks the canvas with the panel end to end in
 headless Chrome: a separate app process on a free port with a temporary data folder, and two simulated assistant
 endpoints (one configured, one placed by a simulated Hub) that serve a minimal panel and scripted turns.
+
+## Changes to keep or discard
+
+While **What the agent changes** is set to **Is proposed**, the edits of an agent do not reach the project. The ordinary tools run on a branch of the current source with the waiting changes already in place, and the result is cut into changes by element: text, attribute, block, style declaration, file.
+
+On the canvas each change is painted on its element with its number. Select it to see the previous state, then keep it (`A`) or discard it (`X`); `J` and `K` go to the next and the previous. **Keep all** and **Discard all** work on the whole set or on one element. A kept change is a revision of the project with its author and can be undone. When the source has changed underneath, the change is marked as outdated instead of being applied to something else.
+
+- `POST /design/api/app-projects/{id}/agent-edits` with `{"mode": "propose"}` or `{"mode": "direct"}` sets what happens with an agent's edits in that project.
+- `GET /design/api/app-projects/{id}` includes the mode, and the tools that edit answer with `proposed` and the identifier of the set.
+- The shared tools of the family (`proposal_list`, `proposal_get`, `proposal_decide`, `proposal_undo`) read and decide the same changes.
+
+The preview opens with the canvas. **Stop preview** keeps it closed until it is opened again.
