@@ -1364,8 +1364,9 @@ class AppProjects:
             before, after = self.get(id, base)["files"], self.get(id)["files"]
             whole = {**steps[-1], "previous_revision": base, "undo_revision": base,
                      "files": sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))}
-            # The revisions in between stay readable; only the list of steps is shorter.
-            write_json_atomic(root / "project-index.json", {**index, "history": [*history[:first], whole]})
+            kept = {row["revision"] for row in [*history[:first], whole]} | {base}
+            between = {s["revision"] for s in steps} - kept                      # half-made versions that nobody chose
+            write_json_atomic(root / "project-index.json", {**index, "history": [*history[:first], whole], "revisions": [r for r in index.get("revisions", []) if r not in between]})
             return True
 
     def media_folder(self, id):

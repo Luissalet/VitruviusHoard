@@ -171,6 +171,7 @@ def test_the_person_asks_for_the_theme_and_it_waits_on_the_canvas(client):
     now = client.get(f"/api/app-projects/{made['id']}").json()
     assert done["failed"] == [] and "--hoard-base" in now["files"]["assets/style.css"]
     steps = now["history"]
+    assert now["revisions"] == [made["revision"], now["revision"]]
     assert len(steps) == 2 and {"layout.html", "assets/style.css", "assets/hoard-theme.css"} <= set(steps[-1]["files"])      # one decision, one step
     svc = client.app.state.services
     back = svc.app_projects.undo(made["id"], now["revision"], now["updated_ts"], steps[-1]["undo_revision"])
