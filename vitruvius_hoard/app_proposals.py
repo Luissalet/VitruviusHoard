@@ -319,7 +319,27 @@ class ProjectProposals(fp.Proposals):
                         gone.add(change["id"])
                         more = True
             discard = [c["id"] for c in changes if c["id"] in gone]
-        return super().decide(pid, keep=keep, discard=discard, **rest)
+        return self._as_one(pid, lambda: super(ProjectProposals, self).decide(pid, keep=keep, discard=discard, **rest))
+
+    def undo(self, pid: str, *args: Any, **rest: Any) -> dict[str, Any]:
+        return self._as_one(pid, lambda: super(ProjectProposals, self).undo(pid, *args, **rest))
+
+    def _as_one(self, pid: str, work: Any) -> dict[str, Any]:
+        """What is decided at once is one step of the project's history, however many files it saves."""
+        row = self.db.one("SELECT uri FROM proposals WHERE id = ?", (pid,))
+        ident = str(row["uri"] or "").rsplit("/", 1)[-1] if row is not None else ""
+        projects = self.context().app_projects
+        try:
+            base = projects.get(ident)["revision"] if ident else ""
+        except (LookupError, ValueError):
+            base = ""
+        out = work()
+        if base:
+            try:
+                projects.fold(ident, base)
+            except (LookupError, ValueError, OSError):
+                pass                                                             # the changes are saved; only the list of steps is longer
+        return out
 
     # ---- what the canvas paints
     def shown(self, ident: str, *, lang: str = "es") -> dict[str, Any]:

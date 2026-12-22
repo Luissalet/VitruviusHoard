@@ -1352,6 +1352,22 @@ class AppProjects:
             self.revision_events.publish(id, change or revision_change(current, saved))
             return {**saved, **quote_receipt, "undo": self._undo_call(saved, current["revision"])}
 
+    def fold(self, id, base):
+        """Make one step of the history out of the saves in a row, by the same author, that one decision needed since ``base``."""
+        with self.lock:
+            root, index = self._load_index(id)
+            history = index.get("history") or []
+            first = next((i for i in range(len(history) - 1, 0, -1) if history[i].get("previous_revision") == base), None)
+            steps = history[first:] if first is not None else []
+            if len(steps) < 2 or any(s.get("action") != "edit" or s.get("author") != steps[0].get("author") for s in steps):
+                return False
+            before, after = self.get(id, base)["files"], self.get(id)["files"]
+            whole = {**steps[-1], "previous_revision": base, "undo_revision": base,
+                     "files": sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))}
+            # The revisions in between stay readable; only the list of steps is shorter.
+            write_json_atomic(root / "project-index.json", {**index, "history": [*history[:first], whole]})
+            return True
+
     def media_folder(self, id):
         """Pictures of the project that are files of their own. They never change once saved, so every revision can use them."""
         return self._project_path(id) / "media"

@@ -86,4 +86,4 @@ What an agent changes in an open application waits on the page. A bar says how m
 
 ## Save and take it with you
 
-Every change is a version with its author. **History** can undo one step or return to an earlier version, and **Compare revisions** shows the differences. **Export** produces a standalone ZIP with the styles, blocks, licences, motion and data, which runs without Vitruvius.
+Every change is a version with its author; what you keep at once is one step, however many files it touches. **History** can undo one step or return to an earlier version, and **Compare revisions** shows the differences. **Export** produces a standalone ZIP with the styles, blocks, licences, motion and data, which runs without Vitruvius.

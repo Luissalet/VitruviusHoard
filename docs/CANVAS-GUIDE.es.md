@@ -86,4 +86,4 @@ Lo que un agente cambia en una aplicación abierta espera sobre la página. Una 
 
 ## Guardar y llevarse el resultado
 
-Cada cambio es una versión con su autor. **Historial** permite deshacer un paso concreto o volver a una versión anterior, y **Comparar versiones** muestra las diferencias. **Exportar** genera un ZIP autónomo con los estilos, los bloques, las licencias, el movimiento y los datos, que funciona sin Vitruvius.
+Cada cambio es una versión con su autor; lo que conservas de una vez, aunque toque varios archivos, es un solo paso. **Historial** permite deshacer un paso concreto o volver a una versión anterior, y **Comparar versiones** muestra las diferencias. **Exportar** genera un ZIP autónomo con los estilos, los bloques, las licencias, el movimiento y los datos, que funciona sin Vitruvius.
