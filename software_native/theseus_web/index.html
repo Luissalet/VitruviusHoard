@@ -3,23 +3,35 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Vitruvius — Ingeniería inversa</title>
+    <title>Ingeniería inversa</title>
     <link rel="stylesheet" href="/theseus/static/hoard-theme.css" />
     <link rel="stylesheet" href="/theseus/static/app.css" />
+    <link rel="stylesheet" href="/theseus/static/family.css" />
+    <script>try{if(localStorage.getItem("vitruvius-theme")==="light")document.documentElement.dataset.theme="light"}catch{}</script>
     <script type="module" src="/theseus/static/app.js"></script>
   </head>
   <body>
     <a class="skip" href="#workspace">Ir al proyecto</a>
-    <header class="app-header">
-      <a class="brand" href="/">Vitruvius · Theseus</a
-      ><span>Ingeniería inversa</span
-      ><a href="http://127.0.0.1:8810">Hoard Hub</a>
-    </header>
-    <p class="development-status" role="note">Ingeniería inversa: capacidades existentes de Theseus. El desarrollo de Theseus está incompleto y en curso. El trabajo se reanudó el 20 de octubre de 2026. Esta integración conserva las funciones disponibles y no completa el alcance pendiente. <a href="/api/software/theseus-limits">Capacidades, requisitos y límites</a>.</p>
+    <div class="frame">
+      <aside class="side" id="side" aria-label="Secciones">
+        <div class="brand"><img src="/icon.png" alt="" width="20" height="20" /><i class="h-canal"></i><span>Vitruvius</span><button type="button" id="side-toggle" aria-expanded="false" aria-controls="side" aria-label="Secciones"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button></div>
+        <nav>
+          <h2>Crear</h2>
+          <a href="/design/#/projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13h4M7 16h7" /></svg><span>Aplicaciones</span></a>
+          <a href="/design/#/canvas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4l6 16 2.3-6.7L19 11z" /></svg><span>Lienzo</span></a>
+          <a href="/design/#/motion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4h16v16H4zM9 8l7 4-7 4z" /></svg><span>Movimiento</span></a>
+          <a href="/design/#/diagrams"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 4h6v5H3zM15 4h6v5h-6zM9 15h6v5H9zM6 9v3h12V9M12 12v3" /></svg><span>Diagramas</span></a>
+          <h2>Taller</h2>
+          <a href="/babel/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6" /></svg><span>Documentación</span></a>
+          <a href="/theseus/" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M3 12h18M6 6l12 12M18 6L6 18" /></svg><span>Ingeniería inversa</span></a>
+          <a href="/modules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg><span>Módulos</span></a>
+          <a href="/design/#/settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6" /></svg><span>Ajustes</span></a>
+        </nav>
+      </aside>
     <div class="layout">
       <aside aria-label="Proyectos">
         <div class="rail-heading">
-          <h2>Proyectos</h2>
+          <h2>Ingeniería inversa</h2>
           <button
             id="new-project-toggle"
             aria-expanded="false"
@@ -41,7 +53,7 @@
             <p class="small">Crea un proyecto nuevo con hallazgos, análisis y recibos históricos. Los archivos originales y las sesiones del motor no se trasladan.</p>
             <label>Archivo de evidencias<input name="file" type="file" accept=".json,application/json" /></label>
             <label>Nombre del proyecto (opcional)<input name="name" autocomplete="off" /></label>
-            <details id="evidence-paste"><summary>Introducir JSON</summary><label>Documento de evidencias · JSON<textarea name="bundle" rows="6" spellcheck="false"></textarea></label></details>
+            <details id="evidence-paste"><summary>Introducir JSON</summary><label>Documento de evidencias en JSON<textarea name="bundle" rows="6" spellcheck="false"></textarea></label></details>
             <button type="submit">Importar como proyecto nuevo</button>
           </form>
         </details>
@@ -55,7 +67,7 @@
         <details id="client-inspection">
           <summary>Lectores instalados</summary>
           <form id="client-inspection-form">
-            <label>Lector<select name="family"><option value="apktool">Android · Java y Apktool</option><option value="pcap">PCAP · TShark/capinfos</option><option value="objdump">GNU objdump · Formatos binarios</option></select></label>
+            <label>Lector<select name="family"><option value="apktool">Android: Java y Apktool</option><option value="pcap">PCAP: TShark y capinfos</option><option value="objdump">GNU objdump: formatos binarios</option></select></label>
             <p class="small">Consulta rutas, versiones y formatos anunciados sin seleccionar ni decodificar un archivo.</p>
             <button type="submit">Consultar versiones</button>
           </form>
@@ -70,14 +82,16 @@
           </form>
           <div id="swift-demangle-result" role="status" aria-live="polite"></div>
         </details>
-        <p class="rail-note">
-          Los artefactos se inspeccionan sin ejecutarlos. Las comparaciones usan
-          los programas que indiques en cada escenario.
-        </p>
+        <details id="scope">
+          <summary>Capacidades y límites</summary>
+          <p class="small development-status">Ingeniería inversa: capacidades existentes de Theseus. El desarrollo de Theseus está incompleto y en curso. El trabajo se reanudó el 20 de octubre de 2026. Esta integración conserva las funciones disponibles y no completa el alcance pendiente. <a href="/api/software/theseus-limits">Capacidades, requisitos y límites</a>.</p>
+          <p class="small">Los artefactos se inspeccionan sin ejecutarlos. Las comparaciones usan los programas que indiques en cada escenario.</p>
+        </details>
       </aside>
       <main id="workspace" tabindex="-1">
         <p>Cargando espacio de trabajo…</p>
       </main>
+    </div>
     </div>
     <div id="notice" role="status" aria-live="polite"></div>
   </body>
