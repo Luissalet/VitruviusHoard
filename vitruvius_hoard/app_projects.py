@@ -1749,7 +1749,7 @@ class AppProjects:
             runtime_hash = hashlib.sha256(project["files"]["server.py"].encode("utf-8")).hexdigest()
             if runtime_hash in _LEGACY_STARTER_RUNTIMES:
                 command.insert(2, str(renderer))
-            preview_env = {**os.environ, "VITRUVIUS_PREVIEW_SOURCE_MAP": str(renderer)}
+            preview_env = {**os.environ, "VITRUVIUS_PREVIEW_SOURCE_MAP": str(renderer), "VITRUVIUS_PREVIEW_PARENT": str(os.getpid())}
             log = output.open("wb")
             process = subprocess.Popen(
                 command, cwd=source, env=preview_env, stdout=log, stderr=log,

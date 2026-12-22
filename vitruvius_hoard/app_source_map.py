@@ -743,5 +743,37 @@ def _launch_legacy_preview():
     main()
 
 
+def leave_with(parent: int) -> None:
+    """End this preview when the app that opened it is gone, also when it was cut off and could not close it."""
+    import os
+    import sys
+    import threading
+    import time
+
+    first = os.getppid()
+
+    def watch():
+        if sys.platform == "win32":
+            import ctypes
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel.OpenProcess.restype = ctypes.c_void_p
+            kernel.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+            handle = kernel.OpenProcess(0x00100000, False, parent)  # SYNCHRONIZE
+            if not handle:
+                return
+            kernel.WaitForSingleObject(handle, 0xFFFFFFFF)
+        else:
+            while os.getppid() == first:
+                time.sleep(2)
+        os._exit(0)
+
+    threading.Thread(target=watch, name="leave-with-parent", daemon=True).start()
+
+
+if __name__ in ("<run_path>", "__main__"):  # inside the server of a preview
+    import os as _os
+    if _os.environ.get("VITRUVIUS_PREVIEW_PARENT", "").isdigit():
+        leave_with(int(_os.environ["VITRUVIUS_PREVIEW_PARENT"]))
+
 if __name__ == "__main__":
     _launch_legacy_preview()
