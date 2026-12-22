@@ -214,6 +214,8 @@ def create_app(runtime=None):
     app.add_route('/api/family/{rest:path}', runtime.modules['design'], methods=['GET', 'POST'])
     app.add_route('/api/app-projects/{id}/preview/open', runtime.modules['design'], methods=['GET'])
     for name,module in runtime.modules.items(): app.mount('/'+name,module)
+    from ..hoard_link.fast import install as install_shrink
+    install_shrink(app)      # text goes compressed to a phone
     return app
 
 

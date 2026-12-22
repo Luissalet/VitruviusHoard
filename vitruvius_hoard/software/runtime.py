@@ -174,7 +174,8 @@ class Module:
         try:
             from .global_models import global_job
             with global_job():
-                task = asyncio.create_task(self.app(scope, receive, forward))
+                inner = dict(scope, headers=[(k, v) for k, v in scope.get('headers', []) if k != b'accept-encoding'])      # plain, so it can be read here; the host compresses
+                task = asyncio.create_task(self.app(inner, receive, forward))
                 if cancellable:
                     self.readers.add(task)
                 try:
