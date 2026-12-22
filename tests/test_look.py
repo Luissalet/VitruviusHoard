@@ -59,6 +59,17 @@ def test_a_dense_list_has_nothing_to_answer(browser):
     assert out["findings"] == [] and out["verdict"] == "clean" and out["score"] == 0
 
 
+def test_an_empty_list_a_name_and_an_icon_typeface_are_not_faults(browser):
+    page = PLAIN.replace("<html lang=\"es\">", "<html lang=\"es\" data-hoard-app=\"home\">").replace("<header>", "<header><a href=\"#u\" style=\"position:absolute;left:-9999px;width:90px;height:20px\">Saltar</a><b>Home</b>")
+    page = page.replace("<ul>", "<section style=\"padding:8px 16px\"><h1>Hoy</h1><div>No hay menú para esta semana todavía.</div></section><button aria-label=\"Buscar\"><i style=\"font:40px Iconos\">\uf002</i></button><table><tr><td>add</td></tr></table><ul>")
+    out = check("", html=page, browser=browser, widths=[390], wait=100, limits_={"profile": "app", "tap": 28})
+    assert not {"untranslated", "explaining-subtitle", "huge-type", "small-target"} & {f["rule"] for f in out["findings"]}
+    bare = check("", html=page.replace(" aria-label=\"Buscar\"", ""), browser=browser, widths=[390], wait=100, limits_={"profile": "app", "tap": 28})
+    assert "unnamed-icon" in {f["rule"] for f in bare["findings"]}
+    said = check("", html=page.replace("No hay menú para esta semana todavía", "Organiza aquí tu semana con calma"), browser=browser, widths=[390], wait=100, limits_={"profile": "app", "tap": 28})
+    assert "explaining-subtitle" in {f["rule"] for f in said["findings"]}
+
+
 def test_content_and_data_colours_are_left_alone(browser):
     page = PLAIN.replace("<ul>", '<div data-look="content"><h2 style="font-size:60px;text-transform:uppercase">Capítulo uno</h2></div><ul>')
     out = check("", html=page, browser=browser, widths=[1440], wait=50)

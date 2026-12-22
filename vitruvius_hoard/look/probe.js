@@ -41,7 +41,7 @@
 
   /* ---- the visible elements */
   const recs = [], byEl = new Map();
-  const clean = (s) => (s || "").replace(/\s+/g, " ").trim();
+  const clean = (s) => (s || "").replace(/\p{Co}/gu, "").replace(/\s+/g, " ").trim();  // the private characters are the drawings of an icon typeface
   const own = (el) => { let s = ""; for (const n of el.childNodes) if (n.nodeType === 3) s += n.nodeValue + " "; return clean(s); };
   const baseBg = (() => { for (const el of [document.body, document.documentElement]) { const c = rgba(getComputedStyle(el).backgroundColor); if (c[3] > 0.5) return over(c, [255, 255, 255, 1]); }
     return matchMedia("(prefers-color-scheme: dark)").matches && /dark/.test(getComputedStyle(document.documentElement).colorScheme) ? [18, 18, 18, 1] : [255, 255, 255, 1]; })();
@@ -87,7 +87,7 @@
     for (const k of kids) walk(k, rec, next, op, isContent);
   };
   const roots = cfg.root ? [...document.querySelectorAll(cfg.root)] : [document.body];
-  const page = [-1e5, -1e5, Math.max(vw, 1), 1e6];
+  const page = [-sx, -sy, Math.max(vw, 1), 1e6];  // before the page begins nothing can be reached
   for (const el of roots) walk(el, null, page, 1, false);
 
   const UTIL = /[:\[\]\/!]|^(flex|grid|block|inline|hidden|relative|absolute|w-|h-|p[xytblr]?-|m[xytblr]?-|gap-|text-|bg-|border|rounded|items-|justify-|min-|max-|font-|leading-|overflow|shrink|grow|space-|z-|top-|left-|right-|bottom-|css-|sc-)/;
@@ -234,6 +234,8 @@
     /\b(here you can|all in one|at a glance|everything you need|seamless(ly)?|effortless(ly)?|supercharge|unlock|elevate|welcome( back)?|get started|powerful|beautiful(ly)?)\b/i, /\b(manage|organi[sz]e|explore|discover) (your|all)\b/i];
   const EN = /^(save|cancel|delete|settings|search|loading(…|\.\.\.)?|close|open|new|edit|back|next|submit|download|upload|copy|home|overview|dashboard|details|status|run|stop|retry|show|hide|more|none|yes|untitled|no results( found)?|add|remove|apply|reset|refresh|preview|export|import|help|error|success|warning|unknown|today|yesterday|pending|done|failed|running|draft|send|view|select|browse|actions|history|name|description|date|size|type|title|notes)$/i;
   const ES = /^(guardar|cancelar|borrar|eliminar|ajustes|buscar|cargando(…|\.\.\.)?|cerrar|abrir|nuevo|nueva|editar|atrás|siguiente|enviar|descargar|subir|copiar|inicio|resumen|detalles|estado|parar|reintentar|mostrar|ocultar|más|ninguno|sí|añadir|quitar|aplicar|actualizar|ayuda|hoy|ayer|pendiente|hecho)$/i;
+  const EMPTY = /^(no hay|nada|ning[uú]n|sin|(todavía|aún) no|no se ha|nothing|none|no \p{L}+ (yet|for|found|match|here|in)|there (is|are) no|you have no)(?!\p{L})/iu;
+  const named = (t) => (document.documentElement.dataset.hoardApp || "").toLowerCase().startsWith(t.toLowerCase());
   for (const rec of recs) {
     const t = rec.text; if (!t || rec.svg) continue;
     if (!rec.content) {
@@ -260,7 +262,7 @@
     if (!up && letters.length >= 4 && ls / rec.fs > 0.045 && rec.fs < 18) hit("wide-tracking", rec, { em: +(ls / rec.fs).toFixed(3) });
     if (/^(undefined|null|nan|\[object object\])$/i.test(t) || /\b(undefined|NaN)\b|\[object Object\]/.test(t)) hit("leaked-value", rec, { value: t.slice(0, 40) });
     else if (/^[a-z][a-zA-Z0-9]*([._][a-zA-Z0-9]+)+$/.test(t) && !/\.(\w{1,5})$/.test(t) && !under(rec, "td,[role=cell],kbd,samp")) hit("raw-key", rec, { value: t.slice(0, 60) });
-    if (es ? EN.test(t) && !/^(error|no)$/i.test(t) : ES.test(t) && document.documentElement.lang) hit("untranslated", rec, { lang: es ? "es" : document.documentElement.lang });
+    if (es ? EN.test(t) && !/^(error|no)$/i.test(t) : ES.test(t) && document.documentElement.lang) if (!named(t) && !under(rec, "td,[role=cell],code,kbd,samp,pre,[translate=no]")) hit("untranslated", rec, { lang: es ? "es" : document.documentElement.lang });
     if (/\s·\s/.test(t)) hit("middot", rec, { n: (t.match(/\s·\s/g) || []).length });
     if (/\s—\s|\s–\s(?!\d)/.test(t) && t.length < 260) hit("long-dash", rec, {});
     if (/^(lorem\b.*|(elemento|item|ítem|ejemplo|example|tarjeta|card|proyecto|project|usuario|user|título|title) \d{1,2}|foo|bar|baz|test|prueba \d*|john doe|jane doe|acme.*)$/i.test(t)) hit("filler", rec, { value: t.slice(0, 40) });
@@ -276,7 +278,7 @@
     const near = flat.filter((r) => r !== h && r.y >= h.y + h.h * 0.6 && r.y - (h.y + h.h) < 30 && r.x < h.x + 48 && r.x >= h.x - 12 && r.fs < h.fs && !inter(r) && !r.el.closest?.("button,a,label,li,td,[role=row],[role=option]"));
     const s = near.sort((a, b) => a.y - b.y)[0]; if (!s) continue;
     const words = s.text.split(/\s+/).length;
-    if (words >= 6 && !/\d/.test(s.text) && !/[?:]$/.test(s.text) && !explained.has(s)) { explained.add(s); hit("explaining-subtitle", s, { under: h.text.slice(0, 50), words }); }
+    if (words >= 6 && !EMPTY.test(s.text) && !/\d/.test(s.text) && !/[?:]$/.test(s.text) && !explained.has(s)) { explained.add(s); hit("explaining-subtitle", s, { under: h.text.slice(0, 50), words }); }
   }
   for (const r of flat) {
     if (explained.has(r) || inter(r) || r.text.length < L.prose || under(r, "li,td,[role=row],[role=option],[role=listitem],[role=log],[class*=msg],[class*=mensaje],[class*=chat],[class*=conv],.h-suelto,[role=dialog],[role=alert],[role=status],article,blockquote,label,figcaption,dd")) continue;
