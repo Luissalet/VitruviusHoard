@@ -39,6 +39,8 @@ const PAGES = [
   { path: "settings", key: "nav_settings", icon: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6", component: Settings, group: "more", own: true },
 ];
 const GROUPS = [["make", { es: "Crear", en: "Make" }], ["style", { es: "Estilo", en: "Style" }], ["review", { es: "Revisar", en: "Review" }]];
+// The recipes, guides and old-code search have their own page, next to the rest of the style.
+const REFERENCES = { href: "/craft/", icon: "M6 3h12v18l-6-4-6 4zM9 8h6", name: { es: "Referencias", en: "References" } };
 // The other two modules of the workshop have their own pages.
 const MODULES = [
   { href: "/babel/", icon: "M5 4h11l3 3v13H5zM9 10h6M9 14h6", name: { es: "Documentación", en: "Documentation" } },
@@ -142,6 +144,7 @@ export default function App() {
       <span className="app-nav-name">{t(p.key)}</span>
     </a>
   );
+  const outside = (m) => <a key={m.href} className="nav-link" href={m.href} title={m.name[lang]} aria-label={m.name[lang]}><Icon d={m.icon} /><span className="app-nav-name">{m.name[lang]}</span></a>;
   const body = <Component key={page.path === COMPARE_PAGE.path ? route.param : undefined} param={route.param} />;
 
   return (
@@ -158,9 +161,9 @@ export default function App() {
             </button>
           </div>
           <nav aria-label={es ? "Secciones" : "Sections"}>
-            {GROUPS.map(([id, name]) => <React.Fragment key={id}><h2 className="app-nav-name">{name[lang]}</h2>{PAGES.filter((p) => p.group === id).map(link)}</React.Fragment>)}
+            {GROUPS.map(([id, name]) => <React.Fragment key={id}><h2 className="app-nav-name">{name[lang]}</h2>{PAGES.filter((p) => p.group === id).map(link)}{id === "style" && outside(REFERENCES)}</React.Fragment>)}
             <h2 className="app-nav-name">{es ? "Taller" : "Workshop"}</h2>
-            {MODULES.map((m) => <a key={m.href} className="nav-link" href={m.href} title={m.name[lang]} aria-label={m.name[lang]}><Icon d={m.icon} /><span className="app-nav-name">{m.name[lang]}</span></a>)}
+            {MODULES.map(outside)}
             {PAGES.filter((p) => p.group === "more").map(link)}
           </nav>
           <div className="app-nav-footer">

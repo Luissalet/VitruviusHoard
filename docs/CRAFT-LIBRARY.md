@@ -61,7 +61,7 @@ tag (not as a module), then use the element. The scripts ship unchanged with the
 `craft_search` with `kind ui-set` finds the style; `kind ui-control` finds the control (`set/control`, for example `sakuga-vfx/slider`). `craft_read` returns what the
 control is for, when to avoid it, its markup and its preview. `craft_page` with `kind ui-control` returns a complete page with the script inline and, for
 progress bars and toasts, a driver that shows the reaction; with `kind ui-set` it returns the board of the set. `ui_set_install` copies the files into the project.
-Reference pages: `/craft/ui-sets/`, `/craft/ui-sets/{set}/index.html`, `/craft/ui-sets/{set}/{control}/index.html`; the scripts are served beside them.
+`/craft/` (**References** in the side of every screen, under Style) lists every recipe with its page beside it, the web guides and the search for old code; `/api/craft` takes `lang=en` for English titles. Reference pages: `/craft/ui-sets/`, `/craft/ui-sets/{set}/index.html`, `/craft/ui-sets/{set}/{control}/index.html`; the scripts are served beside them.
 
 Each control keeps its own behaviour (real focusable element inside, keys, form value), and `design_critique` measures it with the interaction rules: a control
 that takes focus without a visible change is reported (`interaction/focus-ring-missing`), and a catalogue entry carries the accessibility note when its look

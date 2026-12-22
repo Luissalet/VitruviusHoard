@@ -197,8 +197,8 @@ export default function Settings() {
       <div className="panel">
         <h2 className="section-title mb-2">{t("settings_links")}</h2>
         <div className="flex flex-col gap-1 text-[13px]">
-          <a href="/README.md" target="_blank" rel="noreferrer">README.md</a>
-          <a href="/README.es.md" target="_blank" rel="noreferrer">README.es.md</a>
+          <a href="README.md" target="_blank" rel="noreferrer">README.md</a>
+          <a href="README.es.md" target="_blank" rel="noreferrer">README.es.md</a>
         </div>
       </div>
     </div></>

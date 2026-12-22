@@ -21,13 +21,30 @@ SKIP = legacy.SKIP_DIRS | {"tests", "test", "__tests__", "e2e", "fixtures", "doc
 HASHED = re.compile(r"[-.][A-Za-z0-9_-]{8,}\.(?:js|css|mjs)$")  # vite/webpack output such as index-3fA9c1b2.js
 
 
+def _identity(path: Path) -> str:
+    """The application a folder holds: the id of its manifest, or the repository it was cloned from, or its own name."""
+    try:
+        return str(json.loads((path / "faustus-plugin.json").read_text(encoding="utf-8"))["id"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    try:
+        url = re.search(r"^\s*url\s*=\s*(\S+)", (path / ".git" / "config").read_text(encoding="utf-8", errors="replace"), re.M)
+    except OSError:
+        url = None
+    return re.split(r"[/\\:]", url.group(1).rstrip("/"))[-1].removesuffix(".git") if url else path.name
+
+
 def roots(extra: list[str] | None = None) -> list[dict]:
-    """Hoard repositories beside this one, plus Faustus two levels up when it is there."""
+    """Hoard repositories beside this one, plus Faustus two levels up when it is there. Of several copies of one application, only one."""
     family = REPO_ROOT.parent
     found = []
     for path in sorted(family.iterdir(), key=lambda p: p.name.casefold()):
         if path.is_dir() and not path.name.startswith(".") and ((path / ".git").exists() or any(path.glob("*/.git"))):
             found.append({"app": path.name, "path": str(path)})
+    copies: dict[str, list[dict]] = {}
+    for row in found:
+        copies.setdefault(_identity(Path(row["path"])).casefold(), []).append(row)
+    found = [min(rows, key=lambda r: (Path(r["path"]) != REPO_ROOT, not (Path(r["path"]) / ".git").is_dir(), len(r["app"]))) for rows in copies.values()]
     faustus = family.parent.parent / "Faustus"
     if (faustus / ".git").exists():
         found.append({"app": "Faustus", "path": str(faustus)})
@@ -68,7 +85,7 @@ def scan_app(app: str, path: str, max_files: int = 400) -> dict:
     top = sorted(findings, key=lambda f: -f["count"])[:30]
     return {"app": app, "path": path, "files_scanned": scanned, "capped": scanned >= max_files, "hits": sum(by_rule.values()),
             "findings": len(findings), "by_rule": dict(sorted(by_rule.items(), key=lambda kv: -kv[1])),
-            "top": [{k: f[k] for k in ("rule", "file", "count", "locations", "name_es", "native_es", "keep_when", "cite")} for f in top]}
+            "top": [{k: f[k] for k in ("rule", "file", "count", "locations", "name_es", "native", "native_es", "keep_when", "cite") if k in f} for f in top]}
 
 
 _JOB = {"running": False, "done": 0, "total": 0, "current": "", "started": None, "error": None}
@@ -93,7 +110,7 @@ def scan(apps: list[str] | None = None, max_files: int = 400, extra_roots: list[
             totals[rule] = totals.get(rule, 0) + n
     names = {rule["id"]: rule for rule in legacy.RULES}
     summary = [{"rule": rule, "hits": n, "apps": sum(1 for r in rows if rule in r["by_rule"]), "name_es": names[rule]["name_es"],
-                "native_es": names[rule]["native_es"], "keep_when": names[rule]["keep_when"], "cite": legacy.CITE.format(id=names[rule]["guide"])}
+                "native": names[rule]["native"], "native_es": names[rule]["native_es"], "keep_when": names[rule]["keep_when"], "cite": legacy.CITE.format(id=names[rule]["guide"])}
                for rule, n in sorted(totals.items(), key=lambda kv: -kv[1])]
     report = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "seconds": round(time.time() - started, 1), "apps": rows, "summary": summary,
               "files_scanned": sum(r["files_scanned"] for r in rows), "hits": sum(totals.values()), "partial": bool(wanted),

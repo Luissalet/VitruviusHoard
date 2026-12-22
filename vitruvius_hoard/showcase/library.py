@@ -32,7 +32,7 @@ def search(query: str = "") -> dict:
         score = len(terms & _words(json.dumps(row, ensure_ascii=False)))
         if terms and not score:
             continue
-        rows.append({"id": row["id"], "title": row["title"], "summary": row["summary"],
+        rows.append({"id": row["id"], "title": row["title"], "title_en": row.get("title_en", row["title"]), "summary": row["summary"],
                      "tags": row["tags"], "sources": row["sources"], "score": score,
                      "reference_url": f"/showcase/{row['id']}/index.html",
                      "recipe_url": f"/api/showcase/{row['id']}",

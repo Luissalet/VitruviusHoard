@@ -22,17 +22,18 @@ def _html(doc: dict) -> HTMLResponse:
 
 
 @router.get("/api/craft")
-def craft_search(query: str = Query("", max_length=300), kind: str | None = Query(None, max_length=30), limit: int = Query(10, ge=1, le=60)):
+def craft_search(query: str = Query("", max_length=300), kind: str | None = Query(None, max_length=30), limit: int = Query(10, ge=1, le=200),
+                 lang: str = Query("es", max_length=5)):
     try:
-        return search(query, kind, limit)
+        return search(query, kind or None, limit, lang)
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
 
 
 @router.get("/api/craft/{kind}/{item_id:path}/page")
-def craft_page(kind: str, item_id: str):
+def craft_page(kind: str, item_id: str, lang: str = Query("es", max_length=5)):
     try:
-        return _html(page(kind, item_id))
+        return _html(page(kind, item_id, {"lang": lang}))
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
     except ValueError as error:
@@ -139,12 +140,17 @@ def scroll_page(grammar_id: str):
 @router.get("/craft/motion/index.html")
 def motion_board():
     from . import motion_rules
-    return _html(motion_rules.board())
+    return _html(motion_rules.board(standalone=False))
 
 
 @router.get("/craft/")
 def home():
     return FileResponse(ROOT / "library.html")
+
+
+@router.get("/craft/library.js")
+def library_js():
+    return Response((ROOT / "library.js").read_bytes(), media_type="text/javascript")
 
 
 @router.get("/craft/scenes.js")
@@ -186,7 +192,7 @@ def ui_sets_board():
 @router.get("/craft/ui-sets/{set_id}/index.html")
 def ui_set_board(set_id: str):
     try:
-        return _html(ui_sets.set_page(set_id))
+        return _html(ui_sets.set_page(set_id, standalone=False))
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
 

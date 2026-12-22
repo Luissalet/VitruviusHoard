@@ -3,7 +3,7 @@ import asyncio
 from contextlib import asynccontextmanager
 import json
 from pathlib import Path
-from fastapi import FastAPI,Request,HTTPException
+from fastapi import Depends, FastAPI,Request,HTTPException
 from fastapi.responses import FileResponse,JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from jsonschema import validate, ValidationError
@@ -73,10 +73,18 @@ def create_app(runtime=None):
     from ..compat_mcp import OWNER, SERVICE, caller_id, install
     install(app)
     app.state.runtime=runtime
+    def conversation(request:Request):
+        # The pages with the conversation button install it; every other request stays cold, and so do the libraries before Design has data.
+        page=request.url.path in ('/','/modules') or request.url.path in ('/craft/','/showcase/') and (profile()/'design').exists()
+        if page and not getattr(app.state,'copilot_installed',False):
+            from hoard_link.copilot import install_copilot
+            # Endpoints probed together, the preferred one first; the workspace keeps the shared launcher.
+            install_copilot(app,'vitruvius',str(profile()/'design'),app_name="Vitruvius's Hoard",inject=False,probe_head_start=0.15)
+            app.state.copilot_installed=True
     from ..showcase.routes import router as showcase_router
-    app.include_router(showcase_router)
+    app.include_router(showcase_router,dependencies=[Depends(conversation)])
     from ..craft.routes import router as craft_router
-    app.include_router(craft_router)
+    app.include_router(craft_router,dependencies=[Depends(conversation)])
     from hoard_link.guard import install_guard
     from .native import port
     install_guard(app,port_getter=port,allowed_env='VITRUVIUS_ALLOWED_HOSTS')
@@ -190,11 +198,7 @@ def create_app(runtime=None):
     @app.get('/')
     @app.get('/modules')
     async def home(request:Request):
-        if not getattr(app.state,'copilot_installed',False):
-            from hoard_link.copilot import install_copilot
-            # Endpoints probed together, the preferred one first; the workspace keeps the shared launcher.
-            install_copilot(app,'vitruvius',str(profile()/'design'),app_name="Vitruvius's Hoard",inject=False,probe_head_start=0.15)
-            app.state.copilot_installed=True
+        conversation(request)
         # The address of the app opens the applications; the modules keep their own page, and it is the first one while Design is off.
         if request.url.path=='/' and not request.url.query and runtime.modules['design'].state=='on':
             return RedirectResponse('/design/',status_code=307,headers={'Cache-Control':'no-store'})

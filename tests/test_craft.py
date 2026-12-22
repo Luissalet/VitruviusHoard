@@ -154,3 +154,28 @@ def test_blender_runs_the_generated_script(tmp_path):
     done = subprocess.run([_blender(), "--background", "--factory-startup", "--python", str(script)], capture_output=True, text=True, timeout=300)
     assert "DONE" in done.stdout, done.stdout[-800:] + done.stderr[-800:]
     assert (tmp_path / "out" / "tres-cuartos-frontal.png").exists() and (tmp_path / "out" / "corte-de-seccion.mp4").exists()
+
+
+def test_the_reference_page_speaks_both_languages_and_lists_everything():
+    from vitruvius_hoard import craft
+    from vitruvius_hoard.craft import motion_rules, pages, ui_sets
+    spanish, english = craft.search("", None, 200, "es"), craft.search("", None, 200, "en")
+    assert len(spanish["items"]) == spanish["matched"] == len(english["items"])
+    titles = {(i["kind"], i["id"]): i["title"] for i in english["items"]}
+    assert titles[("texture", "blueprint")] == "Blueprint grid" and titles[("motion-rule", "motion.ease.enter")].startswith("Enter")
+    assert all(r["title"] and r["en"] for r in motion_rules.RULES)
+    assert "Blueprint grid" in craft.page("texture", "blueprint", {"lang": "en"})["html"]
+    for board in (motion_rules.board(standalone=False), pages.textures_page(), ui_sets.board_page(), ui_sets.set_page("sakuga-vfx", standalone=False)):
+        assert 'href="/theme/hoard-theme.css"' in board["html"] and '<span lang="en">' in board["html"] and 'id="side"' in board["html"]
+    alone = craft.page("motion-rule", "motion.ease.enter")["html"]  # what an agent exports carries its styles
+    assert "/theme/hoard-theme.css" not in alone and "--hoard-tinta" in alone
+
+
+def test_the_family_review_takes_one_copy_of_each_application(tmp_path, monkeypatch):
+    from vitruvius_hoard.webguide import family
+    for name, app in (("atlas", "atlas"), ("atlas-second-copy", "atlas"), ("ledger", None)):
+        (tmp_path / name / ".git").mkdir(parents=True)
+        if app:
+            (tmp_path / name / "faustus-plugin.json").write_text('{"id": "%s"}' % app, encoding="utf-8")
+    monkeypatch.setattr(family, "REPO_ROOT", tmp_path / "vitruvius")
+    assert [r["app"] for r in family.roots()] == ["atlas", "ledger"]

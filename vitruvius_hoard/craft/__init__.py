@@ -50,18 +50,19 @@ def _rows() -> list[dict]:
     from . import dashboard, heroes, model_site, scenes, textures, ui_sets
     rows = []
     for t in textures.TEXTURES:
-        rows.append({"kind": "texture", "id": t["id"], "title": t["title_es"], "summary": t["summary_es"], "tags": t["tags"] + [t["title"], t["summary"]],
+        rows.append({"kind": "texture", "id": t["id"], "title": t["title_es"], "summary": t["summary_es"], "title_en": t["title"], "summary_en": t["summary"], "tags": t["tags"] + [t["title"], t["summary"]],
                      "reference_url": f"/craft/textures/#{t['id']}"})
     for h in heroes.HEROES:
-        rows.append({"kind": "hero", "id": h["id"], "title": h["title_es"], "summary": h["summary_es"], "tags": h["tags"] + [h["title"], h["summary"]],
+        rows.append({"kind": "hero", "id": h["id"], "title": h["title_es"], "summary": h["summary_es"], "title_en": h["title"], "summary_en": h["summary"], "tags": h["tags"] + [h["title"], h["summary"]],
                      "reference_url": f"/craft/heroes/{h['id']}/index.html"})
     for s in scenes.SCENES:
-        rows.append({"kind": "scene", "id": s["id"], "title": s["title_es"], "summary": s["summary_es"], "tags": s["tags"] + [s["title"], s["summary"]],
+        rows.append({"kind": "scene", "id": s["id"], "title": s["title_es"], "summary": s["summary_es"], "title_en": s["title"], "summary_en": s["summary"], "tags": s["tags"] + [s["title"], s["summary"]],
                      "reference_url": f"/craft/scenes/{s['id']}/index.html"})
     for r in dashboard.RULES:
-        rows.append({"kind": "dashboard-rule", "id": r["id"], "title": r["title_es"], "summary": r["do_es"], "tags": ["dashboard", "panel", "rule", r["title"], r["do"]],
+        rows.append({"kind": "dashboard-rule", "id": r["id"], "title": r["title_es"], "summary": r["do_es"], "title_en": r["title"], "summary_en": r["do"], "tags": ["dashboard", "panel", "rule", r["title"], r["do"]],
                      "reference_url": "/craft/dashboard/index.html"})
     rows.append({"kind": "model-site", "id": "model-site", "title": model_site.RECIPE["title_es"], "summary": model_site.RECIPE["summary_es"],
+                 "title_en": model_site.RECIPE["title"], "summary_en": model_site.RECIPE["summary"],
                  "tags": model_site.RECIPE["tags"] + [model_site.RECIPE["title"], model_site.RECIPE["summary"]], "reference_url": ""})
     for c in threeui():
         if c.get("variant_of"):
@@ -70,15 +71,15 @@ def _rows() -> list[dict]:
                      "reference_url": ""})
     for owner in [*ui_sets.sets(), *ui_sets.ON_DEMAND]:
         base = ui_sets.summary_row(owner)
-        rows.append({"kind": "ui-set", "id": base["id"], "title": base["title"], "summary": base["summary"], "tags": base["tags"], "reference_url": base["reference_url"]})
+        rows.append({"kind": "ui-set", "id": base["id"], "title": base["title"], "summary": base["summary"], "summary_en": owner["summary"], "tags": base["tags"], "reference_url": base["reference_url"]})
     for base in ui_sets.control_rows():
-        rows.append({"kind": "ui-control", "id": base["id"], "title": base["title"], "summary": base["summary"], "tags": base["tags"], "reference_url": base["reference_url"]})
+        rows.append({"kind": "ui-control", "id": base["id"], "title": base["title"], "summary": base["summary"], "title_en": base["title_en"], "summary_en": base["summary_en"], "tags": base["tags"], "reference_url": base["reference_url"]})
     from . import motion_rules, scroll
     for g in scroll.GRAMMARS:
-        rows.append({"kind": "scroll", "id": g["id"], "title": g["title_es"], "summary": g["summary_es"], "tags": g["tags"] + [g["title"], g["summary"], "gramatica"],
+        rows.append({"kind": "scroll", "id": g["id"], "title": g["title_es"], "summary": g["summary_es"], "title_en": g["title"], "summary_en": g["summary"], "tags": g["tags"] + [g["title"], g["summary"], "gramatica"],
                      "reference_url": f"/craft/scroll/{g['id']}/index.html"})
     for r in motion_rules.RULES:
-        rows.append({"kind": "motion-rule", "id": r["id"], "title": r["title_es"], "summary": r["es"],
+        rows.append({"kind": "motion-rule", "id": r["id"], "title": r["title_es"], "summary": r["es"], "title_en": r["title"], "summary_en": r["en"],
                      "tags": [r["group"], "motion", "movimiento", "animacion", "animation", r["applies"], {"duration": "duracion", "easing": "curva easing", "safe": "zona segura video", "access": "accesibilidad"}[r["group"]]],
                      "reference_url": "/craft/motion/index.html"})
     for row in rows:
@@ -86,7 +87,7 @@ def _rows() -> list[dict]:
     return rows
 
 
-def search(query: str = "", kind: str | None = None, limit: int = 10) -> dict:
+def search(query: str = "", kind: str | None = None, limit: int = 10, lang: str = "es") -> dict:
     if kind and kind not in KINDS:
         raise ValueError("kind must be one of: " + ", ".join(KINDS))
     terms = set(_terms(query))
@@ -105,8 +106,9 @@ def search(query: str = "", kind: str | None = None, limit: int = 10) -> dict:
         if score:
             scored.append((score + (0 if row["kind"] in {"threeui", "ui-control"} else 3), row))
     scored.sort(key=lambda pair: (-pair[0], pair[1]["kind"], pair[1]["id"]))
-    limit = max(1, min(int(limit or 10), 60))
-    items = [{"kind": r["kind"], "id": r["id"], "title": r["title"], "summary": r["summary"], "cite": r["cite"], "reference_url": r["reference_url"], "score": round(s, 2)}
+    limit = max(1, min(int(limit or 10), 200))
+    own = "_en" if lang == "en" else ""
+    items = [{"kind": r["kind"], "id": r["id"], "title": r.get("title" + own) or r["title"], "summary": r.get("summary" + own) or r["summary"], "cite": r["cite"], "reference_url": r["reference_url"], "score": round(s, 2)}
              for s, r in scored[:limit]]
     counts: dict[str, int] = {}
     for _, r in scored:

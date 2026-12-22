@@ -1,101 +1,38 @@
-<!doctype html>
-<html lang="es">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Recetas de escaparate · Vitruvius</title>
-    <link rel="stylesheet" href="/workbench/workspace.css" />
-    <link rel="stylesheet" href="/showcase/library.css" />
-    <script type="module" src="/showcase/library.js"></script>
-  </head>
-  <body>
-    <header>
-      <h1>Recetas de escaparate</h1>
-      <a href="/">Volver a Vitruvius</a>
-    </header>
-    <main>
-      <form id="search">
-        <label for="query"
-          >Buscar por efecto, material o interacción<input
-            id="query"
-            type="search"
-            placeholder="Cinematográfico, libro, ciudad…" /></label
-        ><button>Buscar</button>
-      </form>
-      <nav id="recipes" aria-label="Referencias"></nav>
-      <p id="empty" hidden>
-        No se encuentran recetas. Prueba con libro, retrato, galería, ciudad o
-        producto.
-      </p>
-      <section id="selected" hidden>
-        <div class="recipe-heading">
+<!doctype html><html lang="es" data-hoard-app="vitruvius"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Escaparate, Vitruvius</title><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/theme/hoard-theme.css"><link rel="stylesheet" href="/workbench/workspace.css"><link rel="stylesheet" href="/showcase/library.css"><script>try{if(localStorage.getItem("vitruvius-theme")==="light")document.documentElement.dataset.theme="light"}catch{}</script><script type="module" src="/showcase/library.js"></script></head><body class="h">
+<a class="skip h-btn" href="#work" data-t="skip">Ir al contenido</a>
+<div class="frame">
+<aside class="side" id="side"></aside>
+<main id="work">
+  <header class="bar"><h1 data-t="title">Escaparate</h1>
+    <div class="toolbar"><form id="search"><input id="query" class="h-campo" type="search" data-hint="find" data-label="find"></form><a class="h-btn h-btn-0" href="/craft/" data-t="references">Referencias</a></div>
+  </header>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section class="refs">
+    <div class="refs-list"><nav id="recipes" class="rows" data-label="recipes"></nav></div>
+    <article class="refs-detail">
+      <div id="empty" class="h-vacio" hidden><b data-t="empty">Ninguna receta con esa búsqueda</b></div>
+      <div id="selected" hidden>
+        <div class="refs-top"><div><h2 id="title"></h2><p id="summary" data-look="content"></p></div>
+          <div class="row"><a id="open" class="h-btn" target="_blank" rel="noopener" data-t="open">Abrir</a><a id="download" class="h-btn" data-t="download">Descargar</a><button id="copy" class="h-btn" type="button" data-t="copy">Copiar instrucción</button></div></div>
+        <iframe id="preview" class="shot" loading="lazy" data-label="preview"></iframe>
+        <div class="recipe">
           <div>
-            <h2 id="title"></h2>
-            <p id="summary"></p>
+            <dl id="decisions" class="facts"></dl>
+            <h3 data-t="construction">Construcción</h3><ul id="implementation"></ul>
+            <h3 data-t="checks">Comprobaciones</h3><ul id="checkpoints"></ul>
+            <h3 data-t="sources">Vistas en</h3><div id="sources"></div>
           </div>
-          <a id="open" target="_blank" rel="noopener">Abrir referencia</a
-          ><a id="download">Descargar página y receta</a>
-        </div>
-        <iframe
-          id="preview"
-          title="Referencia ejecutable"
-          loading="lazy"
-        ></iframe>
-        <div class="recipe-columns">
-          <article>
-            <h2>Decisiones de la receta</h2>
-            <div id="decisions"></div>
-            <h3>Construcción</h3>
-            <ul id="implementation"></ul>
-            <h3>Comprobaciones</h3>
-            <ul id="checkpoints"></ul>
-            <h3>Fuentes observadas</h3>
-            <div id="sources"></div>
-          </article>
-          <article>
-            <h2>Reproducir</h2>
-            <p>
-              Contenido de demostración. La descarga incluye código editable,
-              fuentes, imagen y motor 3D locales con su procedencia.
-            </p>
-            <label for="prompt"
-              >Instrucción de construcción<textarea
-                id="prompt"
-                rows="9"
-                readonly
-              ></textarea></label
-            ><button id="copy">Copiar instrucción</button>
-            <details>
-              <summary>Skill específica para agentes</summary>
-              <pre id="skill"></pre>
-            </details>
-            <details>
-              <summary>Código de entrada</summary>
-              <pre id="source"></pre>
-            </details>
-            <h3>Rehacer y medir paridad</h3>
-            <p>
-              La primera comparación usa la entrada estable a 1440 y 390 px.
-              Comprueba también los estados de interacción indicados en la
-              receta.
-            </p>
-            <label for="mode"
-              >Método<select id="mode">
-                <option value="copy">
-                  Copiar composición estable · una ronda
-                </option>
-                <option value="rebuild">
-                  Reconstruir con el modelo global
-                </option>
-              </select></label
-            ><button id="enable">Activar Diseño</button
-            ><button id="remake">Rehacer esta referencia</button
-            ><a href="/design/#/remake" id="history">Abrir Rehacer</a>
+          <div class="tools">
+            <h2 data-t="again">Rehacer</h2>
+            <label><span data-t="method">Método</span><select id="mode" class="h-sel"><option value="copy" data-t="modeCopy">Copiar la composición</option><option value="rebuild" data-t="modeRebuild">Reconstruir con el modelo</option></select></label>
+            <div class="row"><button id="remake" class="h-btn h-btn-1" type="button" data-t="remake">Rehacer</button><button id="enable" class="h-btn" type="button" data-t="enable" hidden>Encender Diseño</button><a href="/design/#/remake" id="history" class="h-btn h-btn-0" data-t="history">Anteriores</a></div>
             <div id="run" role="status" aria-live="polite"></div>
-          </article>
+            <h2 data-t="instruction">Instrucción</h2><textarea id="prompt" class="h-campo" rows="10" readonly data-label="instruction"></textarea>
+            <details class="find"><summary><b data-t="skill">Instrucciones para agentes</b></summary><pre id="skill"></pre></details>
+            <details class="find"><summary><b data-t="source">Código de entrada</b></summary><pre id="source"></pre></details>
+          </div>
         </div>
-      </section>
-      <p id="status" role="status" aria-live="polite"></p>
-    </main>
-  </body>
-</html>
+      </div>
+    </article>
+  </section>
+</main></div><script src="/api/copilot/launcher.js" defer></script></body></html>
