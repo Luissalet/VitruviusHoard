@@ -1,0 +1,17 @@
+# Conexión con Faustus y el Hub
+
+Herramientas, ajustes del puente, permisos, relevos y lo que un agente puede deshacer. El [README](../README.es.md) dice qué es la app.
+
+## Conexión con Faustus y el Hoard Hub
+
+El manifiesto declara relevos de producción del briefing de producción al briefing de interfaz, y de una página web a capturas en varios anchos.
+
+- `faustus-plugin.json` es el manifiesto del plugin (URL por defecto `http://127.0.0.1:5191`, salud en `/api/health`).
+- `python -m mcp_server` lista los esquemas de herramientas nativas (diseño, documentación de API e ingeniería inversa) y las herramientas comunes. El catálogo nativo se puede consultar antes de arrancar la app y sin abrir los almacenes de los módulos. Configura `VITRUVIUS_URL` con la dirección de la app en marcha. El catálogo HTTP se consulta con `GET /api/agent/tools` y las herramientas se llaman con `POST /api/agent/call`. La API, MCP y la interfaz comparten manejadores. Para llamar a una herramienta nativa, su módulo debe estar activo. Gestiona los módulos en el banco de trabajo, en `/`, y abre sus editores en `/design/`, `/babel/` y `/theseus/`. Véanse [docs/SOFTWARE-API.md](SOFTWARE-API.md) y [docs/NATIVE-CONNECTIONS.md](NATIVE-CONNECTIONS.md).
+- El panel común de Faustus está disponible dentro de la app: el lanzador común tal cual, con lo propio del lienzo en vivo (panel integrado, destino, renombrar, progreso, contexto de la fuente, diario de ediciones, parada confirmada) añadido mediante sus puntos de extensión de página en `vitruvius_hoard/copilot_canvas_page.py`. Su lectura de identidad (`/design/api/copilot/info`) contesta de memoria; la comprobación del destino va aparte. Cada petición del panel queda ligada al proyecto y al turno de los que salió, reanudar y parar van al servidor de Faustus que abrió el turno, y el relé espera hasta 300 s a que Faustus admita un turno y lo suelta en cuanto el navegador se desconecta.
+- La app lleva skills de la biblioteca de la familia para los agentes conectados (bucle de diseño, interfaz sin «slop», accesibilidad, autoría de diagramas, consulta de documentación, análisis de impacto de código, flujo de ingeniería inversa y otras). Cuando las skills están habilitadas y el puente las encuentra en su copia local, ofrece `skills_list` y `skill_read` para listarlas y leerlas y `skills_library` y `skills_assign` para buscarlas y asignarlas. Puedes elegir las skills desde la página de Diseño en `/design/api/agent/skills/page`.
+
+- El [catálogo nativo](../vitruvius_hoard/software/catalog.json) contiene todos los esquemas de herramientas de Diseño, Babel y Theseus.
+- Las aplicaciones, los diagramas, los sistemas de diseño, las composiciones y las referencias se ofrecen a las demás apps de la familia: cada cosa se puede listar, ver y entregar en sus formatos (página en un solo archivo, ZIP, SVG, PNG, PDF, CSS, tokens). La app recibe páginas e imágenes como referencias.
+- `/` abre las aplicaciones. Los módulos y el banco de código están en `/modules`, que es también lo que enseña `/` con Diseño apagado.
+- Memoria central: las búsquedas de la biblioteca se pueden comparar con Mopple's Hoard en segundo plano y la página de cada proyecto muestra lo que saben de él las demás apps de la familia. Las direcciones `hoard://` se convierten en enlaces que abren el sitio exacto en su app, y los resultados de la memoria abren aquí el elemento exacto. Véase [memoria y direcciones de la familia](FAMILY-LINKS.md).
