@@ -1,9 +1,10 @@
+import "./hoard-theme.css"; // first: every sheet of this app is written over it
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
-import "./hoard-theme.css";
 import "./index.css";
 import "./hoard-copilot.js";
+import "./gestures.js";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

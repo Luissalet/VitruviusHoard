@@ -13,6 +13,7 @@ from fastapi import FastAPI
 
 from . import SERVICE, __version__
 from .api import ROUTERS, make_agent_router
+from . import family_materials
 from .app_proposals import ProjectProposals
 from .api.health import health_extra
 from .config import Config
@@ -63,6 +64,7 @@ def create_app(config: Config | None = None, services: Services | None = None) -
     proposals = app.state.proposals = ProjectProposals(config.data_dir, lambda: app.state.services)
     app.include_router(make_agent_router(proposals))
     fam_proposals.install_fastapi(app, proposals)
+    family_materials.install(app, lambda: app.state.services)
     # Family links: hoard:// addresses in project briefs and library notes become «app · title» links. Mounted in the
     # design module, so the page reaches them at /design/api/family/open and /design/api/family/uri-links.js.
     fam_open.install_fastapi(app)

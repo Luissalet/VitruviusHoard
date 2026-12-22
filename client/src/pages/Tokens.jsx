@@ -94,7 +94,7 @@ function TokensResult({ ds, t, lang, notify, onDeleted }) {
   </>;
 }
 
-export default function Tokens() {
+export default function Tokens({ param }) {
   const { t, notify, lang } = useApp();
   const es = lang === "es";
   const [show, setShow] = useState("house"); // house | catalog | new | a saved id
@@ -118,6 +118,7 @@ export default function Tokens() {
     try { setSaved((await api.tokensList(60)).design_systems); } catch (e) { notify(e.message); }
   };
   useEffect(() => { loadSaved(); }, []);
+  useEffect(() => { if (param) openSaved(param); }, [param]);
   useCopilotRefresh(loadSaved);
   useCopilotObjects(current?.id && show === current.id ? [{ kind: "design-system", id: current.id }] : []);
   useCopilotForm("design-system-draft", {
