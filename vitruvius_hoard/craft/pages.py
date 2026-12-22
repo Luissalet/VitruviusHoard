@@ -54,7 +54,7 @@ def all_texture_css() -> str:
 
 
 def _controls(texture: dict) -> str:
-    return "".join(f'<label><span>{html.escape(c["label"])}</span><input class="h-des" type="range" data-var="{c["key"]}" min="{c["min"]}" max="{c["max"]}" step="{c["step"]}" value="{c["default"]}">'
+    return "".join(f'<label>{both(c["label"], c["label_en"])}<input class="h-des" type="range" data-var="{c["key"]}" min="{c["min"]}" max="{c["max"]}" step="{c["step"]}" value="{c["default"]}">'
                    f'<output>{c["default"]}</output></label>' for c in texture["controls"])
 
 

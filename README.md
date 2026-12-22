@@ -4,7 +4,7 @@
 
 A local software workbench: interface design, version-exact API documentation and reverse engineering in one app. [Castellano](README.es.md)
 
-<img src="docs/screenshots/gallery.png" width="760" alt="Reference gallery">
+<img src="docs/screenshots/gallery.png" width="760" alt="The applications made in Vitruvius">
 
 ## What it is
 
@@ -56,7 +56,7 @@ The `render_preview` tool opens public or loopback URLs and local HTML files wit
 
 ### Canvas
 
-<img src="docs/screenshots/canvas.png" width="760" alt="The Canvas with the pieces drawer, a selected heading and its materials">
+<img src="docs/screenshots/canvas.png" width="760" alt="The Canvas with four changes an agent proposes, each marked on its element">
 
 Build an application or a page on the real thing. Choose a template, describe what you want or start blank, then shape it with handles and menus while the agent edits the same page. The [Canvas guide](docs/CANVAS-GUIDE.md) walks through it and the [reference](docs/APP_CANVAS.md) covers the API and MCP tools.
 
@@ -162,8 +162,8 @@ The manifest declares production handoffs from a production brief to an interfac
 <details>
 <summary>Screenshots</summary>
 
-<img src="docs/screenshots/gallery.png" width="420" alt="Gallery"> <img src="docs/screenshots/library.png" width="420" alt="Library">
-<img src="docs/screenshots/critique.png" width="420" alt="Critique"> <img src="docs/screenshots/tokens.png" width="420" alt="Tokens">
+<img src="docs/screenshots/gallery.png" width="420" alt="Applications"> <img src="docs/screenshots/library.png" width="420" alt="References">
+<img src="docs/screenshots/critique.png" width="420" alt="Look check"> <img src="docs/screenshots/tokens.png" width="420" alt="Design systems">
 
 </details>
 

@@ -2,7 +2,7 @@
 
 The Canvas is the desk where an application or a page is put together: you see the real page, change it with handles and menus, and the agent works on the same page at the same time. [Castellano](CANVAS-GUIDE.es.md) · [API and MCP reference](APP_CANVAS.md)
 
-<img src="screenshots/canvas.png" width="760" alt="The Canvas with the pieces drawer, a selected heading and its materials">
+<img src="screenshots/canvas.png" width="760" alt="The Canvas with four changes an agent proposes, each marked on its element">
 
 ## Start
 
@@ -71,6 +71,17 @@ In **Conversation**, common orders about the selection apply at once and without
 - motion: “lift on hover”, “slower”, “remove the motion”
 
 The reply says what changed, for example “width 365 px → 754 px”. If the style is saved but does not show, because a page rule sets it or the piece already looked like that, the reply says so. Orders and replies work in English and Spanish. Other requests go to the agent with the selection you had when you sent them, and you can keep selecting other pieces while it works: “this” still means what it meant. Its named cursor travels to what it edits, and the changes of both appear in the same history. If both of you change the same measure at once, you can keep yours or take the agent's when you let go.
+
+## Changes that wait for you
+
+What an agent changes in an open application waits on the page. A bar says how many changes there are and lets you see the page before and after; each one is numbered on its element, and the **Changes** tab lists them with their reason.
+
+- **Keep** (A) or **Discard** (X) one at a time, or all of them from the bar. J and K go from one to the next, and Z undoes the last decision.
+- When you discard one you can say why; the agent reads it the next time.
+- Kept changes are saved as a new revision, so they can be undone like any other.
+- In **Conversation**, **What the agent changes** decides whether its edits are proposed or go straight in.
+
+**Critique → Look** can send its measured fixes here too, one change per fault. See [Look](LOOK.md).
 
 ## Save and take it with you
 

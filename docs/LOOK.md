@@ -21,7 +21,7 @@ It looks at gradients, glows, pills, rows of equal cards, figures in boxes, boxe
 
 Mark a person's own content with `data-look="content"` and colours that are data with `data-look="data"`. Reports are kept: `design_look_reports` with `source` compares the same screen before and after.
 
-From a terminal: `python -m vitruvius_hoard.look URL --out folder`.
+From a terminal: `python -m vitruvius_hoard.look URL --out folder`; `--sections 8` also goes through the pages of its menu.
 
 ## Check the family
 

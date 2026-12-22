@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -101,6 +102,10 @@ def review(svc, app: dict[str, Any], *, sections: int = 0, schemes: Optional[lis
     elif before.get("looks"):
         row = {**before, "error": row["error"]}
     _keep(svc, row)
+    still = service._held(service._root(svc))
+    for old in {r["id"] for r in before.get("looks") or [] if r.get("id")} | {(before.get("before") or {}).get("id")}:
+        if old and old not in still:  # what this review leaves behind
+            shutil.rmtree(service._root(svc) / old, ignore_errors=True)
     return row
 
 

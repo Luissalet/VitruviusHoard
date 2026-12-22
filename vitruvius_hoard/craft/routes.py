@@ -172,9 +172,9 @@ def hero(hero_id: str):
 
 
 @router.get("/craft/scenes/{scene_id}/index.html")
-def scene(scene_id: str):
+def scene(scene_id: str, lang: str = Query("es", max_length=5)):
     try:
-        return _html(scenes.page(scene_id))
+        return _html(scenes.page(scene_id, lang=lang))
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
 

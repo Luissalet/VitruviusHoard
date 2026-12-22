@@ -2,7 +2,7 @@
 
 El Lienzo es la mesa donde se monta una aplicación o una página: se ve la página real, se toca con tiradores y menús, y el agente trabaja sobre la misma página a la vez. [English](CANVAS-GUIDE.md) · [Referencia de API y MCP](APP_CANVAS.md)
 
-<img src="screenshots/canvas-es.png" width="760" alt="El Lienzo con el cajón de piezas, un título seleccionado y sus materiales">
+<img src="screenshots/canvas-es.png" width="760" alt="El Lienzo con cuatro cambios que propone un agente, cada uno marcado sobre su elemento">
 
 ## Empezar
 
@@ -71,6 +71,17 @@ En **Conversación**, las órdenes frecuentes sobre lo seleccionado se aplican a
 - movimiento: «que aparezca al hacer scroll», «que entren en cascada», «que se levante al pasar el ratón», «más lento», «quítale el movimiento»
 
 La respuesta dice lo que ha cambiado, por ejemplo «ancho 365 px → 754 px». Si el estilo se guarda pero no se nota, porque una regla de la página lo fija o la pieza ya estaba así, también lo dice. El resto de peticiones va al agente con la selección que tenías al enviarlas, y puedes seguir eligiendo otras piezas mientras trabaja: «esto» sigue siendo lo de antes. Su cursor, con nombre, se desplaza hasta lo que edita y los cambios de los dos aparecen en el mismo historial. Si los dos cambiáis la misma medida a la vez, al soltar puedes quedarte con la tuya o con la suya.
+
+## Cambios que esperan tu visto bueno
+
+Lo que un agente cambia en una aplicación abierta espera sobre la página. Una barra dice cuántos cambios hay y deja ver la página antes y después; cada uno va numerado sobre su elemento, y la pestaña **Cambios** los reúne con su motivo.
+
+- **Conservar** (A) o **Descartar** (X) de uno en uno, o todos desde la barra. J y K pasan de uno a otro, y Z deshace la última decisión.
+- Al descartar puedes decir por qué; el agente lo lee la próxima vez.
+- Lo que conservas se guarda como una versión nueva, así que se deshace como cualquier otra.
+- En **Conversación**, **Lo que cambia el agente** decide si sus ediciones se proponen o entran directamente.
+
+**Crítica → Aspecto** también puede dejar aquí sus arreglos medidos, un cambio por fallo. Véase [Aspecto](LOOK.es.md).
 
 ## Guardar y llevarse el resultado
 

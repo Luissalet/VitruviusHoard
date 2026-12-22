@@ -8,8 +8,11 @@ import json
 from . import pages
 
 
+_EN = {"Puntos": "Points", "Radio": "Radius", "Tono": "Hue", "Velocidad": "Speed", "Densidad": "Density", "Amplitud": "Amplitude", "Frecuencia": "Frequency", "Facetas": "Facets"}
+
+
 def _c(key, label, low, high, step, default):
-    return {"key": key, "label": label, "min": low, "max": high, "step": step, "default": default}
+    return {"key": key, "label": label, "label_en": _EN[label], "min": low, "max": high, "step": step, "default": default}
 
 
 SCENES: list[dict] = [
@@ -47,21 +50,21 @@ def by_id(scene_id: str) -> dict:
     return row
 
 
-def page(scene_id: str, title: str = "") -> dict:
-    s = by_id(scene_id)
-    name = html.escape(title or s["title_es"])
-    spec = json.dumps({"controls": s["controls"]}).replace("<", "\\u003c")
+def page(scene_id: str, title: str = "", lang: str = "es") -> dict:
+    s, en = by_id(scene_id), lang == "en"
+    name = html.escape(title or s["title" if en else "title_es"])
+    spec = json.dumps({"controls": [{**c, "label": c["label_en" if en else "label"]} for c in s["controls"]]}).replace("<", "\\u003c")
     css = ("body{background:#0d1117;color:#eef2f6}.hero{position:relative;min-height:100svh;display:grid;grid-template-columns:minmax(260px,5fr) 7fr;align-items:center}"
            ".copy{padding:clamp(24px,5vw,80px);position:relative;z-index:2}.copy h1{font-size:clamp(48px,7vw,112px)}.copy p{max-width:36ch;color:#b9c4cf;margin:18px 0 28px}"
            ".stage{position:relative;height:100svh}canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}"
            "#controls{position:absolute;left:clamp(24px,5vw,80px);bottom:24px;z-index:3;display:grid;gap:4px;width:min(360px,80vw);background:#0d1117cc;padding:14px;border:1px solid #2a3440;border-radius:10px}"
-           ".ctl{display:grid;grid-template-columns:96px 1fr 44px;gap:10px;align-items:center;font-size:14px}.ctl output{text-align:right;font-variant-numeric:tabular-nums}"
+           ".ctl input{accent-color:#eef2f6}.ctl{display:grid;grid-template-columns:96px 1fr 44px;gap:10px;align-items:center;font-size:14px}.ctl output{text-align:right;font-variant-numeric:tabular-nums}"
            "@media(max-width:820px){.hero{grid-template-columns:1fr}.stage{position:absolute;inset:0;opacity:.55}#controls{position:relative;left:0;margin:24px}}")
-    body = (f'<main class="hero" data-scene="{scene_id}"><div class="copy"><h1>{name}</h1><p>{html.escape(s["summary_es"])}</p></div>'
-            f'<div class="stage"><canvas id="scene" tabindex="0" aria-label="Escena 3D: {name}. Arrastra o usa las flechas para girarla."></canvas></div>'
-            '<aside id="controls" aria-label="Controles de la escena"></aside></main>'
+    body = (f'<main class="hero" data-scene="{scene_id}"><div class="copy"><h1>{name}</h1><p>{html.escape(s["summary" if en else "summary_es"])}</p></div>'
+            f'<div class="stage"><canvas id="scene" tabindex="0" aria-label="{f"3D scene: {name}. Drag or use the arrow keys to turn it." if en else f"Escena 3D: {name}. Arrastra o usa las flechas para girarla."}"></canvas></div>'
+            f'<aside id="controls" aria-label="{"Scene controls" if en else "Controles de la escena"}"></aside></main>'
             f'<script type="application/json" id="spec">{spec}</script><script type="module" src="/craft/scenes.js"></script>')
-    doc = pages.document(f"{s['title_es']} — escena 3D", css, body)
+    doc = pages.document(html.unescape(name), css, body, lang="en" if en else "es")
     doc["html"] = doc["html"].replace("<body>", f'<body data-scene="{scene_id}">', 1)
     doc["sha256"] = hashlib.sha256(doc["html"].encode("utf-8")).hexdigest()
     return doc

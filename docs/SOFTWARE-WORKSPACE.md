@@ -1,5 +1,7 @@
 # Software workspace
 
+The address of the app opens the applications (`/design/`). The modules, their switches and the code bench are at `/modules`, which is also what `/` shows while Design is off.
+
 Vitruvius owns three independent native modules: Design, APIs (incorporated Babel) and existing Reverse Engineering (incorporated Theseus). Modules and automatic work start disabled in a fresh profile. On later starts the host restores each module's saved settings. Inspect startup errors and recover previous settings through the [software controls](SOFTWARE-API.md). The root workspace owns the visible Vitruvius application project and exact source revision; the complete native editors remain available alongside the combined workflow.
 
 **Theseus development is incomplete and in progress, resumed on 20 October 2026.** This integration retains existing capabilities and does not complete the pending reverse-engineering programme. See [the exact source synchronization](THESEUS-SYNC.md). The same status is visible on the owner workspace and native Theseus page. Read [the retained source-coverage ledger](../software_native/theseus-limits.md) for operation requirements and unaccepted scope. Ghidra, JDK, Frida, Android, packet/signal tools and other optional runtimes are used only when explicitly requested and actually installed; discovery is not proof of availability or acceptance.

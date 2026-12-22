@@ -165,6 +165,9 @@ def test_the_reference_page_speaks_both_languages_and_lists_everything():
     assert titles[("texture", "blueprint")] == "Blueprint grid" and titles[("motion-rule", "motion.ease.enter")].startswith("Enter")
     assert all(r["title"] and r["en"] for r in motion_rules.RULES)
     assert "Blueprint grid" in craft.page("texture", "blueprint", {"lang": "en"})["html"]
+    scene = craft.page("scene", "crystal", {"lang": "en"})["html"]
+    assert "Faceted crystal" in scene and "Facets" in scene and "Facetas" not in scene
+    assert all(c["label_en"] for kind, i in (("texture", "blueprint"), ("scene", "waves")) for c in craft.read(kind, i)["controls"])
     for board in (motion_rules.board(standalone=False), pages.textures_page(), ui_sets.board_page(), ui_sets.set_page("sakuga-vfx", standalone=False)):
         assert 'href="/theme/hoard-theme.css"' in board["html"] and '<span lang="en">' in board["html"] and 'id="side"' in board["html"]
     alone = craft.page("motion-rule", "motion.ease.enter")["html"]  # what an agent exports carries its styles

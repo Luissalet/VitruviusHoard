@@ -50,7 +50,7 @@ function rows(target, items, current, choose, label, small, group) {
 }
 
 // ── recipes ──
-const previewOf = (item) => ({ texture: `/api/craft/texture/${item.id}/page?lang=${lang}`, "motion-rule": `/craft/motion/index.html#${item.id}` })[item.kind] || (local(item.reference_url) ? item.reference_url : "");
+const previewOf = (item) => ({ texture: `/api/craft/texture/${item.id}/page?lang=${lang}`, scene: `${item.reference_url}?lang=${lang}`, "motion-rule": `/craft/motion/index.html#${item.id}` })[item.kind] || (local(item.reference_url) ? item.reference_url : "");
 const loadRefs = guard(async () => {
   const query = $("rq").value.trim();
   const found = await get(`/api/craft?limit=200&lang=${lang}&query=${encodeURIComponent(query)}&kind=${$("rk").value}`);
@@ -71,7 +71,7 @@ function knobs(item, screen) {
     const shown = node("output", {}, String(c.default));
     const slider = node("input", { type: "range", className: "h-des", min: c.min, max: c.max, step: c.step, value: c.default });
     slider.oninput = () => { shown.textContent = slider.value; screen.contentDocument?.querySelector(".stage")?.style.setProperty(c.key, slider.value); };
-    return node("label", {}, node("span", {}, c.label), slider, shown);
+    return node("label", {}, node("span", {}, (lang === "en" && c.label_en) || c.label), slider, shown);
   }));
 }
 function viewsForm() {
@@ -104,7 +104,7 @@ const showRef = guard(async (item) => {
     node("div", { className: "refs-top" }, node("div", {}, node("h2", {}, item.title), node("p", {}, summary)), node("div", { className: "row" }, ...links)),
     screen, screen && knobs(d, screen),
     facts([[words.check, d.check], [words.use_when, d.kind !== "ui-control" && d.use_when], [words.avoid_when, d.avoid_when], ...decisions, [words.why, d.why], [words.accessibility, typeof d.accessibility === "string" && d.accessibility],
-      [words.applies, d.applies], [words.value, d.value && JSON.stringify(d.value)], [words.runtime, d.runtime], [words.interaction, d.interaction], [words.controls, d.kind !== "texture" && d.controls?.map((c) => c.title || c.label || c.key).join(", ")], [words.palette, pick(d, "palette")], [words.license, d.license || d.origin?.license]]),
+      [words.applies, d.applies], [words.value, d.value && JSON.stringify(d.value)], [words.runtime, d.runtime], [words.interaction, d.interaction], [words.controls, d.kind !== "texture" && d.controls?.map((c) => (lang === "en" && c.label_en) || c.title || c.label || c.key).join(", ")], [words.palette, pick(d, "palette")], [words.license, d.license || d.origin?.license]]),
     d.steps && node("h3", {}, words.steps), d.steps && node("ol", {}, ...d.steps.map((s) => node("li", {}, ...inline(s)))),
     d.standard && node("h3", {}, words.standardTitle), d.standard && node("ul", {}, ...d.standard.map((s) => node("li", {}, (lang === "en" && s.en) || s.es))),
     d.kind === "model-site" && viewsForm(),

@@ -74,6 +74,7 @@ def test_the_family_is_reviewed_app_by_app_and_says_what_repeats(client, monkeyp
     state = done({"apps": ["Atlas"]})
     atlas = next(a for a in state["apps"] if a["id"] == "atlas")
     assert atlas["score"] == 0 and atlas["before"]["score"] == was and state["repeated"] == []
+    assert len(service.latest(svc, 60)) == 5 and all(r["family"] for r in service.latest(svc, 60))  # the sections of the earlier review are gone
     # What it names is never trimmed, and an application that does not open keeps what it had.
     monkeypatch.setattr(service, "KEEP", 0)
     service._trim(service._root(svc))

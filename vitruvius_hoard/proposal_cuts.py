@@ -421,6 +421,21 @@ def label(cut: Cut, filename: str, before: str, inside: str = "", lang: str = "e
     return f"{verb} {piece[0].lower() + piece[1:]}"[:160]
 
 
+_SAID = {"añadir": "add", "quitar": "remove", "mover": "move", "nueva regla": "new rule", "quitar la regla": "remove the rule", "estilo": "style", "cambio en": "change in", "añadir texto": "add text",
+         "quitar texto": "remove text", "texto": "text", "de": "of", "material": "material", "movimiento": "motion", "efecto": "effect", "destino": "target", "imagen": "image", "descripción": "description", "tarjeta": "card",
+         **{es: en for es, en in PROPERTIES.values()}, **{es.lower(): en.lower() for es, en in ELEMENTS.values()}, "título": "heading"}
+_SPOKEN = re.compile(r"(?<![\w.#/-])(" + "|".join(sorted(map(re.escape, _SAID), key=len, reverse=True)) + r")(?![\w-])", re.I)
+
+
+def in_english(label: str) -> str:
+    """A label kept in Spanish, said in English. What it quotes from the page and the names of rules and files stay as they are."""
+    def say(found: re.Match) -> str:
+        word = _SAID[found.group(1).lower()]
+        return word[0].upper() + word[1:] if found.group(1)[0].isupper() else word
+    parts = re.split(r"(«[^»]*»?)", label)
+    return "".join("“" + p[1:].rstrip("»") + "”" if p.startswith("«") else _SPOKEN.sub(say, p) for p in parts)
+
+
 def enclosing(source: str, start: int, end: int, *, self_too: bool = False) -> list[Piece]:
     """From the page down to the element that holds the span (or is it, with ``self_too``)."""
     here, path = tree(source), []

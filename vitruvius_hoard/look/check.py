@@ -711,6 +711,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--json", action="store_true")
     p.add_argument("--fix", action="store_true", help="say which line of which stylesheet to change for every fault a declaration fixes")
     p.add_argument("--press", action="store_true", help="also press every button and report the ones that do nothing (writes are cut)")
+    p.add_argument("--sections", type=int, default=0, metavar="N", help="also check up to N of the pages the menu of each target leads to")
     p.add_argument("--profile", default="hoard", choices=sorted(PROFILES), help="hoard: a family app; app: any application; page: a web page")
     p.add_argument("--rules", action="store_true", help="list the rules and stop")
     if "--rules" in (argv if argv is not None else sys.argv[1:]):
@@ -718,16 +719,33 @@ def main(argv: Optional[list[str]] = None) -> int:
             print(f"{r:20} {v[0]:5} {v[2]} → {v[3]}")
         return 0
     a = p.parse_args(argv)
-    worst = 0
-    for i, t in enumerate(a.target):
+    worst, queue, seen, scores = 0, [(t, a.click, "") for t in a.target], 0, []
+    many = len(a.target) > 1 or a.sections > 0
+    while queue:
+        t, click, section = queue.pop(0)
+        seen += 1
         t0 = time.monotonic()
-        rep = check(t, widths=[int(x) for x in a.width.split(",")], schemes=a.scheme.split(","), height=a.height, wait=a.wait, click=a.click, root=a.root, ignore=a.ignore, lang=a.lang,
-                    script=a.js, skip=[x for x in a.skip.split(",") if x], out=Path(a.out) if a.out else None, name=f"p{i + 1}" if len(a.target) > 1 else "", press=a.press, limits_={"profile": a.profile})
+        widths = [int(x) for x in a.width.split(",")]
+        try:  # a section reached with a button is measured where the button is in sight
+            rep = check(t, widths=[max(widths)] if section and click else widths, schemes=a.scheme.split(","), height=a.height, wait=a.wait, click=click, root=a.root, ignore=a.ignore, lang=a.lang,
+                        script=a.js, skip=[x for x in a.skip.split(",") if x], out=Path(a.out) if a.out else None, name=f"p{seen}" if many else "", press=a.press, limits_={"profile": a.profile})
+        except Exception as error:  # noqa: BLE001 — one page of a menu that does not open does not stop the rest
+            if not section:
+                raise
+            scores.append((section, None, str(error).splitlines()[0][:120]))
+            continue
+        if a.sections and not section:
+            queue[0:0] = [(s.get("url") or t, [s["click"]] if s.get("click") else [], s["title"]) for s in rep.get("sections", [])[:a.sections]]
+        if section:
+            rep["source"] = f"{section} ({rep['source']})"
+        scores.append((section or rep["source"], rep["score"], f"p{seen}"))
         rep["ms"] = round((time.monotonic() - t0) * 1000)
         print(json.dumps(rep, ensure_ascii=False, indent=1) if a.json else as_text(rep, a.lang, a.sites))
         if a.fix and not a.json:
             print("\n" + ("ARREGLOS" if a.lang == "es" else "FIXES") + f" ({len(rep.get('fixes') or [])})\n" + repair.as_text(rep.get("fixes") or [], a.lang))
         worst = max(worst, 1 if rep["faults"] else 0)
+    if a.sections and not a.json:
+        print("\n" + "\n".join(f"{'—' if score is None else score:>4}  {name}  {note}" for name, score, note in scores))
     return worst
 
 

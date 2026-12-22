@@ -29,8 +29,35 @@ BLADES = _uri(f"<svg {_NS} width='300' height='300'><filter id='b'><feTurbulence
               "<feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 .8  7 0 0 0 -4.1'/></filter><rect width='100%' height='100%' filter='url(#b)'/></svg>")
 
 
+_EN = {
+       "Ancho de onda (px)": "Wavelength (px)",
+       "Brillo": "Brightness",
+       "Bruma": "Haze",
+       "Cantidad": "Amount",
+       "Celda (px)": "Cell (px)",
+       "Desenfoque (px)": "Blur (px)",
+       "Difuminado (px)": "Spread (px)",
+       "Elevación": "Elevation",
+       "Escala (px)": "Scale (px)",
+       "Franja (px)": "Band (px)",
+       "Grano": "Grain",
+       "Hojas": "Blades",
+       "Luminosidad (%)": "Lightness (%)",
+       "Línea": "Line",
+       "Moteado": "Speckle",
+       "Nervio (px)": "Rib (px)",
+       "Opacidad": "Opacity",
+       "Puntos": "Dots",
+       "Separación (px)": "Spacing (px)",
+       "Tamaño (px)": "Size (px)",
+       "Tinta": "Ink",
+       "Tono": "Hue",
+       "Tono de la sombra": "Shadow hue",
+}
+
+
 def _c(key, label, low, high, step, default, unit=""):
-    return {"key": key, "label": label, "min": low, "max": high, "step": step, "default": default, "unit": unit}
+    return {"key": key, "label": label, "label_en": _EN[label], "min": low, "max": high, "step": step, "default": default, "unit": unit}
 
 
 TEXTURES: list[dict] = [

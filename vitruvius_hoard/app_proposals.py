@@ -25,7 +25,7 @@ from .hoard_link import fam_proposals as fp
 from .hoard_link.agentkit import AppError
 from .hoard_link.atomic import write_json_atomic
 from .sites.tools import REHEARSED as SITE_TOOLS
-from .proposal_cuts import cuts, enclosing, named, noun, tag_changes, with_labels
+from .proposal_cuts import in_english, cuts, enclosing, named, noun, tag_changes, with_labels
 
 KIND = "project"
 TEXT = (".html", ".css", ".js", ".json", ".md", ".svg", ".txt")
@@ -297,6 +297,8 @@ class ProjectProposals(fp.Proposals):
     def _view(self, change: Mapping[str, Any], files: Mapping[str, str], lang: str, sent: dict[str, str]) -> dict[str, Any]:
         out = {k: change[k] for k in ("id", "n", "op", "label", "reason", "status", "stale_reason", "depends_on", "undoable")}
         out.update({k: change.get(k) or "" for k in ("why", "decided_at")})
+        if lang == "en" and self.lang == "es":
+            out["label"] = in_english(out["label"])
         out.update(support=False, place=None, details=[], before=None, after=None, file="")
         if change["op"] == "call":
             return {**out, "tool": change["tool"], "after": change["after"]}
@@ -327,7 +329,6 @@ class ProjectProposals(fp.Proposals):
             return {**out, "support": True, "place": place}
         holder = place.pop("_holder", None)
         if holder is not None:
-            out["label"] = change["label"] if lang == self.lang else out["label"]
             out["inside"] = named(holder.name, holder.attrs, text[holder.open_end:holder.end], lang)
         out["place"] = place
         return out

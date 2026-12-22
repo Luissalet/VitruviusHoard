@@ -4,7 +4,7 @@
 
 Banco de trabajo de software local: diseño de interfaces, documentación de API por versión exacta e ingeniería inversa en una sola app. [English](README.md)
 
-<img src="docs/screenshots/gallery.png" width="760" alt="Galería de referencias">
+<img src="docs/screenshots/gallery.png" width="760" alt="Las aplicaciones hechas en Vitruvius">
 
 ## Qué es
 
@@ -56,7 +56,7 @@ La herramienta `render_preview` abre URL públicas o de bucle local y archivos H
 
 ### Lienzo
 
-<img src="docs/screenshots/canvas-es.png" width="760" alt="El Lienzo con el cajón de piezas, un título seleccionado y sus materiales">
+<img src="docs/screenshots/canvas-es.png" width="760" alt="El Lienzo con cuatro cambios que propone un agente, cada uno marcado sobre su elemento">
 
 Monta una aplicación o una página sobre la propia página. Elige una plantilla, describe lo que quieres o empieza en blanco, y dale forma con tiradores y menús mientras el agente edita lo mismo que tú. La [guía del Lienzo](docs/CANVAS-GUIDE.es.md) lo explica paso a paso y la [referencia](docs/APP_CANVAS.md) recoge la API y las herramientas MCP.
 
@@ -162,8 +162,8 @@ El manifiesto declara relevos de producción del briefing de producción al brie
 <details>
 <summary>Capturas</summary>
 
-<img src="docs/screenshots/gallery.png" width="420" alt="Galería"> <img src="docs/screenshots/library.png" width="420" alt="Biblioteca">
-<img src="docs/screenshots/critique.png" width="420" alt="Crítica"> <img src="docs/screenshots/tokens.png" width="420" alt="Tokens">
+<img src="docs/screenshots/gallery.png" width="420" alt="Aplicaciones"> <img src="docs/screenshots/library.png" width="420" alt="Referencias">
+<img src="docs/screenshots/critique.png" width="420" alt="Revisión de aspecto"> <img src="docs/screenshots/tokens.png" width="420" alt="Sistemas de diseño">
 
 </details>
 

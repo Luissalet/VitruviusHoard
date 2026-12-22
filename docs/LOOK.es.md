@@ -21,7 +21,7 @@ Mira degradados, resplandores, píldoras, filas de tarjetas iguales, cifras en c
 
 Marca el contenido de la persona con `data-look="content"` y los colores que son datos con `data-look="data"`. Las revisiones se guardan: `design_look_reports` con `source` compara la misma pantalla antes y después.
 
-Desde una terminal: `python -m vitruvius_hoard.look URL --out carpeta`.
+Desde una terminal: `python -m vitruvius_hoard.look URL --out carpeta`; con `--sections 8` recorre también las páginas de su menú.
 
 ## Revisar la familia
 

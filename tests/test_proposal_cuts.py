@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from vitruvius_hoard.proposal_cuts import css_cuts, cuts, html_cuts, splice, tag_changes, with_labels
+from vitruvius_hoard.proposal_cuts import css_cuts, cuts, html_cuts, in_english, splice, tag_changes, with_labels
 
 PAGE = """<main>
   <h1>Taller de cerámica</h1>
@@ -68,3 +68,10 @@ def test_styles_are_cut_by_rule_and_inside_a_media_query():
     after = before.replace("blue", "navy").replace("top:0", "top:4px") + ".c{gap:4px}\n"
     found = css_cuts(before, after)
     assert [c["name"] for c in found] == [".b", "@media (max-width:600px) .b", ".c"] and rebuilt(before, after, found)
+
+
+def test_a_label_kept_in_spanish_is_said_in_english_without_touching_what_it_quotes():
+    assert in_english("Quitar texto «Quitar de la lista»") == "Remove text “Quitar de la lista”"
+    assert in_english("Enlace «Ver colección»: fondo, color del texto, esquinas") == "Link “Ver colección”: background, text colour, corners"
+    assert in_english("Estilo .texto-largo, .price") == "Style .texto-largo, .price"
+    assert in_english("Mover bloque «Plato»") == "Move block “Plato”" and in_english("Cambio en app.js") == "Change in app.js"

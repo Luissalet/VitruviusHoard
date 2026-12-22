@@ -174,7 +174,7 @@ def page(kind: str, item_id: str, params: dict | None = None) -> dict:
     if kind == "hero":
         return heroes.page(item_id, params)
     if kind == "scene":
-        return scenes.page(item_id, str(params.get("title") or ""))
+        return scenes.page(item_id, str(params.get("title") or ""), str(params.get("lang") or "es"))
     if kind == "dashboard-rule":
         return dashboard.calm_dashboard()
     if kind == "scroll":
