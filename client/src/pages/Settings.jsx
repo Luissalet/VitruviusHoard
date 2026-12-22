@@ -5,12 +5,13 @@ import { useCopilotForm, useCopilotRefresh } from "../copilot-hooks.js";
 import { mergeSettingsForm, settingsForm, settingsPatch } from "../settings-draft.js";
 
 function StatusRow({ label, ok, detail }) {
+  const { t } = useApp();
   return (
     <div className="flex items-center justify-between border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: "var(--line)" }}>
       <span className="text-[13px]">{label}</span>
       <span className={ok ? "chip chip-ok" : "chip chip-danger"}>
         <span className="dot" style={{ background: ok ? "var(--ok)" : "var(--danger)" }} />
-        {ok ? "ok" : "missing"}
+        {ok ? "ok" : t("st_missing")}
       </span>
       {detail && <span className="help ml-2">{detail}</span>}
     </div>
@@ -24,7 +25,7 @@ function ModelRow({ label, resolution }) {
       <span className="text-[13px] shrink-0">{label}</span>
       <span
         className={resolved ? "chip chip-ok" : "chip chip-amber"}
-        style={{ whiteSpace: "normal", textAlign: "right", minWidth: 0, flex: "1 1 auto", maxWidth: "100%" }}
+        style={{ whiteSpace: "normal", textAlign: "right", minWidth: 0, maxWidth: "100%" }}
       >
         {resolved ? (resolution.model || resolution.provider || "ok") : (resolution?.reason || resolution?.state || "—")}
       </span>

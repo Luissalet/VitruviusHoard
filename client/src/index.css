@@ -152,6 +152,7 @@ table.grid td { border-bottom-color: var(--hoard-linea-suave); }
 .page-tabs .tab { height: auto; min-height: 44px; }
 .page-tabs .tab::after { bottom: 0 !important; }
 .page h1, .app-main h1 { font-size: var(--hoard-f3); line-height: 20px; font-weight: 600; }
+.settings-page .chip { flex: none; margin-left: auto; width: auto; }
 .settings-page { max-width: 860px; }
 .settings-page > * { max-width: 760px; }
 .section-title { display: flex; align-items: center; gap: 8px; min-height: 28px; font-weight: 600; }
@@ -194,6 +195,7 @@ table.grid td { border-bottom-color: var(--hoard-linea-suave); }
   .page { padding: 12px 12px 72px; }
   .page-bar { position: static; padding: 6px 12px; }
   .page-bar h1 { display: none; }
+  .page-bar:not(:has(> :not(h1, .h-crece))) { display: none; }
   .columns > * { padding: 10px 12px; }
 }
 

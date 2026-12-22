@@ -229,8 +229,18 @@ def history(services, args):
     return {"id": args.id, "revisions": store(services).history(args.id)}
 
 
+def name_of(services, id: str) -> str:
+    """A diagram without a title is called by what it says: its first three labels."""
+    try:
+        nodes = (store(services).get(id, None)["content"].get("diagram") or {}).get("nodes") or []
+    except (LookupError, KeyError):
+        nodes = []
+    return ", ".join([label for label in (str(n.get("label") or "").strip() for n in nodes) if label][:3])
+
+
 def list_documents(services, args):
-    return {"documents": store(services).list()}
+    rows = store(services).list()
+    return {"documents": [{**row, "name": row.get("title") or name_of(services, row["id"])} for row in rows]}
 
 
 def compare(services, args):

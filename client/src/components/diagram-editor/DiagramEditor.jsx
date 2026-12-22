@@ -43,7 +43,7 @@ export default function DiagramEditor() {
   draftRef.current = draft; rowRef.current = row; selectionRef.current = selection;
   useEffect(() => {
     if (!row || !svgRef.current) return;
-    const observer = new ResizeObserver(([entry]) => setCanvasSize({ width: entry.contentRect.width, height: entry.contentRect.height }));
+    const observer = new ResizeObserver(([entry]) => setCanvasSize({ width: entry.contentRect.width, height: entry.contentRect.height, measured: rowRef.current?.id }));
     observer.observe(svgRef.current); return () => observer.disconnect();
   }, [row?.id, inspector]);
   const reloadList = useCallback(() => api.diagramDocuments().then(data => setItems(data.documents || [])).catch(e => setError(e.message)), []);
@@ -177,6 +177,7 @@ export default function DiagramEditor() {
       lang, target ? svgRef.current : undefined);
   }, [arrival]);
   const fit = () => { setZoom(Math.min(width / (page?.width || Math.max(400, ...Object.values(boxes).map(b => b.x + b.width + 40))), height / (page?.height || Math.max(300, ...Object.values(boxes).map(b => b.y + b.height + 40))))); setPan({ x: 0, y: 0 }); };
+  useEffect(() => { if (row?.id && canvasSize.measured) fit(); }, [row?.id, canvasSize.measured]);
   const dirty = row && !equal(draft, row.content), editableGraph = !draft || ["flowchart", "architecture", "state", "er", "swimlane"].includes(draft.diagram.type);
   const point = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svgRef.current.getScreenCTM().inverse()); return { x: p.x, y: p.y }; };
   const moveSelection = (dx, dy) => change(next => { for (const id of selectionRef.current) { const b = boxes[id]; if (b && !b.pinned) next.view.nodes[id] = { ...b, x: Math.max(0, b.x + dx), y: Math.max(0, b.y + dy) }; } });
@@ -232,13 +233,13 @@ export default function DiagramEditor() {
     {error && <p className="de-error" role="alert">{error}</p>}
     {!row ? <div className="de-start">
       <section><h2 className="section-title">{l.documents}<span className="h-crece"/><button className="btn" disabled={pending} onClick={() => create(null)}>{l.blank}</button><label className="btn de-import">{l.import}<input aria-label={l.import} type="file" accept=".json,.vfigure,.xml,.drawio,.txt,.mmd,.excalidraw" onChange={e => { importFile(e.target.files?.[0]); e.target.value = ""; }}/></label></h2>
-        {items.map(item => <button key={item.id} type="button" className="h-fila" onClick={() => open(item.id)}><span className="h-crece">{item.title || item.id}</span><small>{l.revision} {item.revision}</small></button>)}
+        {items.map(item => <button key={item.id} type="button" className="h-fila" onClick={() => open(item.id)}><span className="h-crece">{item.name || item.title || item.id}</span><small>{l.revision} {item.revision}</small></button>)}
         {!items.length && <p className="help">{l.none}</p>}</section>
       <section><h2 className="section-title">{l.templates}</h2>
         {templateKeys.map(key => <button key={key} type="button" className="h-fila" disabled={pending} onClick={() => create(key)}><span className="h-crece">{templateName(key)}</span></button>)}</section>
     </div> : <>
       <div className="de-actions de-toolbar">
-        <select className="field de-open" aria-label={l.documents} value={row.id} onChange={e => open(e.target.value)}>{items.map(item => <option key={item.id} value={item.id}>{item.title || item.id}</option>)}{!items.some(item => item.id === row.id) && <option value={row.id}>{row.title || row.id}</option>}</select>
+        <select className="field de-open" aria-label={l.documents} value={row.id} onChange={e => open(e.target.value)}>{items.map(item => <option key={item.id} value={item.id}>{item.name || item.title || item.id}</option>)}{!items.some(item => item.id === row.id) && <option value={row.id}>{row.title || row.id}</option>}</select>
         <input className="field de-title" aria-label={l.name} value={draft.diagram.title} onChange={e => change(next => { next.diagram.title = e.target.value; })}/>
         <span className="de-status" role="status">{dirty ? l.dirty : `${l.revision} ${row.revision}`}</span>
         <button className="btn" disabled={pending || !(localUndo.current.length || (!dirty && undoStack.length))} onClick={() => undo(false)}>{l.undo}</button><button className="btn" disabled={pending || !(localRedo.current.length || (!dirty && redoStack.length))} onClick={() => undo(true)}>{l.redo}</button>

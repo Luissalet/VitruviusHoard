@@ -31,7 +31,8 @@
 .motion-mix dt { color: var(--hoard-tinta-2); }
 .motion-mix dd { margin: 0; font-variant-numeric: tabular-nums; }
 @media (max-width: 767px) {
-  .motion-stage, .motion-stage[data-shape] { height: auto; min-height: 0; max-height: 70dvh; }
+  .motion-stage, .motion-stage[data-shape] { height: auto; min-height: 0; max-height: 76dvh; }
+  .motion-stage[data-shape="landscape"] { aspect-ratio: 1.12; }
   .motion-stage[data-shape="portrait"] { aspect-ratio: 3 / 4; }
   .motion-stage[data-shape="square"] { aspect-ratio: 1 / 1.1; }
   .motion-part input[type="color"] { height: 36px; width: 44px; }

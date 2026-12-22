@@ -40,14 +40,8 @@ def _diagrams(svc: Any, q: Any) -> Iterable[dict[str, Any]]:
 
 
 def _diagram_name(svc: Any, ident: str) -> str:
-    """A diagram without a title is called by what it says."""
     from .diagrams import document_tools as documents
-    try:
-        nodes = (documents.store(svc).get(ident, None)["content"].get("diagram") or {}).get("nodes") or []
-    except (LookupError, KeyError):
-        nodes = []
-    labels = [str(n.get("label") or "").strip() for n in nodes if n.get("label")]
-    return ", ".join(labels[:3]) if labels else "Diagrama"
+    return documents.name_of(svc, ident) or "Diagrama"
 
 
 def _systems(svc: Any, q: Any) -> Iterable[dict[str, Any]]:
@@ -227,7 +221,15 @@ def install(app: Any, services: Callable[[], Any]) -> Any:
             return fm.file(picture, "image/" + picture.suffix.lstrip(".").replace("jpg", "jpeg")) if picture else None
         return None
 
-    return fm.install_fastapi(app, APP, things=things, preview=preview, material=material)
+    def known(work: Callable[..., Any]) -> Callable[..., Any]:
+        def ask(ref: Any, *more: Any) -> Any:
+            try:
+                return work(ref, *more)
+            except LookupError:  # deleted since it was listed: the routes answer that it is not here
+                return None
+        return ask
+
+    return fm.install_fastapi(app, APP, things=things, preview=known(preview), material=known(material))
 
 
 def stamp(value: float) -> str:
