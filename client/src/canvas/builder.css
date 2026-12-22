@@ -367,7 +367,6 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   color: var(--ink);
   background: var(--accent-soft);
 }
-.template-filters,
 .template-style,
 .template-paging {
   display: flex;
@@ -375,44 +374,10 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   gap: 0.65rem;
   align-items: end;
 }
-.template-filters .label:first-child {
-  flex: 1;
-}
 .template-gallery {
   display: grid;
   gap: 0.7rem;
 }
-.canvas-start {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 70rem;
-  padding-block: clamp(.5rem, 2vw, 2rem);
-}
-.canvas-start h2 {
-  font-size: 30px;
-  font-weight: 650;
-  line-height: 1.12;
-}
-.canvas-start-options {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: .65rem;
-}
-.canvas-start-option {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  min-height: 4.25rem;
-  padding: .8rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: .6rem;
-  background: var(--surface);
-  text-align: start;
-  font-weight: 600;
-}
-.canvas-start-option svg { flex: none; color: var(--accent); }
-.canvas-start-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.canvas-start-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .canvas-start-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
 .canvas-start .template-gallery { min-width: 0; }
 .canvas-start-create { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
@@ -425,19 +390,16 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   justify-content: space-between;
   flex-wrap: wrap;
   gap: .25rem .75rem;
-  padding: .6rem .75rem;
-  background: var(--surface);
+  padding: 8px 14px;
+  background: var(--hoard-alza);
   color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: .6rem;
-  box-shadow: 0 3px 12px #0003;
+  border-top: 1px solid var(--hoard-linea);
 }
 .canvas-start-confirm strong { min-width: 0; overflow-wrap: anywhere; }
 .canvas-start-confirm button {
   margin-inline-start: auto; max-width: 100%; min-width: 0; white-space: normal; justify-content: center;
 }
 @media (max-width: 760px) {
-  html:has(.hoard-copilot-toggle:not([hidden])) .canvas-start-confirm { padding-inline-start: 3.5rem; }
   .canvas-start-confirm { column-gap: .35rem; padding-inline-end: .5rem; }
   .canvas-start-confirm button { min-height: 2.75rem; }
   .canvas-start:has(.canvas-start-confirm) { --confirm-clearance: 6.5rem; }
@@ -453,8 +415,6 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
 .template-brief .label { width: 100%; }
 .template-brief textarea { display: block; width: 100%; margin-top: .35rem; resize: vertical; }
 @media (max-width: 760px) {
-  .canvas-start-options { grid-template-columns: 1fr; gap: .4rem; }
-  .canvas-start-option { min-height: 3rem; padding: .5rem .85rem; }
   html:has(.canvas-workspace:is([data-tools-open="true"], [data-drawer-open]), .canvas-selection-area) .hoard-copilot-toggle { display: none; }
 }
 .template-choices {
@@ -480,35 +440,6 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   }
   .canvas-start .template-choices:not(.template-recommendations) > .template-choice:only-child picture { grid-row: 1 / span 4; }
 }
-.template-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 0.3rem;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: var(--hoard-r2);
-  overflow: hidden;
-  padding: 0.45rem;
-  text-align: start;
-}
-.template-choice[aria-pressed="true"] {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.template-choice img {
-  width: 100%;
-  aspect-ratio: 16/10;
-  object-fit: cover;
-  object-position: top;
-  border-radius: var(--hoard-r2);
-}
-.template-choice picture {
-  display: block;
-  width: 100%;
-  background: var(--surface-2, var(--line));
-  border-radius: var(--hoard-r2);
-}
 .layer-touch-grip {
   display: none;
 }
@@ -523,11 +454,6 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
     touch-action: none;
     color: var(--muted);
   }
-}
-.template-choice span {
-  font-size: var(--hoard-f1);
-  line-height: 1.35;
-  color: var(--muted);
 }
 .template-paging {
   align-items: center;

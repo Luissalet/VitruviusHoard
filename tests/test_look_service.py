@@ -1,3 +1,5 @@
+import time
+
 from vitruvius_hoard.agent_tools import TOOLS
 from vitruvius_hoard.look import service
 
@@ -33,3 +35,72 @@ def test_a_public_page_goes_through_the_guarded_browser(client):
     assert service.latest(svc) == []
     names = {t.name for t in TOOLS}
     assert {"design_look_check", "design_look_reports"} <= names
+
+
+def test_the_family_is_reviewed_app_by_app_and_says_what_repeats(client, monkeypatch):
+    from vitruvius_hoard.look import family, report
+    svc = client.app.state.services
+    hub = {"apps": [{"id": "atlas", "name": "Atlas", "url": "http://127.0.0.1:5001", "state": "running"}, {"id": "ledger", "name": "Ledger", "url": "http://127.0.0.1:5002", "state": "running"},
+                    {"id": "kafka", "name": "Kafka", "url": "http://127.0.0.1:5003", "state": "stopped"}, {"id": "books", "alias_of": "ledger", "url": "http://127.0.0.1:5002", "state": "running"}]}
+    monkeypatch.setattr(family.link, "fetch", lambda url, **kw: (200, hub) if url.endswith("/api/apps") else (404, None))
+    seen, sites = [], [{"rule": "pill", "sel": "main#a-1 span.tag", "text": "Activo", "box": [1, 2, 60, 22], "got": {"radius": 11, "height": 22}}]
+
+    def look(**kw):
+        seen.append((kw["target"], tuple(kw["click"])))
+        (kw["out"] / "1440-dark.jpg").write_bytes(b"jpg")
+        rep = report([{"width": 1440, "height": 900, "scheme": "dark", "shot": str(kw["out"] / "1440-dark.jpg"), "hits": list(sites)}], lang=kw["lang"])
+        return {**rep, "sections": [{"title": "Cuentas", "url": kw["target"] + "/#/accounts"}, {"title": "Notas", "click": "Notas"}]}
+    svc.app_browser.look = look
+
+    def done(body):
+        assert client.post("/api/look/family", json=body).status_code == 200
+        for _ in range(200):
+            state = client.get("/api/look/family", params={"lang": "es"}).json()
+            if not state["running"]:
+                return state
+            time.sleep(.02)
+        raise AssertionError("still running")
+
+    state = done({"sections": 2})
+    rows = {a["id"]: a for a in state["apps"]}
+    assert list(rows) == ["atlas", "ledger", "kafka"] and state["hub"] and not state["error"]
+    assert [r["title"] for r in rows["atlas"]["looks"]] == ["", "Cuentas", "Notas"] and rows["atlas"]["faults"] == 3
+    assert ("http://127.0.0.1:5001", ("Notas",)) in seen and ("http://127.0.0.1:5001/#/accounts", ()) in seen
+    assert rows["kafka"].get("score") is None and not rows["kafka"]["open"]
+    assert client.get(rows["atlas"]["shot"].removeprefix("/design")).content == b"jpg"
+    assert [(f["sel"], f["apps"], f["title"]) for f in state["repeated"]] == [("span.tag", ["atlas", "ledger"], "Píldora")]
+    # One application again: the new score sits beside the earlier one, and nothing is shared any more.
+    was, sites[:] = rows["atlas"]["score"], []
+    state = done({"apps": ["Atlas"]})
+    atlas = next(a for a in state["apps"] if a["id"] == "atlas")
+    assert atlas["score"] == 0 and atlas["before"]["score"] == was and state["repeated"] == []
+    # What it names is never trimmed, and an application that does not open keeps what it had.
+    monkeypatch.setattr(service, "KEEP", 0)
+    service._trim(service._root(svc))
+    assert service.get(svc, atlas["looks"][0]["id"]) and service.get(svc, atlas["before"]["id"])
+    svc.app_browser.look = lambda **kw: {"error": "refused"}
+    atlas = next(a for a in done({"apps": ["atlas"]})["apps"] if a["id"] == "atlas")
+    assert atlas["error"] == "refused" and atlas["score"] == 0
+    assert client.post("/api/look/family", json={"apps": ["kafka"], "lang": "es"}).json()["error"].startswith("Ninguna")
+    monkeypatch.setattr(family.link, "fetch", lambda url, **kw: (None, None))
+    assert client.get("/api/look/family").json()["hub"] is False and client.post("/api/look/family", json={}).status_code == 400
+
+
+def test_the_sections_of_a_menu_are_found_without_touching_what_makes_things():
+    from playwright.sync_api import sync_playwright
+    from vitruvius_hoard.look.check import SECTIONS
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        page.route("http://app.test/**", lambda r: r.fulfill(body=BODY, content_type="text/html"))
+        page.goto("http://app.test/")
+        links = page.evaluate(SECTIONS)
+        page.evaluate("document.querySelector('aside').remove()")
+        buttons = page.evaluate(SECTIONS)
+        browser.close()
+    assert [r["title"] for r in links] == ["Notas", "Ajustes"] and links[0]["url"] == "http://app.test/#/notes"
+    assert buttons == [{"title": "Cuentas", "click": "Cuentas"}]
+
+
+BODY = """<!doctype html><aside><a href="#/notes">Notas</a><a href="/settings">Ajustes</a><a href="/api/export">Exportar</a><a href="/a.zip">Copia</a><a href="https://elsewhere.test/">Fuera</a></aside>
+<nav><button class="tab" aria-current="page">Hoy</button><button class="tab">Cuentas</button><button class="tab">Nueva cuenta</button><button class="other">Buscar</button></nav>"""

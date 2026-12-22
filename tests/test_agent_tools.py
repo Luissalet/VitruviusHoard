@@ -57,7 +57,7 @@ def test_read_only_hints_correct():
     write_names.add("app_canvas_piece_save")
     write_names.update({"app_project_add_voice_assistant", "app_project_canvas_operate", "app_template_catalog_create"})
     read_only_names.update({"design_look_reports", "design_house_system"})
-    write_names.update({"design_look_check", "design_look_fix", "design_house_apply"})
+    write_names.update({"design_look_check", "design_look_family", "design_look_fix", "design_house_apply"})
     read_only_names.update({"app_project_critique_loop", "app_project_compare", "family_memory_search"})
     write_names.update({"app_project_variant", "app_project_publish", "app_project_workspace"})
     write_names.update({"app_project_critique_round", "app_project_critique_round_undo", "app_project_fonts"})

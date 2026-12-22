@@ -1973,6 +1973,21 @@ def run_design_look_reports(services: Services, args: LookReportsArgs) -> dict:
     return {"looks": service.latest(services, args.limit, args.source)}
 
 
+class LookFamilyArgs(BaseModel):
+    action: Literal["read", "start", "stop"] = Field("read", description="read = the last review of each application and how the running one goes; start = review now, in the background; stop = after the page being measured.")
+    apps: Optional[list[str]] = Field(None, max_length=80, description="Only these applications, by id. Empty = every open one.")
+    sections: int = Field(0, ge=0, le=20, description="Also this many of the pages each menu leads to.")
+    schemes: Optional[list[Literal["dark", "light"]]] = Field(None, description="Default dark.")
+    lang: Optional[Literal["es", "en"]] = None
+
+
+def run_design_look_family(services: Services, args: LookFamilyArgs) -> dict:
+    from .look import family
+    if args.action == "start":
+        return family.start(services, args.apps, sections=args.sections, schemes=args.schemes, lang=args.lang)
+    return family.stop(services, args.lang) if args.action == "stop" else family.status(services, args.lang)
+
+
 class LookFixArgs(BaseModel):
     id: str = Field(..., max_length=40, description="Application project.")
     page: str = Field("/", max_length=300)
@@ -2139,6 +2154,13 @@ TOOLS.extend([
         "Use source to compare the same screen before and after a change.\n"
         "Sinónimos: historial de revisiones de aspecto, comparar antes y después.",
         LookReportsArgs, ann(True), run_design_look_reports, capped=False),
+    Tool("design_look_family",
+        "Check the look of every open application of the family at once. Revisar el aspecto de toda la familia.\n"
+        "No model. Opens each application the Hub lists, and the pages its menu leads to if you ask for sections, measures them like design_look_check and keeps the picture, the score, "
+        "what it was before, and in `repeated` the faults that several applications have on the same piece: those belong to the shared package, and one change mends them all. "
+        "Start it, then read until running is false.\n"
+        "Sinónimos: revisar todas las apps, coherencia de la familia, fallos que se repiten, puntuación de aspecto, paquete común.",
+        LookFamilyArgs, ann(False, False, False), run_design_look_family),
     Tool("design_look_fix",
         "Fix the measured faults of an application's look, one change each. Arreglar el aspecto con medidas.\n"
         "No model. Checks the page, finds the stylesheet line that writes each measured value and changes only that: flat colour for a gradient, the system radius for a pill, "

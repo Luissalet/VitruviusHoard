@@ -63,7 +63,7 @@ export default function LookCheck({ lang, notify, param, project: asked }) {
     } catch (e) { notify(e.message); }
   };
   useEffect(() => { const id = /^look-([0-9a-f]{12})$/.exec(param || "")?.[1]; if (id && id !== report?.id) open(id); }, [param, rows === null]);
-  useEffect(() => { if (!param && !asked && rows?.length && !report) window.location.replace(`#/critique/look-${rows[0].id}`); }, [rows]);
+  useEffect(() => { const own = rows?.find((r) => !r.family); if (!param && !asked && own && !report) window.location.replace(`#/critique/look-${own.id}`); }, [rows]);
 
   const run = async (event) => {
     event?.preventDefault();
@@ -96,9 +96,9 @@ export default function LookCheck({ lang, notify, param, project: asked }) {
 
   return <div className="columns is-fill has-list has-side">
     <nav className="column-list" aria-label={L("Revisiones", "Checks")}>
-      {rows?.map((r) => <button key={r.id} type="button" className="h-fila" aria-current={r.id === report?.id ? "true" : undefined} onClick={() => { window.location.hash = `#/critique/look-${r.id}`; }} title={r.source}>
+      {rows?.filter((r) => !r.family || r.id === report?.id).map((r) => <button key={r.id} type="button" className="h-fila" aria-current={r.id === report?.id ? "true" : undefined} onClick={() => { window.location.hash = `#/critique/look-${r.id}`; }} title={r.source}>
         <span className="h-crece">{(r.title || r.source || "").replace(/^https?:\/\//, "")}</span><small>{r.score}</small><small>{clock(r.created_ts, lang)}</small></button>)}
-      {rows && !rows.length && <p className="help px-2">{L("Ninguna revisión", "No checks yet")}</p>}
+      {rows && !rows.some((r) => !r.family) && !report && <p className="help px-2">{L("Ninguna revisión", "No checks yet")}</p>}
     </nav>
     <div className="column-main look-main">
       <form className="house-tools" onSubmit={run}>

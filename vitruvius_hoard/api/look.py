@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from .. import i18n
-from ..look import PROFILES, RULES, service
+from ..look import PROFILES, RULES, family, service
 from ..look.mend import mend
 from .deps import services
 from .studio import _lang, _run
@@ -67,6 +67,30 @@ def look_list(request: Request, limit: int = Query(20, ge=1, le=60), source: Opt
 def look_rules(request: Request, lang: Optional[str] = Query(None, max_length=8)):
     es = i18n.norm_lang(lang, request.headers.get("accept-language")) == "es"
     return {"profiles": PROFILES, "rules": [{"rule": k, "level": v[0], "weight": v[1], "title": v[2 if es else 4], "fix": v[3 if es else 5]} for k, v in RULES.items()]}
+
+
+class FamilyBody(BaseModel):
+    apps: Optional[list[str]] = Field(None, max_length=80)
+    sections: int = Field(0, ge=0, le=20)
+    schemes: Optional[list[Literal["dark", "light"]]] = None
+    widths: Optional[list[int]] = Field(None, max_length=6)
+    lang: Optional[str] = Field(None, max_length=8)
+
+
+@router.get("/family")
+def look_family(request: Request, lang: Optional[str] = Query(None, max_length=8)):
+    """Every application of the family with its last look check, and the faults several of them share."""
+    return family.status(services(request), _lang(request, lang))
+
+
+@router.post("/family")
+def look_family_start(request: Request, body: FamilyBody):
+    return _run(family.start, services(request), body.apps, sections=body.sections, schemes=body.schemes, widths=body.widths, lang=_lang(request, body.lang))
+
+
+@router.post("/family/stop")
+def look_family_stop(request: Request, lang: Optional[str] = Query(None, max_length=8)):
+    return family.stop(services(request), _lang(request, lang))
 
 
 @router.get("/{look_id}")

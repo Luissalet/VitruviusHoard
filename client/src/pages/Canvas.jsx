@@ -586,8 +586,8 @@ export default function Canvas({ param }) {
   const pickFromMirror = (data) => send({ type: "inspect/choose", selector: data.selector, page: data.page,
     revision: data.revision, additive: data.additive === true });
 
-  return <div className={`canvas-page flex flex-col gap-3${param ? " canvas-desk" : ""}`}>
-    <div className="canvas-heading flex items-center gap-3 flex-wrap">
+  return <div className={`canvas-page flex flex-col${param ? " gap-3 canvas-desk" : ""}`}>
+    <div className={param ? "canvas-heading flex items-center gap-3 flex-wrap" : "canvas-heading page-bar"}>
       {param && <button type="button" className="btn btn-sm canvas-sections-toggle" aria-expanded={!folded} onClick={toggleSections}
         aria-label={folded ? tr("Mostrar los nombres de las secciones", "Show section names") : tr("Dejar solo los iconos de las secciones", "Show section icons only")}
         title={folded ? tr("Desplegar las secciones", "Expand sections") : tr("Plegar las secciones", "Fold sections")}>

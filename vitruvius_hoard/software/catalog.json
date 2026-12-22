@@ -9859,6 +9859,95 @@
     "module": "design"
   },
   {
+    "name": "design_look_family",
+    "description": "Check the look of every open application of the family at once. Revisar el aspecto de toda la familia.\nNo model. Opens each application the Hub lists, and the pages its menu leads to if you ask for sections, measures them like design_look_check and keeps the picture, the score, what it was before, and in `repeated` the faults that several applications have on the same piece: those belong to the shared package, and one change mends them all. Start it, then read until running is false.\nSinónimos: revisar todas las apps, coherencia de la familia, fallos que se repiten, puntuación de aspecto, paquete común.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "default": "read",
+          "description": "read = the last review of each application and how the running one goes; start = review now, in the background; stop = after the page being measured.",
+          "enum": [
+            "read",
+            "start",
+            "stop"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "apps": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 80,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only these applications, by id. Empty = every open one.",
+          "title": "Apps"
+        },
+        "sections": {
+          "default": 0,
+          "description": "Also this many of the pages each menu leads to.",
+          "maximum": 20,
+          "minimum": 0,
+          "title": "Sections",
+          "type": "integer"
+        },
+        "schemes": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "dark",
+                  "light"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default dark.",
+          "title": "Schemes"
+        },
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "es",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        }
+      },
+      "title": "LookFamilyArgs",
+      "type": "object"
+    },
+    "module": "design"
+  },
+  {
     "name": "design_look_fix",
     "description": "Fix the measured faults of an application's look, one change each. Arreglar el aspecto con medidas.\nNo model. Checks the page, finds the stylesheet line that writes each measured value and changes only that: flat colour for a gradient, the system radius for a pill, ink dark enough to read, no glow, no lift on hover, normal case, still motion, targets a finger can hit. Each change waits on the canvas over its element with the measure that asks for it. What needs judgement (equal cards, brochure phrases) comes back in by_hand.\nSinónimos: corregir aspecto, quitar lo generado, arreglar contraste, quitar degradados, pulir interfaz.",
     "annotations": {

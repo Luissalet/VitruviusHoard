@@ -23,6 +23,14 @@ Mark a person's own content with `data-look="content"` and colours that are data
 
 From a terminal: `python -m vitruvius_hoard.look URL --out folder`.
 
+## Check the family
+
+**Critique → Family**, or `design_look_family`. Asks the Hub for the open applications and opens each one; **With their sections** (`sections`) also visits the pages of its menu, without pressing anything that makes or removes. It works in the background and can be stopped.
+
+Each application keeps its picture, its score, the one it had before and its worst section, as a list or as a wall of screens. **Shared faults** gathers the same fault on the same piece in two applications or more: it usually comes from the shared package, so one change mends them all. Press it to see only the applications that have it.
+
+`action` is `start`, `read` or `stop`; `apps` limits the review to a few. When it ends it emits `vitruvius.look.family`, which a rule of the Hub can pick up.
+
 ## Correcting it
 
 `design_look_fix` works on an application made here. For each fault that one line can correct it finds the declaration that writes the measured value (through custom properties too) and proposes a change of that line: a flat colour for a gradient, the system radius for a pill, ink dark enough to read, no glow, no lift on hover, normal case, still motion, larger targets. The changes wait on the canvas, each over its element with its measure. What needs judgement comes back in `by_hand`.

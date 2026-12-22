@@ -20,6 +20,8 @@ Read the current `id`, `revision`, `uri` and shape IDs with `diagram_document_ge
 
 For an application made here, `design_look_fix` finds the stylesheet line that writes each measured value and proposes one change per fault. They wait on the canvas for the person. `by_hand` lists what needs judgement. `mode: "apply"` writes them now, one revision each.
 
+For the whole family, `design_look_family` with `action: start` checks every open application (and up to `sections` pages of each menu) in the background; read it until `running` is false. `repeated` lists the faults that two applications or more have on the same piece: mend those in the shared package first.
+
 `design_house_system` returns the values, rules, pieces and screens of the family's look; `design_house_apply` creates an application from one of its screens (`list`, `editor`, `board`, `viewer`) or puts the theme on an existing one. See [Look](docs/LOOK.md).
 
 ## Changes that wait for the person

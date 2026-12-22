@@ -16,6 +16,7 @@ from .check import RULES, WORDS, look_at_picture, measured
 
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 KEEP = 60
+FAMILY = "family.json"
 PICTURES = {".png", ".jpg", ".jpeg", ".webp"}
 
 
@@ -25,8 +26,18 @@ def _root(svc) -> Path:
     return d
 
 
+def _held(root: Path) -> set[str]:
+    """The reports the review of the family still names; they do not count towards the ones that are kept."""
+    try:
+        apps = json.loads((root / FAMILY).read_text(encoding="utf-8"))["apps"].values()
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+    return {r.get("id") for a in apps for r in [*(a.get("looks") or []), a.get("before") or {}]}
+
+
 def _trim(root: Path) -> None:
-    for old in sorted((p for p in root.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime, reverse=True)[KEEP:]:
+    held = _held(root)
+    for old in sorted((p for p in root.iterdir() if p.is_dir() and p.name not in held), key=lambda p: p.stat().st_mtime, reverse=True)[KEEP:]:
         shutil.rmtree(old, ignore_errors=True)
 
 
@@ -133,7 +144,7 @@ def get(svc, look_id: str, lang: Optional[str] = None) -> Optional[dict[str, Any
 
 
 def latest(svc, limit: int = 20, source: Optional[str] = None) -> list[dict[str, Any]]:
-    rows = []
+    rows, held = [], _held(_root(svc))
     for p in sorted(_root(svc).glob("*/report.json"), key=lambda p: p.stat().st_mtime, reverse=True):
         try:
             r = json.loads(p.read_text(encoding="utf-8"))
@@ -141,7 +152,7 @@ def latest(svc, limit: int = 20, source: Optional[str] = None) -> list[dict[str,
             continue
         if source and source not in (r.get("source"), r.get("title")):
             continue
-        rows.append({k: r.get(k) for k in ("id", "title", "source", "verdict", "score", "faults", "checks", "created_ts")})
+        rows.append({k: r.get(k) for k in ("id", "title", "source", "verdict", "score", "faults", "checks", "created_ts")} | {"family": r.get("id") in held})
         if len(rows) >= limit:
             break
     return rows

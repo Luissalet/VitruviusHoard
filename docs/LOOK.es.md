@@ -23,6 +23,14 @@ Marca el contenido de la persona con `data-look="content"` y los colores que son
 
 Desde una terminal: `python -m vitruvius_hoard.look URL --out carpeta`.
 
+## Revisar la familia
+
+**Crítica → Familia**, o `design_look_family`. Pide al Hub las aplicaciones abiertas y abre cada una; con **Con sus secciones** (`sections`) entra también en las páginas de su menú, sin pulsar nada que cree o borre. Trabaja en segundo plano y se puede parar.
+
+Cada aplicación queda con su captura, su puntuación, la que tenía antes y su peor sección, en lista o como un muro de pantallas. **Se repiten** reúne el mismo fallo sobre la misma pieza en dos aplicaciones o más: suele venir del paquete común, así que un solo cambio lo arregla en todas. Al pulsarlo quedan a la vista solo las aplicaciones que lo tienen.
+
+`action` es `start`, `read` o `stop`; `apps` limita la revisión a unas cuantas. Al terminar se emite `vitruvius.look.family`, que una regla del Hub puede recoger.
+
 ## Corregirla
 
 `design_look_fix` trabaja sobre una aplicación hecha aquí. Para cada fallo que se corrige en una línea busca la declaración que escribe el valor medido, también a través de variables, y propone cambiar esa línea: color liso en vez de degradado, el radio del sistema en vez de una píldora, tinta que se lea, sin resplandor, sin levantarse al pasar el ratón, minúsculas, movimiento quieto, zonas más grandes. Los cambios esperan en el lienzo, cada uno sobre su elemento y con su medida. Lo que pide criterio vuelve en `by_hand`.

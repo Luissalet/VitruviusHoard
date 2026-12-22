@@ -195,9 +195,12 @@ table.grid td { border-bottom-color: var(--hoard-linea-suave); }
   .app-main[data-canvas] { padding: 16px; }
   .page { padding: 12px 12px 72px; }
   .page-bar { position: static; padding: 6px 12px; }
+  .page-bar .h-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .page-bar .h-seg > button { flex: none; }
   .page-bar h1 { display: none; }
   .page-bar:not(:has(> :not(h1, .h-crece))) { display: none; }
   .columns > * { padding: 10px 12px; }
+  .columns > .column-list { max-height: 34dvh; overflow: auto; border-bottom: 1px solid var(--hoard-linea); }
 }
 
 /* Canvas screen: the shared copilot opens on the left, so the application preview keeps the right. */

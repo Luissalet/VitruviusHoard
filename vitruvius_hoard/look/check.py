@@ -615,6 +615,29 @@ SET_SCHEME = """(s) => { const r = document.documentElement; for (const k of ['d
   if (r.classList.contains('dark') || r.classList.contains('light')) { r.classList.remove('dark', 'light'); r.classList.add(s); } }"""
 
 
+# The pages the menu of an application leads to. A button counts only when it looks like the one marked as the current page, and never one that makes or removes.
+SECTIONS = r"""() => {
+  const asked = performance.getEntriesByType('navigation')[0]?.name || '';
+  const out = [], seen = new Set([location.href, asked, asked.replace(/#.*$/, '')]);  // the name of the application leads back to the first page
+  const shown = (e) => { const b = e.getBoundingClientRect(); return b.width > 8 && b.height > 8 && getComputedStyle(e).visibility !== 'hidden'; };
+  const name = (e) => (e.innerText || e.getAttribute('aria-label') || e.title || '').trim().split('\n')[0].slice(0, 60);
+  for (const e of document.querySelectorAll(':is(nav, aside, header, [role=navigation]) a[href]')) {
+    const url = new URL(e.href, location.href);
+    if (url.origin !== location.origin || e.target === '_blank' || e.hasAttribute('download') || seen.has(url.href) || !shown(e) || !name(e)) continue;
+    if (url.pathname.includes('/api/') || (/\.\w{2,5}$/.test(url.pathname) && !/\.html?$/.test(url.pathname))) continue;
+    seen.add(url.href); out.push({ title: name(e), url: url.href });
+  }
+  if (out.length < 2) for (const now of document.querySelectorAll(':is(nav, aside, [role=tablist]) button:is([aria-current=page], [aria-current=true], [aria-selected=true], [aria-pressed=true])')) {
+    for (const e of now.closest('nav, aside, [role=tablist]').querySelectorAll('button')) {
+      const text = name(e);
+      if (e === now || e.disabled || e.className !== now.className && e.getAttribute('role') !== 'tab' || !shown(e) || !text || seen.has(text) || /^[+\d]|nuev|crear|añadir|borrar|quitar|new|create|add|delete|remove/i.test(text)) continue;
+      seen.add(text); out.push({ title: text, click: text });
+    }
+  }
+  return out.slice(0, 40);
+}"""
+
+
 def check(target: str, *, widths: Iterable[int] = (1440, 390), schemes: Iterable[str] = ("dark",), height: int = 0, wait: int = 900, click: Iterable[str] = (), root: Optional[str] = None,
           ignore: str = "", lang: str = "es", script: str = "", skip: Iterable[str] = (), limits_: Optional[dict] = None, out: Optional[Path] = None, name: str = "", html: Optional[str] = None,
           browser=None, prepare=None, locale: str = "", headers: Optional[dict] = None, press: bool = False) -> dict:
@@ -634,7 +657,7 @@ def check(target: str, *, widths: Iterable[int] = (1440, 390), schemes: Iterable
 
 
 def _with(browser, target, path, html, widths, schemes, height, wait, click, root, ignore, lang, script, skip, limits_, out, name, locale, headers, prepare=None, press=False) -> dict:
-    screens = []
+    screens, sections = [], []
     for width in widths:
         for scheme in schemes:
             ctx = browser.new_context(viewport={"width": int(width), "height": int(height) or (844 if int(width) <= 520 else 900)}, color_scheme=scheme, locale=locale or ("es-ES" if lang == "es" else "en-GB"),
@@ -660,12 +683,14 @@ def _with(browser, target, path, html, widths, schemes, height, wait, click, roo
                     page.wait_for_timeout(350)
                 page.wait_for_timeout(int(wait))
                 page.evaluate(SETTLE)
+                if not screens and html is None and not click:
+                    sections = page.evaluate(SECTIONS)
                 screens.append(check_page(page, scheme=scheme, root=root, ignore=ignore, lang=lang, limits_=limits_, out=out, name=name))
                 if press and scheme == list(schemes)[0]:
                     screens[-1]["hits"] += press_all(page, int(limits(limits_).get("press") or 60), root, ignore)
             finally:
                 ctx.close()
-    return report(screens, lang=lang, source=target or "html", skip=skip, limits_=limits_)
+    return {**report(screens, lang=lang, source=target or "html", skip=skip, limits_=limits_), "sections": sections}
 
 
 def main(argv: Optional[list[str]] = None) -> int:

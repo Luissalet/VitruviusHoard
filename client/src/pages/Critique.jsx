@@ -6,6 +6,7 @@ import { useApp } from "../App.jsx";
 import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from "../copilot-hooks.js";
 import { SeverityChip, ScoreDial } from "../components/ui.jsx";
 import LookCheck from "../components/LookCheck.jsx";
+import LookFamily from "../components/LookFamily.jsx";
 import { useHashQuery } from "./OpenItem.jsx";
 import GatePanel from "../components/GatePanel.jsx";
 import RulesPanel, { TierChip } from "../components/RulesPanel.jsx";
@@ -237,7 +238,7 @@ export default function Critique({ param }) {
   const es = lang === "es";
   const query = useHashQuery();
   const [tab, setTab] = useState(/^[0-9a-f]{12,32}$/.test(param || "") ? "review" : "look");
-  useEffect(() => { if (/^look-/.test(param || "")) setTab("look"); }, [param]);
+  useEffect(() => { if (/^look-/.test(param || "")) setTab("look"); if (param === "family") setTab("family"); }, [param]);
   const [draft, setDraft] = useState({ html: "", previous: [] });
   const html = draft.html;
   const setHtml = (value) => setDraft((current) => ({ ...current, html: value }));
@@ -381,11 +382,12 @@ export default function Critique({ param }) {
     <header className="page-bar">
       <h1>{t("nav_critique")}</h1>
       <div className="h-seg" role="group" aria-label={t("nav_critique")}>
-        {[["look", "Aspecto", "Look"], ["review", "Crítica de una captura", "Capture review"], ["rules", "Reglas y temas", "Rules and themes"]].map(([id, a, b]) =>
-          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{es ? a : b}</button>)}
+        {[["look", "Aspecto", "Look"], ["family", "Familia", "Family"], ["review", "Crítica de una captura", "Capture review"], ["rules", "Reglas y temas", "Rules and themes"]].map(([id, a, b]) =>
+          <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); if (id === "family" || param === "family") window.location.hash = id === "family" ? "#/critique/family" : "#/critique"; }}>{es ? a : b}</button>)}
       </div>
     </header>
     {tab === "look" && <LookCheck lang={lang} notify={notify} param={param} project={query.get("project")} />}
+    {tab === "family" && <LookFamily lang={lang} notify={notify} />}
     {tab === "rules" && <div className="page"><ThemeDealer t={t} notify={notify} /><RulesPanel t={t} notify={notify} lang={lang} /></div>}
     {tab === "review" && <div className="columns is-fill has-list has-side">
       <nav className="column-list" aria-label={t("critique_history")}>

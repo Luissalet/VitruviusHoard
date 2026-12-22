@@ -255,20 +255,17 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
         </div>
       ) : (
         <div className="template-filters">
-          <label className="label">
-            {tr("Buscar plantillas", "Find templates")}
-            <input
+          <input
               type="search"
               className="field"
+              aria-label={tr("Buscar plantillas", "Find templates")}
+              placeholder={tr("Buscar", "Search")}
               value={query}
               onChange={(e) => filtered(setQuery, e.target.value)}
             />
-          </label>
-          <label className="label">
-            {tr("Tipo", "Type")}
-            <select className="field" value={kind} onChange={(e) => filtered(setKind, e.target.value)}>
+            <select className="field" aria-label={tr("Tipo", "Type")} value={kind} onChange={(e) => filtered(setKind, e.target.value)}>
               {[
-                ["", "Todos", "All"],
+                ["", "Todos los tipos", "Every type"],
                 ["application", "Aplicaciones", "Applications"],
                 ["page", "Páginas", "Pages"],
                 ["block", "Bloques", "Blocks"],
@@ -278,7 +275,6 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
                 </option>
               ))}
             </select>
-          </label>
           {groups.length > 0 && (
             <div className="template-groups" role="group" aria-label={tr("Categorías", "Categories")}>
               {[{ id: "", name: "Todas", name_en: "All", count: groups.reduce((sum, item) => sum + item.count, 0) }, ...groups]
@@ -355,7 +351,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
                 <small aria-hidden="true">{row.feature_coverage.matched}/{row.feature_coverage.requested} {tr("controles", "controls")}</small>
               </span>}
               {row.page_count > 1 && <span>{row.page_count} {tr("páginas", "pages")}</span>}
-              <span className="template-reason">{(es ? row.reason : row.reason_en) || row.description}</span>
+              <span className="template-reason" data-look="content">{(es ? row.reason : row.reason_en) || row.description}</span>
             </button>
           );
         })}
@@ -378,9 +374,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
       </div>
       <div className="template-side">
         <aside className="template-detail" aria-label={tr("Plantilla elegida", "Chosen template")}>
-          {!chosen && <p className="template-detail-empty help">
-            {tr("Elige una plantilla para ver aquí su vista previa.", "Choose a template to preview it here.")}
-          </p>}
+          {!chosen && <p className="template-detail-empty help">{tr("Ninguna plantilla elegida", "No template chosen")}</p>}
       {chosen && (
         <figure className="template-detail-preview" role="img"
           aria-label={tr(`Vista previa de ${chosen.name}`, `Preview of ${chosen.name}`)}>
