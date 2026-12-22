@@ -23,6 +23,7 @@ _LOCK = threading.Lock()
 _JOBS: dict[str, dict[str, Any]] = {}
 CLOSED = {"es": "El Hub no contesta", "en": "The Hub does not answer"}
 NONE_OPEN = {"es": "Ninguna de esas aplicaciones está abierta", "en": "None of those applications is open"}
+NOT_THERE = {"es": "El Hub no tiene ninguna de esas aplicaciones", "en": "The Hub has none of those applications"}
 
 
 def _job(svc) -> dict[str, Any]:
@@ -56,6 +57,14 @@ def listed() -> Optional[list[dict[str, Any]]]:
             if isinstance(a, dict) and a.get("id") and not a.get("alias_of") and re.match(r"^https?://", str(a.get("url") or ""))]
 
 
+def _open(app: str) -> str:
+    """Ask the Hub to open an application that is closed. Returns why it could not, or nothing."""
+    status, body = link._post(f"/api/apps/{app}/start", {"wait": True}, 90.0)
+    if status == 200 and isinstance(body, dict) and body.get("ok"):
+        return ""
+    return str((body or {}).get("error") if isinstance(body, dict) else "")[:300] or f"HTTP {status}"
+
+
 def _place(sel: str) -> str:
     """The piece a selector points at, without what is only of that page: ``section#x-12 button.h-btn`` is ``button.h-btn``."""
     last = (sel or "").split(" ")[-1]
@@ -70,6 +79,12 @@ def review(svc, app: dict[str, Any], *, sections: int = 0, schemes: Optional[lis
            stop=lambda: False) -> dict[str, Any]:
     """Look at one application, and at up to ``sections`` of the pages its menu leads to."""
     before = kept(svc).get(app["id"]) or {}
+    if not app.get("open", True):
+        refused = _open(app["id"])
+        if refused:
+            row = {**{k: app[k] for k in ("id", "name", "url")}, "looks": [], "created_ts": time.time(), **before, "error": refused}
+            _keep(svc, row)
+            return row
     row = {**{k: app[k] for k in ("id", "name", "url")}, "looks": [], "marks": [], "error": "", "created_ts": time.time()}
     marks: dict[tuple[str, str], dict[str, Any]] = {}
 
@@ -111,15 +126,15 @@ def review(svc, app: dict[str, Any], *, sections: int = 0, schemes: Optional[lis
 
 def start(svc, apps: Optional[Iterable[str]] = None, *, sections: int = 0, schemes: Optional[list[str]] = None, widths: Optional[list[int]] = None,
           lang: Optional[str] = None) -> dict[str, Any]:
-    """Review those applications (every open one when none is named) in the background; ``status`` tells how it goes."""
+    """Review those applications in the background; ``status`` tells how it goes. With none named, every open one; one that is named and closed is opened first."""
     lang = i18n.norm_lang(lang)
     found = listed()
     if found is None:
         raise ValueError(CLOSED[lang])
     wanted = {str(a).casefold() for a in apps or []}
-    chosen = [a for a in found if a["open"] and (not wanted or a["id"].casefold() in wanted or a["name"].casefold() in wanted)]
+    chosen = [a for a in found if (a["id"].casefold() in wanted or a["name"].casefold() in wanted if wanted else a["open"])]
     if not chosen:
-        raise ValueError(NONE_OPEN[lang])
+        raise ValueError((NOT_THERE if wanted else NONE_OPEN)[lang])
     job = _job(svc)
     with _LOCK:
         if job["running"]:

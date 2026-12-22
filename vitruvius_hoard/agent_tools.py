@@ -1975,7 +1975,7 @@ def run_design_look_reports(services: Services, args: LookReportsArgs) -> dict:
 
 class LookFamilyArgs(BaseModel):
     action: Literal["read", "start", "stop"] = Field("read", description="read = the last review of each application and how the running one goes; start = review now, in the background; stop = after the page being measured.")
-    apps: Optional[list[str]] = Field(None, max_length=80, description="Only these applications, by id. Empty = every open one.")
+    apps: Optional[list[str]] = Field(None, max_length=80, description="Only these applications, by id; one that is closed is opened first through the Hub. Empty = every open one.")
     sections: int = Field(0, ge=0, le=20, description="Also this many of the pages each menu leads to.")
     schemes: Optional[list[Literal["dark", "light"]]] = Field(None, description="Default dark.")
     lang: Optional[Literal["es", "en"]] = None

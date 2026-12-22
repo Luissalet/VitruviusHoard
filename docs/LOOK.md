@@ -29,7 +29,7 @@ From a terminal: `python -m vitruvius_hoard.look URL --out folder`; `--sections 
 
 Each application keeps its picture, its score, the one it had before and its worst section, as a list or as a wall of screens. **Shared faults** gathers the same fault on the same piece in two applications or more: it usually comes from the shared package, so one change mends them all. Press it to see only the applications that have it.
 
-`action` is `start`, `read` or `stop`; `apps` limits the review to a few. When it ends it emits `vitruvius.look.family`, which a rule of the Hub can pick up.
+`action` is `start`, `read` or `stop`; `apps` limits the review to a few, and opens the ones that are closed. When it ends it emits `vitruvius.look.family`, which a rule of the Hub can pick up.
 
 ## Correcting it
 

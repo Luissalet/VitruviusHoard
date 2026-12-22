@@ -82,7 +82,15 @@ def test_the_family_is_reviewed_app_by_app_and_says_what_repeats(client, monkeyp
     svc.app_browser.look = lambda **kw: {"error": "refused"}
     atlas = next(a for a in done({"apps": ["atlas"]})["apps"] if a["id"] == "atlas")
     assert atlas["error"] == "refused" and atlas["score"] == 0
-    assert client.post("/api/look/family", json={"apps": ["kafka"], "lang": "es"}).json()["error"].startswith("Ninguna")
+    assert client.post("/api/look/family", json={"apps": ["nobody"], "lang": "es"}).json()["error"].startswith("El Hub no tiene")
+    # One that is closed is opened through the Hub first; when it cannot be, the row says why.
+    asked = []
+    monkeypatch.setattr(family.link, "_post", lambda path, body, timeout, **kw: asked.append(path) or (409, {"ok": False, "error": "no port"}))
+    kafka = next(a for a in done({"apps": ["kafka"]})["apps"] if a["id"] == "kafka")
+    assert asked[0] == "/api/apps/kafka/start" and kafka["error"] == "no port" and kafka.get("score") is None
+    svc.app_browser.look = look
+    monkeypatch.setattr(family.link, "_post", lambda path, body, timeout, **kw: (200, {"ok": True}))
+    assert next(a for a in done({"apps": ["kafka"]})["apps"] if a["id"] == "kafka")["score"] is not None
     monkeypatch.setattr(family.link, "fetch", lambda url, **kw: (None, None))
     assert client.get("/api/look/family").json()["hub"] is False and client.post("/api/look/family", json={}).status_code == 400
 

@@ -29,7 +29,7 @@ Desde una terminal: `python -m vitruvius_hoard.look URL --out carpeta`; con `--s
 
 Cada aplicación queda con su captura, su puntuación, la que tenía antes y su peor sección, en lista o como un muro de pantallas. **Se repiten** reúne el mismo fallo sobre la misma pieza en dos aplicaciones o más: suele venir del paquete común, así que un solo cambio lo arregla en todas. Al pulsarlo quedan a la vista solo las aplicaciones que lo tienen.
 
-`action` es `start`, `read` o `stop`; `apps` limita la revisión a unas cuantas. Al terminar se emite `vitruvius.look.family`, que una regla del Hub puede recoger.
+`action` es `start`, `read` o `stop`; `apps` limita la revisión a unas cuantas y abre las que estén cerradas. Al terminar se emite `vitruvius.look.family`, que una regla del Hub puede recoger.
 
 ## Corregirla
 

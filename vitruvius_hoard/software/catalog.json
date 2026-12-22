@@ -9894,7 +9894,7 @@
             }
           ],
           "default": null,
-          "description": "Only these applications, by id. Empty = every open one.",
+          "description": "Only these applications, by id; one that is closed is opened first through the Hub. Empty = every open one.",
           "title": "Apps"
         },
         "sections": {
