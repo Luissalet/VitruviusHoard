@@ -6480,6 +6480,17 @@
               "title": "Effect",
               "type": "string"
             },
+            "font": {
+              "default": "serif",
+              "description": "Typeface of a text.",
+              "enum": [
+                "sans",
+                "serif",
+                "mono"
+              ],
+              "title": "Font",
+              "type": "string"
+            },
             "delay": {
               "default": 0,
               "maximum": 59,
@@ -6942,6 +6953,17 @@
               "title": "Effect",
               "type": "string"
             },
+            "font": {
+              "default": "serif",
+              "description": "Typeface of a text.",
+              "enum": [
+                "sans",
+                "serif",
+                "mono"
+              ],
+              "title": "Font",
+              "type": "string"
+            },
             "delay": {
               "default": 0,
               "maximum": 59,
@@ -7292,6 +7314,17 @@
                 "reveal"
               ],
               "title": "Effect",
+              "type": "string"
+            },
+            "font": {
+              "default": "serif",
+              "description": "Typeface of a text.",
+              "enum": [
+                "sans",
+                "serif",
+                "mono"
+              ],
+              "title": "Font",
               "type": "string"
             },
             "delay": {

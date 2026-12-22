@@ -116,7 +116,7 @@ class Module:
                 return
             from starlette.responses import JSONResponse
             await JSONResponse({"error": "Module is " + self.state, "module": self.name,
-                                "controls": "/"}, status_code=409)(scope, receive, send)
+                                "controls": "/modules"}, status_code=409)(scope, receive, send)
             return
         self.active += 1
         self.idle.clear()

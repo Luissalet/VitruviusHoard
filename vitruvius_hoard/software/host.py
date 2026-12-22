@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import json
 from pathlib import Path
 from fastapi import FastAPI,Request,HTTPException
-from fastapi.responses import FileResponse,JSONResponse
+from fastapi.responses import FileResponse,JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from jsonschema import validate, ValidationError
 from ..app_canvas import CALLER_TOOLS, PROJECT_HISTORY_TOOLS, project_tool_caller
@@ -188,13 +188,17 @@ def create_app(runtime=None):
             return JSONResponse(error.to_dict(),status_code=error.status)
         return JSONResponse({'error':str(error)},status_code=400)
     @app.get('/')
-    async def home():
+    @app.get('/modules')
+    async def home(request:Request):
         if not getattr(app.state,'copilot_installed',False):
             from hoard_link.copilot import install_copilot
             # Endpoints probed together, the preferred one first; the workspace keeps the shared launcher.
             install_copilot(app,'vitruvius',str(profile()/'design'),app_name="Vitruvius's Hoard",inject=False,probe_head_start=0.15)
             app.state.copilot_installed=True
-        return FileResponse(HERE/'web/index.html')
+        # The address of the app opens the applications; the modules keep their own page, and it is the first one while Design is off.
+        if request.url.path=='/' and not request.url.query and runtime.modules['design'].state=='on':
+            return RedirectResponse('/design/',status_code=307,headers={'Cache-Control':'no-store'})
+        return FileResponse(HERE/'web/index.html',headers={'Cache-Control':'no-cache'})
     app.mount('/workbench',StaticFiles(directory=HERE/'web'))
     app.mount('/theme',StaticFiles(directory=ROOT/'hoard_link/ui'))
     @app.get('/icon.png')

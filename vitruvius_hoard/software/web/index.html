@@ -1,14 +1,48 @@
-<!doctype html><html lang="es" data-hoard-app="vitruvius"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vitruvius's Hoard</title><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/theme/hoard-theme.css"><link rel="stylesheet" href="/workbench/workspace.css"><script type="module" src="/workbench/workspace.js"></script></head><body>
-<a class="skip" href="#project">Ir al proyecto</a><header><img src="/icon.png" alt="" width="40" height="40"><h1>Vitruvius's Hoard</h1><label>Idioma / Language <select id="lang"><option value="es">Español</option><option value="en">English</option></select></label></header>
-<main><section aria-labelledby="modules-title"><h2 id="modules-title" data-t="modules">Módulos</h2><div id="modules"></div>
-<div class="library-preparation">
-  <button id="prepare-library" type="button">Preparar biblioteca</button>
-  <a id="open-library" href="/design/#/library" hidden>Abrir biblioteca</a>
-  <p id="library-status" role="status" aria-live="polite"></p>
-</div>
-<p id="theseus-note" class="notice"></p><a href="/api/software/theseus-limits" target="_blank" data-t="limits">Capacidades y límites de Theseus</a><p><a href="/showcase/">Recetas de escaparate / Showcase recipes</a></p></section>
-<section id="project"><h2 data-t="project">Proyecto y revisión</h2><div class="toolbar"><label><span data-t="project">Proyecto y revisión</span><select id="projects"></select></label><label><span data-t="revision">Revisión</span><select id="revisions"></select></label><button id="reload" data-t="reload">Actualizar</button><a id="editor" href="/design/#/projects" data-t="editor">Abrir editor</a></div><form id="create"><label><span data-t="name">Nombre del proyecto</span><input id="name" required></label><button data-t="create">Crear proyecto</button></form><p id="identity"></p>
-<div class="workspace"><div><label><span data-t="file">Archivo</span><select id="files"></select></label><label><span data-t="source">Fuente editable</span><textarea id="source" rows="20" spellcheck="false"></textarea></label><button id="save-source" data-t="save">Guardar nueva revisión</button><a id="export" data-t="export">Exportar fuente independiente</a></div>
-<div><h3 data-t="environment">Entorno de comprobación</h3><label><span data-t="env">Entorno nativo</span><select id="environments"></select></label><button id="link-env" data-t="link">Asociar a esta revisión</button><label><span data-t="envpath">Registrar intérprete o carpeta de proyecto</span><input id="envpath"></label><button id="register" data-t="register">Registrar y asociar</button><button id="check" data-t="check">Comprobar archivo</button>
-<h3 data-t="inspection">Inspección existente</h3><label><span data-t="native">Proyecto Theseus existente (opcional)</span><input id="native-project"></label><button id="inspect" data-t="inspect">Asociar archivo a Theseus</button><label><span data-t="artifact">Artefacto nativo</span><select id="artifacts"></select></label><label><span data-t="operation">Operación existente</span><select id="operations"></select></label><label><span data-t="parameters">Parámetros JSON</span><textarea id="parameters" rows="3">{}</textarea></label><button id="analyze" data-t="analyze">Solicitar análisis</button><label><span data-t="job">Trabajo nativo</span><input id="job"></label><button id="retain" data-t="retain">Consultar y conservar resultado</button><a id="inspection-editor" href="/theseus/" data-t="inspectionEditor">Abrir taller nativo</a></div></div>
-</section><section><h2 data-t="history">Resultados y procedencia conservados</h2><div id="history"></div><pre id="result"></pre></section><p id="status" role="status" aria-live="polite"></p></main><script src="/api/copilot/launcher.js" defer></script></body></html>
+<!doctype html><html lang="es" data-hoard-app="vitruvius"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vitruvius's Hoard</title><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/theme/hoard-theme.css"><link rel="stylesheet" href="/workbench/workspace.css"><script>try{if(localStorage.getItem("vitruvius-theme")==="light")document.documentElement.dataset.theme="light"}catch{}</script><script type="module" src="/workbench/workspace.js"></script></head><body class="h">
+<a class="skip h-btn" href="#work" data-t="skip">Ir al contenido</a>
+<div class="frame">
+<aside class="side" id="side">
+  <div class="brand"><img src="/icon.png" alt="" width="20" height="20"><i class="h-canal"></i><span>Vitruvius</span><button type="button" id="menu" class="h-btn h-btn-0 h-btn-i" aria-expanded="false" aria-controls="side"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+  <nav id="sections"></nav>
+  <div class="foot"><div class="h-seg" role="group" aria-label="Idioma / Language"><button type="button" data-lang="es">ES</button><button type="button" data-lang="en">EN</button></div><button type="button" id="theme" class="h-btn h-btn-0 h-btn-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.400L19 5"/></svg></button></div>
+</aside>
+<main id="work">
+  <header class="bar"><h1 data-t="modules">Módulos</h1>
+    <div class="h-seg" role="tablist"><button type="button" role="tab" id="tab-modules" data-tab="modules" aria-controls="panel-modules" data-t="modules">Módulos</button><button type="button" role="tab" id="tab-code" data-tab="code" aria-controls="project" data-t="project">Código</button></div>
+    <div class="toolbar" data-for="code"><select id="projects" class="h-sel" data-label="projects"></select><select id="revisions" class="h-sel" data-label="revision"></select><button id="reload" class="h-btn" data-t="reload">Actualizar</button><a id="editor" class="h-btn" href="/design/#/projects" data-t="editor">Abrir editor</a>
+      <details class="new"><summary class="h-btn" data-t="create">Nuevo</summary><form id="create"><label><span data-t="name">Nombre</span><input id="name" class="h-campo" required></label><button class="h-btn h-btn-1" data-t="make">Crear</button></form></details></div>
+  </header>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="panel-modules" role="tabpanel" aria-labelledby="tab-modules">
+    <div id="modules"></div>
+    <div class="library-preparation"><b data-t="library">Biblioteca</b><p id="library-status" role="status" aria-live="polite"></p>
+      <button id="prepare-library" class="h-btn" type="button">Preparar biblioteca</button><a id="open-library" class="h-btn" href="/design/#/library" hidden>Abrir</a></div>
+    <div class="library-preparation"><b data-t="more">Más</b><p></p><a class="h-btn" href="/api/software/theseus-limits" target="_blank" data-t="limits">Capacidades y límites de Theseus</a><a class="h-btn" href="/showcase/" data-t="showcase">Recetas de escaparate</a></div>
+  </section>
+  <section id="project" role="tabpanel" aria-labelledby="tab-code" hidden>
+    <div class="workspace">
+      <div class="code">
+        <div class="row"><select id="files" class="h-sel" data-label="file"></select><button id="save-source" class="h-btn h-btn-1" data-t="save">Guardar revisión</button><a id="export" class="h-btn" href="#" data-t="export">Exportar</a></div>
+        <textarea id="source" class="h-campo" rows="24" spellcheck="false" data-label="source"></textarea>
+        <p id="identity"></p>
+        <h2 data-t="history">Resultados guardados</h2><div id="history"></div><pre id="result" hidden></pre>
+      </div>
+      <div class="tools">
+        <h2 data-t="environment">Comprobar</h2>
+        <label><span data-t="env">Entorno</span><select id="environments" class="h-sel"></select></label>
+        <div class="row"><button id="link-env" class="h-btn" data-t="link">Usar en esta revisión</button><button id="check" class="h-btn" data-t="check">Comprobar archivo</button></div>
+        <label><span data-t="envpath">Intérprete o carpeta</span><input id="envpath" class="h-campo"></label>
+        <button id="register" class="h-btn" data-t="register">Registrar y usar</button>
+        <h2 data-t="inspection">Ingeniería inversa</h2>
+        <label><span data-t="native">Proyecto de Theseus, si ya existe</span><input id="native-project" class="h-campo"></label>
+        <button id="inspect" class="h-btn" data-t="inspect">Llevar archivo a Theseus</button>
+        <label><span data-t="artifact">Artefacto</span><select id="artifacts" class="h-sel"></select></label>
+        <label><span data-t="operation">Análisis</span><select id="operations" class="h-sel"></select></label>
+        <label><span data-t="parameters">Parámetros en JSON</span><textarea id="parameters" class="h-campo" rows="3" spellcheck="false">{}</textarea></label>
+        <button id="analyze" class="h-btn" data-t="analyze">Analizar</button>
+        <label><span data-t="job">Trabajo</span><input id="job" class="h-campo"></label>
+        <div class="row"><button id="retain" class="h-btn" data-t="retain">Guardar resultado</button><a id="inspection-editor" class="h-btn" href="/theseus/" data-t="inspectionEditor">Abrir en Theseus</a></div>
+      </div>
+    </div>
+  </section>
+</main></div><script src="/api/copilot/launcher.js" defer></script></body></html>

@@ -43,7 +43,7 @@ const GROUPS = [["make", { es: "Crear", en: "Make" }], ["style", { es: "Estilo",
 const MODULES = [
   { href: "/babel/", icon: "M5 4h11l3 3v13H5zM9 10h6M9 14h6", name: { es: "Documentación", en: "Documentation" } },
   { href: "/theseus/", icon: "M12 3v18M3 12h18M6 6l12 12M18 6L6 18", name: { es: "Ingeniería inversa", en: "Reverse engineering" } },
-  { href: "/", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", name: { es: "Módulos", en: "Modules" } },
+  { href: "/modules", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", name: { es: "Módulos", en: "Modules" } },
 ];
 
 // Not in the navigation: #/open?uri=hoard://vitruvius/... resolves a central-memory item and goes to it.
