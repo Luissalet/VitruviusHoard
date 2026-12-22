@@ -113,3 +113,16 @@ def test_the_sections_of_a_menu_are_found_without_touching_what_makes_things():
 
 BODY = """<!doctype html><aside><a href="#/notes">Notas</a><a href="/settings">Ajustes</a><a href="/api/export">Exportar</a><a href="/a.zip">Copia</a><a href="https://elsewhere.test/">Fuera</a></aside>
 <nav><button class="tab" aria-current="page">Hoy</button><button class="tab">Cuentas</button><button class="tab">Nueva cuenta</button><button class="other">Buscar</button></nav>"""
+
+
+def test_the_preview_opened_to_measure_closes_and_the_open_one_stays(client):
+    svc = client.app.state.services
+    calls = []
+    svc.app_browser.look = _fake(calls)
+    made = svc.app_projects.create("Taller", template="custom", files={"pages/index.html": "<main><h1>Taller</h1></main>"}, lang="es")
+    assert client.post("/api/look", json={"project_id": made["id"]}).status_code == 200 and calls
+    assert svc.app_projects.status(made["id"])["state"] != "running"
+    svc.app_projects.preview(made["id"])
+    assert client.post("/api/look", json={"project_id": made["id"]}).status_code == 200
+    assert svc.app_projects.status(made["id"])["state"] == "running"
+    svc.app_projects.stop(made["id"])

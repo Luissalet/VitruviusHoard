@@ -21,7 +21,8 @@ def test_api_lookup_not_found_gives_suggestions(conn, builtin_env, probe):
     assert result["found"] is False
     assert result["certain"] is True
     assert "httpx.Client.get" in result["suggestions"]
-    assert "does not exist in httpx 0.28.1" in result["message"]
+    from importlib.metadata import version
+    assert f"does not exist in httpx {version('httpx')}" in result["message"]
 
 
 def test_docs_read_pagination(conn, builtin_env, probe):
