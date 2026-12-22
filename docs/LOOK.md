@@ -39,4 +39,6 @@ Each application keeps its picture, its score, the one it had before and its wor
 
 **Design systems → Hoard**, or `design_house_system`. It is read from the theme file every app of the family uses, so it cannot drift from it: surfaces, inks, signals and type in dark and light, radii, heights, motion, glass, the tone of each app, the rules, 18 pieces in HTML and four starting screens (list and detail, editor with proposals, board of things, viewer).
 
-`design_house_apply` creates an application from one of the screens, or puts the theme on an existing application: the theme goes in with its fonts and answers the colour names the application already uses, without touching its pages.
+`design_house_apply` creates an application from one of the screens, or dresses an existing application with the theme. The theme goes in with its fonts and the application's stylesheets are said with it: each surface, ink, line, size, corner, shadow and control takes the variable that does the same job. Texts, layout, photographs and colours that are data (`fill`, a gradient over a photograph) stay. Dressing it twice changes nothing, and one undo takes it off. When an agent does it in a conversation, the canvas shows the page already dressed and each stylesheet is one change to keep or discard.
+
+The four starters and the original templates, measured with `design_look_check` before and after, go from 7-51 points to 0-22, with no low-contrast text except the one drawn on a poster. What is left needs judgement: equal cards, a subtitle that explains, several main actions.

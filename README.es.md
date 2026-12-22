@@ -29,7 +29,7 @@ Las búsquedas de diseño y de documentación admiten `knowledge_backend` por m�
 - Crítica en tres niveles: Suelo (nunca se exime), Reflejo (se puede eximir con una justificación razonada) y Acabado (consejo). La puerta pasa solo sin hallazgos de Suelo ni de Reflejo abiertos; una revisión en contexto limpio da una segunda mirada nueva.
 - Auditoría de clichés: renderiza una página en ocho anchuras por defecto y puntúa de 0 a 100 las señales de aspecto genérico, con plan de arreglo y un encargo de dirección de diseño.
 - **Revisión de aspecto:** mide una URL, una aplicación, un HTML o una captura en el DOM y en la imagen, sin modelo, y devuelve cada fallo con su elemento, su sitio, su medida y su arreglo, enmarcado en la captura. En una aplicación, cada fallo que se corrige en una línea se convierte en un cambio que conservas o descartas en el lienzo. Véase [Aspecto](docs/LOOK.es.md).
-- **El sistema de diseño de la familia:** valores, reglas, 18 piezas y cuatro pantallas de partida, leídos del tema que comparten todas las apps. Una aplicación nueva puede nacer de una de esas pantallas y una que ya existe puede ponerse el tema. Véase [Aspecto](docs/LOOK.es.md#el-sistema-de-diseño-de-la-familia).
+- **El sistema de diseño de la familia:** valores, reglas, 18 piezas y cuatro pantallas de partida, leídos del tema que comparten todas las apps. Una aplicación nueva puede nacer de una de esas pantallas y una que ya existe se viste entera con el tema: superficies, tintas, letra, esquinas, sombras y controles, sin tocar sus textos, su disposición ni sus fotos. Si lo pide un agente, la página se ve vestida en el lienzo antes de guardar nada. Véase [Aspecto](docs/LOOK.es.md#el-sistema-de-diseño-de-la-familia).
 - El reparto bloquea los temas usados recientemente. Usa la misma semilla, historial y opciones de reparto, incluido el briefing, para reproducir la selección. La biblioteca de Diseño incluye 130 preajustes con tokens completos claro/oscuro y elementos de registro shadcn y admite importar un marco de Figma con un token de acceso personal.
 - Tokens de diseño con paletas OKLCH, vista previa y exportación a CSS y Tailwind.
 - Comprobación de elementos conservados y ensayo de página: guarda los enlaces, campos y manejadores de una página y verifica que un rediseño los mantiene.
@@ -156,6 +156,8 @@ venv/bin/python -m vitruvius_hoard   # http://127.0.0.1:5191
 
 <img src="docs/screenshots/gallery.png" width="420" alt="Aplicaciones"> <img src="docs/screenshots/library.png" width="420" alt="Referencias">
 <img src="docs/screenshots/critique.png" width="420" alt="Revisión de aspecto"> <img src="docs/screenshots/tokens.png" width="420" alt="Sistemas de diseño">
+
+<img src="docs/screenshots/wear.png" width="848" alt="Dos aplicaciones antes y después de vestirse con el tema">
 
 </details>
 

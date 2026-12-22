@@ -25,6 +25,7 @@ from .hoard_link import fam_proposals as fp
 from .hoard_link.agentkit import AppError
 from .hoard_link.atomic import write_json_atomic
 from .sites.tools import REHEARSED as SITE_TOOLS
+from .look.repair import rules
 from .proposal_cuts import in_english, cuts, enclosing, named, noun, tag_changes, with_labels
 
 KIND = "project"
@@ -160,6 +161,17 @@ def needs(change: Mapping[str, Any], waiting: Sequence[Mapping[str, Any]]) -> It
             yield other["id"]
 
 
+def _themed(change: Mapping[str, Any]) -> bool:
+    """A sheet that starts to speak with the family theme: it says nothing until the pages load the theme."""
+    return change["op"] == "set" and "var(--hoard-" in str(change.get("after") or "") and "var(--hoard-" not in str(change.get("before") or "")
+
+
+def _wears(change: Mapping[str, Any]) -> bool:
+    """The page body that only gains the class of the theme."""
+    classes = [re.search(r"""^<body\b[^>]*?\bclass\s*=\s*["']([^"']*)""", str(change.get(k) or "").strip(), re.I) for k in ("before", "after")]
+    return bool(classes[1]) and set(classes[1].group(1).split()) - set(classes[0].group(1).split() if classes[0] else ()) == {"h"}
+
+
 # ------------------------------------------------------------------------------------------------ the proposals of the app
 
 class ProjectProposals(fp.Proposals):
@@ -284,16 +296,28 @@ class ProjectProposals(fp.Proposals):
             if self._counts(row["id"])[fp.PENDING]:
                 self.ready(row["id"])
 
+    def _insert(self, pid: str, change: dict[str, Any]) -> dict[str, Any]:
+        made = super()._insert(pid, change)
+        if change["op"] == "set" and (re.search(r"<link\b[^>]*hoard-(theme|bridge)\.css", str(change.get("after") or "")) or _wears(change)):
+            for other in self._changes(pid):
+                if _themed(other) and other["status"] == fp.PENDING and other["uri"] == made["uri"] and other["path"] != made["path"]:
+                    self._save(other, depends_on=[*other["depends_on"], made["id"]])
+        return made
+
     # ---- deciding
     def decide(self, pid: str, *, keep: Any = None, discard: Any = None, **rest: Any) -> dict[str, Any]:
         """As the family's, and a style that only the discarded changes used goes with them."""
         if discard not in (None, "", [], "all"):
             changes = self._changes(pid)
             gone = {c["id"] for c in self._pick(changes, discard, (fp.PENDING, fp.STALE))}
-            for change in changes:
-                users = [c for c in changes if change["id"] in c["depends_on"] and c["status"] != fp.DISCARDED]
-                if change["status"] == fp.PENDING and change["id"] not in gone and users and all(c["id"] in gone for c in users):
-                    gone.add(change["id"])
+            more = True
+            while more:                                                          # a style may lean on another that leans on it
+                more = False
+                for change in changes:
+                    users = [c for c in changes if change["id"] in c["depends_on"] and c["status"] != fp.DISCARDED]
+                    if change["status"] == fp.PENDING and change["id"] not in gone and users and all(c["id"] in gone for c in users):
+                        gone.add(change["id"])
+                        more = True
             discard = [c["id"] for c in changes if c["id"] in gone]
         return super().decide(pid, keep=keep, discard=discard, **rest)
 
@@ -326,9 +350,12 @@ class ProjectProposals(fp.Proposals):
         name = out["file"] = parts[1] if len(parts) > 1 else ""
         if len(parts) == 2:
             text = (change["after"] or {}).get("text", "") if isinstance(change["after"], dict) else ""
+            if name.endswith(".css") and change["op"] == "insert" and change["status"] == fp.PENDING:
+                sent[name] = re.sub(r"@font-face\s*\{[^{}]*\}", "", text)         # what the page needs to show it before it is saved; fonts weigh too much
             return {**out, "support": True, "after": text[:4000]}
         before, after = change["before"] or "", change["after"] or ""
-        out.update(before=before[:20000], after=after[:20000])
+        most = 200_000 if name.endswith(".css") else 20_000                       # a sheet that changes whole is painted whole
+        out.update(before=before[:most], after=after[:most])
         text = files.get(name)
         spot = fp.locate(text, change["anchor"])[0] if text is not None and change["anchor"] and change["status"] == fp.PENDING else None
         if name.endswith(".css"):
@@ -336,7 +363,8 @@ class ProjectProposals(fp.Proposals):
             out["details"] = [{**d, "name": noun(d, lang)} for d in _rule_changes(before, after)]
             if spot:
                 sent[name] = text or ""
-                out["place"] = {"kind": "css", "file": name, "start": spot[0], "end": spot[1], "selectors": _selectors(after or before)}
+                whole = spot == (0, len(text or "")) and len(rules(after)) > 3
+                out["place"] = {"kind": "css", "file": name, "start": spot[0], "end": spot[1], "selectors": ["body"] if whole else _selectors(after or before)}
             return out
         if not name.endswith(".html"):
             return out
@@ -351,6 +379,8 @@ class ProjectProposals(fp.Proposals):
         if holder is not None:
             out["inside"] = named(holder.name, holder.attrs, text[holder.open_end:holder.end], lang)
         out["place"] = place
+        if _wears(change):
+            out["support"] = place["quiet"] = True                               # it goes with the sheets, not on its own
         return out
 
 
@@ -392,7 +422,7 @@ def _placed(text: str, name: str, spot: tuple[int, int], before: str, after: str
     path = enclosing(text, start, end)
     holder = path[-1]
     if any(p.name == "head" for p in path):
-        return {"kind": "head", "head": True, "html": after}
+        return {"kind": "head", "head": True, "html": after, "first": "stylesheet" not in text[:start]}
     kids = [i for i in holder.items if i.name]
     gone = [at(i) for i in kids if i.start >= start and i.end <= end and end > start]
     prev = [i for i in kids if i.end <= start]

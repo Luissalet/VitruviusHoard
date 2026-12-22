@@ -138,3 +138,22 @@ def test_the_reason_of_a_discarded_change_reaches_the_next_agent(client, project
     assert [row["why"] for row in said] == ["Sin exclamaciones"] and "Cursos de tarde" in said[0]["change"]
     again = call(client, "app_project_patch", {**patch, "new": "Cursos de tarde y de mañana."}, mode="propose")
     assert again["discarded_before"] == said
+
+
+def test_the_family_theme_comes_as_one_change_per_sheet(client):
+    css = "body{background:#fff;color:#222}h1{font:40px Georgia,serif}.card{border:1px solid #ddd;border-radius:18px}.btn{background:#355c9d;color:#fff}.muted{color:#777}"
+    made = client.post("/api/app-projects", json={"name": "Taller", "template": "custom", "lang": "es", "files": {
+        "layout.html": "<!doctype html><html><head><title>{{name}}</title><link rel=\"stylesheet\" href=\"/assets/style.css\"></head><body>{{content}}</body></html>",
+        "pages/index.html": "<main><h1>Taller</h1><button class=\"btn\">Abrir</button></main>", "assets/style.css": css}}).json()
+    answer = call(client, "design_house_apply", {"id": made["id"], "expected_revision": made["revision"], "lang": "es"}, mode="propose")
+    assert answer.get("proposal")
+    shown = client.get(f"/api/app-projects/{made['id']}/proposals?lang=es").json()
+    changes = shown["proposals"][0]["changes"]
+    sheet = [c for c in changes if c["file"] == "assets/style.css"]
+    assert [c["label"] for c in sheet] == ["Vestir style.css con el tema de la familia"] and sheet[0]["place"]["selectors"] == ["body"]
+    needed = {c["file"] for c in changes if c["id"] in sheet[0]["depends_on"]}
+    assert {"assets/hoard-theme.css", "layout.html"} <= needed
+    assert [c["file"] for c in changes if not (c["support"] and c["needed_by"])] == ["assets/style.css"]       # one thing to decide
+    assert "--hoard-base" in shown["files"]["assets/hoard-theme.css"] and "@font-face" not in shown["files"]["assets/hoard-theme.css"]
+    english = client.get(f"/api/app-projects/{made['id']}/proposals?lang=en").json()["proposals"][0]["changes"]
+    assert "Dress style.css in the family theme" in [c["label"] for c in english]

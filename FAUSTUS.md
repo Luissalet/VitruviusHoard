@@ -22,7 +22,7 @@ For an application made here, `design_look_fix` finds the stylesheet line that w
 
 For the whole family, `design_look_family` with `action: start` checks every open application (and up to `sections` pages of each menu) in the background; read it until `running` is false. `repeated` lists the faults that two applications or more have on the same piece: mend those in the shared package first.
 
-`design_house_system` returns the values, rules, pieces and screens of the family's look; `design_house_apply` creates an application from one of its screens (`list`, `editor`, `board`, `viewer`) or puts the theme on an existing one. See [Look](docs/LOOK.md).
+`design_house_system` returns the values, rules, pieces and screens of the family's look; `design_house_apply` creates an application from one of its screens (`list`, `editor`, `board`, `viewer`) or dresses an existing one: its stylesheets take the theme's surfaces, ink, lines, type, corners and controls, each by its job, and its texts and layout stay. Follow it with `design_look_fix` for what is left. See [Look](docs/LOOK.md).
 
 ## Changes that wait for the person
 

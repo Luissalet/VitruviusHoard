@@ -86,8 +86,13 @@
       if (!place.html || /<script/i.test(place.html)) return { els: [], undo() {} };
       const box = document.createElement("template");
       box.innerHTML = place.html;
-      const made = [...box.content.children];
-      (/<svg/i.test(place.html) ? document.body : document.head).append(...made);
+      // A sheet that is proposed too is not saved yet: its text goes in instead of its address.
+      const made = [...box.content.children].map(el => {
+        const file = el.localName === "link" && Object.keys(files).find(name => new URL(el.getAttribute("href") || "", location.href).pathname.endsWith("/" + name));
+        return file ? Object.assign(document.createElement("style"), { textContent: files[file] }) : el;
+      });
+      const into = /<svg/i.test(place.html) ? document.body : document.head;
+      place.first ? into.prepend(...made) : into.append(...made);
       return { els: [], undo: () => made.forEach(el => el.remove()) };
     },
   };
@@ -173,7 +178,7 @@ button:focus-visible{outline:calc(2px*var(--k,1)) solid #ecb84f;outline-offset:1
     const parts = [], sx = scrollX, sy = scrollY, k = 1 / zoom, used = [];
     let bar = null;
     for (const item of items) {
-      if (item.support && !item.place) continue;
+      if (item.support && (!item.place || item.place.quiet)) continue;
       const found = targets(item).filter(seen);
       const out = item.place?.kind === "nodes" && !item.place.html && view === "after";
       found.slice(0, 8).forEach((el, i) => {

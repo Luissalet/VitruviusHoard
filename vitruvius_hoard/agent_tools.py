@@ -2179,7 +2179,7 @@ TOOLS.extend([
         HouseSystemArgs, ann(True), run_design_house_system, capped=False),
     Tool("design_house_apply",
         "Put the family's look on an application, or start one from a screen. Poner el tema de la familia.\n"
-        "With id: adds the theme with its fonts inside and answers the colour names the application already uses, without touching its pages. "
+        "With id: adds the theme with its fonts inside and says its stylesheets with it: surfaces, ink, lines, type, corners, shadows and controls, each by its job. Pages, texts and layout stay. "
         "Without id: a new application that opens on a working list and detail, editor, board or viewer.\n"
         "Sinónimos: aplicar estilo hoard, vestir aplicación, tema de la casa, nueva aplicación con el estilo de la familia.",
         HouseApplyArgs, ann(False, False, True), run_design_house_apply),

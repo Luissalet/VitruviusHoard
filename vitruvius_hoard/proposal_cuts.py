@@ -299,7 +299,16 @@ def cuts(filename: str, before: str, after: str) -> list[Cut]:
         if re.sub(r"\s+", "", joined) == re.sub(r"\s+", "", after):
             return found
         return line_cuts(before, after)
-    return css_cuts(before, after) if lower.endswith(".css") else line_cuts(before, after)
+    if not lower.endswith(".css"):
+        return line_cuts(before, after)
+    found = css_cuts(before, after)
+    return [{"start": 0, "end": len(before), "after": after, "what": "dress", "name": filename.rsplit("/", 1)[-1]}] if dressed(found, before) else found
+
+
+def dressed(found: list[Cut], before: str) -> bool:
+    """Whether a whole sheet puts the family theme on. Its rules only make sense together, so the person decides them as one change."""
+    worn = [c for c in found if c["after"].count("--hoard-") > before[c["start"]:c["end"]].count("--hoard-")]
+    return len(found) > 3 and len(worn) > 0.6 * len(found)
 
 
 # ---------------------------------------------------------------------------------------------------- saying what changes
@@ -342,6 +351,7 @@ def _first_tag(markup: str) -> tuple[str, dict[str, Optional[str]]]:
 
 
 def _caption(markup: str, attrs: dict[str, Optional[str]]) -> str:
+    markup = re.sub(r"\{\{[^{}]*\}\}", " ", markup)                              # a slot of the layout says nothing to a person
     title = re.search(r"<h([1-6])\b[^>]*>(.*?)</h\1>", markup, re.S | re.I)
     text = attrs.get("aria-label") or attrs.get("alt") or attrs.get("placeholder") or (re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", title.group(2))).strip() if title else "") or re.sub(r"\s+", " ", re.sub(r"<(style|script)\b.*?</\1>|<[^>]*>", " ", markup, flags=re.S | re.I)).strip()
     return text[:47] + "…" if len(text) > 48 else text
@@ -401,6 +411,8 @@ def label(cut: Cut, filename: str, before: str, inside: str = "", lang: str = "e
         name = cut.get("name") or filename
         verb = (("Nueva regla", "New rule") if not old else ("Quitar la regla", "Remove the rule") if not new else ("Estilo", "Style"))[at]
         return f"{verb} {name}"[:160]
+    if what == "dress":
+        return f"{('Vestir', 'Dress')[at]} {cut['name']} {('con el tema de la familia', 'in the family theme')[at]}"
     if what == "lines":
         return f"{('Cambio en', 'Change in')[at]} {filename.rsplit('/', 1)[-1]}"
     if what == "text":
@@ -421,7 +433,7 @@ def label(cut: Cut, filename: str, before: str, inside: str = "", lang: str = "e
     return f"{verb} {piece[0].lower() + piece[1:]}"[:160]
 
 
-_SAID = {"añadir": "add", "quitar": "remove", "mover": "move", "nueva regla": "new rule", "quitar la regla": "remove the rule", "estilo": "style", "cambio en": "change in", "añadir texto": "add text",
+_SAID = {"añadir": "add", "quitar": "remove", "mover": "move", "nueva regla": "new rule", "quitar la regla": "remove the rule", "estilo": "style", "vestir": "dress", "con el tema de la familia": "in the family theme", "cambio en": "change in", "añadir texto": "add text",
          "quitar texto": "remove text", "texto": "text", "de": "of", "material": "material", "movimiento": "motion", "efecto": "effect", "destino": "target", "imagen": "image", "descripción": "description", "tarjeta": "card",
          **{es: en for es, en in PROPERTIES.values()}, **{es.lower(): en.lower() for es, en in ELEMENTS.values()}, "título": "heading"}
 _SPOKEN = re.compile(r"(?<![\w.#/-])(" + "|".join(sorted(map(re.escape, _SAID), key=len, reverse=True)) + r")(?![\w-])", re.I)

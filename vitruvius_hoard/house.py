@@ -133,9 +133,19 @@ def summary(lang: str = "es") -> dict[str, Any]:
 THEME_FILE, SCREEN_CSS, SCREEN_JS, BRIDGE_FILE = "assets/hoard-theme.css", "assets/hoard-screens.css", "assets/hoard-screens.js", "assets/hoard-bridge.css"
 #: the names the starters and most hand-written pages use for their colours, answered with the family's
 _BRIDGE = """/* The names this application already uses, answered by the family theme. */
-:root,body{--vt-bg:var(--hoard-base);--vt-fg:var(--hoard-tinta);--vt-panel:var(--hoard-alza);--vt-soft:var(--hoard-elegido);--vt-muted:var(--hoard-tinta-2);--vt-line:var(--hoard-border);--vt-primary:var(--hoard-acento);--vt-on-primary:var(--hoard-sobre-acento);--vt-radius:5px;--vt-heading:var(--hoard-sans);--vt-body:var(--hoard-sans);--vt-mono:var(--hoard-mono);
+:root:root:root,body{--vt-bg:var(--hoard-base);--vt-fg:var(--hoard-tinta);--vt-panel:var(--hoard-alza);--vt-soft:var(--hoard-elegido);--vt-muted:var(--hoard-tinta-2);--vt-line:var(--hoard-border);--vt-primary:var(--hoard-acento);--vt-on-primary:var(--hoard-sobre-acento);--vt-radius:5px;--vt-heading:var(--hoard-sans);--vt-body:var(--hoard-sans);--vt-mono:var(--hoard-mono);
 --surface:var(--hoard-base);--panel:var(--hoard-alza);--ink:var(--hoard-tinta);--accent:var(--hoard-acento);--bg:var(--hoard-base);--fg:var(--hoard-tinta);--muted:var(--hoard-tinta-2);--line:var(--hoard-border)}
 body{background:var(--hoard-base);color:var(--hoard-tinta)}
+:where(body){font:400 var(--hoard-f2)/20px var(--hoard-sans)}
+:where(h1,h2,h3,h4,h5,h6){font-family:var(--hoard-sans);font-size:var(--hoard-f2);font-weight:600;line-height:1.3}
+:where(h1){font-size:var(--hoard-f4)}:where(h2){font-size:var(--hoard-f3)}
+:where(a){color:var(--hoard-tinta)}
+:where(button,input,select,textarea){font:inherit;color:inherit}
+:where(button,input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select){min-height:var(--hoard-alto);border-radius:var(--hoard-r2)}
+:where(button){padding:4px 11px;border:1px solid var(--hoard-borde);background:var(--hoard-tecla)}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){padding:4px 9px;border:1px solid var(--hoard-linea);background:var(--hoard-campo)}
+:where(input[type=checkbox],input[type=radio],input[type=range],progress){accent-color:var(--hoard-acento)}
+@media (max-width:767px){body.h :is(button,input:not([type=checkbox],[type=radio]),select,summary,[role=button]){min-height:40px}body.h :is(header,nav,footer) a{padding-block:10px}}
 """
 
 
@@ -164,10 +174,13 @@ def _marks(attributes: str, app: str, scheme: str) -> str:
 
 
 def dress(files: dict[str, str], *, app: str = "", scheme: str = "dark") -> dict[str, str]:
-    """The files that change when a project puts the family theme on: the theme itself, a bridge for its own colour names and the head
-    of every document. Its pages, texts and own rules stay as they are."""
+    """The files that change when a project puts the family theme on: the theme itself, a bridge for its own colour names, the head of
+    every document, and its stylesheets with each value said by the theme. Its pages, texts and layout stay as they are."""
+    from .house_wear import wear
     changed = {THEME_FILE: fonts_inside(), BRIDGE_FILE: _BRIDGE}
-    for name, source in files.items():
+    worn = wear(files, dict(re.findall(r"(--(?!hoard-)[\w-]+):(var\(--hoard-[\w-]+\))", _BRIDGE)), scheme)
+    changed.update(worn)
+    for name, source in {**files, **worn}.items():
         if not name.endswith(".html") or not re.search(r"<html\b", source, re.I) or not re.search(r"</head\s*>", source, re.I):
             continue
         out = re.sub(r"<html\b([^>]*)>", lambda m: f"<html{_marks(m.group(1), app, scheme)}>", source, count=1, flags=re.I)
@@ -182,7 +195,7 @@ def dress(files: dict[str, str], *, app: str = "", scheme: str = "dark") -> dict
             attrs = body.group(1)
             attrs = re.sub(r"""(class\s*=\s*["'])""", r"\1h ", attrs, count=1) if re.search(r"class\s*=", attrs) else attrs + ' class="h"'
             out = out[:body.start()] + f"<body{attrs}>" + out[body.end():]
-        if out != source:
+        if out != files[name]:
             changed[name] = out
     return {k: v for k, v in changed.items() if files.get(k) != v}
 

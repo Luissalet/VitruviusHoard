@@ -29,7 +29,7 @@ Design and API searches support `knowledge_backend` per module. Choose `local` f
 - Critique in three tiers: Floor (never waived), Reflex (waivable with a reasoned justification) and Finish (advice). The gate passes only without Floor findings and open Reflex findings; a clean-context review gives a fresh second look.
 - Cliché audit: renders a page at eight widths by default and scores the signs of a generic look from 0 to 100, with a fix plan and a design direction brief.
 - **Look check:** measures a URL, an application, an HTML file or a capture in the DOM and in the picture, without a model, and returns each fault with its element, box, value and fix, framed on the capture. For an application, each fault that one line can correct becomes a change to keep or discard on the canvas. See [Look](docs/LOOK.md).
-- **The family's design system:** values, rules, 18 pieces and four starting screens read from the theme every app shares. A new application can start from one of the screens, and an existing one can put the theme on. See [Look](docs/LOOK.md#the-familys-design-system).
+- **The family's design system:** values, rules, 18 pieces and four starting screens read from the theme every app shares. A new application can start from one of the screens, and an existing one is dressed whole in the theme: surfaces, ink, type, corners, shadows and controls, without touching its texts, layout or photographs. When an agent asks for it, the canvas shows the page dressed before anything is saved. See [Look](docs/LOOK.md#the-familys-design-system).
 - Theme dealing blocks recently used themes. Use the same seed, history and deal options, including the brief, to reproduce the selection. The library includes 130 design presets with full light/dark tokens and shadcn registry items and supports importing a Figma frame through a personal access token.
 - Design tokens with OKLCH palettes, preview and export to CSS and Tailwind.
 - Kept-elements check and page assay: save the links, fields and handlers of a page and verify that a redesign keeps them.
@@ -156,6 +156,8 @@ venv/bin/python -m vitruvius_hoard   # http://127.0.0.1:5191
 
 <img src="docs/screenshots/gallery.png" width="420" alt="Applications"> <img src="docs/screenshots/library.png" width="420" alt="References">
 <img src="docs/screenshots/critique.png" width="420" alt="Look check"> <img src="docs/screenshots/tokens.png" width="420" alt="Design systems">
+
+<img src="docs/screenshots/wear.png" width="848" alt="Two applications before and after wearing the theme">
 
 </details>
 

@@ -205,3 +205,53 @@ def test_a_change_of_another_page_says_where_it_is_and_opens_it(instance):  # no
             assert "De martes a sábado" in saved["pages/contacto.html"] and "Taller Arcilla" not in saved[FILE]
         finally:
             browser.close()
+
+
+def test_the_family_theme_is_seen_on_the_page_before_it_is_saved(instance):  # noqa: F811
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    css = "body{margin:0;background:#f4f3ed;color:#222d30;font:16px/1.6 Georgia,serif}h1{font:48px Georgia,serif}.card{background:#fff;border-radius:24px;padding:40px}#save{background:#355c9d;color:#fff;border-radius:99px;padding:14px 30px}.muted{color:#777}"
+    project = call(api, method="POST", body={"name": "Pedidos", "template": "custom", "lang": "es", "files": {
+        "layout.html": '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>{{name}}</title><link rel="stylesheet" href="/assets/style.css"></head><body>{{content}}</body></html>',
+        FILE: '<main class="card"><h1 id="title">Pedidos</h1><p class="muted">Doce encargos</p><button id="save">Guardar</button></main>', "assets/style.css": css}})
+    ident, first = project["id"], project["revision"]
+    call(f"{api}/{ident}/preview", method="POST", body={"operation": "start"})
+    token = (instance["data"] / "mcp-token").read_text(encoding="utf-8").strip()
+    made = call(url + "/api/agent/call", method="POST", headers={"Authorization": "Bearer " + token}, body={"name": "design_house_apply", "arguments": {"id": ident, "expected_revision": first, "lang": "es"}, "mode": "propose", "caller": "faustus"})
+    opened = made["proposal"] if isinstance(made["proposal"], str) else made["proposal"]["id"]
+    agent(instance, "proposal_ready", proposal=opened)
+    errors = []
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="es-ES")
+            page.add_init_script("localStorage.setItem('vitruvius-lang', 'es')")
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(f"{url}/design/#/canvas/{ident}")
+            frame = page.frame_locator(TOP)
+            body, save, title = frame.locator("body"), frame.locator("#save"), frame.locator("#title")
+            expect(body).to_have_css("background-color", "rgb(33, 33, 32)", timeout=20000)
+            expect(save).to_have_css("background-color", "rgb(236, 184, 79)")
+            expect(save).to_have_css("color", "rgb(29, 21, 3)")
+            expect(title).to_have_css("font-size", "19px")
+            expect(page.get_by_text("propone 1 cambio")).to_be_visible()
+            page.screenshot(path=str(instance["base"] / "dressed.png"))
+            page.get_by_role("button", name="Antes", exact=True).first.click()
+            expect(body).to_have_css("background-color", "rgb(244, 243, 237)")
+            expect(title).to_have_css("font-size", "48px")
+            assert call(f"{api}/{ident}")["revision"] == first
+            page.get_by_role("tab", name="Cambios").click()
+            expect(page.get_by_role("tabpanel", name="Cambios").get_by_text("Vestir style.css con el tema de la familia").first).to_be_visible()
+            page.get_by_role("button", name="Conservar todo", exact=True).first.click()
+            expect(body).to_have_css("background-color", "rgb(33, 33, 32)", timeout=20000)
+            for _ in range(80):
+                saved = call(f"{api}/{ident}")
+                if saved["revision"] != first and "assets/hoard-theme.css" in saved["files"] and "--hoard-base" in saved["files"]["assets/style.css"]:
+                    break
+                page.wait_for_timeout(250)
+            assert "hoard-theme.css" in saved["files"]["layout.html"] and "--hoard-base" in saved["files"]["assets/style.css"]
+            assert errors == []
+        finally:
+            browser.close()
