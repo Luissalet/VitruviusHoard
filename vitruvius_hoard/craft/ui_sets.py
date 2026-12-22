@@ -163,29 +163,23 @@ def control_page(set_id: str, control_id: str, params: dict | None = None) -> di
     return _doc(f"{owner['name']}: {row['title_es']}", body, script + _driver(row), row["use_when_es"])
 
 
-_LIST = ".sets{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 24px}.sets li{padding:10px 0;border-top:1px solid var(--hoard-linea-suave)}.sets a{font-weight:600}.sets p{color:var(--hoard-tinta-2)}.board>p{max-width:74ch;margin-bottom:8px}"
-
-
-def set_page(set_id: str, standalone: bool = True) -> dict:
-    from . import pages
+def set_page(set_id: str) -> dict:
     owner = get(set_id)
     if owner["delivery"] != "bundled":
         raise LookupError(f"{set_id} is downloaded on demand; there is no bundled preview")
-    both = pages.both
-    items = "".join(f'<li><a href="/craft/ui-sets/{set_id}/{c["id"]}/index.html">{both(c["title_es"], c["id"].replace("-", " ").capitalize())}</a>'
-                    f'<p>{both(c["use_when_es"], c["description"])}</p><code class="quiet">&lt;{html.escape(c["tag"])}&gt;</code></li>' for c in owner["controls"])
-    body = (f'<p>{both(owner["summary_es"], owner["summary"])}</p><p class="quiet">{html.escape(owner["license"])}, {html.escape(owner["copyright"])}</p><ul class="sets">{items}</ul>')
-    return pages.board_document((owner["name"], owner["name"]), _LIST, body, "", standalone)
+    items = "".join(f'<li><a href="/craft/ui-sets/{set_id}/{c["id"]}/index.html"><strong>{html.escape(c["title_es"])}</strong></a>'
+                    f'<p class="meta">{html.escape(c["use_when_es"])}</p><code>&lt;{html.escape(c["tag"])}&gt;</code></li>' for c in owner["controls"])
+    body = (f'<h1>{html.escape(owner["name"])}</h1><p>{html.escape(owner["summary_es"])}</p><p class="meta">{html.escape(owner["palette_es"])} Licencia {html.escape(owner["license"])}, '
+            f'{html.escape(owner["copyright"])}.</p><ul>{items}</ul>')
+    return _doc(owner["name"], body, description=owner["summary_es"])
 
 
 def board_page() -> dict:
-    from . import pages
-    both = pages.both
-    cards = "".join(f'<li><a href="/craft/ui-sets/{s["id"]}/index.html">{html.escape(s["name"])}</a><p>{both(s["summary_es"], s["summary"])}</p>'
-                    f'<p class="quiet">{both(str(len(s["controls"])) + " controles", str(len(s["controls"])) + " controls")}, {html.escape(s["license"])}</p></li>' for s in sets())
-    extra = "".join(f'<li><a href="{html.escape(s["source"], quote=True)}">{html.escape(s["name"])}</a><p>{both(s["summary_es"], s["summary"])}</p>'
-                    f'<p class="quiet">{html.escape(s["credit"])}</p></li>' for s in ON_DEMAND)
-    return pages.board_document(("Estilos de controles", "Control styles"), _LIST, f'<ul class="sets">{cards}{extra}</ul>')
+    cards = "".join(f'<li><a href="/craft/ui-sets/{s["id"]}/index.html"><strong>{html.escape(s["name"])}</strong></a><p class="meta">{html.escape(s["summary_es"])}</p>'
+                    f'<p class="meta">{len(s["controls"])} controles · {html.escape(s["license"])}</p></li>' for s in sets())
+    extra = "".join(f'<li><a href="{html.escape(s["source"], quote=True)}"><strong>{html.escape(s["name"])}</strong></a><p class="meta">{html.escape(s["summary_es"])}</p>'
+                    f'<p class="meta">Descarga bajo demanda · crédito obligatorio: {html.escape(s["credit"])}</p></li>' for s in ON_DEMAND)
+    return _doc("Paquetes de estilo para controles", f'<h1>Paquetes de estilo para controles</h1><p>Aspectos distintos para botones, interruptores, deslizadores y demás.</p><ul>{cards}{extra}</ul>')
 
 
 def asset(set_id: str, filename: str) -> bytes:

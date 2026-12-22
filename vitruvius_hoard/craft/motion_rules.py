@@ -205,37 +205,43 @@ def _curve(css: str) -> str:
             f'<path d="M{p(0, 0)} C{p(x1, y1)} {p(x2, y2)} {p(1, 1)}" class="c"/></svg>')
 
 
-def board(standalone: bool = True) -> dict:
+def board() -> dict:
     """A live board: the curves running side by side, the duration scale and the safe zones of each format."""
-    both = pages.both
     eases = [r for r in RULES if r["group"] == "easing"]
     durs = [r for r in RULES if r["group"] == "duration" and "min_ms" in r["value"]]
-    lanes = "".join(f'<section class="lane" id="{r["id"]}"><h3>{both(r["title_es"], r["title"])}</h3><p class="quiet mono">{html.escape(r["value"]["css"])}</p>{_curve(r["value"]["css"])}'
-                    f'<div class="track"><span class="dot" style="animation-timing-function:{r["value"]["css"]}"></span></div><p data-look="content">{both(r["es"], r["en"])}</p></section>' for r in eases)
-    scale = "".join(f'<div class="dur" id="{r["id"]}"><b>{both(r["title_es"], r["title"])}</b><div class="ruler">'
-                    f'<span class="band" style="left:{r["value"]["min_ms"] / 6:.1f}%;width:{(min(600, r["value"]["max_ms"]) - r["value"]["min_ms"]) / 6:.1f}%"></span></div>'
-                    f'<button type="button" class="h-btn try" data-ms="{(r["value"]["min_ms"] + r["value"]["max_ms"]) // 2}">{(r["value"]["min_ms"] + r["value"]["max_ms"]) // 2} ms</button>'
+    lanes = "".join(f'<div class="lane"><div class="lab"><b>{html.escape(r["title_es"])}</b><code>{html.escape(r["value"]["css"])}</code></div>{_curve(r["value"]["css"])}'
+                    f'<div class="track"><span class="dot" style="animation-timing-function:{r["value"]["css"]}"></span></div><p>{html.escape(r["es"])}</p>'
+                    f'<p class="id">{r["id"]}</p></div>' for r in eases)
+    scale = "".join(f'<div class="dur"><div class="lab"><b>{html.escape(r["title_es"])}</b><span class="id">{r["id"]}</span></div><div class="ruler">'
+                    f'<span class="band" style="left:{r["value"]["min_ms"] / 6:.1f}%;width:{(r["value"]["max_ms"] - r["value"]["min_ms"]) / 6:.1f}%"></span></div>'
+                    f'<button type="button" class="try" data-ms="{(r["value"]["min_ms"] + r["value"]["max_ms"]) // 2}">Probar {(r["value"]["min_ms"] + r["value"]["max_ms"]) // 2} ms</button>'
                     f'<span class="box"></span></div>' for r in durs)
     frames = []
     for rid, w, h in (("motion.safe.16x9", 16, 9), ("motion.safe.9x16", 9, 16), ("motion.safe.1x1", 1, 1)):
         left, right, top, bottom = _margins(rid)
-        frames.append(f'<figure id="{rid}" style="flex:{w / h:.3f} 1 0"><div class="fmt" style="aspect-ratio:{w}/{h}"><div class="safe" style="left:{left * 100:.0f}%;right:{right * 100:.0f}%;top:{top * 100:.0f}%;bottom:{bottom * 100:.0f}%"></div></div>'
-                      f'<figcaption><b>{both(_BY_ID[rid]["title_es"], _BY_ID[rid]["title"])}</b><p>{both(_BY_ID[rid]["es"], _BY_ID[rid]["en"])}</p></figcaption></figure>')
-    rest = "".join(f'<dt id="{r["id"]}">{both(r["title_es"], r["title"])}</dt><dd>{both(r["es"], r["en"])}</dd>' for r in RULES if r not in eases and r not in durs and r["group"] != "safe")
-    css = (".lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px 28px}.lane h3{margin:0;font-size:var(--hoard-f2);line-height:20px;font-weight:600}.lane p{color:var(--hoard-tinta-2)}.lane .quiet{color:var(--hoard-tinta-3)}"
-           ".plot{display:block;width:120px;height:120px;margin:8px 0}.plot .frame{display:inline;fill:none;stroke:var(--hoard-linea)}.arm{stroke:var(--hoard-tinta-3);stroke-dasharray:3 3}.c{fill:none;stroke:var(--hoard-acento);stroke-width:3}"
-           ".track{height:4px;border-radius:2px;background:var(--hoard-pozo);position:relative;margin:14px 0 16px}.dot{position:absolute;left:0;top:-6px;width:16px;height:16px;border-radius:50%;background:var(--hoard-tinta);"
-           "animation:run 1.4s 2 alternate}.lane:hover .dot{animation-name:again}@keyframes run{to{left:calc(100% - 16px)}}@keyframes again{to{left:calc(100% - 16px)}}"
-           ".dur{display:grid;grid-template-columns:240px minmax(0,1fr) auto 36px;gap:16px;align-items:center;min-height:48px;border-bottom:1px solid var(--hoard-linea-suave)}.dur b{font-weight:500}"
-           ".ruler{height:8px;border-radius:var(--hoard-r1);position:relative;background:repeating-linear-gradient(90deg,var(--hoard-linea) 0 1px,#0000 1px 16.66%),var(--hoard-pozo)}"
-           ".band{position:absolute;top:0;bottom:0;background:var(--hoard-acento);border-radius:var(--hoard-r1)}.try{min-width:72px;font-variant-numeric:tabular-nums}"
-           ".box{width:28px;height:28px;border-radius:var(--hoard-r2);background:var(--hoard-tecla-alta);transform-origin:50% 100%}.box.go{transform:translateY(-6px) scale(1.12);background:var(--hoard-acento)}"
-           ".fmts{display:flex;gap:20px;align-items:flex-start;max-width:1000px}.fmts figure{margin:0;min-width:0}.fmt{position:relative;background:var(--hoard-pozo);border-radius:var(--hoard-r2);box-shadow:0 0 0 1px var(--hoard-linea)}"
-           ".safe{position:absolute;border:1px dashed var(--hoard-acento-tinta);background:var(--hoard-elegido)}.fmts figcaption{margin-top:8px}.fmts figcaption b{font-weight:600}.fmts figcaption p{color:var(--hoard-tinta-2)}:target{scroll-margin-top:60px}:target :is(h3,b),dt:target{color:var(--hoard-acento-tinta)}"
-           "@media(max-width:760px){.dur{grid-template-columns:minmax(0,1fr) auto 36px;padding:8px 0}.dur .ruler{grid-column:1/-1;order:3}.fmts{flex-wrap:wrap}.fmts figure{flex:1 1 40%!important}.fmts figure:first-child{flex-basis:100%!important}}"
+        frames.append(f'<figure class="fmt" style="aspect-ratio:{w}/{h}"><div class="safe" style="left:{left * 100:.0f}%;right:{right * 100:.0f}%;top:{top * 100:.0f}%;bottom:{bottom * 100:.0f}%">'
+                      f'<span>Texto aquí</span></div><figcaption><b>{html.escape(_BY_ID[rid]["title_es"])}</b> · {html.escape(_BY_ID[rid]["es"])} <span class="id">{rid}</span></figcaption></figure>')
+    css = ("body{background:#f1efe9;color:#191714}main{max-width:1180px;margin:0 auto;padding:clamp(20px,5vw,64px)}h1{font-size:clamp(48px,8vw,108px)}"
+           ".lead{max-width:60ch;font-size:19px}h2{font-size:clamp(32px,4vw,52px);margin:56px 0 18px}.id{font:12px ui-monospace,monospace;color:#6a645a}"
+           ".lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.lane{background:#fff;border:1px solid #ddd6ca;border-radius:14px;padding:16px}"
+           ".lab{display:flex;flex-direction:column;gap:2px}.lab code{font-size:12px;color:#6a645a}.plot{width:120px;height:120px;margin:10px 0}.frame{fill:none;stroke:#e4ddd0}"
+           ".arm{stroke:#c9bfae;stroke-dasharray:3 3}.c{fill:none;stroke:#c2410c;stroke-width:3}"
+           ".track{height:14px;border-radius:7px;background:#efe9df;position:relative;margin:6px 0 10px}.dot{position:absolute;left:0;top:-3px;width:20px;height:20px;border-radius:50%;background:#191714;"
+           "animation:run 1.4s infinite alternate}@keyframes run{to{left:calc(100% - 20px)}}.lane p{font-size:15px;margin:6px 0}"
+           ".dur{display:grid;grid-template-columns:minmax(180px,260px) 1fr auto 44px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #ddd6ca}"
+           ".ruler{height:12px;background:repeating-linear-gradient(90deg,#d8d0c2 0 1px,#0000 1px 16.66%);position:relative;border-radius:6px;background-color:#efe9df}"
+           ".band{position:absolute;top:0;bottom:0;background:#15803d;border-radius:6px}.try{min-height:40px;border:1px solid #191714;background:#fff;border-radius:8px;padding:0 12px;cursor:pointer}"
+           ".box{width:40px;height:40px;border-radius:8px;background:#191714;transform-origin:50% 100%}.box.go{transform:translateY(-6px) scale(1.12);background:#c2410c}"
+           ".fmts{display:grid;grid-template-columns:2.2fr 1fr 1.3fr;gap:18px;align-items:start}.fmt{margin:0;position:relative;background:linear-gradient(135deg,#2b3a4a,#5b4a3a);border-radius:10px;overflow:hidden}"
+           ".fmt .safe{position:absolute;border:2px dashed #fff;display:grid;place-items:center;color:#fff;font-size:14px;background:#ffffff14}"
+           ".fmt figcaption{position:relative;margin-top:0;padding:10px;font-size:14px;background:#fff;top:100%}.fmt{margin-bottom:120px;overflow:visible}"
+           ".fmt figcaption{position:absolute;left:0;right:0;top:calc(100% + 6px);border-radius:8px}"
+           "@media(max-width:760px){.dur{grid-template-columns:1fr auto 44px}.dur .ruler{grid-column:1/-1;order:3}.fmts{grid-template-columns:1fr 1fr}.fmt:first-child{grid-column:1/-1}}"
            "@media(prefers-reduced-motion:reduce){.dot{animation:none;left:50%}}")
-    body = (f'<h2 style="margin-top:0">{both("Curvas", "Curves")}</h2><div class="lanes">{lanes}</div><h2>{both("Duraciones", "Durations")}</h2><p class="quiet">0–600 ms</p>{scale}'
-            f'<h2>{both("Zonas seguras", "Safe zones")}</h2><div class="fmts">{"".join(frames)}</div><h2>{both("Lo demás", "The rest")}</h2><dl class="facts">{rest}</dl>')
+    body = (f'<main><p class="id">[vitruvius: craft/motion-rule]</p><h1>Reglas de movimiento</h1><p class="lead">Duraciones, curvas y zonas seguras con un id cada una. '
+            f'El editor de Movimiento y la herramienta craft_motion_check las citan así: <code>motion.ease.enter</code>.</p>'
+            f'<h2>Curvas</h2><div class="lanes">{lanes}</div><h2>Duraciones</h2><p class="id">Regla: 0 a 600 ms · cada marca son 100 ms</p>{scale}'
+            f'<h2>Zonas seguras</h2><div class="fmts">{"".join(frames)}</div></main>')
     script = ("document.querySelectorAll('.try').forEach(function(b){b.addEventListener('click',function(){var x=b.nextElementSibling,ms=+b.dataset.ms;"
               "x.style.transition='transform '+ms+'ms cubic-bezier(0.2,0.7,0.2,1),background '+ms+'ms';x.classList.toggle('go')})})")
-    return pages.board_document(("Reglas de movimiento", "Motion rules"), css, body, script, standalone)
+    return pages.document("Reglas de movimiento", css, body, script, description="Duraciones, curvas y zonas seguras con id para animaciones y vídeo.")

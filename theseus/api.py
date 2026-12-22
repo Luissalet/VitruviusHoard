@@ -961,8 +961,7 @@ def create_app(data=None, port=5217, recover=True):
 
     @app.get("/static/hoard-theme.css")
     def family_theme():
-        import hoard_link
-        return FileResponse(Path(hoard_link.__file__).parent / "ui" / "hoard-theme.css", media_type="text/css")
+        return FileResponse(ROOT / "vitruvius_hoard" / "software" / "web" / "hoard-theme.css", media_type="text/css")
 
     app.mount("/static", StaticFiles(directory=ROOT / "software_native" / "theseus_web"), name="static")
 

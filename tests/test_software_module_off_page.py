@@ -26,14 +26,14 @@ def test_a_navigation_to_an_off_module_gets_the_explaining_page():
         assert r.headers["cache-control"] == "no-store"
         body = r.text
         assert f'data-module="{name}"' in body and 'data-state="off"' in body
-        assert f"{label} no está en marcha" in body and "Encender y abrir" in body and 'id="enable"' in body
-        assert "/workbench/module-off.js" in body and 'href="/modules"' in body
+        assert f"Activar {label} y abrir" in body and 'id="enable"' in body
+        assert "/workbench/module-off.js" in body and 'href="/"' in body
         assert '"error"' not in body                     # not the runtime's raw JSON
 
 
 def test_the_page_speaks_english_when_asked():
     r = mounted("babel").get("/babel/", headers={**HTML, "accept-language": "en-GB,en;q=0.9"})
-    assert r.status_code == 409 and "Documentation is not running" in r.text and "Turn on and open" in r.text and 'lang="en"' in r.text
+    assert r.status_code == 409 and "Turn Documentation on and open" in r.text and 'lang="en"' in r.text
 
 
 def test_api_calls_and_non_html_requests_keep_the_json_409():

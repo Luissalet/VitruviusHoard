@@ -152,21 +152,14 @@ def test_canvas_history_attributes_each_removal(client, upstream, lang, agent, a
             page.goto(f"http://127.0.0.1/design/#/canvas/{project}", wait_until="domcontentloaded")
             history = page.locator("#canvas-history-entries")
             expand = "Ver el historial completo" if lang == "es" else "Show full history"
-
-            def open_history():      # the canvas opens on Design once the preview is up; the history is in Conversation
-                design, conversation = ("Diseño", "Conversación") if lang == "es" else ("Design", "Conversation")
-                playwright.expect(page.get_by_role("tab", name=design)).to_have_attribute("aria-selected", "true", timeout=15000)
-                page.get_by_role("tab", name=conversation).click()
-                page.get_by_role("button", name=expand).click(timeout=5000)
-
-            open_history()
+            page.get_by_role("button", name=expand).click(timeout=5000)
             playwright.expect(history.get_by_text(agent, exact=True)).to_be_visible(timeout=3000)
             playwright.expect(history.get_by_text(anonymous, exact=True)).to_be_visible()
             playwright.expect(history.get_by_text(assistant, exact=True)).to_be_visible(timeout=5000)
             playwright.expect(history.get_by_text(anonymous, exact=True)).to_be_visible()
 
             page.reload(wait_until="domcontentloaded")
-            open_history()
+            page.get_by_role("button", name=expand).click(timeout=5000)
             playwright.expect(history.get_by_text(agent, exact=True)).to_be_visible()
             playwright.expect(history.get_by_text(assistant, exact=True)).to_be_visible()
             playwright.expect(history.get_by_text(anonymous, exact=True)).to_be_visible()

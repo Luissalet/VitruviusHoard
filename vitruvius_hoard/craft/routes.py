@@ -140,17 +140,12 @@ def scroll_page(grammar_id: str):
 @router.get("/craft/motion/index.html")
 def motion_board():
     from . import motion_rules
-    return _html(motion_rules.board(standalone=False))
+    return _html(motion_rules.board())
 
 
 @router.get("/craft/")
 def home():
     return FileResponse(ROOT / "library.html")
-
-
-@router.get("/craft/library.js")
-def library_js():
-    return Response((ROOT / "library.js").read_bytes(), media_type="text/javascript")
 
 
 @router.get("/craft/scenes.js")
@@ -192,7 +187,7 @@ def ui_sets_board():
 @router.get("/craft/ui-sets/{set_id}/index.html")
 def ui_set_board(set_id: str):
     try:
-        return _html(ui_sets.set_page(set_id, standalone=False))
+        return _html(ui_sets.set_page(set_id))
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
 
