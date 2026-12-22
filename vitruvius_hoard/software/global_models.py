@@ -121,7 +121,10 @@ class GlobalLink(Link):
 
     async def status(self, task=None):
         with global_job():
-            selected = await self.resolve('llm')
+            try:
+                selected = await self.resolve('llm')
+            except (ValueError, TimeoutError, httpx.HTTPError) as error:  # Faustus is closed or has no model chosen: that is a state to show
+                selected = Resolution(capability='llm', provider=None, url=None, model=None, api=None, state='unavailable', reason=str(error) or type(error).__name__)
             return {'llm': selected.to_dict()}
 
     async def selection(self, *, deadline=None, descriptor_first=False):

@@ -135,9 +135,6 @@ export function ModelsPanel({ lang }: { lang: Lang }) {
           <RefreshCw size={13} className={checking ? "spin" : ""} /> {t(lang, "models_recheck")}
         </button>
       </div>
-      <p className="text-dim small" style={{ marginTop: 0 }}>
-        {t(lang, "models_intro")}
-      </p>
       {status?.config_error && (
         <div className="models-warning small">
           {t(lang, "models_config_error")} {status.config_error}

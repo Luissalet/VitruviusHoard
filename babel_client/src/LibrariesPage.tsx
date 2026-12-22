@@ -193,13 +193,13 @@ function EnvCard({ env, lang, onChanged, reloadKey }: { env: Environment; lang: 
             {env.label}
             {(env.default_for ?? (env.is_default ? ["python"] : [])).map((l) => (
               <span className="tag tag-accent" key={l}>
-                {t(lang, "libraries_default")} · {l === "python" ? "Python" : "TypeScript"}
+                {t(lang, "libraries_default")}: {l === "python" ? "Python" : "TypeScript"}
               </span>
             ))}
           </div>
           <div className="env-sub mono">
-            {env.python_path && `Python ${env.python_version} · ${env.python_path}`}
-            {env.python_path && env.node_modules_path && " · "}
+            {env.python_path && `Python ${env.python_version}, ${env.python_path}`}
+            {env.python_path && env.node_modules_path && ", "}
             {env.node_modules_path && `node_modules: ${env.node_modules_path}`}
           </div>
         </div>

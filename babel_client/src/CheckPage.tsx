@@ -114,8 +114,8 @@ export function CheckPage({ lang }: { lang: Lang }) {
               {environments.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.label}
-                  {e.python_version ? ` · Python ${e.python_version}` : ""}
-                  {e.node_modules_path ? " · node_modules" : ""}
+                  {e.python_version ? ` (Python ${e.python_version})` : ""}
+                  {e.node_modules_path ? ", node_modules" : ""}
                   {e.default_for?.includes(language) ? ` (${t(lang, "check_env_default")})` : ""}
                 </option>
               ))}
@@ -200,7 +200,7 @@ export function CheckPage({ lang }: { lang: Lang }) {
               {findings.map((f, i) => (
                 <div className={`finding ${f.severity === "warning" ? "warning" : ""}`} key={i}>
                   <div className="finding-loc">
-                    {t(lang, "check_line")} {f.line}:{f.col + 1} · {f.code}
+                    {t(lang, "check_line")} {f.line}:{f.col + 1}, {f.code}
                   </div>
                   <div>{f.message}</div>
                   {f.suggestion && (

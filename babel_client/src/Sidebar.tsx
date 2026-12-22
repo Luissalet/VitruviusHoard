@@ -1,4 +1,5 @@
-import { Activity, BookOpen, Library, Search, Settings, ShieldCheck } from "lucide-react";
+import type { ReactNode } from "react";
+import { Activity, AppWindow, BookOpen, Cpu, LayoutGrid, Library, Search, Settings, ShieldCheck } from "lucide-react";
 import type { Lang } from "./i18n";
 import { t } from "./i18n";
 
@@ -14,18 +15,27 @@ const ITEMS: { view: View; icon: typeof Search; key: Parameters<typeof t>[1] }[]
   { view: "settings", icon: Settings, key: "nav_settings" },
 ];
 
-export function Sidebar({ view, onChange, lang }: { view: View; onChange: (v: View) => void; lang: Lang }) {
+// The other screens of the workshop; they are pages of their own.
+const AWAY: { href: string; icon: typeof Search; key: Parameters<typeof t>[1] }[] = [
+  { href: "/design/#/projects", icon: AppWindow, key: "nav_apps" },
+  { href: "/theseus/", icon: Cpu, key: "nav_reverse" },
+  { href: "/modules", icon: LayoutGrid, key: "nav_modules" },
+];
+
+export function Sidebar({ view, onChange, lang, setLang, themeButton }: { view: View; onChange: (v: View) => void; lang: Lang; setLang: (l: Lang) => void; themeButton: ReactNode }) {
   return (
-    <nav className="sidebar" aria-label="Sections">
+    <aside className="sidebar">
       <div className="sidebar-brand">
-        <div className="sidebar-brand-icon" aria-hidden="true">
-          <img src="/icon.png" width={28} height={28} alt="" />
-        </div>
-        <div className="sidebar-brand-text">
-          <div className="sidebar-brand-name">{t(lang, "appName")}</div>
-        </div>
+        <img src="/icon.png" width={20} height={20} alt="" />
+        <i className="h-canal" />
+        <span>Vitruvius</span>
+        <span className="sidebar-brand-more">
+          <button type="button" className="h-btn h-btn-0" onClick={() => setLang(lang === "es" ? "en" : "es")}>{lang === "es" ? "EN" : "ES"}</button>
+          {themeButton}
+        </span>
       </div>
-      <div className="nav">
+      <nav className="nav" aria-label={t(lang, "nav_sections")}>
+        <h2>{t(lang, "nav_docs")}</h2>
         {ITEMS.map((item) => {
           const Icon = item.icon;
           return (
@@ -35,15 +45,30 @@ export function Sidebar({ view, onChange, lang }: { view: View; onChange: (v: Vi
               aria-current={view === item.view ? "page" : undefined}
               onClick={() => onChange(item.view)}
             >
-              <Icon size={17} />
+              <Icon size={15} />
               <span>{t(lang, item.key)}</span>
             </button>
           );
         })}
-      </div>
+        <h2>{t(lang, "nav_workshop")}</h2>
+        {AWAY.map((item) => {
+          const Icon = item.icon;
+          return (
+            <a key={item.href} className="nav-item nav-away" href={item.href}>
+              <Icon size={15} />
+              <span>{t(lang, item.key)}</span>
+            </a>
+          );
+        })}
+      </nav>
       <div className="sidebar-footer">
-        <span className="status-dot" title={t(lang, "local_only")} /> <span className="sidebar-footer-text">{t(lang, "local_only")}</span>
+        <div className="h-seg" role="group" aria-label={t(lang, "settings_language")}>
+          {(["es", "en"] as const).map((id) => (
+            <button key={id} type="button" aria-pressed={lang === id} onClick={() => setLang(id)}>{id.toUpperCase()}</button>
+          ))}
+        </div>
+        {themeButton}
       </div>
-    </nav>
+    </aside>
   );
 }
