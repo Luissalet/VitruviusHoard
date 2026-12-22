@@ -142,8 +142,8 @@
 }
 
 @media (max-width: 767px) {
-  .canvas-sections-toggle, .canvas-mode-bar svg:not(.canvas-drawer-toggle svg), .canvas-project-toggle svg { display: none; }
-  .canvas-area-toggle:disabled { display: none; }
+  .btn.canvas-sections-toggle, .canvas-mode-bar svg:not(.canvas-drawer-toggle svg), .canvas-project-toggle svg { display: none; }
+  .btn.canvas-area-toggle:disabled { display: none; }
   .canvas-page .canvas-mode-bar > .canvas-drawer-toggle { order: -1; }
   .canvas-project, .canvas-project-menu { display: contents; }
   .canvas-version { order: 9; align-self: center; }

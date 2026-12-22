@@ -15,9 +15,9 @@
 @media(max-width:650px){.de-start{grid-template-columns:minmax(0,1fr);gap:20px;padding:12px}.de-workspace,.de-no-inspector{grid-template-columns:minmax(0,1fr)}.de-palette{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line);padding:10px}.de-palette h3,.de-palette hr{display:none}.de-palette .btn{min-height:44px;flex:1 0 88px}.de-canvas{height:390px;flex:none}.de-inspector{grid-template-columns:1fr 1fr}.de-inspector .btn,.de-exports .btn,.de-toolbar .btn{min-height:44px}.de-title{flex-basis:100%}.de-status{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){.diagram-editor *{scroll-behavior:auto;transition:none!important}}
 
-.de-tools-toggle{display:none}.de-collapsed{display:none}.de-no-palette{grid-template-columns:minmax(0,1fr) 256px}.de-no-palette.de-no-inspector{grid-template-columns:minmax(0,1fr)}
+.btn.de-tools-toggle{display:none}.de-collapsed{display:none}.de-no-palette{grid-template-columns:minmax(0,1fr) 256px}.de-no-palette.de-no-inspector{grid-template-columns:minmax(0,1fr)}
 @media(max-width:1100px){.de-no-palette{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:650px){.de-tools-toggle{display:inline-flex}.de-open{max-width:100%;flex:1 1 100%}.de-toolbar{padding:8px 10px;gap:6px}.de-toolbar .de-title{flex:1;flex-basis:auto;min-width:150px;width:calc(100% - 88px)}.de-toolbar .de-status{order:2;flex-basis:auto;margin-right:auto}.de-toolbar .de-tools-toggle{order:3}.de-toolbar button:not(.btn-primary){font-size:11px;min-height:36px}.de-no-palette{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){.btn.de-tools-toggle{display:inline-flex}.de-open{max-width:100%;flex:1 1 100%}.de-toolbar{padding:8px 10px;gap:6px}.de-toolbar .de-title{flex:1;flex-basis:auto;min-width:150px;width:calc(100% - 88px)}.de-toolbar .de-status{order:2;flex-basis:auto;margin-right:auto}.de-toolbar .de-tools-toggle{order:3}.de-toolbar button:not(.btn-primary){font-size:11px;min-height:36px}.de-no-palette{grid-template-columns:minmax(0,1fr)}}
 .de-pages { border-block: 1px solid var(--border); padding-block: 12px; margin-block: 12px; }
 .de-workspace.de-isometric{grid-template-columns:minmax(0,1fr)}
 .de-mechanism{display:grid;grid-template-columns:minmax(0,1fr) 260px;min-width:0}.de-mechanism-wide{grid-template-columns:minmax(0,1fr)}

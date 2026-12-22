@@ -23,6 +23,7 @@ def test_a_turn_edits_what_was_selected_and_says_when_it_does_not_show(instance)
         'backdrop-filter:none!important}button,#fixed{padding:20px;margin:40px}</style><main><button id="save">Guardar</button>'
         '<button id="cancel">Cancelar</button><div id="fixed">Aviso</div></main>')}})["id"]
     call(f"{api}/{project}/preview", method="POST", body={"operation": "start"})
+    call(f"{api}/{project}/agent-edits", method="POST", body={"mode": "direct"})   # proposed edits have their own tests
     moved, results = threading.Event(), []
 
     def turn(endpoint, handler, body):

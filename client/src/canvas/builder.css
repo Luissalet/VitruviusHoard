@@ -579,7 +579,7 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   font-size: 0.75rem;
   color: var(--muted);
 }
-.canvas-mobile-dismiss {
+.btn.canvas-mobile-dismiss {
   display: none;
 }
 @media (max-width: 760px) {
@@ -601,7 +601,7 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
     max-height: none;
     overflow: visible;
   }
-  .canvas-workspace[data-tools-open="true"] .canvas-mobile-dismiss {
+  .canvas-workspace[data-tools-open="true"] .btn.canvas-mobile-dismiss {
     display: block;
     position: sticky;
     top: 0;
@@ -645,6 +645,8 @@ html[data-canvas-palette-drag] .piece-tile { cursor: grabbing; }
   .canvas-page .canvas-mode-bar:not(:has(> .canvas-palette)) > * { flex: none; }
   .canvas-mode-hint { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
   html:has(.canvas-workspace) .hoard-copilot-toggle { display: none; }
+  /* Room to bring the piece above the sheet that covers the lower half. */
+  .canvas-page:has(> .canvas-workspace:is([data-tools-open="true"], [data-drawer-open])) { padding-block-end: 48dvh; }
 }
 
 .canvas-size-overlap { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; border-inline-start:3px solid var(--accent); padding:.5rem .75rem; background:var(--surface-2); }
