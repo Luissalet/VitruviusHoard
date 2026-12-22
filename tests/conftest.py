@@ -24,6 +24,36 @@ from vitruvius_hoard.services import Services  # noqa: E402
 T0 = 1_790_000_000.0
 
 
+def _browser_here() -> bool:
+    """Whether a page can be opened on this computer: with the installed Chrome, or with the Chromium that Playwright downloads."""
+    try:
+        from playwright.sync_api import Browser, BrowserType, Error, sync_playwright
+    except ImportError:
+        return False
+    launch = BrowserType.launch
+
+    def launch_what_there_is(self, **options) -> Browser:
+        """The tests ask for an installed browser by its channel; without it, the downloaded Chromium opens the same page."""
+        try:
+            return launch(self, **options)
+        except Error as exc:
+            if not options.get("channel") or "not found" not in str(exc):
+                raise
+            return launch(self, **{key: value for key, value in options.items() if key != "channel"})
+
+    BrowserType.launch = launch_what_there_is
+    windows = [Path(os.environ[root], "Google/Chrome/Application/chrome.exe") for root in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA") if root in os.environ]
+    if any(path.is_file() for path in (*windows, Path("/opt/google/chrome/chrome"))):
+        return True
+    with sync_playwright() as client:
+        return Path(client.chromium.executable_path).is_file()
+
+
+# The tests that open the page run by themselves where there is a browser and the client is built; VITRUVIUS_BROWSER_TESTS=0 leaves them out.
+if "VITRUVIUS_BROWSER_TESTS" not in os.environ and (ROOT / "vitruvius_hoard/static/index.html").is_file() and _browser_here():
+    os.environ["VITRUVIUS_BROWSER_TESTS"] = "1"
+
+
 def pytest_terminal_summary(terminalreporter) -> None:
     """A green run that never opened a browser says so, with what is missing."""
     missing: dict[str, int] = {}
@@ -35,7 +65,7 @@ def pytest_terminal_summary(terminalreporter) -> None:
         for reason, count in sorted(missing.items(), key=lambda row: -row[1]):
             terminalreporter.line(f"{count:4}  {reason[:200]}")
         if any("browser" in reason.lower() or "chrom" in reason.lower() for reason in missing) and os.environ.get("VITRUVIUS_BROWSER_TESTS") != "1":
-            terminalreporter.line("      VITRUVIUS_BROWSER_TESTS=1 runs the ones that open the page.")
+            terminalreporter.line("      The ones that open the page need the built client (npm run build) and Chrome, or: python -m playwright install chromium")
 
 
 def _make_png_bytes() -> bytes:

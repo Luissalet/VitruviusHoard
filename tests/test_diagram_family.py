@@ -1,4 +1,5 @@
 """Saved diagram links cross the family boundary without exporting the editor source."""
+import re
 from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
@@ -142,7 +143,8 @@ def test_linked_shape_is_visible_before_any_interaction(tmp_path, monkeypatch):
                 page = browser.new_page(viewport={"width": width, "height": 920}, reduced_motion="reduce")
                 response = page.goto(url)
                 entry = Path(__file__).resolve().parents[1] / "vitruvius_hoard/static/index.html"
-                assert response.body() == entry.read_bytes()
+                built = re.findall(r'src="([^"]+\.js)"', entry.read_text(encoding="utf-8"))
+                assert built and all(script in response.text() for script in built)      # the client of this checkout, whatever the host adds to its head
                 page.locator('button[aria-label="Faustus"]').first.wait_for(state="visible", timeout=6000)
                 page.wait_for_function("""id => {
                   const node = document.querySelector('[data-editor-node][aria-pressed=true]');

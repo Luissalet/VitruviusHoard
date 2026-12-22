@@ -1,6 +1,6 @@
 """End to end: library blocks and saved pieces from the drawer, the piece menu and the clipboard.
 
-Run with ``VITRUVIUS_BROWSER_TESTS=1`` (and the built client in ``vitruvius_hoard/static``)."""
+They run wherever there is a browser (``VITRUVIUS_BROWSER_TESTS=0`` leaves them out) and the built client is in ``vitruvius_hoard/static``."""
 from test_canvas_blocks import record
 from test_canvas_copilot_e2e import FILE, call, instance, pytestmark  # noqa: F401 - the running app and its skip marks
 

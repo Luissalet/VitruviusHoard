@@ -1,6 +1,6 @@
 """End to end: what a turn of the conversation changes waits on the page until the person decides.
 
-Run with ``VITRUVIUS_BROWSER_TESTS=1`` (and the built client in ``vitruvius_hoard/static``)."""
+They run wherever there is a browser (``VITRUVIUS_BROWSER_TESTS=0`` leaves them out) and the built client is in ``vitruvius_hoard/static``."""
 import json
 
 from test_canvas_copilot_e2e import FILE, call, instance, pytestmark  # noqa: F401 - the running app and its skip marks

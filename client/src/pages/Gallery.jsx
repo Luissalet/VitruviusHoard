@@ -9,7 +9,9 @@ import DesignGalleries from "../components/DesignGalleries.jsx";
 import { fileRelPath } from "../format.js";
 
 function metadataText(value) {
-  return value == null ? "" : typeof value === "string" ? value : JSON.stringify(value);
+  // A structured licence or revision ({"spdx": "MIT"}) is read by its values, not as JSON.
+  if (value == null) return "";
+  return typeof value === "object" ? Object.values(value).map(metadataText).filter(Boolean).join(", ") : String(value);
 }
 
 function ReferenceCard({ ref, onOpen, es, active }) {

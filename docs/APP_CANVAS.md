@@ -289,7 +289,7 @@ the «Loading conversation…» line in `.hoard-copilot-body` and the app's word
 the unavailable notice. The vendored `hoard_link/` copies stay identical to the
 shared package.
 
-`tests/test_canvas_copilot_e2e.py` (with `VITRUVIUS_BROWSER_TESTS=1`) walks the canvas with the panel end to end in
+`tests/test_canvas_copilot_e2e.py` (it runs wherever there is a browser; `VITRUVIUS_BROWSER_TESTS=0` leaves it out) walks the canvas with the panel end to end in
 headless Chrome: a separate app process on a free port with a temporary data folder, and two simulated assistant
 endpoints (one configured, one placed by a simulated Hub) that serve a minimal panel and scripted turns.
 

@@ -1,6 +1,6 @@
 """End to end: the canvas as a desk. Entry in Select, one row of tools, zoom inside and outside the page, and the phone view.
 
-Run with ``VITRUVIUS_BROWSER_TESTS=1`` (and the built client in ``vitruvius_hoard/static``)."""
+They run wherever there is a browser (``VITRUVIUS_BROWSER_TESTS=0`` leaves them out) and the built client is in ``vitruvius_hoard/static``."""
 import threading
 from pathlib import Path
 

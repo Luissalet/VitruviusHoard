@@ -1,6 +1,6 @@
 """End to end: what the assistant's turn edits and what it is told about it.
 
-Run with ``VITRUVIUS_BROWSER_TESTS=1`` (and the built client in ``vitruvius_hoard/static``)."""
+They run wherever there is a browser (``VITRUVIUS_BROWSER_TESTS=0`` leaves them out) and the built client is in ``vitruvius_hoard/static``."""
 import json
 import threading
 import urllib.error

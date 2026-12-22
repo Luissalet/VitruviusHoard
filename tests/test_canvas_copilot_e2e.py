@@ -5,7 +5,7 @@ in for the assistant: one configured on this computer and one the Hub places on 
 Hub's placement). The panel module they serve is a minimal ``<faustus-chat>`` that sends turns through the page's
 relay, reads the event stream, stops and resumes runs. Headless Chrome walks the canvas.
 
-Run with ``VITRUVIUS_BROWSER_TESTS=1`` (and the built client in ``vitruvius_hoard/static``)."""
+They run wherever there is a browser (``VITRUVIUS_BROWSER_TESTS=0`` leaves them out) and the built client is in ``vitruvius_hoard/static``."""
 import json
 import os
 import re
@@ -2857,7 +2857,7 @@ def test_duplicating_a_page_sibling_retains_a_live_form(instance):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome", headless=True)
         try:
-            page = browser.new_page()
+            page = browser.new_page(locale="en-GB")
             page.goto(url + "/design/#/canvas/" + project["id"])
             frame = page.frame_locator(".canvas-workspace iframe:not([aria-hidden=true])")
             page.get_by_role("button", name="Navigate", exact=True).click()
