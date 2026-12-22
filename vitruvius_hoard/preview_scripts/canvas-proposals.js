@@ -132,12 +132,13 @@
 .m[data-out]{border-style:dashed;border-color:rgba(224,112,95,.75)}
 .n{position:absolute;pointer-events:auto;box-sizing:border-box;min-width:calc(18px*var(--k,1));height:calc(18px*var(--k,1));padding:0 calc(5px*var(--k,1));border:0;border-radius:calc(3px*var(--k,1));background:#ecb84f;color:#1d1503;font:600 calc(11.5px*var(--k,1))/calc(18px*var(--k,1)) inherit;cursor:pointer}
 .n[data-out]{background:#e0705f;color:#1c0502}
-.bar{position:absolute;pointer-events:auto;display:flex;align-items:center;gap:calc(4px*var(--k,1));height:calc(38px*var(--k,1));max-width:calc(100vw - 16px);padding:0 calc(5px*var(--k,1)) 0 calc(12px*var(--k,1));border-radius:calc(7px*var(--k,1));background:rgba(42,42,41,.97);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 6px 18px rgba(0,0,0,.4),0 0 0 1px rgba(0,0,0,.6);white-space:nowrap}
-.bar span{overflow:hidden;text-overflow:ellipsis;max-width:calc(280px*var(--k,1));margin-right:calc(6px*var(--k,1))}
-.bar button{height:calc(28px*var(--k,1));padding:0 calc(10px*var(--k,1));border:0;border-radius:calc(5px*var(--k,1));background:#3a3a39;color:inherit;font:inherit;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 0 0 1px rgba(0,0,0,.55)}
+.bar{position:absolute;box-sizing:border-box;pointer-events:auto;display:flex;align-items:center;gap:calc(4px*var(--k,1));height:calc(38px*var(--k,1));max-width:calc(100vw - 16px);padding:0 calc(5px*var(--k,1)) 0 calc(12px*var(--k,1));border-radius:calc(7px*var(--k,1));background:rgba(42,42,41,.97);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 6px 18px rgba(0,0,0,.4),0 0 0 1px rgba(0,0,0,.6);white-space:nowrap}
+.bar span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:calc(280px*var(--k,1));margin-right:calc(6px*var(--k,1))}
+.bar button{flex:none;height:calc(28px*var(--k,1));padding:0 calc(10px*var(--k,1));border:0;border-radius:calc(5px*var(--k,1));background:#3a3a39;color:inherit;font:inherit;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 0 0 1px rgba(0,0,0,.55)}
 .bar button:hover{background:#454543}.bar button:active{background:#2a2a29}
 .bar .f{background:none;box-shadow:none;color:#c2c1bd}.bar .f:hover{background:rgba(255,255,255,.055)}
-button:focus-visible{outline:calc(2px*var(--k,1)) solid #ecb84f;outline-offset:1px}`;
+button:focus-visible{outline:calc(2px*var(--k,1)) solid #ecb84f;outline-offset:1px}
+@media (pointer:coarse){.bar{height:calc(50px*var(--k,1))}.bar button{height:calc(40px*var(--k,1))}.n{min-width:calc(28px*var(--k,1));height:calc(28px*var(--k,1));line-height:calc(28px*var(--k,1))}}`;
   const PAGE = `[data-v-leaving=gone]{opacity:.32!important;filter:grayscale(1)!important;text-decoration:line-through!important}`;
   let pageStyle = null;
 
@@ -188,8 +189,8 @@ button:focus-visible{outline:calc(2px*var(--k,1)) solid #ecb84f;outline-offset:1
     }
     if (bar) {
       const { item, r, out } = bar;
-      const below = r.bottom + sy + 8 * k, above = r.top + sy - 48 * k;
-      const top = r.bottom + 60 * k < innerHeight || above < sy ? below : above;
+      const below = r.bottom + sy + 8 * k, tall = matchMedia("(pointer:coarse)").matches ? 50 : 38, above = r.top + sy - (tall + 10) * k;
+      const top = r.bottom + (tall + 22) * k < innerHeight || above < sy ? below : above;
       parts.push(`<div class="bar" role="toolbar" style="top:${top}px;left:${Math.max(sx + 8 * k, r.left + sx)}px"><span></span><button class="f" type="button" data-hold title="${words.hold}">${held === item.id ? words.after : words.before}</button><button type="button" data-do="discard">${words.discard}</button><button type="button" data-do="keep">${words.keep}</button></div>`);
     }
     const busy = root.activeElement?.closest?.(".bar") ? root.activeElement.dataset.do || "hold" : "";

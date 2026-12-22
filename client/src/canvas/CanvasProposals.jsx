@@ -176,8 +176,8 @@ export function ProposalPanel({ state, es }) {
               <button type="button" className="h-btn h-btn-0 h-btn-s" onPointerDown={() => setHeld(c.id)} onPointerUp={() => setHeld("")} onPointerLeave={() => setHeld("")}
                 onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setHeld(c.id); } }} onKeyUp={() => setHeld("")} onBlur={() => setHeld("")}
                 title={es ? "Mantén pulsado para ver cómo estaba" : "Hold to see how it was"}>{es ? "Ver antes" : "See before"}</button>
-              <button type="button" className="h-btn h-btn-s" disabled={busy} onClick={() => state.decide(c, "discard")}>{es ? "Descartar" : "Discard"}{!touch && <kbd className="h-tecl">X</kbd>}</button>
-              <button type="button" className="h-btn h-btn-s" disabled={busy} onClick={() => state.decide(c, "keep")}>{es ? "Conservar" : "Keep"}{!touch && <kbd className="h-tecl">A</kbd>}</button>
+              <button type="button" className="h-btn h-btn-s" disabled={busy} onClick={() => state.decide({ ...c, proposal: p.id }, "discard")}>{es ? "Descartar" : "Discard"}{!touch && <kbd className="h-tecl">X</kbd>}</button>
+              <button type="button" className="h-btn h-btn-s" disabled={busy} onClick={() => state.decide({ ...c, proposal: p.id }, "keep")}>{es ? "Conservar" : "Keep"}{!touch && <kbd className="h-tecl">A</kbd>}</button>
             </div></>}
         </div>)}
         <WhyNot change={decided.filter((c) => c.status === "discarded" && c.decided_at).sort((x, y) => (x.decided_at < y.decided_at ? 1 : -1))[0]} proposal={p.id} state={state} es={es}/>
