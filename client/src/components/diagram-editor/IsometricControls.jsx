@@ -37,7 +37,7 @@ export function IsometricControls({ draft, change, stateId, setStateId, partId, 
     <div className="de-mechanism-main">
       <div className="de-mechanism-selectors">
         <label>{en ? 'State' : 'Estado'}<select className="field" aria-label={en ? 'State' : 'Estado'} value={currentId} onChange={e => setStateId(e.target.value)}><option value="">{en ? 'Original figure' : 'Figura original'}</option>{states.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>
-        <label>{en ? 'Part' : 'Pieza'}<select className="field" aria-label={en ? 'Part' : 'Pieza'} value={part.id} onChange={e => setPartId(e.target.value)}>{parts.map(p => <option key={p.id} value={p.id}>{p.label || p.id}{state?.hidden.includes(p.id) ? (en ? ' · hidden' : ' · oculta') : ''}</option>)}</select></label>
+        <label>{en ? 'Part' : 'Pieza'}<select className="field" aria-label={en ? 'Part' : 'Pieza'} value={part.id} onChange={e => setPartId(e.target.value)}>{parts.map(p => <option key={p.id} value={p.id}>{p.label || p.id}{state?.hidden.includes(p.id) ? (en ? ', hidden' : ', oculta') : ''}</option>)}</select></label>
         <label>{en ? 'Colour' : 'Color'}<select className="field" aria-label={en ? 'Colour' : 'Color'} value={mode} onChange={e => setMode(e.target.value)}><option value="light">{en ? 'Light' : 'Claro'}</option><option value="dark">{en ? 'Dark' : 'Oscuro'}</option></select></label>
       </div>
       <div ref={figure} className="de-mechanism-figure" aria-label={en ? 'Isometric figure' : 'Figura isométrica'} aria-busy={busy} onClick={pick} onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-piece]')) { e.preventDefault(); pick(e); } }} dangerouslySetInnerHTML={{ __html: preview?.svg[mode] || '' }}/>

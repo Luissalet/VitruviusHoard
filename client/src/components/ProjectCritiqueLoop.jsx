@@ -14,7 +14,7 @@ function Findings({ title, changes, side }) {
         return <li key={change.criterion}>
           {finding?.title || change.criterion}
           {finding?.detail && <span className="help block">{finding.detail}</span>}
-          {evidence.length > 0 && <span className="help block">{evidence.join(" · ")}</span>}
+          {evidence.length > 0 && <span className="help block">{evidence.join(", ")}</span>}
         </li>;
       })}
     </ul>
@@ -83,17 +83,17 @@ export default function ProjectCritiqueLoop({ project, visibleRevision, lang, on
   return <section className="canvas-inspector-section flex flex-col gap-2" aria-label={es ? "Bucle de crítica" : "Critique loop"}>
     <h2 className="canvas-inspector-heading">{es ? "Bucle de crítica" : "Critique loop"}</h2>
     {best && <p className="help">
-      {es ? "Mejor" : "Best"} · {fmt(best.score)}/10 · <code>{best.revision}</code>
+      {es ? "Mejor" : "Best"}, {fmt(best.score)}/10, <code>{best.revision}</code>
     </p>}
     {last && <>
       <p role="status">
-        {es ? "Ronda" : "Round"} {last.number} · {fmt(last.score)}/10 · {status}
+        {es ? "Ronda" : "Round"} {last.number}, {fmt(last.score)}/10, {status}
       </p>
       {last.score_delta !== null && <p className="help">
-        {es ? "Cambio de nota" : "Score change"} · {last.score_delta > 0 && "+"}{fmt(last.score_delta)}
+        {es ? "Cambio de nota" : "Score change"}, {last.score_delta > 0 && "+"}{fmt(last.score_delta)}
       </p>}
       {last.changed_files.length > 0 && <p className="help">
-        {es ? "Archivos modificados" : "Changed files"} · {last.changed_files.join(", ")}
+        {es ? "Archivos modificados" : "Changed files"}, {last.changed_files.join(", ")}
       </p>}
       <Findings title={es ? "Criterios que empeoraron" : "Criteria that regressed"} changes={last.regressions} side="after" />
       <Findings title={es ? "Criterios que mejoraron" : "Criteria that improved"} changes={last.improvements} side="before" />

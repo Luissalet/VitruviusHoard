@@ -120,8 +120,8 @@ export default function CanvasImage({ active, es, item, frameRef, send, operate 
         <button className="btn" type="button" onClick={() => file.current.click()}>
           {tr("Elegir imagen local", "Choose local image")}
         </button>
-        <p className="help">{tr("PNG, JPEG o WebP sin animación · 2 MiB. El proyecto conserva los metadatos del archivo.",
-          "Still PNG, JPEG or WebP · 2 MiB. The project keeps the file metadata.")}</p>
+        <p className="help">{tr("PNG, JPEG o WebP sin animación, 2 MiB. El proyecto conserva los metadatos del archivo.",
+          "Still PNG, JPEG or WebP, 2 MiB. The project keeps the file metadata.")}</p>
       </>}
     {error && <p role="alert">{error}</p>}
     <div className="image-frame-fields">
@@ -138,7 +138,7 @@ export default function CanvasImage({ active, es, item, frameRef, send, operate 
       </label>
     </div>
     {fit !== "fill" && <>
-      <p>{tr("Posición", "Position")} · {size.width ? size.width + " × " + size.height : tr("Sin cargar", "Not loaded")}</p>
+      <p>{tr("Posición", "Position")}, {size.width ? size.width + " × " + size.height : tr("Sin cargar", "Not loaded")}</p>
       <div className="image-position">
         <div onClick={event => {
           if (busy) return;

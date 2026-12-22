@@ -69,7 +69,7 @@ function Changes({ draft, saved, es }) {
   return <details className="programme-changes">
     <summary>{tr("Comparar con lo guardado", "Compare with saved programme")}</summary>
     {draft.prices.map((price, i) => Number(price) !== saved.prices[i] &&
-      <p key={bands[i]}>{bands[i]} · {saved.prices[i]} € → {price} €</p>)}
+      <p key={bands[i]}>{bands[i]}, {saved.prices[i]} € → {price} €</p>)}
     {draft.performances.map((show, i) => {
       const previous = prior[show.from];
       if (i === show.from && same(previous, show)) return null;
@@ -78,13 +78,13 @@ function Changes({ draft, saved, es }) {
       const freed = all.filter(s => old.has(s) && !now.has(s));
       const move = !previous ? tr("Nueva", "New") : show.from !== i ? (show.from + 1) + " →" : "";
       return <p key={i}>
-        {move} {i + 1} · {previous && previous.label !== show.label && previous.label + " → "}{show.label}
-        {added.length > 0 && <span>{tr("Ocupadas", "Occupied")} · {added.join(" ")}</span>}
-        {freed.length > 0 && <span>{tr("Liberadas", "Freed")} · {freed.join(" ")}</span>}
+        {move} {i + 1}, {previous && previous.label !== show.label && previous.label + " → "}{show.label}
+        {added.length > 0 && <span>{tr("Ocupadas", "Occupied")}, {added.join(" ")}</span>}
+        {freed.length > 0 && <span>{tr("Liberadas", "Freed")}, {freed.join(" ")}</span>}
       </p>;
     })}
     {prior.map((show, i) => !draft.performances.some(entry => entry.from === i) &&
-      <p key={i}>{tr("Eliminada", "Removed")} {i + 1} · {show.label}</p>)}
+      <p key={i}>{tr("Eliminada", "Removed")} {i + 1}, {show.label}</p>)}
   </details>;
 }
 
@@ -141,14 +141,14 @@ function ProgrammeForm({ snapshot, es, saving, save, conflict }) {
         </div>
         {priceError && <p role="alert">{tr("Usa euros enteros entre 0 y 9999.", "Enter whole euros from 0 to 9999.")}</p>}
         <div className="programme-bar">
-          <h3>{tr("Funciones", "Shows")} · {performances.length}/8</h3>
+          <h3>{tr("Funciones", "Shows")}, {performances.length}/8</h3>
           <button className="btn btn-sm" type="button" disabled={performances.length === 8} onClick={add}>
             {tr("Añadir función", "Add show")}
           </button>
         </div>
         <select className="field" aria-label={tr("Función", "Show")} value={index} onChange={event => setIndex(Number(event.target.value))}>
           {performances.map((item, i) => <option key={i} value={i}>
-            {i + 1} · {item.label || tr("Sin nombre", "Unnamed")}
+            {i + 1}, {item.label || tr("Sin nombre", "Unnamed")}
           </option>)}
         </select>
         <label>{tr("Nombre y horario", "Name and time")}

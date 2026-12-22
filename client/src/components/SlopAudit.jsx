@@ -115,7 +115,7 @@ export default function SlopAudit({ render, html, url, lang, notify, initialId, 
               <div className="help">/ 100 slop</div>
             </div>
             <span className={`chip ${MODE[audit.mode][2]}`}>{L(MODE[audit.mode][0], MODE[audit.mode][1])}</span>
-            <span className="help">{audit.signs} {L("señales", "signs")} · {audit.findings.length} {L("hallazgos", "findings")} · {audit.rules_run} {L("reglas", "rules")} · {Math.round(audit.ms / 1000)} s</span>
+            <span className="help">{audit.signs} {L("señales", "signs")}, {audit.findings.length} {L("hallazgos", "findings")}, {audit.rules_run} {L("reglas", "rules")}, {Math.round(audit.ms / 1000)} s</span>
           </div>
           <p className="text-[13px] mt-2">{audit.plan.summary}</p>
           <div className="grid gap-4 mt-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -144,7 +144,7 @@ export default function SlopAudit({ render, html, url, lang, notify, initialId, 
             <div className="flex flex-col gap-3" style={{ maxHeight: 680, overflowY: "auto" }}>
               {grouped.map(([pass, rows]) => (
                 <div key={pass}>
-                  <div className="text-[12px] font-semibold mb-1" style={{ color: "var(--muted)" }}>{L(PASS_ES[pass], PASS_EN[pass])} · {rows.length}</div>
+                  <div className="text-[12px] font-semibold mb-1" style={{ color: "var(--muted)" }}>{L(PASS_ES[pass], PASS_EN[pass])}, {rows.length}</div>
                   {rows.map(({ f, i }) => (
                     <button key={i} type="button" className="card text-left w-full mb-2" onClick={() => pick(i)} data-testid="slop-finding"
                       style={selected === i ? { outline: "2px solid #e5534b" } : undefined}>
@@ -165,7 +165,7 @@ export default function SlopAudit({ render, html, url, lang, notify, initialId, 
             <div className="mt-4">
               <h4 className="text-[13px] font-semibold mb-1">{L("Plan por pasadas (en este orden)", "Fix passes (in this order)")}</h4>
               <ol className="text-[13px] flex flex-col gap-1" style={{ listStyle: "decimal", paddingLeft: 20 }}>
-                {audit.plan.passes.map((p) => <li key={p.pass}><strong>{p.title}</strong> · {p.steps.length} {L("cambios", "changes")}</li>)}
+                {audit.plan.passes.map((p) => <li key={p.pass}><strong>{p.title}</strong>, {p.steps.length} {L("cambios", "changes")}</li>)}
               </ol>
             </div>
           )}

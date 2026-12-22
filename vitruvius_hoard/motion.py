@@ -22,6 +22,7 @@ class Layer(BaseModel):
     size: int = Field(56, ge=8, le=300)
     color: str = Field("#f5f0df", pattern=r"^#[0-9a-fA-F]{6}$")
     effect: Literal["none", "fade", "rise", "slide", "scale", "reveal"] = "rise"
+    font: Literal["sans", "serif", "mono"] = Field("serif", description="Typeface of a text.")
     delay: float = Field(0, ge=0, le=59)
     enter: float = Field(0.6, gt=0, le=10)
 
@@ -134,17 +135,28 @@ class MotionStore:
 
 def templates() -> dict:
     """Original scene recipes, usable by any Hoard through the same tool."""
-    return {"launch": {"title": "Nuevo proyecto", "scenes": [
-        {"name": "Presentación", "duration": 3, "layers": [{"text": "Una idea toma forma", "size": 70}]},
-        {"name": "Propuesta", "duration": 4, "layers": [{"kind": "rect", "color": "#6d8dff", "height": 0.4, "width": 0.5, "effect": "scale"}, {"text": "Diseña. Revisa. Crea.", "size": 60, "delay": 0.5}]},
-        {"name": "Cierre", "duration": 3, "layers": [{"text": "Hazlo tuyo", "effect": "reveal", "color": "#f8d88c"}]}]},
-        "caption": {"title": "Una frase", "width": 720, "height": 1280, "scenes": [{"name": "Texto", "duration": 4, "layers": [{"text": "Escribe tu mensaje", "size": 56, "effect": "rise"}]}]},
-        "comparison": {"title": "Antes y después", "scenes": [{"name": "Comparación", "duration": 5, "layers": [{"text": "Antes", "x": 0.25, "width": 0.4, "effect": "fade"}, {"text": "Después", "x": 0.75, "width": 0.4, "delay": 1, "effect": "reveal", "color": "#f8d88c"}]}]}}
+    paper, ink, blue = "#f3f3f1", "#17181a", "#2456c8"
+
+    def words(text: str, size: int = 64, color: str = ink, **more: object) -> dict:
+        return {"text": text, "size": size, "color": color, "font": "sans", **more}
+
+    return {
+        "launch": {"title": "Nuevo proyecto", "scenes": [
+            {"name": "Presentación", "duration": 3, "background": paper, "layers": [words("Una idea toma forma", 70)]},
+            {"name": "Propuesta", "duration": 4, "background": paper, "layers": [{"kind": "rect", "color": blue, "height": 0.4, "width": 0.7, "effect": "scale"}, words("Diseña. Revisa. Crea.", 60, "#ffffff", delay=0.5)]},
+            {"name": "Cierre", "duration": 3, "background": ink, "layers": [words("Hazlo tuyo", color="#ffffff", effect="reveal")]}]},
+        "caption": {"title": "Una frase", "width": 720, "height": 1280, "scenes": [
+            {"name": "Texto", "duration": 4, "background": ink, "layers": [words("Escribe tu mensaje", 56, "#ffffff")]}]},
+        "comparison": {"title": "Antes y después", "scenes": [
+            {"name": "Comparación", "duration": 5, "background": paper, "layers": [words("Antes", x=0.25, width=0.4, effect="fade"), words("Después", color=blue, x=0.75, width=0.4, delay=1, effect="reveal")]}]},
+    }
 
 
-def page(composition: Composition, *, at: float = 0) -> str:
+def page(composition: Composition, *, at: float = 0, lang: str = "es") -> str:
     body = composition.model_dump_json().replace("<", "\\u003c").replace("&", "\\u0026")
-    return _PAGE.replace("__COMPOSITION__", body).replace("__AT__", json.dumps(at))
+    words = _WORDS["en" if lang == "en" else "es"]
+    html = re.sub(r"__W_(\w+?)__", lambda m: words[m.group(1)], _PAGE)
+    return html.replace("__AT__", json.dumps(at)).replace("__COMPOSITION__", body)
 
 
 def export_frames(browser, composition: Composition, output: Path, audio: Path | None = None) -> dict:
@@ -186,25 +198,33 @@ def export_frames(browser, composition: Composition, output: Path, audio: Path |
         context.close()
 
 
-_PAGE = '''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Estudio de movimiento · Vitruvius</title>
-<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1130;color:#f5f0df;font:16px system-ui}main{max-width:1280px;margin:auto;padding:24px}h1{font:32px Georgia;margin:0 0 24px}svg{display:block;width:100%;max-height:70vh;background:#0b1130}nav{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:24px 0}button{font:inherit;min-height:44px;padding:8px 16px;border:1px solid #6d8dff;background:#141b3f;color:#f5f0df;border-radius:6px;cursor:pointer}button:hover{background:#1b2f9e}:focus-visible{outline:3px solid #f8d88c;outline-offset:3px}input{accent-color:#f8d88c;flex:1;min-width:150px}output{font-variant-numeric:tabular-nums}::selection{background:#6d8dff;color:#0b1130}a{color:#9ab1ff}@media(max-width:600px){main{padding:16px}h1{font-size:26px}}</style>
-<main><h1 id="title"></h1><svg id="stage" role="img" aria-label="Previsualización de la composición"></svg>
-<nav aria-label="Reproducción"><button id="play">Reproducir</button><label for="seek">Tiempo</label><input id="seek" type="range" min="0" step="0.01"><output id="clock"></output><button id="download">Guardar HTML</button><button id="json">Guardar proyecto</button></nav><p id="scene" aria-live="polite"></p></main>
+_WORDS = {
+    "es": {"LANG": "es", "PLAY": "Reproducir", "PAUSE": "Pausar", "TIME": "Tiempo", "STAGE": "Composición", "HTML": "Guardar HTML", "JSON": "Guardar proyecto"},
+    "en": {"LANG": "en", "PLAY": "Play", "PAUSE": "Pause", "TIME": "Time", "STAGE": "Composition", "HTML": "Save HTML", "JSON": "Save project"},
+}
+
+_PAGE = '''<!doctype html><html lang="__W_LANG__"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motion</title>
+<style>:root{color-scheme:dark}*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:#101113;color:#e8e8e6;font:13px/1.4 system-ui,sans-serif}main{height:100%;display:flex;flex-direction:column;gap:10px;padding:12px}h1{font-size:16px;font-weight:600;margin:0}.inside h1{display:none}svg#stage{display:block;flex:1;min-height:0;width:100%}nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}button{font:inherit;height:28px;padding:0 10px;border:1px solid #34373c;background:#1d1f22;color:inherit;border-radius:4px;cursor:pointer}button:hover{background:#282b2f}:focus-visible{outline:2px solid #ecb84f;outline-offset:2px}#play{min-width:88px}input{accent-color:#ecb84f;flex:1;min-width:120px}output{font-variant-numeric:tabular-nums}p{margin:0;color:#a9abb0;min-width:0}@media(pointer:coarse){button{height:36px}}</style>
+<main><h1 id="title"></h1><svg id="stage" role="img" aria-label="__W_STAGE__"></svg>
+<nav><button id="play">__W_PLAY__</button><input id="seek" type="range" min="0" step="0.01" aria-label="__W_TIME__"><output id="clock"></output><p id="scene" aria-live="polite"></p><button id="download">__W_HTML__</button><button id="json">__W_JSON__</button></nav></main>
 <script>
 const c=__COMPOSITION__, initial=__AT__, total=c.scenes.reduce((n,s)=>n+s.duration,0), NS='http://www.w3.org/2000/svg';
 const stage=document.querySelector('#stage'),seek=document.querySelector('#seek'),clock=document.querySelector('#clock'),play=document.querySelector('#play');
-document.querySelector('#title').textContent=c.title;stage.setAttribute('viewBox',`0 0 ${c.width} ${c.height}`);seek.max=total;
+document.querySelector('#title').textContent=document.title=c.title;if(parent!==window)document.documentElement.classList.add('inside');
+const FONTS={sans:'"Inter",system-ui,"Segoe UI",sans-serif',serif:'Georgia,serif',mono:'ui-monospace,Consolas,monospace'},tell=()=>{if(parent!==window)parent.postMessage({motionTime:time},'*');};
+stage.setAttribute('viewBox',`0 0 ${c.width} ${c.height}`);seek.max=total;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;let time=0,playing=false,prev;
 function node(name,attrs,text){const n=document.createElementNS(NS,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n;}
 function draw(t){time=Math.max(0,Math.min(total,Number(t)));let offset=0,scene=c.scenes[c.scenes.length-1];for(let i=0;i<c.scenes.length;i++){const s=c.scenes[i];scene=s;if(time<offset+s.duration||i===c.scenes.length-1)break;offset+=s.duration;}const local=Math.min(scene.duration,time-offset);stage.replaceChildren(node('rect',{width:c.width,height:c.height,fill:scene.background}));
 for(const l of scene.layers){const raw=Math.max(0,Math.min(1,(local-l.delay)/l.enter)),p=reduced?(local>=l.delay?1:0):1-Math.pow(1-raw,4);if(raw<=0)continue;const x=l.x*c.width,y=l.y*c.height,w=l.width*c.width,h=l.height*c.height;const g=node('g',{opacity:l.effect==='none'?1:p});if(l.effect==='rise')g.setAttribute('transform',`translate(0 ${(1-p)*h*.5})`);if(l.effect==='slide')g.setAttribute('transform',`translate(${(p-1)*w*.3} 0)`);if(l.effect==='scale')g.setAttribute('transform',`translate(${x} ${y}) scale(${.8+.2*p}) translate(${-x} ${-y})`);
-if(l.kind==='text'){const text=node('text',{x,y,fill:l.color,'font-size':l.size,'font-family':'Georgia,serif','text-anchor':'middle','dominant-baseline':'middle'});const lines=l.text.split('\\n');lines.forEach((line,i)=>text.appendChild(node('tspan',{x,dy:i===0?-(lines.length-1)*l.size*.6:l.size*1.2},line)));g.appendChild(text);}else if(l.kind==='circle')g.appendChild(node('ellipse',{cx:x,cy:y,rx:w/2,ry:h/2,fill:l.color}));else if(l.kind==='line')g.appendChild(node('line',{x1:x-w/2,x2:x+w/2,y1:y,y2:y,stroke:l.color,'stroke-width':4}));else g.appendChild(node('rect',{x:x-w/2,y:y-h/2,width:w,height:h,fill:l.color,rx:12}));
+if(l.kind==='text'){const text=node('text',{x,y,fill:l.color,'font-size':l.size,'font-family':FONTS[l.font]||FONTS.serif,'font-weight':l.font==='sans'?600:400,'text-anchor':'middle','dominant-baseline':'middle'});const lines=l.text.split('\\n');lines.forEach((line,i)=>text.appendChild(node('tspan',{x,dy:i===0?-(lines.length-1)*l.size*.6:l.size*1.2},line)));g.appendChild(text);}else if(l.kind==='circle')g.appendChild(node('ellipse',{cx:x,cy:y,rx:w/2,ry:h/2,fill:l.color}));else if(l.kind==='line')g.appendChild(node('line',{x1:x-w/2,x2:x+w/2,y1:y,y2:y,stroke:l.color,'stroke-width':4}));else g.appendChild(node('rect',{x:x-w/2,y:y-h/2,width:w,height:h,fill:l.color,rx:12}));
 if(l.effect==='reveal'){const clip=node('clipPath',{id:'clip'+stage.children.length});clip.appendChild(node('rect',{x:x-w/2,y:y-h/2,width:w*p,height:h}));stage.appendChild(clip);g.setAttribute('clip-path',`url(#${clip.id})`);}stage.appendChild(g);}
-seek.value=time;clock.textContent=`${time.toFixed(2)} / ${total.toFixed(2)} s`;document.querySelector('#scene').textContent=scene.name;return time;}
+seek.value=time;clock.textContent=`${time.toFixed(2)} / ${total.toFixed(2)} s`;document.querySelector('#scene').textContent=scene.name;tell();return time;}
 window.motionSeek=draw;window.motionComposition=c;window.motionDuration=total;
-function frame(now){if(playing){if(prev!==undefined)draw(time+(now-prev)/1000);if(time>=total){playing=false;play.textContent='Reproducir';}prev=now;requestAnimationFrame(frame);}}
-play.onclick=()=>{playing=!playing;if(playing){if(time>=total)draw(0);prev=undefined;requestAnimationFrame(frame);}play.textContent=playing?'Pausar':'Reproducir';};seek.oninput=()=>{playing=false;play.textContent='Reproducir';draw(seek.value);};
+function frame(now){if(playing){if(prev!==undefined)draw(time+(now-prev)/1000);if(time>=total){playing=false;play.textContent='__W_PLAY__';}prev=now;requestAnimationFrame(frame);}}
+play.onclick=()=>{playing=!playing;if(playing){if(time>=total)draw(0);prev=undefined;requestAnimationFrame(frame);}play.textContent=playing?'__W_PAUSE__':'__W_PLAY__';};seek.oninput=()=>{playing=false;play.textContent='__W_PLAY__';draw(seek.value);};
+addEventListener('message',e=>{if(e.source===parent&&typeof e.data?.motionSeek==='number'){playing=false;play.textContent='__W_PLAY__';draw(e.data.motionSeek);}});
 function save(name,type,value){const u=URL.createObjectURL(new Blob([value],{type}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 document.querySelector('#json').onclick=()=>save('motion.json','application/json',JSON.stringify(c,null,2));document.querySelector('#download').onclick=()=>save('motion.html','text/html','<!doctype html>'+document.documentElement.outerHTML);
 draw(initial);

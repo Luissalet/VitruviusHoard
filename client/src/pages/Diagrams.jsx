@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from "../copilot-hooks.js";
-import { Empty, ConfirmButton } from "../components/ui.jsx";
+import Bench, { Earlier } from "../components/Bench.jsx";
 import { clock } from "../format.js";
 import DiagramEditor from "../components/diagram-editor/DiagramEditor.jsx";
 
@@ -22,18 +22,11 @@ function sourceBody(text) {
 }
 
 function Gates({ gates, t }) {
-  return (
-    <ul className="flex flex-col gap-1 text-[12px]">
-      {gates.map((g) => (
-        <li key={g.id} className="flex flex-wrap items-baseline gap-2">
-          <span className={g.ok ? "chip chip-ok" : "chip chip-danger"}>{g.ok ? t("dg_gate_ok") : t("dg_gate_fail")}</span>
-          <code>{g.id}</code>
-          <span className="help">{g.detail}</span>
-          {g.items && g.items.length > 0 && <span className="help">· {g.items.join(" · ")}</span>}
-        </li>
-      ))}
-    </ul>
-  );
+  return <ul className="bench-lines">{gates.map((g) => <li key={g.id}>
+    <span className={`h-ins ${g.ok ? "h-ins-ok" : "h-ins-x"}`}>{g.ok ? t("dg_gate_ok") : t("dg_gate_fail")}</span>
+    <span title={g.id}>{g.detail || g.id}</span>
+    {g.items && g.items.length > 0 && <p className="help">{g.items.join(", ")}</p>}
+  </li>)}</ul>;
 }
 
 function BrandForm({ t, notify, onSaved }) {
@@ -55,34 +48,19 @@ function BrandForm({ t, notify, onSaved }) {
       setBusy(false);
     }
   };
-  return (
-    <div className="panel flex flex-col gap-3">
-      <h2 className="text-[14px] font-semibold">{t("dg_brand_title")}</h2>
-      <div>
-        <label className="label" htmlFor="dg-brand-name">{t("dg_brand_name")}</label>
-        <input id="dg-brand-name" className="field" value={name} onChange={(e) => setName(e.target.value)} />
-      </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <label className="label" htmlFor="dg-brand-url">{t("dg_brand_url")}</label>
-          <input id="dg-brand-url" className="field" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} />
-        </div>
-        <button type="button" className="btn btn-sm" disabled={busy || !url} onClick={() => save("url")}>{t("dg_brand_from_url")}</button>
-      </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <div>
-          <label className="label" htmlFor="dg-brand-accent">{t("dg_brand_accent")}</label>
-          <input id="dg-brand-accent" type="color" value={accent} onChange={(e) => setAccent(e.target.value)} />
-        </div>
-        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => save("colors")}>{t("dg_brand_from_color")}</button>
-      </div>
-      <p className="help">{t("dg_brand_help")}</p>
-    </div>
-  );
+  return <details className="diagram-brand">
+    <summary>{t("dg_brand_title")}</summary>
+    <label>{t("dg_brand_name")}<input id="dg-brand-name" className="field" value={name} onChange={(e) => setName(e.target.value)} /></label>
+    <div className="diagram-pair"><label>{t("dg_brand_url")}<input id="dg-brand-url" className="field" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} /></label>
+      <button type="button" className="btn" disabled={busy || !url} onClick={() => save("url")}>{t("dg_brand_from_url")}</button></div>
+    <div className="diagram-pair"><label>{t("dg_brand_accent")}<input id="dg-brand-accent" type="color" value={accent} onChange={(e) => setAccent(e.target.value)} /></label>
+      <button type="button" className="btn" disabled={busy} onClick={() => save("colors")}>{t("dg_brand_from_color")}</button></div>
+  </details>;
 }
 
 export default function Diagrams() {
-  const { t, notify } = useApp();
+  const { t, notify, lang } = useApp();
+  const [tab, setTab] = useState("editor");
   const [text, setText] = useState(SAMPLE);
   const [intent, setIntent] = useState("");
   const [card, setCard] = useState(null);
@@ -156,95 +134,45 @@ export default function Diagrams() {
   };
 
   const files = result && result.files;
-  return (
-    <div className="flex flex-col gap-5">
-      <header>
-        <h1 className="text-[20px] font-semibold">{t("nav_diagrams")}</h1>
-        <p className="help mt-1">{t("dg_intro")}</p>
-      </header>
-      <DiagramEditor />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex flex-col gap-4 min-w-0">
-          <div className="panel flex flex-col gap-3">
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-0 flex-1">
-                <label className="label" htmlFor="dg-intent">{t("dg_intent")}</label>
-                <input id="dg-intent" className="field" value={intent} onChange={(e) => setIntent(e.target.value)}
-                       placeholder={t("dg_intent_ph")} onKeyDown={(e) => e.key === "Enter" && suggest()} />
-              </div>
-              <button type="button" className="btn btn-sm" onClick={suggest}>{t("dg_suggest")}</button>
-              <div>
-                <label className="label" htmlFor="dg-type">{t("dg_type")}</label>
-                <select id="dg-type" className="field" value={kind} onChange={(e) => chooseKind(e.target.value)}>
-                  <option value="">{t("dg_type_any")}</option>
-                  {Object.keys(catalogue.types).map((k) => <option key={k} value={k}>{k}</option>)}
-                </select>
-              </div>
-            </div>
-            {card && card.card && (
-              <div className="text-[12px] flex flex-col gap-1">
-                <div><strong>{card.type}</strong> · {card.question}</div>
-                <div className="help">{card.card.use}</div>
-                <div className="help"><code>{card.card.fields}</code></div>
-                <button type="button" className="btn-link self-start" onClick={() => setText(JSON.stringify(card.card.example, null, 2))}>
-                  {t("dg_use_example")}
-                </button>
-              </div>
-            )}
-            <div>
-              <label className="label" htmlFor="dg-source">{t("dg_source")}</label>
-              <textarea id="dg-source" className="field font-mono text-[12px]" rows={12} value={text} onChange={(e) => setText(e.target.value)} />
-            </div>
-            <div className="flex flex-wrap items-end gap-2">
-              <div>
-                <label className="label" htmlFor="dg-profile">{t("dg_profile")}</label>
-                <select id="dg-profile" className="field" value={profile} onChange={(e) => setProfile(e.target.value)}>
-                  <option value="">{t("dg_profile_default")}</option>
-                  {brands.map((b) => <option key={b.profile} value={b.profile}>{b.name}</option>)}
-                  {systems.map((s) => <option key={s.id} value={s.id}>{t("nav_tokens")}: {s.name}</option>)}
-                </select>
-              </div>
-              <button type="button" className="btn btn-primary" disabled={busy || !text.trim()} onClick={draw}>
-                {busy ? t("dg_drawing") : t("dg_draw")}
-              </button>
-            </div>
-          </div>
-          {result && (
-            <div className="panel flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[14px] font-semibold">{result.title || result.type} <span className={result.ok ? "chip chip-ok" : "chip chip-amber"}>{result.ok ? t("dg_all_gates") : `${(result.failed || []).length} ${t("dg_failed_gates")}`}</span></h2>
-                <div className="flex gap-1">
-                  {files && Object.keys(files).map((m) => (
-                    <button key={m} type="button" className={mode === m ? "btn btn-sm btn-active" : "btn btn-sm"} onClick={() => setMode(m)}>{t(`dg_mode_${m}`)}</button>
-                  ))}
-                  {files && files[mode] && <a className="btn btn-sm" href={files[mode]} download={`${result.id || "diagram"}-${mode}.svg`}>{t("dg_download")}</a>}
-                </div>
-              </div>
-              {files && files[mode] && (
-                <div className="overflow-auto rounded-md border" style={{ borderColor: "var(--line)" }}>
-                  <img src={files[mode]} alt={result.title || result.type} className="max-w-none" />
-                </div>
-              )}
-              <Gates gates={result.gates || []} t={t} />
-            </div>
-          )}
-        </div>
-        <div className="flex flex-col gap-4">
-          <BrandForm t={t} notify={notify} onSaved={(p) => { setProfile(p); load(); }} />
-          <div className="panel flex flex-col gap-2">
-            <h2 className="text-[14px] font-semibold">{t("dg_recent")}</h2>
-            {recent.length === 0 && <Empty>{t("dg_none")}</Empty>}
-            {recent.map((r) => (
-              <div key={r.id} className="flex items-center justify-between gap-2 text-[12px]">
-                <button type="button" className="btn-link truncate text-left" onClick={() => open(r.id)}>{r.title || r.type}</button>
-                <span className="help shrink-0">{r.title ? `${r.type} · ` : ""}{clock(r.created_ts)}</span>
-                <ConfirmButton t={t}
-                               onConfirm={async () => { await api.diagramDelete(r.id); if (result && result.id === r.id) setResult(null); load(); }} />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  const tabs = <div className="h-seg" role="tablist">{[["editor", t("dg_tab_editor")], ["text", t("dg_tab_text")]].map(([k, name]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{name}</button>)}</div>;
+  if (tab === "editor") return <>
+    <header className="page-bar"><h1>{t("nav_diagrams")}</h1>{tabs}</header>
+    <DiagramEditor />
+  </>;
+  const side = <>
+    <form onSubmit={(e) => { e.preventDefault(); draw(); }}>
+      <div className="diagram-pair"><label className="label" htmlFor="dg-intent">{t("dg_intent")}
+        <input id="dg-intent" className="field" value={intent} onChange={(e) => setIntent(e.target.value)} placeholder={t("dg_intent_ph")} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); suggest(); } }} /></label>
+        <button type="button" className="btn" onClick={suggest}>{t("dg_suggest")}</button></div>
+      <label className="label" htmlFor="dg-type">{t("dg_type")}
+        <select id="dg-type" className="field" value={kind} onChange={(e) => chooseKind(e.target.value)}>
+          <option value="">{t("dg_type_any")}</option>
+          {Object.keys(catalogue.types).map((k) => <option key={k} value={k}>{k}</option>)}
+        </select></label>
+      {card && card.card && <div className="diagram-type"><b>{card.type}</b><p>{card.question}</p><p className="help">{card.card.use}</p>
+        <button type="button" className="btn btn-sm" onClick={() => setText(JSON.stringify(card.card.example, null, 2))}>{t("dg_use_example")}</button></div>}
+      <label className="label" htmlFor="dg-source">{t("dg_source")}
+        <textarea id="dg-source" className="field mono" rows={14} spellCheck="false" value={text} onChange={(e) => setText(e.target.value)} /></label>
+      <label className="label" htmlFor="dg-profile">{t("dg_profile")}
+        <select id="dg-profile" className="field" value={profile} onChange={(e) => setProfile(e.target.value)}>
+          <option value="">{t("dg_profile_default")}</option>
+          {brands.map((b) => <option key={b.profile} value={b.profile}>{b.name}</option>)}
+          {systems.map((s) => <option key={s.id} value={s.id}>{t("nav_tokens")}: {s.name}</option>)}
+        </select></label>
+      <button type="submit" className="btn btn-primary" disabled={busy || !text.trim()}>{busy ? t("dg_drawing") : t("dg_draw")}</button>
+    </form>
+    <BrandForm t={t} notify={notify} onSaved={(p) => { setProfile(p); load(); }} />
+    <Earlier title={t("dg_recent")} es={lang === "es"} current={result?.id} rows={recent.map((r) => ({ id: r.id, title: r.title || r.type, detail: clock(r.created_ts) }))} onOpen={open}
+      onDelete={async (id) => { await api.diagramDelete(id); if (result && result.id === id) setResult(null); load(); }} />
+  </>;
+  return <Bench request title={t("nav_diagrams")} tabs={tabs} side={side} actions={files && <>
+    <div className="h-seg" role="group">{Object.keys(files).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{t(`dg_mode_${m}`)}</button>)}</div>
+    {files[mode] && <a className="btn" href={files[mode]} download={`${result.id || "diagram"}-${mode}.svg`}>{t("dg_download")}</a>}</>}>
+    {!result && <div className="h-vacio"><b>{t("dg_none")}</b></div>}
+    {result && <>
+      {files && files[mode] && <div className="diagram-sheet"><img src={files[mode]} alt={result.title || result.type} /></div>}
+      <div className="bench-score"><b>{result.title || result.type}</b><span className={`h-ins ${result.ok ? "h-ins-ok" : "h-ins-av"}`}>{result.ok ? t("dg_all_gates") : `${(result.failed || []).length} ${t("dg_failed_gates")}`}</span></div>
+      <Gates gates={result.gates || []} t={t} />
+    </>}
+  </Bench>;
 }

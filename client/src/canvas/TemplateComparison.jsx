@@ -26,7 +26,7 @@ function Sample({ url, alt, choose, es, name }) {
 
 export function styleName(style, es) {
   if (es || !style.seed) return style.name;
-  return (style.mode === "light" ? "Light" : "Dark") + " · " + style.seed;
+  return (style.mode === "light" ? "Light" : "Dark") + ", " + style.seed;
 }
 
 function Pair({ es, chosen, page, mobile, side, setSide, pair, alternatives, setOther, choose }) {
@@ -40,25 +40,25 @@ function Pair({ es, chosen, page, mobile, side, setSide, pair, alternatives, set
   return <>
     <div className="template-compare-switch">
       {Object.entries(pair).map(([slot, style]) => <button type="button" className="btn" key={slot}
-        aria-pressed={side === slot} onClick={() => setSide(slot)}>{slot} · {styleName(style, es)}</button>)}
+        aria-pressed={side === slot} onClick={() => setSide(slot)}>{slot}, {styleName(style, es)}</button>)}
     </div>
     <div className="template-pair" data-phone={mobile}>
       {Object.entries(pair).map(([slot, style]) => <section key={slot} data-active={side === slot}>
         {!alternatives ? <div className="template-accent-info">
-            <strong>{slot} · {style.adjusted ? (es ? "Ajustado" : "Adjusted") : (es ? "Exacto" : "Exact")}</strong>
+            <strong>{slot}, {style.adjusted ? (es ? "Ajustado" : "Adjusted") : (es ? "Exacto" : "Exact")}</strong>
             <span title={es ? "Acento aplicado" : "Applied accent"} style={{ backgroundColor: style.colors.primary, color: style.colors["on-primary"] }}>
               {style.colors.primary}
             </span>
             <small>{es ? "Botón" : "Button"} {style.ratios.button}∶1</small>
-          </div> : slot === "A" ? <strong>A · {styleName(style, es)}</strong> :
+          </div> : slot === "A" ? <strong>A, {styleName(style, es)}</strong> :
           <label>B
             <select className="field" aria-label={es ? "Estilo B" : "Style B"} value={style.id}
               onChange={event => setOther(event.target.value)}>
               {alternatives.map(item => <option key={item.id} value={item.id}>{styleName(item, es)}</option>)}
             </select>
           </label>}
-        <Sample key={url(style)} url={url(style)} alt={chosen.name + " · " + styleName(style, es)}
-          name={slot + " · " + styleName(style, es)} es={es} choose={() => choose(style)} />
+        <Sample key={url(style)} url={url(style)} alt={chosen.name + ", " + styleName(style, es)}
+          name={slot + ", " + styleName(style, es)} es={es} choose={() => choose(style)} />
       </section>)}
     </div>
   </>;
@@ -156,13 +156,13 @@ export default function TemplateComparison({ es, chosen, page, onChoose, seeds, 
     <dialog className="template-compare" data-colours={!!seeds} ref={dialog} aria-label={title} onClose={() => setOpen(false)}>
       {open && <>
         <div className="template-compare-bar">
-          <strong>{chosen.name}{page.path !== "/" && " · " + (page.title || page.path)}</strong>
+          <strong>{chosen.name}{page.path !== "/" && ", " + (page.title || page.path)}</strong>
           <div role="group" aria-label={es ? "Ancho de captura" : "Capture width"}>
             <button type="button" className="btn" aria-pressed={!mobile} onClick={() => setMobile(false)}>
-              {es ? "Escritorio" : "Desktop"} · 1180
+              {es ? "Escritorio" : "Desktop"}, 1180
             </button>
             <button type="button" className="btn" aria-pressed={mobile} onClick={() => setMobile(true)}>
-              {es ? "Móvil" : "Mobile"} · 390
+              {es ? "Móvil" : "Mobile"}, 390
             </button>
           </div>
           <button type="button" className="btn" onClick={() => dialog.current.close()}>{es ? "Cerrar" : "Close"}</button>

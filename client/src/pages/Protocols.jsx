@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
+import Bench from "../components/Bench.jsx";
 
 const STATUS_CLASS = { violated: "chip chip-danger", holds: "chip chip-ok", inconclusive: "chip chip-amber" };
 const show = (v) => (v === null ? "null" : typeof v === "object" ? JSON.stringify(v) : String(v));
@@ -14,7 +15,7 @@ function Trace({ violation, t }) {
           <tr key={i}>
             <td className="mono">{i + 1}</td>
             <td className="mono">{s.process}</td>
-            <td>{s.kind === "crash" ? <span className="chip chip-danger">{t("pr_crash")} · {s.label}</span> : <span className="mono">{s.label}{s.branch !== null && s.branch !== undefined ? ` [${s.branch + 1}]` : ""}</span>}</td>
+            <td>{s.kind === "crash" ? <span className="chip chip-danger">{t("pr_crash")}, {s.label}</span> : <span className="mono">{s.label}{s.branch !== null && s.branch !== undefined ? ` [${s.branch + 1}]` : ""}</span>}</td>
             <td className="mono">
               {Object.entries(s.changes).map(([k, [a, b]]) => <div key={k}>{k}: {show(a)} → {show(b)}</div>)}
               {Object.entries(s.local_changes).map(([k, [a, b]]) => <div key={k} className="help">{s.process}.{k}: {show(a)} → {show(b)}</div>)}
@@ -79,12 +80,7 @@ export default function Protocols() {
   };
 
   const v = result?.violation;
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-[22px] font-semibold">{t("pr_title")}</h1>
-        <p className="help mt-1" style={{ maxWidth: 760 }}>{t("pr_intro")}</p>
-      </div>
+  return <Bench title={t("pr_title")} side={<>
       <form className="panel flex flex-col gap-3" onSubmit={check} aria-busy={busy}>
         <div className="flex gap-3 flex-wrap items-end">
           <div>
@@ -97,14 +93,15 @@ export default function Protocols() {
             <label className="label" htmlFor="pr-seconds">{t("pr_seconds")}</label>
             <input id="pr-seconds" className="field" style={{ width: 90 }} type="number" min="1" max="3600" value={seconds} onChange={(e) => setSeconds(e.target.value)} />
           </div>
-          <button type="submit" className="btn btn-primary" data-testid="protocol-run" disabled={busy}>{busy ? t("pr_running") : t("pr_run")}</button>
+          
         </div>
         <label className="label" htmlFor="pr-spec">{t("pr_spec")}</label>
         <textarea id="pr-spec" className="field mono" style={{ minHeight: 320, fontSize: 12 }} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} data-testid="protocol-spec" />
         <p className="help">{t("pr_spec_help")}</p>
+        <button type="submit" className="btn btn-primary" data-testid="protocol-run" disabled={busy}>{busy ? t("pr_running") : t("pr_run")}</button>
       </form>
-
-      {result && (
+    </>}>
+    {result && (
         <div className="panel flex flex-col gap-2" data-testid="protocol-result">
           <div className="flex items-center gap-2 flex-wrap">
             <span className={STATUS_CLASS[result.status] || "chip"} data-testid="protocol-status">{t(`pr_status_${result.status}`)}</span>
@@ -115,7 +112,7 @@ export default function Protocols() {
           </div>
           {v && (
             <>
-              <h3 className="text-[13px] font-semibold mt-2">{t(`pr_kind_${v.kind}`)}: {v.property} · {v.length} {t("pr_steps")}</h3>
+              <h3 className="text-[13px] font-semibold mt-2">{t(`pr_kind_${v.kind}`)}: {v.property}, {v.length} {t("pr_steps")}</h3>
               <Trace violation={v} t={t} />
               <details><summary className="cursor-pointer help">{t("pr_final_state")}</summary><pre className="mono text-[11px] overflow-auto">{JSON.stringify(v.final_state, null, 2)}</pre></details>
               <div className="flex gap-2 flex-wrap">
@@ -128,10 +125,10 @@ export default function Protocols() {
             <div data-testid="protocol-replay-result">
               <p role="status" className="text-[12.5px]">
                 {t(replay.status === "violated" ? "pr_status_violated" : "pr_replay_completed")}
-                {replay.status === "violated" && ` · ${t("pr_step")} ${replay.at_step} · ${t(`pr_kind_${replay.kind}`)}: ${replay.property}`}
+                {replay.status === "violated" && `, ${t("pr_step")} ${replay.at_step}, ${t(`pr_kind_${replay.kind}`)}: ${replay.property}`}
               </p>
               <ol className="text-[12.5px] mono">
-                {replay.steps.map((s, i) => <li key={i}>{s.process} · {s.label}{s.branch !== null && s.branch !== undefined ? ` [${s.branch + 1}]` : ""}{s.kind === "crash" ? ` (${t("pr_crash")})` : ""}{s.broken.length ? ` ✗ ${s.broken.join(", ")}` : " ✓"}</li>)}
+                {replay.steps.map((s, i) => <li key={i}>{s.process}, {s.label}{s.branch !== null && s.branch !== undefined ? ` [${s.branch + 1}]` : ""}{s.kind === "crash" ? ` (${t("pr_crash")})` : ""}{s.broken.length ? ` ✗ ${s.broken.join(", ")}` : " ✓"}</li>)}
               </ol>
             </div>
           )}
@@ -139,6 +136,6 @@ export default function Protocols() {
           <ul className="help pl-4" style={{ listStyle: "disc" }}>{result.assumptions.map((a) => <li key={a}>{a}</li>)}</ul>
         </div>
       )}
-    </div>
-  );
+    {!result && <div className="h-vacio"><b>{busy ? t("pr_running") : t("pr_not_run")}</b></div>}
+  </Bench>;
 }

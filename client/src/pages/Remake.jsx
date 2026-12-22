@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
+import Bench, { Earlier } from "../components/Bench.jsx";
 import { useCopilotRefresh } from "../copilot-hooks.js";
 import { Empty } from "../components/ui.jsx";
 import { Slider } from "./Parity.jsx";
@@ -104,7 +105,7 @@ function Pieces({ project, es }) {
       {s.colores?.length > 0 && (
         <div className="flex gap-1 flex-wrap">{s.colores.map((c) => <span key={c.c} title={c.c} style={{ width: 22, height: 22, borderRadius: 4, background: c.c, border: "1px solid var(--line)" }} />)}</div>
       )}
-      <div className="help">{Object.entries(groups).filter(([, v]) => v.length).map(([k, v]) => `${v.length} ${names[k] || k}`).join(" · ") || (es ? "Sin enlaces." : "No links.")}</div>
+      <div className="help">{Object.entries(groups).filter(([, v]) => v.length).map(([k, v]) => `${v.length} ${names[k] || k}`).join(", ") || (es ? "Sin enlaces." : "No links.")}</div>
       {project.assets?.count > 0 && (
         <details>
           <summary className="help" style={{ cursor: "pointer" }}>{es ? `Recursos descargados (${project.assets.count}) y su licencia` : `Downloaded files (${project.assets.count}) and their licence`}</summary>
@@ -149,9 +150,9 @@ function Fidelity({ project, round, es }) {
       <div className="flex gap-2 flex-wrap items-center">
         <h2 className="text-[15px] font-semibold" style={{ margin: 0 }}>{es ? `Fidelidad de la ronda ${data.round}` : `Round ${data.round} fidelity`}</h2>
         <span className={`chip ${data.score >= (data.target || 1) ? "chip-ok" : ""}`} data-testid="remake-fidelity-score">{pct(data.score)}</span>
-        <span className="help">{es ? `${data.passed} de ${data.cases} pantallas pasan` : `${data.passed} of ${data.cases} screens pass`} · SSIM {es ? "medio" : "mean"} {data.visual_mean ?? "—"}
-          {data.functional_rate !== null && data.functional_rate !== undefined ? ` · ${es ? "elementos" : "elements"} ${pct(data.functional_rate)}` : ""}
-          {data.target ? ` · ${es ? "objetivo" : "target"} ${pct(data.target)}` : ""}</span>
+        <span className="help">{es ? `${data.passed} de ${data.cases} pantallas pasan` : `${data.passed} of ${data.cases} screens pass`}, SSIM {es ? "medio" : "mean"} {data.visual_mean ?? "—"}
+          {data.functional_rate !== null && data.functional_rate !== undefined ? `, ${es ? "elementos" : "elements"} ${pct(data.functional_rate)}` : ""}
+          {data.target ? `, ${es ? "objetivo" : "target"} ${pct(data.target)}` : ""}</span>
       </div>
       <p className="help" style={{ margin: 0 }}>{es
         ? "Cada pantalla de cada anchura es un caso: pasa si su SSIM normalizado llega a 0,99 y están los títulos, enlaces, botones y campos de la referencia que caen en ella. Las zonas que más difieren van marcadas y numeradas sobre la captura del clon."
@@ -159,7 +160,7 @@ function Fidelity({ project, round, es }) {
       <div className="flex gap-2 flex-wrap">
         {data.widths.map((x, i) => (
           <button key={x.width} type="button" className={`btn btn-sm ${i === tab ? "btn-active" : ""}`} aria-pressed={i === tab} onClick={() => setTab(i)}>
-            {x.width} px · {pct(x.score)}
+            {x.width} px, {pct(x.score)}
           </button>
         ))}
       </div>
@@ -169,7 +170,7 @@ function Fidelity({ project, round, es }) {
             <div className="flex gap-1 flex-wrap" data-testid="remake-fidelity-screens">
               {w.screens.map((s) => (
                 <span key={s.index} className={`chip ${s.passed ? "chip-ok" : "chip-danger"}`} title={`${es ? "elementos" : "elements"} ${s.checks_ok}/${s.checks}`}>
-                  {es ? "P" : "S"}{s.index + 1} · {s.score.toFixed(3)}
+                  {es ? "P" : "S"}{s.index + 1}, {s.score.toFixed(3)}
                 </span>
               ))}
             </div>
@@ -246,6 +247,7 @@ export default function Remake({ param }) {
     return () => { alive = false; };
   }, [shownRound?.parity_id]);
 
+  const [bank, setBank] = useState(false);
   const submit = async (event) => {
     event.preventDefault();
     const list = parseWidths(widths);
@@ -279,19 +281,12 @@ export default function Remake({ param }) {
   const width = run ? run.widths[Math.min(tab, run.widths.length - 1)] : null;
   const st = project ? (STATUS[project.status] || STATUS.queued) : null;
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-[22px] font-semibold">{es ? "Rehacer una web" : "Remake a web page"}</h1>
-        <p className="help mt-1" style={{ maxWidth: 820 }}>{es
-          ? "Rehace una página a partir de su URL o de una captura hasta alcanzar la paridad visual en escritorio y móvil. Se captura la referencia congelada (estructura, textos, paleta, fuentes, imágenes y CSS); la primera versión es la propia página copiada (sin rastreadores ni scripts) o una reconstrucción en HTML y CSS nuevos escrita por el modelo global de la familia; después se mide pantalla a pantalla y se corrige en bucle la primera pantalla que falla de cada anchura. Una ronda que empeora se deshace. No se rehacen páginas con comprobación anti-robots ni con formularios de inicio de sesión o de pago."
-          : "Remakes a page from its URL or a screenshot until it reaches visual parity on desktop and mobile. The reference is captured frozen (structure, texts, palette, fonts, images and CSS); the first version is the page itself copied (without trackers or scripts) or a rebuild in new HTML and CSS written by the family's global model; then it is measured screen by screen and the first failing screen of each width is fixed in a loop. A round that scores lower is undone. Pages behind a bot check or with sign-in or payment forms are not remade."}</p>
-      </div>
-
+  return <Bench request title={es ? "Rehacer una web" : "Remake a web page"} tabs={<div className="h-seg" role="group" aria-label={es ? "Vista" : "View"}>
+      <button type="button" aria-pressed={!bank} onClick={() => setBank(false)}>{es ? "Páginas" : "Pages"}</button><button type="button" aria-pressed={bank} onClick={() => setBank(true)}>{es ? "Banco de pruebas" : "Benchmark"}</button></div>} side={<>
       <form className="panel flex flex-col gap-3" onSubmit={submit} aria-busy={busy} data-testid="remake-form">
-        <div className="flex gap-2 flex-wrap" role="radiogroup" aria-label={es ? "Referencia" : "Reference"}>
-          <button type="button" className={`btn btn-sm ${source === "url" ? "btn-active" : ""}`} aria-pressed={source === "url"} onClick={() => setSource("url")}>{es ? "Desde una URL" : "From a URL"}</button>
-          <button type="button" className={`btn btn-sm ${source === "image" ? "btn-active" : ""}`} aria-pressed={source === "image"} onClick={() => setSource("image")} data-testid="remake-source-image">{es ? "Desde una captura" : "From a screenshot"}</button>
+        <div className="h-seg" role="radiogroup" aria-label={es ? "Referencia" : "Reference"}>
+          <button type="button" aria-pressed={source === "url"} onClick={() => setSource("url")}>{es ? "Desde una URL" : "From a URL"}</button>
+          <button type="button" aria-pressed={source === "image"} onClick={() => setSource("image")} data-testid="remake-source-image">{es ? "Desde una captura" : "From a screenshot"}</button>
         </div>
         {source === "url" ? (
           <div>
@@ -350,10 +345,11 @@ export default function Remake({ param }) {
         </div>
         <div><button type="submit" className="btn btn-primary" data-testid="remake-run" disabled={busy}>{busy ? (es ? "Empezando…" : "Starting…") : (es ? "Rehacer" : "Remake")}</button></div>
       </form>
-
-      <Benchmark es={es} notify={notify} openRemake={open} />
-
-      {project && (
+      <Earlier title={es ? "Proyectos" : "Projects"} testid="remake-history" item="remake-history-item" es={es} current={project?.id} onDelete={remove} onOpen={(id) => { setBank(false); setRoundN(null); setTab(0); open(id); }}
+        rows={history.map((h) => { const s = STATUS[h.status] || STATUS.queued; return { id: h.id, title: (h.label || h.source || "").replace(/^https?:\/\//, ""), mark: h.passed ? (es ? "Pasa" : "Pass") : es ? s[0] : s[1], good: h.passed ? true : h.status === "failed" ? false : undefined, detail: h.best_score == null ? when(h.created_ts) : `${h.best_score} %` }; })} />
+    </>}>
+    {bank && <Benchmark es={es} notify={notify} openRemake={(id) => { setBank(false); open(id); }} />}
+    {!bank && <>{project && (
         <div className="flex flex-col gap-3" data-testid="remake-project" data-status={project.status} data-passed={project.passed ? "true" : "false"}>
           <div className="panel flex flex-col gap-2" style={{ borderColor: project.passed ? "var(--ok)" : project.status === "failed" ? "var(--danger)" : undefined }}>
             <div className="flex gap-3 items-center flex-wrap">
@@ -365,7 +361,7 @@ export default function Remake({ param }) {
                 <span className="chip" data-testid="remake-fidelity-chip">{es ? "Fidelidad" : "Fidelity"}: {pct(project.fidelity.score)}{project.fidelity_target ? ` / ${pct(project.fidelity_target)}` : ""}</span>
               )}
               <span className="text-[14px] font-semibold" style={{ wordBreak: "break-all" }}>{project.source.url || (es ? "Captura de la página" : "Page screenshot")}</span>
-              <span className="help">{project.mode === "copy" ? (es ? "copia de la página" : "page copy") : (es ? "reconstrucción con el modelo" : "model rebuild")}{project.model ? ` · ${project.model}` : ""}</span>
+              <span className="help">{project.mode === "copy" ? (es ? "copia de la página" : "page copy") : (es ? "reconstrucción con el modelo" : "model rebuild")}{project.model ? `, ${project.model}` : ""}</span>
             </div>
             <div className="help" data-testid="remake-phase">{project.phase}</div>
             <div className="flex gap-2 flex-wrap items-end">
@@ -406,8 +402,8 @@ export default function Remake({ param }) {
                     <tr key={r.n} data-testid="remake-round" data-kept={r.kept ? "true" : "false"} style={{ borderTop: "1px solid var(--line)", background: r.n === shown ? "rgba(127,127,127,.10)" : undefined }}>
                       <td className="py-1">{r.n}</td>
                       <td className="text-[13px]"><span className="chip" style={{ marginRight: 6 }}>{es ? KIND[r.kind]?.[0] : KIND[r.kind]?.[1]}</span>{r.note}{r.error ? <div className="help" style={{ color: "var(--danger)" }}>{r.error}</div> : null}</td>
-                      <td className="help">{(r.widths || []).map((w) => `${w.width} px ${w.score} %${w.passed ? " ✓" : ""}`).join(" · ") || "—"}</td>
-                      <td className="help" data-testid="remake-round-fidelity">{r.fidelity ? `${pct(r.fidelity.score)} · ${r.fidelity.passed}/${r.fidelity.cases}` : "—"}</td>
+                      <td className="help">{(r.widths || []).map((w) => `${w.width} px ${w.score} %${w.passed ? " ✓" : ""}`).join(", ") || "—"}</td>
+                      <td className="help" data-testid="remake-round-fidelity">{r.fidelity ? `${pct(r.fidelity.score)}, ${r.fidelity.passed}/${r.fidelity.cases}` : "—"}</td>
                       <td>
                         {r.passed && <span className="chip chip-ok">{es ? "pasa" : "pass"}</span>}{" "}
                         {r.parity_id && !r.kept && <span className="chip">{es ? "deshecha" : "undone"}</span>}
@@ -427,7 +423,7 @@ export default function Remake({ param }) {
                 <h2 className="text-[15px] font-semibold" style={{ margin: 0 }}>{es ? `Comparación de la ronda ${shown}` : `Round ${shown} comparison`}</h2>
                 {run.widths.map((w, i) => (
                   <button key={w.width} type="button" className={`btn btn-sm ${i === tab ? "btn-active" : ""}`} onClick={() => setTab(i)}>
-                    {w.width} px · {w.score === null ? "—" : `${w.score} %`} {w.passed ? "✓" : "✗"}
+                    {w.width} px, {w.score === null ? "—" : `${w.score} %`} {w.passed ? "✓" : "✗"}
                   </button>
                 ))}
                 <a className="btn-link ml-auto" href={at(run.report_url)} target="_blank" rel="noreferrer">{es ? "Página de prueba" : "Test page"}</a>
@@ -455,27 +451,6 @@ export default function Remake({ param }) {
           )}
         </div>
       )}
-
-      <div className="panel" data-testid="remake-history">
-        <h2 className="text-[15px] font-semibold mb-2">{es ? "Proyectos" : "Projects"}</h2>
-        {history.length === 0 ? <Empty>{es ? "Todavía no hay ninguno." : "None yet."}</Empty> : (
-          <ul className="list-none p-0 m-0 flex flex-col gap-2">
-            {history.map((h) => {
-              const s = STATUS[h.status] || STATUS.queued;
-              return (
-                <li key={h.id} className="flex gap-3 items-center flex-wrap" data-testid="remake-history-item">
-                  <span className={s[2]}>{es ? s[0] : s[1]}</span>
-                  {h.passed && <span className="chip chip-ok">{es ? "pasa" : "pass"}</span>}
-                  <span className="text-[13px]" style={{ minWidth: 200, wordBreak: "break-all" }}>{h.label || h.source}</span>
-                  <span className="help">{h.mode === "copy" ? (es ? "copia" : "copy") : (es ? "modelo" : "model")} · {h.rounds} {es ? "rondas" : "rounds"}{h.best_score !== null && h.best_score !== undefined ? ` · ${h.best_score} %` : ""} · {when(h.created_ts)}</span>
-                  <button type="button" className="btn btn-sm ml-auto" onClick={() => { setRoundN(null); setTab(0); open(h.id); }}>{es ? "Abrir" : "Open"}</button>
-                  <button type="button" className="btn btn-sm" onClick={() => remove(h.id)}>{es ? "Borrar" : "Delete"}</button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
+      {!project && <div className="h-vacio"><b>{es ? "Ninguna página abierta" : "No page open"}</b></div>}</>}
+  </Bench>;
 }

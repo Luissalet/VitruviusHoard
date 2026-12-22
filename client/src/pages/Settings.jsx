@@ -133,8 +133,8 @@ export default function Settings() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-[20px] font-semibold">{t("nav_settings")}</h1>
+    <><header className="page-bar"><h1>{t("nav_settings")}</h1></header>
+    <div className="page settings-page">
 
       <div className="panel">
         <h2 className="text-[14px] font-semibold mb-3">{t("settings_status")}</h2>
@@ -201,6 +201,6 @@ export default function Settings() {
           <a href="/README.es.md" target="_blank" rel="noreferrer">README.es.md</a>
         </div>
       </div>
-    </div>
+    </div></>
   );
 }

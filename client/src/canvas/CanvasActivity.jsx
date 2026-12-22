@@ -52,7 +52,7 @@ function CanvasStep({ entry, es }) {
     || (typeof locator === "string" && locator)
     || (entry.target?.ref ? (es ? "Elemento " : "Element ") + entry.target.ref : null);
   return <li className="canvas-step">
-    <strong>{STEP_LABELS[es ? "es" : "en"][entry.kind]} · {actor}</strong>
+    <strong>{STEP_LABELS[es ? "es" : "en"][entry.kind]}, {actor}</strong>
     <span className="chip">{entry.state === "active" ? (es ? "En curso" : "In progress")
       : entry.state === "failed" ? (es ? "Con error" : "Failed") : (es ? "Hecho" : "Done")}</span>
     {target && <code>{target}</code>}
@@ -124,7 +124,7 @@ export function CanvasMaterials({ materials, es }) {
     </details>}
     {warnings.length > 0 && <p className="canvas-materials-warnings">
       <strong>{es ? "Avisos del lint" : "Lint findings"}</strong>
-      <span>{warnings.map(title).join(" · ")}</span>
+      <span>{warnings.map(title).join(", ")}</span>
     </p>}
   </div>;
 }

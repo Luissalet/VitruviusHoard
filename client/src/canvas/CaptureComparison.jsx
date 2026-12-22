@@ -6,14 +6,14 @@ import { headingChange } from "./CanvasType.jsx";
 export function changeLabel(data, es) {
   const format = number => number.toLocaleString(es ? "es-ES" : "en-GB", { maximumFractionDigits: 2 });
   const height = data.size_b[1] - data.size_a[1];
-  const growth = height ? (es ? " · alto " : " · height ") + (height > 0 ? "+" : "") + height + " px" : "";
+  const growth = height ? (es ? ", alto " : ", height ") + (height > 0 ? "+" : "") + height + " px" : "";
   if (data.exact_match) return es ? "Píxeles idénticos" : "Identical pixels";
   if (!data.changed_pixels) {
-    return format(data.raw_changed_pixels) + (es ? " px bajo el umbral · máx. " : " px below threshold · max ") +
+    return format(data.raw_changed_pixels) + (es ? " px bajo el umbral, máx. " : " px below threshold, max ") +
       data.max_channel_delta + "/255";
   }
   const share = data.diff_pct < 0.01 ? "<" + format(0.01) : format(data.diff_pct);
-  return share + "% · " + format(data.changed_pixels) + (es ? " px con cambios" : " changed px") + growth;
+  return share + "%, " + format(data.changed_pixels) + (es ? " px con cambios" : " changed px") + growth;
 }
 
 function frameStyle(region, data) {
@@ -101,12 +101,12 @@ export function Comparison({ before, report, width, es }) {
   };
   return <>
     <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={open}>
-      {change && summary === change ? <>{title}<span>{summary}</span></> : title + " · " + summary}
+      {change && summary === change ? <>{title}<span>{summary}</span></> : title + ", " + summary}
     </button>
     <dialog className="size-compare" ref={ref} aria-label={title} style={{"--capture-width": width + "px"}}
       onClose={() => {setCut(50); setZoom(false); setActive(null);}}>
       <div className="size-controls">
-        <strong>{width} px · {summary}{change && summary !== change && ' · ' + change}</strong>
+        <strong>{width} px, {summary}{change && summary !== change && ', ' + change}</strong>
         <button type="button" className="btn btn-sm" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
           {zoom ? (es ? "Encajar" : "Fit") : "100%"}
         </button>
@@ -116,7 +116,7 @@ export function Comparison({ before, report, width, es }) {
         <div role="status" title={threshold || undefined}>
           {error ? (es ? "No se pudieron comparar los píxeles." : "Pixel comparison unavailable.") :
             data ? changeLabel(data, es) : (es ? "Comparando píxeles…" : "Comparing pixels…")}
-          {data?.partial && <strong>{es ? " · Captura parcial" : " · Partial capture"}</strong>}
+          {data?.partial && <strong>{es ? ", Captura parcial" : ", Partial capture"}</strong>}
         </div>
         {count > 0 && !error && <button type="button" className="btn btn-sm" aria-pressed={highlight}
           onClick={() => setActive(highlight ? null : 0)}>
@@ -127,14 +127,14 @@ export function Comparison({ before, report, width, es }) {
         <button type="button" disabled={count < 2} aria-label={es ? "Zona anterior" : "Previous region"}
           onClick={() => setActive((active + count - 1) % count)}>←</button>
         <button type="button" aria-live="polite" onClick={jump}>
-          {es ? "Zona " : "Region "}{active + 1}/{count} · {region.pixels.toLocaleString(es ? "es-ES" : "en-GB")} px
+          {es ? "Zona " : "Region "}{active + 1}/{count}, {region.pixels.toLocaleString(es ? "es-ES" : "en-GB")} px
         </button>
         <button type="button" disabled={count < 2} aria-label={es ? "Zona siguiente" : "Next region"}
           onClick={() => setActive((active + 1) % count)}>→</button>
       </div> : <div className="size-controls">
         <button type="button" onClick={() => setCut(100)}>{left}</button>
         <input type="range" min="0" max="100" value={cut} aria-label={es ? "División entre capturas" : "Screenshot divider"}
-          aria-valuetext={left + " " + cut + "% · " + right + " " + (100 - cut) + "%"}
+          aria-valuetext={left + " " + cut + "%, " + right + " " + (100 - cut) + "%"}
           onChange={event => setCut(Number(event.target.value))} />
         <button type="button" onClick={() => setCut(0)}>{right}</button>
       </div>}

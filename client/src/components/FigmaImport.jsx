@@ -21,7 +21,7 @@ export function compareText(c, L) {
     parts.push(L(`${c.overlap_diff_pct}% en la zona común`, `${c.overlap_diff_pct}% in the shared area`));
   }
   const label = c.scope === "partial" ? L("comparación parcial", "partial comparison") : L("normalizada", "normalized");
-  return `${s} · ${label}: ${parts.join(", ")}`;
+  return `${s}, ${label}: ${parts.join(", ")}`;
 }
 
 export default function FigmaImport({ lang, notify, onOpenTokens }) {
@@ -107,9 +107,9 @@ export default function FigmaImport({ lang, notify, onOpenTokens }) {
             </div>
             {result && (
               <div className="card mt-3" data-testid="figma-result">
-                <div className="font-semibold text-[13px]">{result.name} · {result.width}×{result.height}px</div>
-                <div className="help mt-1">{result.counts.nodes} {L("nodos", "nodes")} · {result.counts.styles} {L("estilos con nombre", "named styles")} ({result.counts.style_uses} {L("usos", "uses")})
-                  {result.critique?.score !== undefined && ` · ${L("crítica", "critique")} ${result.critique.score}/10 (${result.critique.gate})`}</div>
+                <div className="font-semibold text-[13px]">{result.name}, {result.width}×{result.height}px</div>
+                <div className="help mt-1">{result.counts.nodes} {L("nodos", "nodes")}, {result.counts.styles} {L("estilos con nombre", "named styles")} ({result.counts.style_uses} {L("usos", "uses")})
+                  {result.critique?.score !== undefined && `, ${L("crítica", "critique")} ${result.critique.score}/10 (${result.critique.gate})`}</div>
                 {compareText(result.compare, L) && (
                   <div className="help mt-1" style={result.compare.scope === "partial" ? { color: "var(--warn)" } : undefined} data-testid="figma-compare">
                     {compareText(result.compare, L)}
@@ -142,7 +142,7 @@ export default function FigmaImport({ lang, notify, onOpenTokens }) {
             {!!state?.imports?.length && (
               <div className="mt-3">
                 <div className="label">{L("Importaciones recientes", "Recent imports")}</div>
-                {state.imports.map((i) => <div key={i.import_id} className="help">{i.name} · {i.import_id} {compareText(i.compare, L) ? `· ${compareText(i.compare, L)}` : ""}</div>)}
+                {state.imports.map((i) => <div key={i.import_id} className="help">{i.name}, {i.import_id} {compareText(i.compare, L) ? `· ${compareText(i.compare, L)}` : ""}</div>)}
               </div>
             )}
           </div>

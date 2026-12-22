@@ -190,7 +190,7 @@ function AssayView({ assay, t }) {
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h3 className="text-[13px] font-semibold">{t("assay_title")}</h3>
         <span className={`chip ${assay.works ? "chip-ok" : blockedOnly ? "" : "chip-danger"}`}>
-          {assay.unchecked ? t("assay_unchecked") : blockedOnly ? t("assay_blocked") : assay.works ? t("assay_works") : t("assay_broken")} · {assay.passed}/{assay.planned}
+          {assay.unchecked ? t("assay_unchecked") : blockedOnly ? t("assay_blocked") : assay.works ? t("assay_works") : t("assay_broken")}, {assay.passed}/{assay.planned}
         </span>
       </div>
       <div className="help mt-1">{t("assay_surface")}: {(assay.surface || []).map((s) => `${s.kind} “${s.label || s.selector}”`).join(", ") || "—"}</div>

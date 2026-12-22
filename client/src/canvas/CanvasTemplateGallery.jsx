@@ -444,7 +444,7 @@ export default function CanvasTemplateGallery({ mode, es, description, onDescrip
           {page.thumbnail_mobile && (
             <source media="(max-width:760px)" srcSet={thumbnail(page.thumbnail_mobile, chosen.style)} />
           )}
-          <img src={thumbnail(page.thumbnail, chosen.style)} alt={`${chosen.name} · ${page.title || page.path}`} />
+          <img src={thumbnail(page.thumbnail, chosen.style)} alt={`${chosen.name}, ${page.title || page.path}`} />
         </picture>
       )}
         </aside>

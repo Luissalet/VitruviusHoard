@@ -259,7 +259,7 @@ export default function Library({ param }) {
       <h1>{t("nav_library")}</h1>
       <div className="h-seg library-tabs" role="group" aria-label={t("nav_library")}>{tabs.map(([id, label]) => <button key={id} type="button" aria-pressed={shown === id} onClick={() => { setTab(id); if (param) window.location.hash = "#/library"; }}>{label}</button>)}</div>
     </header>
-    {param === "item" && <div className="page"><LibraryItem /></div>}
+    {param === "item" && <LibraryItem />}
     {shown === "search" && <SearchPanel t={t} lang={lang} s={search} sources={sources.sources} />}
     {["styles", "palettes", "fonts"].includes(shown) && <CatalogPanel key={shown} t={t} lang={lang} kind={shown} />}
     {shown === "brief" && <BriefPanel t={t} lang={lang} />}

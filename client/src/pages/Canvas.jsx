@@ -600,7 +600,7 @@ export default function Canvas({ param }) {
           <Icon size={14} d="m6 9 6 6 6-6"/></button>
         <div id="canvas-project-actions" className="canvas-project-actions" data-expanded={projectActions}>
           {running && <span className="help canvas-version" role="status">{previewRevisionLabel
-            ? <><span className="canvas-version-prefix">{tr("Vista previa", "Preview")} · </span>{previewRevisionLabel}</>
+            ? <><span className="canvas-version-prefix">{tr("Vista previa", "Preview")}, </span>{previewRevisionLabel}</>
             : tr("Vista previa abierta", "Preview open")}</span>}
           {project?.template === "platea" &&
             <CanvasProgramme key={`programme-${project.id}`} id={project.id} es={es} notify={notify} onSaved={syncRevision}

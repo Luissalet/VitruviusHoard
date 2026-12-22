@@ -15,13 +15,13 @@ export function headingChange(previous, latest, es) {
     if (!old) continue;
     if (old.lines === item.lines && old.font_px === item.font_px) {
       if (old.ratio_pct != null && item.ratio_pct != null && old.ratio_pct !== item.ratio_pct) {
-        return item.target.tag.toUpperCase() + (es ? " · Equilibrio " : " · Balance ") +
+        return item.target.tag.toUpperCase() + (es ? ", Equilibrio " : ", Balance ") +
           old.ratio_pct + " → " + item.ratio_pct + "%";
       }
       continue;
     }
-    return item.target.tag.toUpperCase() + " · " + lines(old.lines, es) + " → " + lines(item.lines, es) +
-      " · " + old.font_px + " → " + item.font_px + " px";
+    return item.target.tag.toUpperCase() + ", " + lines(old.lines, es) + " → " + lines(item.lines, es) +
+      ", " + old.font_px + " → " + item.font_px + " px";
   }
   return null;
 }
@@ -31,12 +31,12 @@ export function HeadingList({ headings, es, stale, locate }) {
   return <section className="size-headings">
     <strong>{es ? "Títulos" : "Headings"}</strong>
     {headings.map((item, index) => <div key={index}>
-      <span>{item.font_px} px · {lines(item.lines, es)}</span>
+      <span>{item.font_px} px, {lines(item.lines, es)}</span>
       {item.target ? <button className="btn btn-sm" type="button" disabled={stale}
-        onClick={() => locate(item.target)}>{es ? "Ajustar título" : "Adjust heading"} · {item.text.slice(0, 80)}</button>
+        onClick={() => locate(item.target)}>{es ? "Ajustar título" : "Adjust heading"}, {item.text.slice(0, 80)}</button>
         : <p>{item.text}</p>}
       {item.balance && <small>{es ? "Equilibrar líneas" : "Balance lines"}
-        {item.balance.ratio_pct > item.ratio_pct && " · " + item.ratio_pct + " → " + item.balance.ratio_pct + "%"}
+        {item.balance.ratio_pct > item.ratio_pct && ", " + item.ratio_pct + " → " + item.balance.ratio_pct + "%"}
       </small>}
       {item.fit && <small>{es ? "Propuesta para una línea" : "Single-line suggestion"}</small>}
     </div>)}
@@ -98,7 +98,7 @@ function useTypeTrial(item, frameRef, send, size, width, heading) {
 
 function LineShape({ title, sample, longest }) {
   return <div>
-    <span>{title} · {sample.ratio_pct}%</span>
+    <span>{title}, {sample.ratio_pct}%</span>
     <div aria-hidden="true">
       {sample.line_px.map((px, i) => <i key={i} style={{width: 100 * px / longest + "%"}}/>)}
     </div>
@@ -131,7 +131,7 @@ export function BalanceEditor({ es, item, frameRef, samples, width, setWidth, se
       </button>)}
     </div>
     {suggestion && <>
-      <p>{lines(sample.lines, es)} · {sample.font_px} px</p>
+      <p>{lines(sample.lines, es)}, {sample.font_px} px</p>
       {sample.lines > 1 && <>
         <div className="type-lines">
           <LineShape title="Original" sample={sample} longest={longest}/>

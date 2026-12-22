@@ -11,7 +11,7 @@ function Pattern({ value, es }) {
     const beats = [...row].map((level, step) => level === "0" ? "" :
       (step + 1) + (level === "2" ? (es ? " acento" : " accent") : "")).filter(Boolean);
     const quiet = mute[i] === "1" ? (es ? " (silenciada)" : " (muted)") : "";
-    return trackNames[i] + quiet + " · " + (beats.join(", ") || (es ? "vacía" : "empty"));
+    return trackNames[i] + quiet + ", " + (beats.join(", ") || (es ? "vacía" : "empty"));
   });
   return <>
     <svg viewBox="0 0 320 106" role="img" aria-label={description.join(". ")}>
@@ -21,9 +21,9 @@ function Pattern({ value, es }) {
         {mute[i] === "1" && <path d="M1 9.5H317" stroke="white" strokeWidth="2"/>}
       </g>)}
     </svg>
-    <p>{bpm} BPM · Swing {swing} %</p>
-    <p>{es ? `Golpes audibles · ${hits}` : `Audible hits · ${hits}`}</p>
-    <p>{es ? `Pistas silenciadas · ${muted}` : `Muted tracks · ${muted}`}</p>
+    <p>{bpm} BPM, Swing {swing} %</p>
+    <p>{es ? `Golpes audibles, ${hits}` : `Audible hits, ${hits}`}</p>
+    <p>{es ? `Pistas silenciadas, ${muted}` : `Muted tracks, ${muted}`}</p>
   </>;
 }
 
@@ -34,7 +34,7 @@ function Floor({ value, footprints, es }) {
   const pieces = es ? ["Sofá", "Butaca", "Mesa", "Aparador", "Planta", "Lámpara"]
     : ["Sofa", "Armchair", "Table", "Sideboard", "Plant", "Lamp"];
   const description = items.map(({ kind, x, y, r, finish: colour }) =>
-    `${pieces[kind]} · X ${x} cm, Y ${y} cm, ${r * 90}°, ${es ? "acabado" : "finish"} ${colour + 1}`);
+    `${pieces[kind]}, X ${x} cm, Y ${y} cm, ${r * 90}°, ${es ? "acabado" : "finish"} ${colour + 1}`);
   return <>
     <svg viewBox={`-5 -5 ${w + 10} ${d + 10}`} role="img"
       aria-label={description.join(". ") || (es ? "Sala vacía" : "Empty room")}>
@@ -49,9 +49,9 @@ function Floor({ value, footprints, es }) {
         </g>;
       })}
     </svg>
-    <p>{w} × {d} cm · {es ? `Muebles · ${items.length}` : `Pieces · ${items.length}`}</p>
+    <p>{w} × {d} cm, {es ? `Muebles, ${items.length}` : `Pieces, ${items.length}`}</p>
     <p>{plan ? (es ? "Planta" : "Plan") : (es ? "Volumen" : "Volume")}
-      {grid && (es ? " · Cuadrícula" : " · Grid")}</p>
+      {grid && (es ? ", Cuadrícula" : ", Grid")}</p>
     <p>{rug ? (es ? "Con alfombra" : "Rug on") : (es ? "Sin alfombra" : "Rug off")}</p>
   </>;
 }

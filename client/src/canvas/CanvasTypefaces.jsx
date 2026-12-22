@@ -45,8 +45,8 @@ export function TypefaceMixer({ data, values, es, saving, choose }) {
   function optionLabel(key) {
     const name = data.faces[key].name;
     if (!options.some(k => k !== key && data.faces[k].name === name)) return name;
-    if (key === "heading") return name + (es ? " · Títulos guardados" : " · Saved headings");
-    if (key === "body") return name + (es ? " · Texto guardado" : " · Saved body");
+    if (key === "heading") return name + (es ? ", Títulos guardados" : ", Saved headings");
+    if (key === "body") return name + (es ? ", Texto guardado" : ", Saved body");
     return name;
   }
   function field(key, label, change) {
@@ -88,8 +88,8 @@ export function TypefaceStatus({ choice, saved, trial, es }) {
         ? (es ? "Vista previa sin guardar" : "Unsaved preview") : (es ? "Probando…" : "Trying…")}</strong>}
     {pair && <span>{pair.heading} / {pair.body}</span>}
     {after && before && <>
-      {before.lines > 0 && after.lines > 0 && <span>{es ? "Líneas del título" : "Heading lines"} · {before.lines} → {after.lines} · {after.width} px</span>}
-      {after.overflow > 2 && <strong>{es ? "Sobresale" : "Overflow"} · {after.overflow} px</strong>}
+      {before.lines > 0 && after.lines > 0 && <span>{es ? "Líneas del título" : "Heading lines"}, {before.lines} → {after.lines}, {after.width} px</span>}
+      {after.overflow > 2 && <strong>{es ? "Sobresale" : "Overflow"}, {after.overflow} px</strong>}
     </>}
     <span>{!pair ? (es ? "Se mantienen los estilos locales." : "Local styles are preserved.") :
       embedded ? embedded + (es ? " en el ZIP" : " in the ZIP") :

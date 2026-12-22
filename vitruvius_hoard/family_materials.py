@@ -97,7 +97,7 @@ def page_alone(svc: Any, project_id: str) -> str:
     files = project["files"]
     with svc.app_projects.assay_preview(project_id, project["revision"], deadline=time.monotonic() + 20) as url:
         with urllib.request.urlopen(url.rstrip("/") + "/", timeout=15) as answer:  # noqa: S310 — our own runtime on this machine
-            html = answer.read().decode("utf-8")
+            html = re.sub(r"""\s+data-v(?:src|gen)=(?:"[^"]*"|'[^']*')""", "", answer.read().decode("utf-8"))
 
     def own(address: str) -> Optional[str]:
         name = address.split("?")[0].split("#")[0].lstrip("/")

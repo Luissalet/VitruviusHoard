@@ -159,8 +159,8 @@ function Options({ id, data, frameRef, es, save, close, saving }) {
         "Cannot preview this page. Check its colour variables and stylesheets."}</span> :
         <><strong>{!choice ? (es ? "Guardada" : "Saved") : applied
           ? (es ? "Vista previa sin guardar" : "Unsaved preview") : (es ? "Probando…" : "Trying…")}</strong>
-          <span>{es ? "Contraste con el fondo" : "Contrast on background"} · {es ? "Texto" : "Text"} {shown.ratios.text}∶1
-            {" · "}{es ? "Acento" : "Accent"} {shown.ratios.accent}∶1</span></>}
+          <span>{es ? "Contraste con el fondo" : "Contrast on background"}, {es ? "Texto" : "Text"} {shown.ratios.text}∶1
+            {", "}{es ? "Acento" : "Accent"} {shown.ratios.accent}∶1</span></>}
       {choice?.seed && <span className="palette-result">
         {choice.adjusted ? (es ? "Acento ajustado por contraste" : "Accent adjusted for contrast") :
           (es ? "Acento original" : "Original accent")} <b>{choice.swatches[2]}</b>

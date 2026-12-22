@@ -24,19 +24,19 @@ import OpenItem from "./pages/OpenItem.jsx";
 const PAGES = [
   { path: "projects", key: "nav_projects", icon: "M3 5h18v14H3zM3 9h18M7 13h4M7 16h7", component: Projects, group: "make", own: true },
   { path: "canvas", key: "nav_canvas", icon: "M4 4l6 16 2.3-6.7L19 11z", component: Canvas, group: "make" },
-  { path: "motion", key: "nav_motion", icon: "M4 4h16v16H4zM9 8l7 4-7 4z", component: Motion, group: "make" },
-  { path: "diagrams", key: "nav_diagrams", icon: "M3 4h6v5H3zM15 4h6v5h-6zM9 15h6v5H9zM6 9v3h12V9M12 12v3", component: Diagrams, group: "make" },
-  { path: "studies", key: "nav_studies", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2", component: Studies, group: "make" },
+  { path: "motion", key: "nav_motion", icon: "M4 4h16v16H4zM9 8l7 4-7 4z", component: Motion, group: "make", own: true },
+  { path: "diagrams", key: "nav_diagrams", icon: "M3 4h6v5H3zM15 4h6v5h-6zM9 15h6v5H9zM6 9v3h12V9M12 12v3", component: Diagrams, group: "make", own: true },
+  { path: "studies", key: "nav_studies", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2", component: Studies, group: "make", own: true },
   { path: "tokens", key: "nav_tokens", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7", component: Tokens, group: "style", own: true },
   { path: "library", key: "nav_library", icon: "M4 19.5A2.5 2.5 0 016.5 17H20M4 19.5A2.5 2.5 0 006.5 22H20V4H6.5A2.5 2.5 0 004 6.5v13z", component: Library, group: "style", own: true },
   { path: "gallery", key: "nav_gallery", icon: "M4 5h16v14H4zM4 15l4-4 3 3 5-5 4 4", component: Gallery, group: "style", own: true },
   { path: "critique", key: "nav_critique", icon: "M9 3H5a2 2 0 00-2 2v4m18 0V5a2 2 0 00-2-2h-4m0 18h4a2 2 0 002-2v-4M3 15v4a2 2 0 002 2h4", component: Critique, group: "review", own: true },
-  { path: "parity", key: "nav_parity", icon: "M3 5h8v14H3zM13 5h8v14h-8zM11 12h2", component: Parity, group: "review" },
-  { path: "remake", key: "nav_remake", icon: "M4 4v6h6M20 20v-6h-6M5.6 15a7 7 0 0011.9 2.4M18.4 9A7 7 0 006.5 6.6", component: Remake, group: "review" },
-  { path: "audit", key: "nav_audit", icon: "M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-4.3-4.3M8 11h6M11 8v6", component: Audit, group: "review" },
-  { path: "marks", key: "nav_marks", icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 3v18M4 7.5l8 4.5 8-4.5", component: Marks, group: "review" },
-  { path: "protocols", key: "nav_protocols", icon: "M5 4v16M19 4v16M5 8h14M19 12H5M5 16h14", component: Protocols, group: "review" },
-  { path: "settings", key: "nav_settings", icon: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6", component: Settings, group: "more" },
+  { path: "parity", key: "nav_parity", icon: "M3 5h8v14H3zM13 5h8v14h-8zM11 12h2", component: Parity, group: "review", own: true },
+  { path: "remake", key: "nav_remake", icon: "M4 4v6h6M20 20v-6h-6M5.6 15a7 7 0 0011.9 2.4M18.4 9A7 7 0 006.5 6.6", component: Remake, group: "review", own: true },
+  { path: "audit", key: "nav_audit", icon: "M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-4.3-4.3M8 11h6M11 8v6", component: Audit, group: "review", own: true },
+  { path: "marks", key: "nav_marks", icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 3v18M4 7.5l8 4.5 8-4.5", component: Marks, group: "review", own: true },
+  { path: "protocols", key: "nav_protocols", icon: "M5 4v16M19 4v16M5 8h14M19 12H5M5 16h14", component: Protocols, group: "review", own: true },
+  { path: "settings", key: "nav_settings", icon: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6", component: Settings, group: "more", own: true },
 ];
 const GROUPS = [["make", { es: "Crear", en: "Make" }], ["style", { es: "Estilo", en: "Style" }], ["review", { es: "Revisar", en: "Review" }]];
 // The other two modules of the workshop have their own pages.

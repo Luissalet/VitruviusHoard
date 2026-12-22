@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
+import Bench, { Earlier, when } from "../components/Bench.jsx";
 import { useCopilotForm, useCopilotRefresh } from "../copilot-hooks.js";
 import { Empty } from "../components/ui.jsx";
 
@@ -39,7 +40,7 @@ function Category({ c, t }) {
   return (
     <details className="panel" data-testid={`audit-category-${c.id}`} open={c.measured && c.findings.some((f) => !f.judgement && ["critical", "high"].includes(f.severity))}>
       <summary className="flex items-center justify-between gap-3 cursor-pointer flex-wrap">
-        <span className="text-[13px] font-semibold">{c.name} <span className="help">· {t("au_weight")} {c.weight}</span></span>
+        <span className="text-[13px] font-semibold">{c.name} <span className="help">{t("au_weight")} {c.weight}</span></span>
         <span className={c.measured ? "chip" : "chip chip-amber"} data-testid={`audit-score-${c.id}`}>
           {c.measured ? `${c.score}/100` : t("au_unmeasured")}
         </span>
@@ -61,10 +62,10 @@ function Plan({ plan, t }) {
       <ol className="flex flex-col gap-3 mt-2 list-none p-0">
         {plan.phases.map((p) => (
           <li key={p.phase}>
-            <div className="text-[13px]"><strong>{p.phase}. {p.name}</strong> <span className="help">· {p.timeframe} · {p.items.length}</span></div>
+            <div className="text-[13px]"><strong>{p.phase}. {p.name}</strong> <span className="help">{p.timeframe}, {p.items.length}</span></div>
             {!!p.items.length && (
               <ul className="mt-1 pl-4 text-[12.5px]" style={{ listStyle: "disc" }}>
-                {p.items.slice(0, 8).map((i) => <li key={i.id}>{i.title}{i.url ? <span className="mono"> · {new URL(i.url).pathname}</span> : null}</li>)}
+                {p.items.slice(0, 8).map((i) => <li key={i.id}>{i.title}{i.url ? <span className="mono">, {new URL(i.url).pathname}</span> : null}</li>)}
                 {p.items.length > 8 && <li className="help">{t("au_more", { n: p.items.length - 8 })}</li>}
               </ul>
             )}
@@ -82,14 +83,14 @@ function Vitals({ vitals, t }) {
   return (
     <div className="panel" data-testid="audit-vitals">
       <h3 className="text-[13px] font-semibold">Core Web Vitals</h3>
-      <p className="help mt-1">{vitals.conditions?.label} · {t("au_lab")}</p>
+      <p className="help mt-1">{vitals.conditions?.label}, {t("au_lab")}</p>
       <div className="flex gap-2 flex-wrap mt-2">
         {VITALS.map(([key, name, unit]) => m[key] != null && (
           <span key={key} className={RATING_CLASS[vitals.ratings?.[key]] || "chip"} title={t(`au_rating_${(vitals.ratings?.[key] || "good").replace("-", "_")}`)}>
             {name} {key === "cls" ? Number(m[key]).toFixed(3) : Math.round(m[key])}{unit && ` ${unit}`}
           </span>
         ))}
-        {m.transfer_bytes != null && <span className="chip">{(m.transfer_bytes / 1024).toFixed(0)} KB · {m.requests} {t("au_requests")}</span>}
+        {m.transfer_bytes != null && <span className="chip">{(m.transfer_bytes / 1024).toFixed(0)} KB, {m.requests} {t("au_requests")}</span>}
       </div>
     </div>
   );
@@ -128,8 +129,8 @@ export default function Audit() {
   const [history, setHistory] = useState([]);
   useCopilotForm("audit-draft", { initial: { url: "", pages: 10, links: true, vitals: true }, current: { url, pages, links, vitals } });
 
-  const loadHistory = useCallback(() => api.siteAuditReports().then((r) => setHistory(r.reports || [])).catch(() => setHistory([])), []);
-  useEffect(() => { loadHistory(); }, [loadHistory]);
+  const loadHistory = useCallback(() => api.siteAuditReports().then((r) => { setHistory(r.reports || []); return r.reports || []; }).catch(() => setHistory([])), []);
+  useEffect(() => { loadHistory().then((rows) => rows?.length && open(rows[0].id)); }, [loadHistory]);
   useCopilotRefresh(loadHistory);
 
   const run = async (event) => {
@@ -139,7 +140,7 @@ export default function Audit() {
     setReport(null);
     try {
       const out = await api.siteAudit({ url: url.trim(), max_pages: Number(pages) || 10, check_links: links, vitals, fresh });
-      if (out.ok === false) notify(`${out.error}${out.hint ? ` · ${out.hint}` : ""}`);
+      if (out.ok === false) notify(`${out.error}${out.hint ? `, ${out.hint}` : ""}`);
       else { setReport(out); loadHistory(); }
     } catch (e) {
       notify(e.message);
@@ -153,13 +154,7 @@ export default function Audit() {
   };
 
   const counts = report?.summary?.counts || {};
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-[22px] font-semibold">{t("au_title")}</h1>
-        <p className="help mt-1" style={{ maxWidth: 760 }}>{t("au_intro")}</p>
-      </div>
-
+  return <Bench request title={t("au_title")} side={<>
       <form className="panel flex flex-col gap-3" onSubmit={run} aria-busy={busy}>
         <div>
           <label className="label" htmlFor="audit-url">{t("au_url")}</label>
@@ -173,23 +168,23 @@ export default function Audit() {
           <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={links} onChange={(e) => setLinks(e.target.checked)} /> {t("au_links")}</label>
           <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={vitals} onChange={(e) => setVitals(e.target.checked)} /> {t("au_vitals")}</label>
           <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={fresh} onChange={(e) => setFresh(e.target.checked)} /> {t("au_fresh")}</label>
-          <button type="submit" className="btn btn-primary" data-testid="audit-run" disabled={busy}>{busy ? t("au_running") : t("au_run")}</button>
+          
         </div>
+        <button type="submit" className="btn btn-primary" data-testid="audit-run" disabled={busy}>{busy ? t("au_running") : t("au_run")}</button>
         {busy && <p className="help" role="status">{t("au_running_help")}</p>}
       </form>
-
-      {report ? (
+      <Earlier title={t("au_history")} testid="audit-history" es={lang === "es"} current={report?.id} onOpen={open}
+        rows={history.map((h) => ({ id: h.id, title: h.url.replace(/^https?:\/\//, ""), mark: String(h.score ?? ""), good: h.score >= 85 ? true : h.score >= 60 ? undefined : false, detail: when(new Date(h.audited_at) / 1000, lang === "es") }))} />
+    </>}>
+    {report ? (
         <div className="flex flex-col gap-3" data-testid="audit-report">
           <div className="panel flex gap-6 items-center flex-wrap">
-            <div style={{ minWidth: 120 }}>
-              <div className="text-[44px] font-bold leading-none" data-testid="audit-score" style={{ color: scoreColor(report.score ?? 0) }}>{report.score ?? "—"}</div>
-              <div className="help">{t("au_score_of")}</div>
-            </div>
+            <div className="bench-score" style={{ border: 0, padding: 0 }}><b data-testid="audit-score">{report.score ?? ""}</b><span className="help">{t("au_score_of")}</span></div>
             <div className="flex-1" style={{ minWidth: 240 }}>
               <div className="mono">{report.final_url || report.url}</div>
               <div className="help mt-1">
-                {new Date(report.audited_at).toLocaleString(lang === "en" ? "en-GB" : "es-ES")} · {t("au_pages_read")}: {report.summary.pages_audited} · {report.summary.requests} {t("au_requests")}
-                {report.from_cache ? ` · ${t("au_cached")}` : ""}
+                {new Date(report.audited_at).toLocaleString(lang === "en" ? "en-GB" : "es-ES")}, {t("au_pages_read")}: {report.summary.pages_audited}, {report.summary.requests} {t("au_requests")}
+                {report.from_cache ? `, ${t("au_cached")}` : ""}
               </div>
               <div className="flex gap-2 flex-wrap mt-2">
                 {["critical", "high", "medium", "low", "info"].map((s) => <span key={s} className={SEVERITY_CLASS[s]}>{t(`au_sev_${s}`)}: {counts[s] || 0}</span>)}
@@ -222,22 +217,6 @@ export default function Audit() {
             </div>
           </div>
         </div>
-      ) : !busy && <Empty>{t("au_empty")}</Empty>}
-
-      {!!history.length && (
-        <div className="panel" data-testid="audit-history">
-          <h3 className="text-[13px] font-semibold">{t("au_history")}</h3>
-          <ul className="mt-2 flex flex-col gap-1 list-none p-0">
-            {history.map((h) => (
-              <li key={h.id} className="flex items-center justify-between gap-2 flex-wrap text-[12.5px]">
-                <span className="mono">{h.url}</span>
-                <span className="help">{new Date(h.audited_at).toLocaleString(lang === "en" ? "en-GB" : "es-ES")} · {h.score ?? "—"}/100</span>
-                <button type="button" className="btn btn-sm" onClick={() => open(h.id)}>{t("au_open")}</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
+      ) : !busy && <div className="h-vacio"><b>{lang === "es" ? "Ningún sitio auditado" : "No site audited"}</b></div>}
+  </Bench>;
 }

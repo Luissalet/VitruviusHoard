@@ -39,3 +39,6 @@
 .gallery-detail { display: grid; gap: 14px; }
 .gallery-detail h3 { font-weight: 600; margin-bottom: 4px; }
 @media (max-width: 767px) { .library-tabs { flex-wrap: wrap; height: auto; } .library-tabs button { min-height: 32px; } .gallery-wall { columns: 2 150px; column-gap: 12px; } .gallery-sources td:nth-child(3), .gallery-sources td:nth-child(4), .catalog-styles td:nth-child(2) { display: none; } }
+.library-item { max-width: 860px; }
+.library-chunk { padding: 10px 0; border-top: 1px solid var(--hoard-linea-suave); }
+.library-chunk[aria-current] { box-shadow: -10px 0 0 -8px var(--hoard-acento); }

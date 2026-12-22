@@ -31,14 +31,14 @@ export function CanvasWidth({ es, width, setWidth, open }) {
 
 function Issue({ issue, es, locate, stale }) {
   const title = issue.kind === "script" ? (es ? "Error de JavaScript" : "JavaScript error")
-    : issue.kind === "overflow" ? (es ? "Sobresale" : "Overflow") + " · " + issue.px + " px"
-    : issue.kind === "clip" ? (es ? "Texto cortado" : "Clipped text") + (issue.px > 0 ? " · " + issue.px + " px" : "")
-    : (es ? "Textos superpuestos" : "Overlapping text") + " · " + issue.share + "%";
+    : issue.kind === "overflow" ? (es ? "Sobresale" : "Overflow") + ", " + issue.px + " px"
+    : issue.kind === "clip" ? (es ? "Texto cortado" : "Clipped text") + (issue.px > 0 ? ", " + issue.px + " px" : "")
+    : (es ? "Textos superpuestos" : "Overlapping text") + ", " + issue.share + "%";
   return <li>
     <strong>{title}</strong>
     {[issue, issue.other, issue.container].filter(Boolean).map((part, i) => {
       const prefix = part === issue.container ? (es ? "contenedor " : "container ") : "";
-      const label = prefix + part.element + (part.text ? " · " + part.text : "");
+      const label = prefix + part.element + (part.text ? ", " + part.text : "");
       return part.target ? <button type="button" key={i} disabled={stale} onClick={() => locate(part.target)}>
         {es ? "Localizar" : "Locate"} {label}
       </button> : <span key={i}>{label}</span>;
@@ -51,7 +51,7 @@ function Shot({ report, width, label, es }) {
   if (!file) return null;
   const src = api.renderFileUrl(report.id, width + ".png");
   return <a className="size-shot" href={src} target="_blank" rel="noreferrer">
-    <img alt={label + " · " + width + " px"} src={src} loading="lazy" />
+    <img alt={label + ", " + width + " px"} src={src} loading="lazy" />
     {label} ↗ {file.truncated && (es ? "(parcial)" : "(partial)")}
   </a>;
 }
@@ -75,10 +75,10 @@ function Repeatability({ result, active, es }) {
   const check = result.checks.find(row => row.viewport_width === active);
   const title = es ? "Capturas idénticas" : "Identical captures";
   return <div className="size-repeat" role="status">
-    <strong>{title} · {count}/{result.checks.length}</strong>
-    <div>{active} px · {check?.error || !check ?
+    <strong>{title}, {count}/{result.checks.length}</strong>
+    <div>{active} px, {check?.error || !check ?
       (es ? "Comparación no disponible" : "Comparison unavailable") : changeLabel(check, es)}
-      {check?.partial && (es ? " · Captura parcial" : " · Partial capture")}
+      {check?.partial && (es ? ", Captura parcial" : ", Partial capture")}
     </div>
     <small>{es ? "Dos cargas con renderizado por software." : "Two loads with software rendering."}</small>
   </div>;
@@ -152,8 +152,8 @@ function Audit({ project, revision, es, width, setWidth, locate, report, setRepo
       <Comparison key={report.id + active} {...{report, before, width: active, es}} />
       <div role="status">
         {row.error ? (es ? "No se pudo medir" : "Measurement failed") :
-          findingCount(row) ? (es ? "Avisos" : "Findings") + " · " + findingCount(row) :
-          (es ? "Sin avisos detectados" : "No findings detected")} · {active} px
+          findingCount(row) ? (es ? "Avisos" : "Findings") + ", " + findingCount(row) :
+          (es ? "Sin avisos detectados" : "No findings detected")}, {active} px
       </div>
       {row.issues?.length > 0 && <ul className="size-issues">
         {row.issues.map((issue, i) => <Issue key={i} issue={issue} es={es} stale={stale}
@@ -203,7 +203,7 @@ function Adapt({ item, config, frameRef, es, width, setWidth, send, operate, lim
     return PRESETS[name] && PRESETS[name][es ? 0 : 1] + " ≤ " + value;
   }).filter(Boolean);
   return <>
-    <p className="size-target">{item.tag} · {item.text || item.selector}</p>
+    <p className="size-target">{item.tag}, {item.text || item.selector}</p>
     {typing && (!balancing || best) ? <Editor {...{es, item, frameRef, samples, width, setWidth, send, operate, saving, setSaving}}
       cancel={() => setTrial("")}/> : /^(h[1-6]|p|blockquote|li|span|a|strong|label|button)$/.test(item.tag) && item.text &&
       <div className="size-presets">
@@ -216,7 +216,7 @@ function Adapt({ item, config, frameRef, es, width, setWidth, send, operate, lim
         </button>
       </div>}
     {ink && <ContrastChoice item={contrast} es={es} trial={coloring} setTrial={setTrial} saving={saving} apply={change}/>}
-    {!!labels?.length && <p className="canvas-empty">{labels.join(" · ")}</p>}
+    {!!labels?.length && <p className="canvas-empty">{labels.join(", ")}</p>}
     <label className="size-limit">{es ? "Aplicar hasta" : "Apply up to"}
       <select className="field" disabled={saving} value={limit} onChange={event => {
         setTrial(""); setLimit(Number(event.target.value));

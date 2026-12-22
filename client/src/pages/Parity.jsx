@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
+import Bench, { Earlier } from "../components/Bench.jsx";
 import { useCopilotRefresh } from "../copilot-hooks.js";
 import { Empty } from "../components/ui.jsx";
 
@@ -45,7 +46,7 @@ export function Slider({ width, es }) {
         <input type="range" min="0" max="100" step="0.1" value={pos} data-testid="parity-range" aria-label={es ? "Posición del deslizador" : "Slider position"} onChange={(e) => setPos(Number(e.target.value))} />
       )}
       {mode === "slider" && <div className="help flex justify-between"><span>← {es ? "Referencia" : "Reference"}</span><span>{es ? "Candidata" : "Candidate"} →</span></div>}
-      {mode === "diff" && <div className="help"><span style={{ color: "#e53935" }}>■</span> {es ? "distinto" : "different"} · <span style={{ color: "#1e88e5" }}>■</span> {es ? "inestable (enmascarado)" : "unstable (masked)"} · {es ? "el resto, atenuado" : "the rest, dimmed"}</div>}
+      {mode === "diff" && <div className="help"><span style={{ color: "#e53935" }}>■</span> {es ? "distinto" : "different"}, <span style={{ color: "#1e88e5" }}>■</span> {es ? "inestable (enmascarado)" : "unstable (masked)"}, {es ? "el resto, atenuado" : "the rest, dimmed"}</div>}
     </div>
   );
 }
@@ -95,15 +96,7 @@ export default function Parity() {
 
   const width = run ? run.widths[Math.min(tab, run.widths.length - 1)] : null;
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-[22px] font-semibold">{es ? "Paridad visual" : "Visual parity"}</h1>
-        <p className="help mt-1" style={{ maxWidth: 780 }}>{es
-          ? "Compara una página candidata con una referencia, pantalla a pantalla, en escritorio y móvil. Las dos se cargan con el reloj, el azar, las animaciones, las transiciones y los vídeos congelados; la referencia se carga dos veces y los píxeles que cambian entre cargas no cuentan. Una pantalla pasa con el 98 % de píxeles estables dentro de la tolerancia de color; la altura total debe coincidir con pocos píxeles de margen."
-          : "Compares a candidate page with a reference, screen by screen, on desktop and mobile. Both load with the clock, random numbers, animations, transitions and videos frozen; the reference loads twice and pixels that change between loads do not count. A screen passes with 98 % of stable pixels within the colour tolerance; total height must match within a few pixels."}</p>
-      </div>
-
+  return <Bench request title={es ? "Paridad visual" : "Visual parity"} side={<>
       <form className="panel flex flex-col gap-3" onSubmit={submit} aria-busy={busy}>
         <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
           <div>
@@ -115,7 +108,7 @@ export default function Parity() {
             <textarea id="parity-candidate" data-testid="parity-candidate" className="field" rows={4} value={candidate} onChange={(e) => setCandidate(e.target.value)} placeholder="https://mi-version.ejemplo.com" />
           </div>
         </div>
-        <div className="flex gap-4 flex-wrap items-end">
+        <div className="bench-pair">
           <div style={{ width: 150 }}>
             <label className="label" htmlFor="parity-widths">{es ? "Anchuras (px)" : "Widths (px)"}</label>
             <input id="parity-widths" data-testid="parity-widths" className="field" value={widths} onChange={(e) => setWidths(e.target.value)} />
@@ -136,11 +129,14 @@ export default function Parity() {
             <label className="label" htmlFor="parity-height">{es ? "Altura ± (px)" : "Height ± (px)"}</label>
             <input id="parity-height" type="number" min="0" max="500" className="field" value={heightTol} onChange={(e) => setHeightTol(e.target.value)} />
           </div>
-          <button type="submit" className="btn btn-primary" data-testid="parity-run" disabled={busy}>{busy ? (es ? "Comparando…" : "Comparing…") : (es ? "Comparar" : "Compare")}</button>
+          
         </div>
+        <button type="submit" className="btn btn-primary" data-testid="parity-run" disabled={busy}>{busy ? (es ? "Comparando…" : "Comparing…") : (es ? "Comparar" : "Compare")}</button>
       </form>
-
-      {run && (
+      <Earlier title={es ? "Comparaciones guardadas" : "Saved comparisons"} testid="parity-history" item="parity-history-item" es={es} current={run?.id} onOpen={open} onDelete={remove}
+        rows={history.map((h) => ({ id: h.id, title: h.label || `${h.reference} → ${h.candidate}`, mark: h.passed ? (es ? "Pasa" : "Pass") : (es ? "No pasa" : "Fail"), good: !!h.passed, detail: when(h.created_ts) }))} />
+    </>}>
+    {run && (
         <div className="flex flex-col gap-3" data-testid="parity-result">
           <div className="panel flex flex-col gap-2" data-testid="parity-verdict" data-passed={run.passed ? "true" : "false"}
             style={{ borderColor: run.passed ? "var(--ok)" : "var(--danger)" }}>
@@ -155,13 +151,13 @@ export default function Parity() {
                 {run.summary.failures.map((f) => <li key={f}>{f}</li>)}
               </ul>
             )}
-            <div className="help">{es ? "Referencia" : "Reference"}: {run.reference.label} · {es ? "Candidata" : "Candidate"}: {run.candidate.label}</div>
+            <div className="help">{es ? "Referencia" : "Reference"}: {run.reference.label}, {es ? "Candidata" : "Candidate"}: {run.candidate.label}</div>
           </div>
 
           <div className="flex gap-2 flex-wrap" role="tablist">
             {run.widths.map((w, i) => (
               <button key={w.width} type="button" role="tab" aria-selected={i === tab} data-testid={`parity-tab-${w.width}`} className={`btn ${i === tab ? "btn-active" : ""}`} onClick={() => setTab(i)}>
-                {w.width} px · {w.score === null ? "—" : `${w.score} %`} {w.passed ? "✓" : "✗"}
+                {w.width} px, {w.score === null ? "—" : `${w.score} %`} {w.passed ? "✓" : "✗"}
               </button>
             ))}
           </div>
@@ -194,23 +190,6 @@ export default function Parity() {
           )}
         </div>
       )}
-
-      <div className="panel" data-testid="parity-history">
-        <h2 className="text-[15px] font-semibold mb-2">{es ? "Comparaciones guardadas" : "Saved comparisons"}</h2>
-        {history.length === 0 ? <Empty>{es ? "Todavía no hay ninguna." : "None yet."}</Empty> : (
-          <ul className="list-none p-0 m-0 flex flex-col gap-2">
-            {history.map((h) => (
-              <li key={h.id} className="flex gap-3 items-center flex-wrap" data-testid="parity-history-item">
-                <span className={`chip ${h.passed ? "chip-ok" : "chip-danger"}`}>{h.passed ? (es ? "Pasa" : "Pass") : (es ? "No pasa" : "Fail")}</span>
-                <span className="text-[13px]" style={{ minWidth: 200 }}>{h.label || `${h.reference} → ${h.candidate}`}</span>
-                <span className="help">{h.widths.map((w) => `${w.width}px ${w.score === null ? "—" : `${w.score} %`}`).join(" · ")} · {when(h.created_ts)}</span>
-                <button type="button" className="btn btn-sm ml-auto" onClick={() => open(h.id)}>{es ? "Abrir" : "Open"}</button>
-                <button type="button" className="btn btn-sm" onClick={() => remove(h.id)}>{es ? "Borrar" : "Delete"}</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
+    {!run && !busy && <div className="h-vacio"><b>{es ? "Ninguna comparación abierta" : "No comparison open"}</b></div>}
+  </Bench>;
 }

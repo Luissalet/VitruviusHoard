@@ -33,7 +33,7 @@ export default function GatePanel({ critique, t, waivers, setWaivers, onApply, b
           {rules.map((f) => (
             <div key={f.check_id} className="card">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-[13px]"><span className="mono">{f.check_id}</span> · {f.title}</span>
+                <span className="text-[13px]"><span className="mono">{f.check_id}</span>, {f.title}</span>
                 <TierChip tier="reflex" t={t} />
               </div>
               <label className="label mt-2" htmlFor={`waive-${f.check_id}`}>{t("dq_waive_reason")}</label>
@@ -53,14 +53,14 @@ export default function GatePanel({ critique, t, waivers, setWaivers, onApply, b
       {!!critique.waivers?.rejected?.length && (
         <div className="flex flex-col gap-1 mt-3">
           {critique.waivers.rejected.map((r, i) => (
-            <div key={i} className="help"><strong>{t("dq_waive_rejected")}:</strong> <span className="mono">{r.rule}</span> · {r.why}</div>
+            <div key={i} className="help"><strong>{t("dq_waive_rejected")}:</strong> <span className="mono">{r.rule}</span>, {r.why}</div>
           ))}
         </div>
       )}
       {!!waived.length && (
         <div className="flex flex-col gap-1 mt-3">
           {Array.from(new Map(waived.map((f) => [f.check_id, f])).values()).map((f) => (
-            <div key={f.check_id} className="help"><span className="mono">{f.check_id}</span> · {t("dq_waived")}: {f.waiver_reason}</div>
+            <div key={f.check_id} className="help"><span className="mono">{f.check_id}</span>, {t("dq_waived")}: {f.waiver_reason}</div>
           ))}
         </div>
       )}

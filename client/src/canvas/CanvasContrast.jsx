@@ -14,14 +14,14 @@ export function ContrastFindings({ report, es, stale, locate }) {
   return <section className="contrast-findings">
     <strong>{es ? "Contraste del texto" : "Text contrast"}</strong>
     <p className="canvas-empty">
-      {es ? "Fondo plano · " + measured + " medidos · " + skipped + " sin evaluar"
-        : "Solid background · " + measured + " measured · " + skipped + " not evaluated"}
-      {limited && (es ? " · Muestra parcial" : " · Partial sample")}
+      {es ? "Fondo plano, " + measured + " medidos, " + skipped + " sin evaluar"
+        : "Solid background, " + measured + " measured, " + skipped + " not evaluated"}
+      {limited && (es ? ", Muestra parcial" : ", Partial sample")}
     </p>
     {findings.map((item, index) => <div key={index} className="contrast-finding">
       <div>
         <Swatch color={item.foreground} background={item.background} />
-        <span>{item.ratio}∶1 · {es ? "mínimo" : "minimum"} {item.required}∶1</span>
+        <span>{item.ratio}∶1, {es ? "mínimo" : "minimum"} {item.required}∶1</span>
       </div>
       <p>{item.text}</p>
       <code>{item.foreground} / {item.background}</code>
@@ -44,7 +44,7 @@ export function ContrastChoice({ item, es, trial, setTrial, saving, apply }) {
       <span aria-hidden="true">→</span>
       <Swatch color={suggested.color} background={item.background}/>{suggested.ratio}∶1
     </div>
-    <p>{es ? "Color para los cuatro anchos" : "Colour for all four widths"} · <code>{suggested.color}</code></p>
+    <p>{es ? "Color para los cuatro anchos" : "Colour for all four widths"}, <code>{suggested.color}</code></p>
     {trial && <p role="status">{es ? "Vista previa sin guardar" : "Unsaved preview"}</p>}
     {trial ? <div className="size-presets">
       <button className="btn btn-sm" type="button" disabled={saving} onClick={apply}>
