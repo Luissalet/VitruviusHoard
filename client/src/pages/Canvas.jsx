@@ -275,10 +275,10 @@ export default function Canvas({ param }) {
 
   const builder=useCanvasOperations({project,frameRef,visibleRevision,selection,send,lang,notify,
     onRevision:syncRevision,show:showTools});
-  const proposed = useCanvasProposals({ projectId: project?.id === param ? param : null, revision: visibleRevision, frameRef, frameKey, send, lang, notify,
-    onRevision: syncRevision, onArrive: () => { setPanelOpen(true); setRail("proposals"); } });
   const site = useSite({ projectId: project?.id === param ? param : null, revision: project?.revision, visibleRevision, frameRef, frameKey, url: visible?.url,
     page: pagePath, desk, selection, send, lang, notify, onRevision: syncRevision });
+  const proposed = useCanvasProposals({ projectId: project?.id === param ? param : null, revision: visibleRevision, frameRef, frameKey, send, lang, notify, site,
+    onRevision: syncRevision, onArrive: () => { setPanelOpen(true); setRail("proposals"); } });
   const [linkFocus, setLinkFocus] = useState(0);
   const askLink = () => { showTools("design"); setLinkFocus((turn) => turn + 1); };
   const board = hasFrame && site.site && site.view !== "page" ? site.view : null;

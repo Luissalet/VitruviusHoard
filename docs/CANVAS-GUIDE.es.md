@@ -77,6 +77,7 @@ La respuesta dice lo que ha cambiado, por ejemplo «ancho 365 px → 754 px». S
 Lo que un agente cambia en una aplicación abierta espera sobre la página. Una barra dice cuántos cambios hay y deja ver la página antes y después; cada uno va numerado sobre su elemento, y la pestaña **Cambios** los reúne con su motivo.
 
 - **Conservar** (A) o **Descartar** (X) de uno en uno, o todos desde la barra. J y K pasan de uno a otro, y Z deshace la última decisión.
+- Un cambio de otra página de la web dice de cuál es, y al elegirlo se abre esa página.
 - Al descartar puedes decir por qué; el agente lo lee la próxima vez.
 - Lo que conservas se guarda como una versión nueva, así que se deshace como cualquier otra.
 - En **Conversación**, **Lo que cambia el agente** decide si sus ediciones se proponen o entran directamente.

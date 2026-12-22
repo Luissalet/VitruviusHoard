@@ -8,7 +8,7 @@ import "./proposals.css";
 const POLL = 2500;
 const TYPING = "input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],dialog,[aria-modal=true],.hoard-copilot";
 
-export function useCanvasProposals({ projectId, revision, frameRef, frameKey, send, lang, notify, onRevision, onArrive }) {
+export function useCanvasProposals({ projectId, revision, frameRef, frameKey, send, lang, notify, site, onRevision, onArrive }) {
   const [data, setData] = useState(null);
   const [selected, setSelected] = useState("");
   const [view, setView] = useState("after");
@@ -66,16 +66,23 @@ export function useCanvasProposals({ projectId, revision, frameRef, frameKey, se
     } catch (error) { notify(error.message); } finally { setBusy(false); }
   }, [load, es, notify, onRevision]);
 
+  // A change of another page is seen by going there.
+  const elsewhere = (change) => { const page = change && site?.site?.pages.find((p) => p.file === change.file && !p.collection); return page && page.path !== site.here ? page : null; };
+  const pick = (id) => { setSelected(id); const page = elsewhere(pending.find((c) => c.id === id)); if (page) site.open(page.path); };
+  const follow = useRef("");
+  useEffect(() => { const id = follow.current; follow.current = ""; if (id) pick(id); }, [revision]);
+
   const next = (id) => { const i = walk.findIndex((c) => c.id === id); return (walk[i + 1] || walk[i - 1])?.id || ""; };
   const decide = (change, what) => {
     const after = next(change.id);
+    follow.current = what === "keep" ? after : "";       // what is kept arrives with a new revision, and the page is opened then
     void act(() => api.proposalDecide(change.proposal, { [what]: [change.id] }));
-    setSelected(after);
+    if (what === "keep") setSelected(after); else pick(after);
   };
   const explain = (change, why) => act(() => api.proposalWhy(change.proposal, { why, changes: [change.id] }));
   const decideAll = (proposal, what) => act(() => api.proposalDecide(proposal, { [what]: "all" }));
   const undo = (proposal) => act(() => api.proposalUndo(proposal || proposals[0]?.id));
-  const step = (by) => { if (!walk.length) return; const i = walk.findIndex((c) => c.id === selected); setSelected(walk[(i + by + walk.length) % walk.length].id); };
+  const step = (by) => { if (!walk.length) return; const i = walk.findIndex((c) => c.id === selected); pick(walk[(i + by + walk.length) % walk.length].id); };
   const setMode = (mode) => act(() => api.appProjectAgentEdits(projectId, mode));
 
   const key = useRef(null);
@@ -111,9 +118,11 @@ export function useCanvasProposals({ projectId, revision, frameRef, frameKey, se
     return () => window.removeEventListener("message", onMessage);
   });
 
-  return { data, proposals, changes, pending, walk, selected, setSelected, view, setView, setHeld, busy, decide, decideAll, explain, undo, step, setMode, mode: data?.agent_edits || "propose" };
+  return { data, proposals, changes, pending, walk, selected, current, pick, elsewhere, view, setView, setHeld, busy, decide, decideAll, explain, undo, step, setMode, mode: data?.agent_edits || "propose" };
 }
 
+// With nothing asked, the request is only the names of the changes, and those are listed already.
+const asked = (p) => (p.request && !p.changes.some((c) => p.request.startsWith(c.label)) ? p.request : "");
 const agentName = (value, es) => (value ? value[0].toUpperCase() + value.slice(1) : es ? "Un agente" : "An agent");
 
 /** Over the page: who asks, what for, how many are left, and before or after. */
@@ -124,9 +133,9 @@ export function ProposalBar({ state, es, show }) {
   const first = open[0];
   const n = walk.length;
   return <div className="proposal-bar h-aviso" data-testid="proposal-bar">
-    <button type="button" className="proposal-bar-text" onClick={show} title={first.request}>
+    <button type="button" className="proposal-bar-text" onClick={() => { show(); if (state.current) state.pick(state.current.id); }} title={first.request}>
       <b>{es ? `${agentName(first.agent, es)} propone ${n} ${n === 1 ? "cambio" : "cambios"}` : `${agentName(first.agent, es)} proposes ${n} ${n === 1 ? "change" : "changes"}`}</b>
-      {first.request && <span>{first.request}</span>}
+      {asked(first) && <span data-look="content">{asked(first)}</span>}
     </button>
     <div className="h-seg" role="group" aria-label={es ? "Ver la página" : "See the page"}>
       <button type="button" aria-pressed={view === "before"} onClick={() => setView("before")}>{es ? "Antes" : "Before"}</button>
@@ -153,7 +162,7 @@ const STALE = {
 
 /** The side list: every change with its reason and what it was, in the order of the page. */
 export function ProposalPanel({ state, es }) {
-  const { proposals, selected, setSelected, busy, setHeld } = state;
+  const { proposals, selected, pick, elsewhere, busy, setHeld } = state;
   const touch = useMedia("(pointer:coarse)");
   const list = useRef(null);
   useEffect(() => { list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" }); }, [selected]);
@@ -163,10 +172,10 @@ export function ProposalPanel({ state, es }) {
       const decided = p.changes.filter((c) => c.status === "kept" || c.status === "discarded");
       const rows = p.changes.filter((c) => (c.status === "pending" || c.status === "stale") && !(c.support && c.needed_by?.length));
       return <section key={p.id} aria-label={p.request || p.title}>
-        <header><b>{agentName(p.agent, es)}</b><span>{p.request}</span>{p.summary && <p>{p.summary}</p>}
+        <header><b>{agentName(p.agent, es)}</b>{asked(p) && <span data-look="content">{asked(p)}</span>}{p.summary && <p>{p.summary}</p>}
           {p.status === "open" && <span className="h-ins h-ins-on">{es ? "Trabajando" : "Working"}</span>}</header>
         {rows.map((c) => <div key={c.id} className="proposal-row" aria-current={c.id === selected} data-status={c.status}>
-          <button type="button" className="proposal-pick" onClick={() => setSelected(c.id)} disabled={c.status === "stale"}><span>{c.n}</span><b>{c.label}</b></button>
+          <button type="button" className="proposal-pick" onClick={() => pick(c.id)} disabled={c.status === "stale"}><span>{c.n}</span><b data-look="content">{c.label}</b>{elsewhere(c) && <small>{elsewhere(c).title}</small>}</button>
           {c.reason && <p className="proposal-reason">{c.reason}</p>}
           {c.status === "stale" ? <p className="proposal-stale">{STALE[es ? "es" : "en"][c.stale_reason] || c.stale_reason}</p> : c.id === selected && <>
             {c.details.slice(0, 8).map((d, i) => <Detail key={i} row={d}/>)}

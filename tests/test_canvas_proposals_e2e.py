@@ -167,3 +167,41 @@ def test_keys_the_page_and_the_phone_decide_too_and_a_reason_reaches_the_agent(i
             assert call(f"{api}/{ident}")["revision"] != first and len(order) == 3
         finally:
             browser.close()
+
+
+def test_a_change_of_another_page_says_where_it_is_and_opens_it(instance):  # noqa: F811
+    from playwright.sync_api import expect, sync_playwright
+
+    url = instance["url"]
+    api = url + "/design/api/app-projects"
+    nav = '<nav><a href="/">Inicio</a> <a href="/contacto">Contacto</a></nav>'
+    project = call(api, method="POST", body={"name": "Dos", "template": "custom", "lang": "es", "files": {
+        FILE: nav + '<main><h1 id="one">Inicio</h1></main>', "pages/contacto.html": nav + '<main><h1 id="two">Contacto</h1><p id="hours">Abierto</p></main>'}})
+    ident, first = project["id"], project["revision"]
+    call(f"{api}/{ident}/preview", method="POST", body={"operation": "start"})
+    token = (instance["data"] / "mcp-token").read_text(encoding="utf-8").strip()
+    for file, old, new in ((FILE, ">Inicio</h1>", ">Taller Arcilla</h1>"), ("pages/contacto.html", ">Abierto<", ">De martes a sábado<")):
+        made = call(url + "/api/agent/call", method="POST", headers={"Authorization": "Bearer " + token}, body={
+            "name": "app_project_patch", "mode": "propose", "arguments": {"id": ident, "expected_revision": first, "file": file, "old": old, "new": new, "lang": "es"}})["proposal"]
+    agent(instance, "proposal_ready", proposal=made if isinstance(made, str) else made["id"])
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="es-ES")
+            page.add_init_script("localStorage.setItem('vitruvius-lang', 'es')")
+            page.goto(f"{url}/design/#/canvas/{ident}")
+            frame = page.frame_locator(TOP)
+            expect(frame.locator("#one")).to_have_text("Taller Arcilla", timeout=30000)
+            page.get_by_role("tab", name="Cambios").click()
+            panel = page.get_by_role("tabpanel", name="Cambios")
+            there = panel.get_by_role("button", name="Contacto").first
+            expect(there).to_be_visible()                     # it says which page it is on
+            there.click()
+            expect(frame.locator("#hours")).to_have_text("De martes a sábado", timeout=20000)
+            expect(page.locator(".site-page-name")).to_have_text("Contacto")
+            panel.get_by_role("button", name="Conservar").first.click()
+            expect(frame.locator("#one")).to_have_text("Taller Arcilla", timeout=30000)       # the one that is left, on its page
+            saved = call(f"{api}/{ident}")["files"]
+            assert "De martes a sábado" in saved["pages/contacto.html"] and "Taller Arcilla" not in saved[FILE]
+        finally:
+            browser.close()

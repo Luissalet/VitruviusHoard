@@ -77,6 +77,7 @@ The reply says what changed, for example “width 365 px → 754 px”. If the s
 What an agent changes in an open application waits on the page. A bar says how many changes there are and lets you see the page before and after; each one is numbered on its element, and the **Changes** tab lists them with their reason.
 
 - **Keep** (A) or **Discard** (X) one at a time, or all of them from the bar. J and K go from one to the next, and Z undoes the last decision.
+- A change on another page of the site says which one, and choosing it opens that page.
 - When you discard one you can say why; the agent reads it the next time.
 - Kept changes are saved as a new revision, so they can be undone like any other.
 - In **Conversation**, **What the agent changes** decides whether its edits are proposed or go straight in.

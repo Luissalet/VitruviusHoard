@@ -10,7 +10,8 @@
 .proposal-row[aria-current="true"] { background: var(--hoard-elegido); box-shadow: inset 2px 0 0 var(--hoard-acento); padding-bottom: 10px; }
 .proposal-pick { display: flex; gap: 8px; align-items: baseline; width: 100%; min-height: 26px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .proposal-pick span { min-width: 18px; color: var(--hoard-tinta-3); font-variant-numeric: tabular-nums; }
-.proposal-pick b { font-weight: 500; }
+.proposal-pick b { flex: 1; font-weight: 500; }
+.proposal-pick small { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hoard-tinta-3); font-size: var(--hoard-f0); }
 .proposal-pick:disabled { cursor: default; }
 .proposal-row[data-status="stale"] .proposal-pick b { color: var(--hoard-tinta-3); text-decoration: line-through; }
 .proposal-reason, .proposal-stale { margin: 0 0 4px 26px; color: var(--hoard-tinta-2); }
@@ -26,3 +27,4 @@
 @media (max-width: 767px) { .proposal-bar { flex-wrap: wrap; } .proposal-bar-text { flex-basis: 100%; } }
 .proposal-why { display: flex; align-items: end; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--hoard-linea-suave); }
 .proposal-why > label { flex: 1; min-width: 0; display: grid; gap: 3px; color: var(--hoard-tinta-2); font-size: var(--hoard-f1); }
+@media (pointer: coarse), (max-width: 767px) { .proposal-pick { min-height: 40px; } .proposal-bar-text { min-height: 36px; } }

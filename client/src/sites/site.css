@@ -8,7 +8,7 @@
 }
 .site-views button:hover:not(:disabled), .site-seg button:hover:not(:disabled) { background: var(--surface-2); }
 .site-views button[aria-pressed="true"], .site-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
-.site-views small { margin-inline-start: 5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.site-views small { margin-inline-start: 5px; font-size: var(--hoard-f0); color: var(--muted); font-variant-numeric: tabular-nums; }
 .site-views :disabled { opacity: .5; cursor: default; }
 
 .site-menu {
