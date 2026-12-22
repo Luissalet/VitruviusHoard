@@ -1,5 +1,13 @@
 // The words of this screen in English, by the Spanish they are written in.
 export const WHOLE = {
+  "Comparación de bytes y datos": "Comparison of bytes and data",
+  "Sin URL resuelta": "No resolved URL",
+  "Instrumentación Frida": "Frida instrumentation",
+  "Instrumentación · Grabación interrumpida": "Instrumentation \u00b7 Interrupted recording",
+  "Instala websocket-client en el entorno de Theseus.": "Install websocket-client in the Theseus environment.",
+  "Instala el SDK libre Frida en el entorno de Theseus.": "Install the free Frida SDK in the Theseus environment.",
+  "Instala un JDK y configura THESEUS_JADX_LIB con los JAR de JADX.": "Install a JDK and set THESEUS_JADX_LIB to the JADX JARs.",
+  "Configura THESEUS_APKTOOL con el JAR de Apktool.": "Set THESEUS_APKTOOL to the Apktool JAR.",
   "de la receta": "of the recipe",
   "Iniciar análisis": "Start the analysis",
   "Parámetros de la operación": "Parameters of the operation",
