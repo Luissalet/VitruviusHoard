@@ -202,16 +202,17 @@ class ProjectProposals(fp.Proposals):
         projects = svc.app_projects
         name = ref.parts[1] if len(ref.parts) > 1 else ""
         current = projects.get(ref.id)
-        if len(ref.parts) == 2 and value is fp.MISSING:
-            return                                  # a file nobody uses any more stays in the history of the project
+        gone = len(ref.parts) == 2 and value is fp.MISSING
         text = value.get("text", "") if isinstance(value, dict) else value
-        if not name or not isinstance(text, str):
+        if gone and name not in current["files"]:
+            return
+        if not name or not (gone or isinstance(text, str)):
             raise AppError("invalid_arguments", "Only the text of a file can be proposed.")
         author = {"kind": "person"}
         agent = self._agent_of(ref.change)
         if agent:
             author.update(via="proposal", agent=agent)
-        projects.update(ref.id, {name: text}, current["revision"], author=author, lang=self.lang)
+        projects.update(ref.id, {name: None if gone else text}, current["revision"], author=author, lang=self.lang)
 
     def _agent_of(self, change: Mapping[str, Any]) -> str:
         pid = str(change.get("id") or "").rsplit("-", 1)[0]

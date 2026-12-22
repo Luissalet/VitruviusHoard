@@ -1322,7 +1322,7 @@ class AppProjects:
                 if not hint.get("vsrc") and not hint.get("selector"):
                     sources = []
                     for name in change["files"]:
-                        if name in change["ranges"] or name == "layout.html":
+                        if name in merged and (name in change["ranges"] or name == "layout.html"):
                             position = first_changed_source(name, current["files"].get(name, ""), merged[name])
                             if position:
                                 sources.append(position)

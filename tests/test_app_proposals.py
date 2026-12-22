@@ -63,6 +63,28 @@ def test_an_agent_proposes_and_the_person_keeps_half(client, project):
     assert "border-radius:999px" in source and "Taller de barro" in source
 
 
+def test_a_page_that_goes_or_comes_does_so_for_real_and_back(client, project):
+    svc, pid, revision = project
+    files = svc.app_projects.update(pid, {"pages/visitas.html": "<main><h1>Visitas</h1></main>\n"}, revision)["files"]
+    waiting = lambda: client.get(f"/api/family/proposals?uri={project_uri(pid)}").json()["proposals"][0]["id"]  # noqa: E731
+
+    def turn(verb, body=None):
+        done = client.post(f"/api/family/proposals/{ident}/{verb}", json=body or {}).json()
+        assert done["ok"] and not done.get("failed") and not done.get("conflicts"), done
+        return svc.app_projects.get(pid)["files"]
+    call(client, "app_site_page", {"id": pid, "action": "remove", "page": "/visitas"}, mode="propose")
+    ident = waiting()
+    assert "pages/visitas.html" in svc.app_projects.get(pid)["files"]
+    ns = [c["n"] for c in client.get(f"/api/family/proposals/{ident}").json()["changes"]]
+    assert "pages/visitas.html" not in turn("decide", {"keep": ns})
+    assert turn("undo") == files
+    client.post(f"/api/family/proposals/{ident}/withdraw", json={})
+    call(client, "app_project_update", {"id": pid, "expected_revision": revision, "files": {"notas.md": "# Ñ\n"}}, mode="propose")
+    ident = waiting()
+    assert "notas.md" in turn("decide", {"keep": "all"})
+    assert turn("undo") == files
+
+
 def test_what_the_person_edits_meanwhile_is_not_stepped_on(client, project):
     svc, pid, revision = project
     call(client, "app_project_patch", {"id": pid, "expected_revision": revision, "file": "pages/index.html", "old": "Cursos de tarde.", "new": "Cursos de mañana."}, mode="propose")
