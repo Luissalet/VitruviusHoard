@@ -190,7 +190,7 @@ function EnvCard({ env, lang, onChanged, reloadKey }: { env: Environment; lang: 
       <div className="env-card-header">
         <div style={{ minWidth: 0 }}>
           <div className="env-title">
-            {env.label}
+            {env.is_builtin ? t(lang, "env_builtin") : env.label}
             {(env.default_for ?? (env.is_default ? ["python"] : [])).map((l) => (
               <span className="tag tag-accent" key={l}>
                 {t(lang, "libraries_default")}: {l === "python" ? "Python" : "TypeScript"}
