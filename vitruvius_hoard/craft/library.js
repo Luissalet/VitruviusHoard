@@ -1,12 +1,13 @@
 import { frame, inline, node, prose } from "/workbench/frame.js";
 
 const $ = (id) => document.getElementById(id);
+const some = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const WORDS = {
   es: { skip: "Ir al contenido", title: "Referencias", refs: "Recetas", guides: "Guías web", scan: "Código antiguo", showcase: "Escaparate", find: "Buscar", findRefs: "Buscar recetas", findGuides: "Buscar guías", kind: "Tipo", category: "Categoría",
     allKinds: "Todos los tipos", allCategories: "Todas las categorías", path: "Carpeta o archivo", paste: "O pega el código", scanGo: "Buscar", familyGo: "Revisar toda la familia", none: "Nada con esa búsqueda", open: "Abrir", cite: "Copiar cita", css: "Copiar CSS", copied: "Copiado", preview: "Vista previa",
     use_when: "Cuándo", avoid_when: "Mejor no", why: "Por qué", accessibility: "Accesibilidad", structure: "Estructura", interaction: "Interacción", avoid: "Mejor no", standard: "Norma", check: "Comprobar", applies: "Se aplica a", value: "Valores", controls: "Controles", steps: "Pasos", views: "Vistas", section: "Corte", page: "Página", limits: "Límites", runtime: "Tecnología", license: "Licencia", palette: "Paleta", standardTitle: "Lo que debe cumplir", code: "Código", controlsIn: "Controles del estilo",
     pick: "Elegir las vistas del modelo", model: "Modelo (.glb, .gltf, .obj, .fbx, .stl, .blend)", out: "Carpeta de salida", count: "Vistas", pickGo: "Elegir vistas", picking: "Blender está probando cámaras…", picked: (n, of) => `${n} vistas elegidas entre ${of}`,
-    clean: (n) => `Nada antiguo en ${n} archivos`, found: (n, files) => `${n} patrones en ${files} archivos`, keep: "Se queda si", line: "línea", scanning: (name, done, total) => `${name}, ${done} de ${total}`, last: (when, apps, files) => `${when}, ${apps} aplicaciones, ${files} archivos`,
+    clean: (n) => `Nada antiguo en ${some(n, "archivo", "archivos")}`, found: (n, files) => `${some(n, "patrón", "patrones")} en ${some(files, "archivo", "archivos")}`, keep: "Se queda si", line: "línea", scanning: (name, done, total) => `${name}, ${done} de ${total}`, last: (when, apps, files) => `${when}, ${apps} aplicaciones, ${files} archivos`,
     app: "Aplicación", hits: "Patrones", files: "Archivos", family: "La familia", noFamily: "La familia está sin revisar", pattern: "Patrón", apps: "Aplicaciones",
     topics: { accessibility: "Accesibilidad", "built-in-ai": "Modelos del navegador", css: "CSS", forms: "Formularios", html: "HTML", js: "JavaScript", performance: "Rendimiento", privacy: "Privacidad", security: "Seguridad", "user-experience": "Experiencia", pwa: "Aplicaciones instalables", webmcp: "Herramientas para agentes", "ui-atoms": "Piezas", "ui-behaviors": "Comportamientos", "ui-components": "Componentes", "visual-design": "Aspecto", wasm: "WebAssembly" },
     kinds: { texture: "Texturas", hero: "Portadas", scene: "Escenas 3D", "dashboard-rule": "Reglas de panel", "model-site": "Web desde un modelo 3D", scroll: "Desplazamiento", "motion-rule": "Reglas de movimiento", "ui-set": "Estilos de controles", "ui-control": "Controles", threeui: "Catálogo ThreeUI" } },
@@ -14,7 +15,7 @@ const WORDS = {
     allKinds: "Every kind", allCategories: "Every category", path: "Folder or file", paste: "Or paste the code", scanGo: "Search", familyGo: "Check the whole family", none: "Nothing fits that search", open: "Open", cite: "Copy citation", css: "Copy CSS", copied: "Copied", preview: "Preview",
     use_when: "When", avoid_when: "Better not", why: "Why", accessibility: "Accessibility", structure: "Structure", interaction: "Interaction", avoid: "Better not", standard: "Standard", check: "Check", applies: "Applies to", value: "Values", controls: "Controls", steps: "Steps", views: "Views", section: "Section", page: "Page", limits: "Limits", runtime: "Technology", license: "Licence", palette: "Palette", standardTitle: "What it must meet", code: "Code", controlsIn: "Controls in the style",
     pick: "Choose the views of the model", model: "Model (.glb, .gltf, .obj, .fbx, .stl, .blend)", out: "Output folder", count: "Views", pickGo: "Choose views", picking: "Blender is trying cameras…", picked: (n, of) => `${n} views chosen out of ${of}`,
-    clean: (n) => `Nothing old in ${n} files`, found: (n, files) => `${n} patterns in ${files} files`, keep: "It stays if", line: "line", scanning: (name, done, total) => `${name}, ${done} of ${total}`, last: (when, apps, files) => `${when}, ${apps} applications, ${files} files`,
+    clean: (n) => `Nothing old in ${some(n, "file", "files")}`, found: (n, files) => `${some(n, "pattern", "patterns")} in ${some(files, "file", "files")}`, keep: "It stays if", line: "line", scanning: (name, done, total) => `${name}, ${done} of ${total}`, last: (when, apps, files) => `${when}, ${apps} applications, ${files} files`,
     app: "Application", hits: "Patterns", files: "Files", family: "The family", noFamily: "The family is still unchecked", pattern: "Pattern", apps: "Applications",
     topics: { "built-in-ai": "Models in the browser", css: "CSS", html: "HTML", js: "JavaScript", pwa: "Installable applications", webmcp: "Tools for agents", "ui-atoms": "Pieces", "ui-behaviors": "Behaviours", "ui-components": "Components", "visual-design": "Look", wasm: "WebAssembly" },
     kinds: { texture: "Textures", hero: "Heroes", scene: "3D scenes", "dashboard-rule": "Dashboard rules", "model-site": "Site from a 3D model", scroll: "Scroll", "motion-rule": "Motion rules", "ui-set": "Control styles", "ui-control": "Controls", threeui: "ThreeUI catalogue" } },
@@ -191,5 +192,14 @@ let wait;
 $("rq").oninput = () => { clearTimeout(wait); wait = setTimeout(loadRefs, 160); };
 $("gq").oninput = () => { clearTimeout(wait); wait = setTimeout(loadGuides, 160); };
 $("rk").onchange = loadRefs; $("gc").onchange = loadGuides;
-const [first, ...rest] = decodeURIComponent(location.hash.slice(1)).split("/");
-if (first === "todos") tab("scan"); else if (TABS.includes(first)) tab(first); else { if (rest.length && words.kinds[first]) chosen = { kind: first, id: rest.join("/") }; tab("refs"); }
+function follow() {
+  const [first, ...rest] = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (first === "todos") return tab("scan");
+  if (TABS.includes(first)) return tab(first);
+  const known = rest.length && words.kinds[first] ? { kind: first, id: rest.join("/") } : null, listed = $("rlist").children.length;
+  if (known) chosen = known;
+  tab("refs");
+  if (known && listed) loadRefs();
+}
+window.addEventListener("hashchange", follow);
+follow();

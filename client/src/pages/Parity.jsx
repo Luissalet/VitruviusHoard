@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { clock } from "../format.js";
 import { useApp } from "../App.jsx";
 import Bench, { Earlier } from "../components/Bench.jsx";
 import { useCopilotRefresh } from "../copilot-hooks.js";
@@ -7,7 +8,7 @@ import { Empty } from "../components/ui.jsx";
 
 const pic = (url) => `/design${url}`;
 const parseWidths = (text) => text.split(/[\s,;]+/).map((s) => parseInt(s, 10)).filter((n) => Number.isFinite(n));
-const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString() : "");
+const when = (ts) => (ts ? clock(ts, document.documentElement.lang) : "");
 
 export function Slider({ width, es }) {
   const [pos, setPos] = useState(50);

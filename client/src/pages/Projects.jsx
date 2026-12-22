@@ -399,7 +399,8 @@ export default function Projects({ param }) {
       <button type="button" aria-pressed={showArchived} onClick={() => { setShowArchived(true); loadList(); if (param) window.location.hash = "#/projects"; }}>{es ? "Archivados" : "Archived"}</button>
     </div>
     <span className="h-crece" />
-    <button type="button" className={creating || param ? "btn" : "btn btn-primary"} aria-expanded={creating} onClick={() => setCreating(!creating)}>{es ? "Nueva aplicación" : "New application"}</button>
+    <button type="button" className="btn" aria-expanded={creating} onClick={() => setCreating(!creating)}>{es ? "Desde un iniciador" : "From a starter"}</button>
+    <a className={creating || param ? "btn" : "btn btn-primary"} href="#/canvas?new=1">{es ? "Nueva aplicación" : "New application"}</a>
   </header>;
 
   if (!param) return <>

@@ -1476,7 +1476,7 @@ class RemakeRunner:
         except Exception:  # noqa: BLE001 - the parity result stands even if the fidelity cannot be computed
             log.warning("fidelity of round %s failed", n, exc_info=True)
         source_label = project["reference"].get("url") or "captura de la página"
-        run = {"id": run_id, "created_ts": time.time(), "label": f"Rehacer · {_host(source_label) or 'captura'} · ronda {n}",
+        run = {"id": run_id, "created_ts": time.time(), "label": f"Rehacer {_host(source_label) or 'captura'}, ronda {n}",
                "reference": {"kind": "remake", "label": source_label}, "candidate": {"kind": "remake", "label": f"ronda {n} del proyecto {project['id']}"},
                "params": {"widths": widths, "max_screens": 40, "tolerance": project["tolerance"], "pass_score": project["pass_score"], "height_tolerance": 4, "dark": False},
                "widths": results, "summary": summary, "passed": summary["passed"], "ms": round((time.monotonic() - t0) * 1000), "remake_id": project["id"]}
@@ -1836,7 +1836,7 @@ def report_html(project: dict[str, Any]) -> str:
             "td,th{border-bottom:1px solid #d9dde4;padding:6px 8px;text-align:left;vertical-align:top}"
             "@media (prefers-color-scheme:dark){body{background:#0f1218;color:#e8ebf0}table{background:#171b23}td,th{border-color:#2a303b}a{color:#7f95ff}}"
             "</style></head><body><main>"
-            f"<h1>Rehacer · {esc(project['source'].get('url') or 'captura')}</h1><p>{verdict}</p>"
+            f"<h1>Rehacer {esc(project['source'].get('url') or 'captura')}</h1><p>{verdict}</p>"
             f"<p>Modo: {'copia de la página' if project['mode'] == 'copy' else 'reconstrucción con el modelo'} · anchuras {', '.join(str(w) for w in project['widths'])} px"
             f" · pasa con {project['pass_score']} % · <a href=\"site/index.html\">abrir el resultado</a> · <a href=\"download\">descargar ZIP</a></p>"
             "<table><thead><tr><th>Ronda</th><th>Qué se hizo</th><th>Paridad</th><th>Pasa</th><th>Conservada</th><th></th></tr></thead>"

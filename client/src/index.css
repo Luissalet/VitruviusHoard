@@ -377,3 +377,6 @@ textarea.field.preview-comment-text { font-family: inherit; font-size: var(--hoa
   .h-tabs > button, .library-tabs button { min-height: 36px; }
   .settings-page a { display: inline-flex; align-items: center; min-height: 36px; }
 }
+
+/* The tray of the family rises over the row of formats of the diagram editor. */
+@media (min-width: 768px) { :root:has(.de-exports) { --hoard-tray-bottom: 62px; } }

@@ -66,14 +66,15 @@ function useSearch() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   useCopilotForm("library-search", { initial: { query: "", kind: "", source: "", area: "" }, current: { query, kind, source, area } });
-  const run = async (e) => {
+  const run = async (e, word = query) => {
     e?.preventDefault();
-    if (!query.trim() || busy) return;
+    if (!word.trim() || busy) return;
+    setQuery(word);
     setBusy(true);
     setErr(null);
     try {
-      const res = await api.librarySearch({ query, kind: kind || undefined, source: source || undefined, area: area || undefined, limit: 40 });
-      setItems(res.items); setAsked(query);
+      const res = await api.librarySearch({ query: word, kind: kind || undefined, source: source || undefined, area: area || undefined, limit: 40 });
+      setItems(res.items); setAsked(word);
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   };
   return { query, setQuery, kind, setKind, source, setSource, area, setArea, items, asked, busy, err, run };
@@ -110,7 +111,7 @@ function SearchPanel({ t, lang, s, sources }) {
         <p>{item.text}</p>
         <footer className="help">{item.source}, {item.license || (es ? "sin licencia" : "no licence")}{item.match && item.match !== "bm25" ? `, ${t(`match_${item.match}`)}` : ""}</footer>
       </article> : <div className="h-vacio library-start"><b>{es ? "Busca una regla, un estilo o una receta" : "Find a rule, a style or a recipe"}</b>
-        <div className="flex flex-wrap gap-2">{(es ? ["contraste", "formularios", "brutalista", "easing drawer"] : ["contrast", "forms", "brutalist", "drawer easing"]).map((word) => <button key={word} type="button" className="h-btn" onClick={() => s.setQuery(word)}>{word}</button>)}</div></div>}
+        <div className="flex flex-wrap gap-2">{(es ? ["contraste", "formularios", "brutalista", "easing drawer"] : ["contrast", "forms", "brutalist", "drawer easing"]).map((word) => <button key={word} type="button" className="h-btn" onClick={() => s.run(null, word)}>{word}</button>)}</div></div>}
     </div>
   </div>;
 }

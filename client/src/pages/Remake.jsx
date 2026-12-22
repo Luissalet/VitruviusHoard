@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { clock } from "../format.js";
 import { useApp } from "../App.jsx";
 import Bench, { Earlier } from "../components/Bench.jsx";
 import { useCopilotRefresh } from "../copilot-hooks.js";
@@ -9,7 +10,7 @@ import Benchmark from "./Benchmark.jsx";
 
 const at = (url) => (url && url.startsWith("/api/") ? `/design${url}` : url);
 const parseWidths = (text) => text.split(/[\s,;]+/).map((s) => parseInt(s, 10)).filter((n) => Number.isFinite(n));
-const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString() : "");
+const when = (ts) => (ts ? clock(ts, document.documentElement.lang) : "");
 const STATUS = {
   queued: ["En cola", "Queued", "chip"], running: ["Trabajando", "Working", "chip chip-warn"], done: ["Terminado", "Finished", "chip chip-ok"],
   failed: ["Error", "Error", "chip chip-danger"], stopped: ["Parado", "Stopped", "chip"], interrupted: ["Interrumpido", "Interrupted", "chip"],
