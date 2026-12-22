@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import warnings
 from dataclasses import dataclass, field
@@ -21,6 +22,20 @@ from vitruvius_hoard.main import create_app  # noqa: E402
 from vitruvius_hoard.services import Services  # noqa: E402
 
 T0 = 1_790_000_000.0
+
+
+def pytest_terminal_summary(terminalreporter) -> None:
+    """A green run that never opened a browser says so, with what is missing."""
+    missing: dict[str, int] = {}
+    for report in terminalreporter.stats.get("skipped", []):
+        reason = str(report.longrepr[2] if isinstance(report.longrepr, tuple) else report.longrepr or "").removeprefix("Skipped: ")
+        missing[reason] = missing.get(reason, 0) + 1
+    if missing:
+        terminalreporter.section(f"{sum(missing.values())} tests did not run", yellow=True)
+        for reason, count in sorted(missing.items(), key=lambda row: -row[1]):
+            terminalreporter.line(f"{count:4}  {reason[:200]}")
+        if any("browser" in reason.lower() or "chrom" in reason.lower() for reason in missing) and os.environ.get("VITRUVIUS_BROWSER_TESTS") != "1":
+            terminalreporter.line("      VITRUVIUS_BROWSER_TESTS=1 runs the ones that open the page.")
 
 
 def _make_png_bytes() -> bytes:
