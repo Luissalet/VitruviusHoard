@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 
 from . import linked, values
 from .linked import GO, PIECE, RECORD, SLOT, Own
@@ -25,9 +26,31 @@ def path(key):
     return f"{FOLDER}{key}.json"
 
 
+@lru_cache(maxsize=256)
+def _is_collection(source):
+    """Fields with a name and records with an id. Any other JSON in this folder belongs to the project and is left as it is."""
+    try:
+        found = json.loads(source)
+    except ValueError:
+        return False
+    return (isinstance(found, dict) and ("fields" in found or "records" in found)
+            and all(isinstance(rows, list) and all(isinstance(row, dict) and row.get(must) for row in rows)
+                    for rows, must in ((found.get("fields", []), "name"), (found.get("records", []), "id"))))
+
+
 def keys(files):
-    return sorted(name.removeprefix(FOLDER).removesuffix(".json") for name in files
-                  if name.startswith(FOLDER) and name.endswith(".json"))
+    return sorted(name.removeprefix(FOLDER).removesuffix(".json") for name, source in files.items()
+                  if name.startswith(FOLDER) and name.endswith(".json") and _is_collection(source))
+
+
+def _still_collections(previous, files):
+    """A collection written by hand that stops being one is said now: its lists would stay as they were without a word."""
+    for name, source in files.items():
+        if name.startswith(FOLDER) and name.endswith(".json") and source != previous.get(name) \
+                and _is_collection(previous.get(name) or "") and not _is_collection(source):
+            load(files, name.removeprefix(FOLDER).removesuffix(".json"))
+            raise ValueError(f"Revisa {name}: cada campo lleva name y cada ficha lleva id / "
+                             f"Check {name}: every field has a name and every record an id")
 
 
 def load(files, key):
@@ -38,6 +61,8 @@ def load(files, key):
         found = json.loads(source)
     except ValueError as error:
         raise ValueError(f"Revisa {path(key)}: no es JSON válido / Check {path(key)}: it is not valid JSON") from error
+    if not isinstance(found, dict):
+        raise LookupError(f"{path(key)} no es una colección / {path(key)} is not a collection")
     found.setdefault("fields", [])
     found.setdefault("records", [])
     return found
@@ -200,6 +225,7 @@ def absorb(previous, files, lang="es", keep=None):
     """Take to the records what was typed on their cards and pages, and read what was done to the lists.
 
     `keep` stores an embedded picture and returns its address."""
+    _still_collections(previous, files)
     known = keys(files)
     if not known:
         return files

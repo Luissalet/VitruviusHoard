@@ -19,6 +19,7 @@ from .app_source_map import _HTML, _VOID, _attribute_edit
 from .block_css import Palette, Uses, drawn_ink, portable_css, recolour_declarations
 from .canvas_glass import lens_filter_id
 from .hoard_link.agentkit import AppError
+from .sites.media import unpacked
 
 CSS_FILE = "assets/blocks.css"
 CLIPBOARD = "clip"
@@ -368,7 +369,8 @@ class Pieces:
         if project_id and piece["project_id"] == project_id and revision_layout == piece["files"]["layout.html"]:
             return Prepared(CLIPBOARD, piece["name"], piece["html"], plain=True)
         key = f"pieza-{piece['key']}" + ("" if project_colours else "-original")
-        return build(piece["files"], piece["html"], key=key, name=piece["name"], framework=f"own-{piece['key']}",
+        files = {path: unpacked(text, piece.get("media")) for path, text in piece["files"].items()}
+        return build(files, unpacked(piece["html"], piece.get("media")), key=key, name=piece["name"], framework=f"own-{piece['key']}",
                      project_colours=project_colours, ancestors=piece.get("ancestors", ()))
 
 

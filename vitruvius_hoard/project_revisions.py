@@ -3,6 +3,8 @@
 from difflib import unified_diff
 import json
 
+from .sites.media import used_media
+
 
 def create_variant(projects, id, revision, name, *, author):
     source = projects.get(id, revision)
@@ -10,7 +12,9 @@ def create_variant(projects, id, revision, name, *, author):
     spec = json.loads(files["project.json"])
     spec["name"] = name
     files = {**files, "project.json": json.dumps(spec, ensure_ascii=False, indent=2) + "\n"}
-    return projects.create_from_files(name, source["template"], files, author=author)
+    made = projects.create_from_files(name, source["template"], files, author=author)
+    used_media(files, projects.media_folder(id), projects.media_folder(made["id"]))
+    return made
 
 
 def compare(projects, id, base_revision=None, target_revision=None, path=None):

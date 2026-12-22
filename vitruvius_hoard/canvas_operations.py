@@ -23,6 +23,7 @@ from .canvas_responsive import adapt
 from .canvas_textures import texture_style
 from .canvas_images import ImageEdit, apply_image
 from .hoard_link.agentkit import AppError
+from .sites.media import carried
 
 
 class ElementRef(BaseModel):
@@ -925,6 +926,7 @@ def copy_piece(services, project_id, targets, *, name=None, clipboard=False, aut
         label = name or next((ref.label for ref in targets if isinstance(ref, ElementRef) and ref.label), None)
         piece = canvas_blocks.cut(current, page, nodes, name=label,
                                   identifier=canvas_blocks.CLIPBOARD if clipboard else None)
+        piece["media"] = carried({"piece.html": piece["html"], **piece["files"]}, projects.media_folder(project_id))
     return canvas_blocks.BlockSource(services.config.data_dir).pieces.save(piece)
 
 

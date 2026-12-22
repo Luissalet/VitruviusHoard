@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from vitruvius_hoard import canvas_blocks, canvas_operations, project_revisions
 from vitruvius_hoard.app_projects import AppProjects
 from vitruvius_hoard.hoard_link.agentkit import AppError
 from vitruvius_hoard.sites import linked, pages, service
@@ -258,6 +259,37 @@ def test_pictures_are_files_and_travel_with_the_preview_and_the_zip(app, tmp_pat
 
     with zipfile.ZipFile(app.store.export(app.id)["path"]) as bundle:
         assert record["foto"].lstrip("/") in bundle.namelist()
+
+
+def test_a_variant_keeps_the_pictures(app):
+    done = app.store.keep_media(app.id, base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), "mesa")
+    current = app.store.get(app.id)
+    current = app.store.update(app.id, {"pages/index.html": current["files"]["pages/index.html"].replace("data:image/svg+xml,x", done)}, current["revision"])
+    copy = project_revisions.create_variant(app.store, app.id, current["revision"], "Otra", author=None)
+    assert (app.store.media_folder(copy["id"]) / done.rsplit("/", 1)[1]).is_file()
+    # a kept piece takes its pictures along to any other project
+    kept = canvas_operations.copy_piece(app.service_, app.id, ["[data-vid='v-c1']"])
+    pieces = canvas_blocks.BlockSource(app.service_.config.data_dir).pieces
+    assert done in pieces.prepare(kept["id"], project_id=app.id, revision_layout=current["files"]["layout.html"]).html
+    assert "data:image/png;base64,iVBOR" in pieces.prepare(kept["id"], project_id="0" * 16).html
+
+
+@pytest.mark.parametrize("own", ['[1, {"a": "ñ"}]', "{a: 1} // notas", '{"a": 1}', '{"fields": "x", "records": [1]}', '{"records": [{"titulo": "ñ"}]}'])
+def test_json_a_project_already_kept_in_content_is_left_alone(app, own):
+    current = app.store.get(app.id)
+    current = app.store.update(app.id, {"content/datos.json": own}, current["revision"])
+    current = app.store.update(app.id, {"content/datos.json": own + "\n", "pages/index.html": HOME.replace("Hechos", "Hecho")}, current["revision"])
+    assert current["files"]["content/datos.json"] == own + "\n"
+    assert service.overview(app.service_, app.id)["pages"]
+
+
+def test_a_collection_broken_by_hand_is_said(app):
+    current = app.store.get(app.id)
+    current = app.store.update(app.id, {"content/datos.json": '{"fields": [{"name": "a"}], "records": [{"id": "x", "a": "1"}]}'}, current["revision"])
+    for broken in ("{", '{"fields": [{}]}', "[]"):
+        with pytest.raises((ValueError, LookupError), match="datos.json"):
+            app.store.update(app.id, {"content/datos.json": broken}, current["revision"])
 
 
 def test_an_agent_edit_reaches_every_copy_and_its_proposal_too(app):

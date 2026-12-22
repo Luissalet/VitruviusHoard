@@ -38,6 +38,24 @@ def used_media(files, folder, target):
             shutil.copyfile(source, target / name)
 
 
+def carried(files, folder):
+    """{address: data URL} of the pictures that some source names, for a piece that leaves the project."""
+    found = {}
+    for name in names_in(files) if folder.is_dir() else []:
+        path = folder / name
+        if path.is_file():
+            kind = "svg+xml" if path.suffix == ".svg" else path.suffix[1:].replace("jpg", "jpeg")
+            found[f"/{MEDIA}/{name}"] = f"data:image/{kind};base64," + base64.b64encode(path.read_bytes()).decode()
+    return found
+
+
+def unpacked(source, pictures):
+    """The source with those pictures inside, so it shows them in any project."""
+    for address, data in (pictures or {}).items():
+        source = source.replace(address, data)
+    return source
+
+
 def keep_media(folder, source, name="imagen"):
     from PIL import Image
 
