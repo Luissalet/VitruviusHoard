@@ -128,8 +128,8 @@ export default function App() {
   const page = [OPEN_PAGE, COMPARE_PAGE, ...PAGES].find((item) => item.path === route.page) || PAGES[0];
   const Component = page.component;
   const es = lang === "es";
-  const title = page.key ? t(page.key) : "Vitruvius";
-  useEffect(() => { document.title = page.key ? `${title} - Vitruvius` : "Vitruvius"; setMenu(false); }, [title, page.key, route.param]);
+  const title = page.key ? t(page.key) : page.path === "project-compare" ? (lang === "es" ? "Comparar versiones" : "Compare revisions") : "";
+  useEffect(() => { document.title = title ? `${title} - Vitruvius` : "Vitruvius"; setMenu(false); }, [title, page.key, route.param]);
 
   const switchLang = (next) => {
     saveLang(next);

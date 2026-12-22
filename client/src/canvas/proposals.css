@@ -24,3 +24,5 @@
 .proposal-panel footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; color: var(--hoard-tinta-3); border-bottom: 1px solid var(--hoard-linea); }
 .agent-edits { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--hoard-linea-suave); color: var(--hoard-tinta-2); }
 @media (max-width: 767px) { .proposal-bar { flex-wrap: wrap; } .proposal-bar-text { flex-basis: 100%; } }
+.proposal-why { display: flex; align-items: end; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--hoard-linea-suave); }
+.proposal-why > label { flex: 1; min-width: 0; display: grid; gap: 3px; color: var(--hoard-tinta-2); font-size: var(--hoard-f1); }

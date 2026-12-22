@@ -265,7 +265,7 @@ class ProjectProposals(fp.Proposals):
                 self.ready(row["id"])
 
     # ---- deciding
-    def decide(self, pid: str, *, keep: Any = None, discard: Any = None, by: str = "person") -> dict[str, Any]:
+    def decide(self, pid: str, *, keep: Any = None, discard: Any = None, **rest: Any) -> dict[str, Any]:
         """As the family's, and a style that only the discarded changes used goes with them."""
         if discard not in (None, "", [], "all"):
             changes = self._changes(pid)
@@ -275,7 +275,7 @@ class ProjectProposals(fp.Proposals):
                 if change["status"] == fp.PENDING and change["id"] not in gone and users and all(c["id"] in gone for c in users):
                     gone.add(change["id"])
             discard = [c["id"] for c in changes if c["id"] in gone]
-        return super().decide(pid, keep=keep, discard=discard, by=by)
+        return super().decide(pid, keep=keep, discard=discard, **rest)
 
     # ---- what the canvas paints
     def shown(self, ident: str, *, lang: str = "es") -> dict[str, Any]:
@@ -296,6 +296,7 @@ class ProjectProposals(fp.Proposals):
 
     def _view(self, change: Mapping[str, Any], files: Mapping[str, str], lang: str, sent: dict[str, str]) -> dict[str, Any]:
         out = {k: change[k] for k in ("id", "n", "op", "label", "reason", "status", "stale_reason", "depends_on", "undoable")}
+        out.update({k: change.get(k) or "" for k in ("why", "decided_at")})
         out.update(support=False, place=None, details=[], before=None, after=None, file="")
         if change["op"] == "call":
             return {**out, "tool": change["tool"], "after": change["after"]}

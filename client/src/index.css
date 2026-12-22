@@ -202,6 +202,7 @@ table.grid td { border-bottom-color: var(--hoard-linea-suave); }
 
 /* Canvas screen: the shared copilot opens on the left, so the application preview keeps the right. */
 html[data-hoard-copilot-position="left"] .hoard-copilot { left: 14px; right: auto; }
+html[data-hoard-copilot-position="left"] .app-nav-footer { padding-bottom: 60px; }   /* the button of the assistant sits here */
 
 
 /* Canvas workspace: the parts every width shares. The desktop layout is in canvas/stage.css. */

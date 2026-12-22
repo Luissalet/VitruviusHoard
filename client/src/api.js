@@ -168,6 +168,7 @@ export const api = {
   appProjectProposals: (id, lang) => request("GET", `/design/api/app-projects/${encodeURIComponent(id)}/proposals`, { params: { lang } }),
   appProjectAgentEdits: (id, mode) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/agent-edits`, { body: { mode } }),
   proposalDecide: (id, body) => request("POST", `/design/api/family/proposals/${encodeURIComponent(id)}/decide`, { body }),
+  proposalWhy: (id, body) => request("POST", `/design/api/family/proposals/${encodeURIComponent(id)}/why`, { body }),
   proposalUndo: (id, changes) => request("POST", `/design/api/family/proposals/${encodeURIComponent(id)}/undo`, { body: changes ? { changes } : {} }),
   house: (lang) => request("GET", "/design/api/house", { params: { lang } }),
   houseSheetUrl: (screen, lang, scheme, app) => `/design/api/house/sheet?screen=${screen}&lang=${lang}&scheme=${scheme}&app=${encodeURIComponent(app || "")}`,

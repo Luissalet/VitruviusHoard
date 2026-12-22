@@ -72,6 +72,7 @@ export function useCanvasProposals({ projectId, revision, frameRef, frameKey, se
     void act(() => api.proposalDecide(change.proposal, { [what]: [change.id] }));
     setSelected(after);
   };
+  const explain = (change, why) => act(() => api.proposalWhy(change.proposal, { why, changes: [change.id] }));
   const decideAll = (proposal, what) => act(() => api.proposalDecide(proposal, { [what]: "all" }));
   const undo = (proposal) => act(() => api.proposalUndo(proposal || proposals[0]?.id));
   const step = (by) => { if (!walk.length) return; const i = walk.findIndex((c) => c.id === selected); setSelected(walk[(i + by + walk.length) % walk.length].id); };
@@ -110,7 +111,7 @@ export function useCanvasProposals({ projectId, revision, frameRef, frameKey, se
     return () => window.removeEventListener("message", onMessage);
   });
 
-  return { data, proposals, changes, pending, walk, selected, setSelected, view, setView, setHeld, busy, decide, decideAll, undo, step, setMode, mode: data?.agent_edits || "propose" };
+  return { data, proposals, changes, pending, walk, selected, setSelected, view, setView, setHeld, busy, decide, decideAll, explain, undo, step, setMode, mode: data?.agent_edits || "propose" };
 }
 
 const agentName = (value, es) => (value ? value[0].toUpperCase() + value.slice(1) : es ? "Un agente" : "An agent");
@@ -179,11 +180,24 @@ export function ProposalPanel({ state, es }) {
               <button type="button" className="h-btn h-btn-s" disabled={busy} onClick={() => state.decide(c, "keep")}>{es ? "Conservar" : "Keep"}{!touch && <kbd className="h-tecl">A</kbd>}</button>
             </div></>}
         </div>)}
+        <WhyNot change={decided.filter((c) => c.status === "discarded" && c.decided_at).sort((x, y) => (x.decided_at < y.decided_at ? 1 : -1))[0]} proposal={p.id} state={state} es={es}/>
         {decided.length > 0 && <footer><span>{es ? `${p.counts.kept} ${p.counts.kept === 1 ? "conservado" : "conservados"}, ${p.counts.discarded} ${p.counts.discarded === 1 ? "descartado" : "descartados"}` : `${p.counts.kept} kept, ${p.counts.discarded} discarded`}</span>
           <button type="button" className="h-btn h-btn-0 h-btn-s" disabled={busy} onClick={() => state.undo(p.id)}>{es ? "Deshacer lo último" : "Undo the last"}</button></footer>}
       </section>;
     })}
   </div>;
+}
+
+/** The reason of the last discarded change, for whoever proposes next. */
+function WhyNot({ change, proposal, state, es }) {
+  const [text, setText] = useState("");
+  useEffect(() => { setText(""); }, [change?.id]);
+  if (!change) return null;
+  if (change.why) return <p className="proposal-reason">{es ? "Descartado:" : "Discarded:"} {change.why}</p>;
+  return <form className="proposal-why" onSubmit={(event) => { event.preventDefault(); if (text.trim()) void state.explain({ ...change, proposal }, text.trim()); }}>
+    <label>{es ? `Por qué no el ${change.n}` : `Why not ${change.n}`}<input className="h-campo" value={text} maxLength={400} onChange={(event) => setText(event.target.value)}/></label>
+    {text.trim() && <button type="submit" className="h-btn h-btn-s" disabled={state.busy}>{es ? "Guardar" : "Save"}</button>}
+  </form>;
 }
 
 /** Whether the agent of the conversation proposes or changes the page directly. */
