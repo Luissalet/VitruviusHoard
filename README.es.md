@@ -88,6 +88,7 @@ Monta una aplicación o una página sobre la propia página. Elige una plantilla
 - Ensayo de actualización de dependencias: indexa las versiones actual y destino en una carpeta aislada, compara la superficie de la API y clasifica cada uso en un proyecto como roto, en riesgo o correcto.
 
 ### Ingeniería inversa (Theseus)
+- Interfaz en castellano y en inglés, con el mismo lateral, idioma y tema que el resto de Vitruvius.
 - Proyectos, artefactos, hallazgos, escenarios, comparaciones, sesiones nativas, grabaciones y evidencia portátil que sigue siendo legible tras importarla, sin los archivos originales.
 - Análisis de binarios: consultas de solo lectura y ejecución explícita de comandos, inspección con herramientas GNU, estructura ELF, símbolos y contexto nativo, paquetes y recursos de Android, miembros .NET, código Electron, firmware, snapshots de Flutter/Dart, WebAssembly, capturas de paquetes y sesiones con editores en vivo.
 - Capturas web: bytes de scripts y mapas de fuentes, capturas de procesos con servicios declarados y comprobaciones de reconstrucción por escenarios.

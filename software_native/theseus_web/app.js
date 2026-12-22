@@ -236,7 +236,7 @@ async function load(id) {
   if (sequence !== state.sequence) return;
   if (state.data?.project.id !== data.project.id) state.cutterObservation = null;
   state.data = data;
-  try { state.statefulRecipes = (await api(`/projects/${data.project.id}/stateful/recipes?lang=es`)).recipes; } catch { state.statefulRecipes = []; }
+  try { state.statefulRecipes = (await api(`/projects/${data.project.id}/stateful/recipes?lang=${document.documentElement.lang}`)).recipes; } catch { state.statefulRecipes = []; }
   if (sequence !== state.sequence) return;
   if (!data.artifacts.some((row) => row.id === state.artifact)) {
     state.artifact = data.artifacts[0]?.id || "";
@@ -256,7 +256,9 @@ async function refresh() {
 function table(rows, columns) {
   if (!rows?.length)
     return '<p class="muted">No se han encontrado entradas en esta sección.</p>';
-  return `<div class="data-table"><table><thead><tr>${columns.map(([key, label]) => `<th>${escape(label)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${columns.map(([key]) => `<td>${escape(typeof row[key] === "object" ? json(row[key]) : row[key])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  // A column of figures lines up on the right.
+  const side = (key) => rows.every((row) => typeof row[key] === "number") ? ' class="h-num"' : "";
+  return `<div class="data-table"><table><thead><tr>${columns.map(([key, label]) => `<th${side(key)}>${escape(label)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${columns.map(([key]) => `<td${side(key)}>${escape(typeof row[key] === "object" ? json(row[key]) : row[key])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
 function renderRail() {
@@ -267,7 +269,7 @@ function renderRail() {
     ? projects
         .map(
           (row) =>
-            `<button data-action="project" data-id="${row.id}" aria-current="${row.id === projectId()}">${escape(row.name)}${row.archived ? "<small>Archivado</small>" : ""}</button>`,
+            `<button data-action="project" data-id="${row.id}" aria-current="${row.id === projectId()}"><span translate="no">${escape(row.name)}</span>${row.archived ? "<small>Archivado</small>" : ""}</button>`,
         )
         .join("")
     : '<p class="small">Ningún proyecto.</p>';
@@ -382,7 +384,7 @@ function render() {
     return;
   }
   const p = state.data.project;
-  main.innerHTML = `${renderClientInspection()}<div class="project-heading"><div><h1>${escape(p.name)}</h1><p class="muted">${escape(p.question || "Añade una pregunta para orientar la investigación.")}</p></div><div class="toolbar"><a class="button" href="/theseus/api/projects/${p.id}/export" download>Exportar proyecto</a><a class="button" href="/theseus/api/projects/${p.id}/evidence" download>Exportar evidencias</a><button data-action="archive">${p.archived ? "Restaurar" : "Archivar"}</button></div></div>
+  main.innerHTML = `${renderClientInspection()}<div class="project-heading"><div><h1 translate="no">${escape(p.name)}</h1><p class="muted"${p.question ? ' translate="no"' : ""}>${escape(p.question || "Añade una pregunta para orientar la investigación.")}</p></div><div class="toolbar"><a class="button" href="/theseus/api/projects/${p.id}/export" download>Exportar proyecto</a><a class="button" href="/theseus/api/projects/${p.id}/evidence" download>Exportar evidencias</a><button data-action="archive">${p.archived ? "Restaurar" : "Archivar"}</button></div></div>
     ${state.data.evidence_import ? `<p class="small">Evidencias importadas. Los recibos conservan lo observado en origen; vuelve a ejecutar los escenarios para verificar el entorno actual. <a href="/theseus/api/projects/${p.id}/evidence/original" download>Descargar documento de origen</a>.</p>` : ""}
     <details id="project-editor"><summary>Editar proyecto</summary><form id="edit-project" class="reading"><label>Nombre<input name="name" data-draft="project-name" value="${attr("project-name", p.name)}" required></label><label>Pregunta<textarea name="question" data-draft="project-question" rows="2">${attr("project-question", p.question)}</textarea></label><button type="submit">Guardar proyecto</button></form></details>
     <nav class="tabs" role="tablist" aria-label="Secciones del proyecto">${Object.entries(
@@ -421,7 +423,7 @@ function reconstruction() {
   return `<div class="reading"><h2>Obligaciones y preguntas</h2>
     <p>${workflow.complete ? "Todas las obligaciones registradas tienen casos observados y un oráculo que detecta las perturbaciones guardadas." : "Relaciona cada comportamiento con sus escenarios y conserva las preguntas que faltan por resolver."}</p>
     <p class="small">La cobertura se refiere a los casos guardados. Una comparación coincidente no demuestra equivalencia para todas las entradas.</p>
-    ${workflow.claims.map(row=>`<article class="record" id="claim-record-${escape(row.id)}"><h3>${escape(row.statement)}</h3><p><span class="status">${row.kind==="unknown"?"Pregunta":"Obligación"}</span> ${escape(claimStatus[row.status])}${row.owner?` · ${escape(row.owner)}`:""}</p>
+    ${workflow.claims.map(row=>`<article class="record" id="claim-record-${escape(row.id)}"><h3 translate="no">${escape(row.statement)}</h3><p><span class="status">${row.kind==="unknown"?"Pregunta":"Obligación"}</span> ${escape(claimStatus[row.status])}${row.owner?` · ${escape(row.owner)}`:""}</p>
       ${row.resolution?`<p>${escape(row.resolution)}</p>`:""}
       <p class="small">${row.evidence.length} casos coincidentes, ${row.unobserved.length} sin evidencia vigente, ${row.different.length} distintos, ${row.oracle_unchecked.length} sin prueba de sensibilidad.</p>
       <button data-action="edit-claim" data-id="${row.id}">Editar obligación o pregunta</button><details id="claim-${row.id}"><summary>Evidencias y dependencias</summary>${claimRelations(row)}<details><summary>Registro completo en JSON</summary><pre>${escape(json(row))}</pre></details></details></article>`).join("")}
@@ -436,12 +438,12 @@ function reconstruction() {
     </form>
     <h2>Entrega al constructor</h2><p>Congela la especificación de comportamiento y las preguntas registradas. El documento descargable del constructor excluye los hallazgos del lector y las rutas de los artefactos; revisa que la especificación escrita describa comportamiento.</p>
     <form id="handoff-form"><label>Directorio del constructor<input name="builder_directory" data-draft="builder-directory" value="${attr("builder-directory")}" required></label><button type="submit">Crear entrega de especificación</button></form>
-    ${workflow.handoffs.map(row=>`<article class="record"><h3>Entrega ${escape(new Date(row.created_at).toLocaleString("es"))}</h3><p class="small mono analysis-source">${escape(row.sha256)}</p><p>${row.specification_changed||row.claims_changed?"La especificación o las obligaciones han cambiado desde esta entrega.":"Conserva la especificación y las obligaciones actuales."}</p><a class="button" href="/theseus/api/projects/${projectId()}/handoffs/${row.id}?builder_only=true" download="behavior-handoff.json">Descargar especificación para construir</a></article>`).join("")}
+    ${workflow.handoffs.map(row=>`<article class="record"><h3>Entrega ${escape(new Date(row.created_at).toLocaleString(document.documentElement.lang))}</h3><p class="small mono analysis-source">${escape(row.sha256)}</p><p>${row.specification_changed||row.claims_changed?"La especificación o las obligaciones han cambiado desde esta entrega.":"Conserva la especificación y las obligaciones actuales."}</p><a class="button" href="/theseus/api/projects/${projectId()}/handoffs/${row.id}?builder_only=true" download="behavior-handoff.json">Descargar especificación para construir</a></article>`).join("")}
     <h2>Probar el oráculo</h2><p>Indica implementaciones deliberadamente erróneas: por ejemplo, una constante distinta, una rama invertida y un índice fuera de frontera. Los programas se ejecutan con los escenarios de programas guardados; las capturas se comprueban sin volver al original.</p>
     <form id="oracle-form"><label>Perturbaciones de programas, lista JSON con nombre y argumentos<textarea name="variants" class="mono" data-draft="oracle-variants" rows="6" placeholder='[{"name":"constante incorrecta","candidate":["python","ruta/error.py"]}]' required>${attr("oracle-variants")}</textarea></label><button type="submit" ${!commandScenarios.length?"disabled":""}>Ejecutar prueba de sensibilidad</button></form>
     ${retainedOracleForm()}
     ${[...workflow.oracle_jobs].reverse().map(oracleJob).join("")}
-    <h2>Verificar y reintentar</h2><form id="verify-form"><label>Especificación entregada<select name="handoff_id" data-draft="verify-handoff">${options(workflow.handoffs,"verify-handoff",row=>new Date(row.created_at).toLocaleString("es"))}</select></label><p class="small">Ejecuta los escenarios actuales y conserva el vínculo con la entrega elegida. Cada intento tiene un recibo nuevo en Ejecuciones.</p><button class="primary" type="submit" ${!workflow.handoffs.length||!state.data.scenarios.length?"disabled":""}>Verificar reconstrucción</button></form></div>`;
+    <h2>Verificar y reintentar</h2><form id="verify-form"><label>Especificación entregada<select name="handoff_id" data-draft="verify-handoff">${options(workflow.handoffs,"verify-handoff",row=>new Date(row.created_at).toLocaleString(document.documentElement.lang))}</select></label><p class="small">Ejecuta los escenarios actuales y conserva el vínculo con la entrega elegida. Cada intento tiene un recibo nuevo en Ejecuciones.</p><button class="primary" type="submit" ${!workflow.handoffs.length||!state.data.scenarios.length?"disabled":""}>Verificar reconstrucción</button></form></div>`;
 }
 
 function claimRelations(claim) {
@@ -452,7 +454,7 @@ function claimRelations(claim) {
   return `<dl class="claim-relations">${group("Escenarios",claim.scenario_ids,state.data.scenarios,"claim-scenario",row=>row.name)}
     ${group("Hallazgos",claim.finding_ids,state.data.findings,"claim-finding",row=>`${row.location}, ${row.observation}`)}
     ${group("Depende de",claim.depends_on,state.data.workflow.claims,"claim-dependency",row=>row.statement)}
-    ${group("Ejecuciones coincidentes vigentes",[...new Set(claim.evidence.map(row=>row.job_id))],state.data.jobs,"claim-job",row=>new Date(row.created_at).toLocaleString("es"))}</dl>`;
+    ${group("Ejecuciones coincidentes vigentes",[...new Set(claim.evidence.map(row=>row.job_id))],state.data.jobs,"claim-job",row=>new Date(row.created_at).toLocaleString(document.documentElement.lang))}</dl>`;
 }
 
 function oracleJob(job) {
@@ -482,7 +484,7 @@ function artifacts() {
     (row) => row.id === state.artifact,
   );
   return `<form id="artifact-form" class="source-form"><label>Ruta de un archivo o directorio local<input name="path" data-draft="artifact-path" value="${attr("artifact-path")}" placeholder="C:\\ruta\\programa.exe o archivo de código" required></label><button class="primary" type="submit">Inspeccionar artefacto</button><button type="button" data-action="upload">Subir archivo</button><input id="upload-file" type="file" hidden></form>
-    ${!artifact ? '<section class="empty"><h2>Añade el primer artefacto</h2><p>Admite ejecutables PE, código Python y JavaScript, capturas HAR, source maps, ZIP, ASAR, bases SQLite y archivos de texto. El análisis de archivos no los ejecuta.</p></section>' : `<div class="inspection"><nav class="artifact-list" aria-label="Artefactos del proyecto">${state.data.artifacts.map((row) => `<button data-action="artifact" data-id="${row.id}" aria-current="${row.id === state.artifact}">${escape(row.name)}<small>${escape(row.inspection.format)}, ${row.size.toLocaleString("es")} bytes</small></button>`).join("")}</nav><div>${inspect(artifact)}</div></div>`}`;
+    ${!artifact ? '<section class="empty"><h2>Añade el primer artefacto</h2><p>Admite ejecutables PE, código Python y JavaScript, capturas HAR, source maps, ZIP, ASAR, bases SQLite y archivos de texto. El análisis de archivos no los ejecuta.</p></section>' : `<div class="inspection"><nav class="artifact-list" aria-label="Artefactos del proyecto">${state.data.artifacts.map((row) => `<button data-action="artifact" data-id="${row.id}" aria-current="${row.id === state.artifact}">${escape(row.name)}<small>${escape(row.inspection.format)}, ${row.size.toLocaleString(document.documentElement.lang)} bytes</small></button>`).join("")}</nav><div>${inspect(artifact)}</div></div>`}`;
 }
 
 function inspect(artifact) {
@@ -493,7 +495,7 @@ function inspect(artifact) {
     data.requests ||
     data.members ||
     data.observations;
-  let body = `<h2>${escape(artifact.name)}</h2><dl class="file-meta"><dt>Formato</dt><dd>${escape(data.format)}</dd><dt>Ruta</dt><dd>${escape(artifact.path)}</dd><dt>SHA-256</dt><dd class="mono">${escape(artifact.sha256)}</dd><dt>Inspección</dt><dd>${data.format === "directory" ? `${data.members.length} entradas; hash del inventario de rutas y contenidos.` : `${data.bytes_inspected.toLocaleString("es")} de ${data.size.toLocaleString("es")} bytes de vista previa; hash del archivo completo.`}</dd></dl>`;
+  let body = `<h2>${escape(artifact.name)}</h2><dl class="file-meta"><dt>Formato</dt><dd>${escape(data.format)}</dd><dt>Ruta</dt><dd>${escape(artifact.path)}</dd><dt>SHA-256</dt><dd class="mono">${escape(artifact.sha256)}</dd><dt>Inspección</dt><dd>${data.format === "directory" ? `${data.members.length} entradas; hash del inventario de rutas y contenidos.` : `${data.bytes_inspected.toLocaleString(document.documentElement.lang)} de ${data.size.toLocaleString(document.documentElement.lang)} bytes de vista previa; hash del archivo completo.`}</dd></dl>`;
   if(data.format==="png") body+=`<img class="artifact-image" src="/theseus/api/projects/${encodeURIComponent(projectId())}/artifacts/${encodeURIComponent(artifact.id)}/image" alt="Imagen del artefacto ${escape(artifact.name)}"><a href="/theseus/api/projects/${encodeURIComponent(projectId())}/artifacts/${encodeURIComponent(artifact.id)}/image" download="${escape(artifact.name)}">Descargar PNG</a>`;
   const related=(state.data.artifact_links||[]).filter(row=>row.parent_id===artifact.id||row.child_id===artifact.id);
   if(related.length) body+=`<h3>Procedencia y artefactos extraídos</h3><ul>${related.map(link=>{
@@ -568,7 +570,7 @@ function inspect(artifact) {
       Number(draft("string-page", 0)),
       Math.max(0, Math.ceil(strings.length / 100) - 1),
     );
-    body += `<h3>Cadenas del binario</h3><form id="strings-filter" class="string-filter"><label>Buscar cadena<input id="string-query" data-draft="string-query" value="${escape(query)}" type="search"></label><button type="submit">Filtrar</button></form><p class="small">${strings.length.toLocaleString("es")} coincidencias, página ${page + 1} de ${Math.max(1, Math.ceil(strings.length / 100))}</p>${table(
+    body += `<h3>Cadenas del binario</h3><form id="strings-filter" class="string-filter"><label>Buscar cadena<input id="string-query" data-draft="string-query" value="${escape(query)}" type="search"></label><button type="submit">Filtrar</button></form><p class="small">${strings.length.toLocaleString(document.documentElement.lang)} coincidencias, página ${page + 1} de ${Math.max(1, Math.ceil(strings.length / 100))}</p>${table(
       strings.slice(page * 100, (page + 1) * 100),
       [
         ["offset", "Offset"],
@@ -649,10 +651,10 @@ function nativeAnalyses() {
     ? ["reference", "candidate"].map(side=>{
       const choices=side === "reference"?sources:candidateSources;
       const mixed=(side==="reference"?sourceOps:candidateOps).length>1;
-      return `<label>${side === "reference" ? "Análisis de referencia" : "Análisis candidato"}<select name="${side}_job_id" data-draft="analysis-${side}-${selected.name}">${choices.map(row=>`<option value="${row.id}" ${draft("analysis-"+side+"-"+selected.name,side === "reference" ? choices.at(-1)?.id : choices[0]?.id)===row.id?"selected":""}>${escape(row.result.artifact_name)}${row.result.operation==="binary.analyze_function"?", "+escape(row.result.parameters?.procedure||"dirección no declarada"):""}${mixed?", "+escape(row.result.title||row.result.operation):""}${row.state==="finished"?"":", "+escape(statusLabels[row.state]||row.state)}, SHA ${escape(row.result.analysis_sha256?.slice(0,12))}, ${new Date(row.created_at).toLocaleString("es")}, ${row.id.slice(0,8)}</option>`).join("")}</select></label>`;
+      return `<label>${side === "reference" ? "Análisis de referencia" : "Análisis candidato"}<select name="${side}_job_id" data-draft="analysis-${side}-${selected.name}">${choices.map(row=>`<option value="${row.id}" ${draft("analysis-"+side+"-"+selected.name,side === "reference" ? choices.at(-1)?.id : choices[0]?.id)===row.id?"selected":""}>${escape(row.result.artifact_name)}${row.result.operation==="binary.analyze_function"?", "+escape(row.result.parameters?.procedure||"dirección no declarada"):""}${mixed?", "+escape(row.result.title||row.result.operation):""}${row.state==="finished"?"":", "+escape(statusLabels[row.state]||row.state)}, SHA ${escape(row.result.analysis_sha256?.slice(0,12))}, ${new Date(row.created_at).toLocaleString(document.documentElement.lang)}, ${row.id.slice(0,8)}</option>`).join("")}</select></label>`;
     }).join("") + (!sources.length || !candidateSources.length ? '<p class="warning">Primero guarda los análisis de referencia y candidato del tipo indicado para poder compararlos.</p>' : "")
     : derived
-    ? `<label>Análisis de origen<select id="analysis-source-job" name="source_job_id" data-draft="analysis-source-job">${sources.map(row => `<option value="${row.id}" ${draft("analysis-source-job") === row.id ? "selected" : ""}>${escape(row.result.artifact_name)}, ${new Date(row.created_at).toLocaleString("es")}, ${row.id.slice(0,8)}</option>`).join("")}</select></label>${!sources.length ? '<p class="warning">Primero guarda un análisis del tipo indicado. La consulta reutiliza sus observaciones guardadas.</p>' : ""}`
+    ? `<label>Análisis de origen<select id="analysis-source-job" name="source_job_id" data-draft="analysis-source-job">${sources.map(row => `<option value="${row.id}" ${draft("analysis-source-job") === row.id ? "selected" : ""}>${escape(row.result.artifact_name)}, ${new Date(row.created_at).toLocaleString(document.documentElement.lang)}, ${row.id.slice(0,8)}</option>`).join("")}</select></label>${!sources.length ? '<p class="warning">Primero guarda un análisis del tipo indicado. La consulta reutiliza sus observaciones guardadas.</p>' : ""}`
     : `<label>Artefacto<select name="artifact_id" data-draft="analysis-artifact">${state.data.artifacts.map(row => `<option value="${row.id}" ${draft("analysis-artifact", state.artifact) === row.id ? "selected" : ""}>${escape(row.name)}</option>`).join("")}</select></label>`;
   const parameterDraft = "analysis-parameters-" + selected?.name;
   const source = sources.find(row=>row.id===draft("analysis-source-job")) || sources[0];
@@ -915,7 +917,7 @@ function jobs() {
 }
 
 function genericJob(job) {
-  return `<article class="record" id="job-${job.id}"><div class="job-head"><h2>${escape(job.result.kind || "Ejecución")}, ${new Date(job.created_at).toLocaleString("es")}</h2><span class="status">${statusLabels[job.state] || escape(job.state)}</span></div><details><summary>Resultado, JSON</summary><pre>${escape(json(job.result))}</pre></details></article>`;
+  return `<article class="record" id="job-${job.id}"><div class="job-head"><h2>${escape(job.result.kind || "Ejecución")}, ${new Date(job.created_at).toLocaleString(document.documentElement.lang)}</h2><span class="status">${statusLabels[job.state] || escape(job.state)}</span></div><details><summary>Resultado, JSON</summary><pre>${escape(json(job.result))}</pre></details></article>`;
 }
 
 /* ---- Stateful sequences against a real HTTP service ---- */
@@ -966,11 +968,11 @@ function statefulCoverage(cov) {
 function statefulJob(job) {
   const r = job.result, running = ["queued","running"].includes(job.state);
   if (r.kind === "stateful_replay") {
-    return `<article class="record" id="job-${job.id}"><div class="job-head"><h2>Reproducción, ${new Date(job.created_at).toLocaleString("es")}</h2><span class="status ${r.result.outcome==="passed"?"pass":r.result.outcome==="failed"?"fail":"warning"}">${escape(statefulOutcomes[r.result.outcome] || r.result.outcome)}</span></div><p class="small">Destino: <code>${escape(r.target.label || r.target.base_url || (r.target.argv||[]).join(" "))}</code>${r.reproduces_original_signature===undefined?"":r.reproduces_original_signature?' · <span class="fail">reproduce la firma original</span>':' · <span class="pass">no reproduce la firma original</span>'}, ${r.attempts} intento(s)${r.stable?"":' · <span class="warning">resultados distintos entre intentos</span>'}</p><pre class="small">${escape(r.explanation)}</pre><p class="small">${escape(r.note)}</p>${statefulTrace(r.result.trace)}</article>`;
+    return `<article class="record" id="job-${job.id}"><div class="job-head"><h2>Reproducción, ${new Date(job.created_at).toLocaleString(document.documentElement.lang)}</h2><span class="status ${r.result.outcome==="passed"?"pass":r.result.outcome==="failed"?"fail":"warning"}">${escape(statefulOutcomes[r.result.outcome] || r.result.outcome)}</span></div><p class="small">Destino: <code>${escape(r.target.label || r.target.base_url || (r.target.argv||[]).join(" "))}</code>${r.reproduces_original_signature===undefined?"":r.reproduces_original_signature?' · <span class="fail">reproduce la firma original</span>':' · <span class="pass">no reproduce la firma original</span>'}, ${r.attempts} intento(s)${r.stable?"":' · <span class="warning">resultados distintos entre intentos</span>'}</p><pre class="small">${escape(r.explanation)}</pre><p class="small">${escape(r.note)}</p>${statefulTrace(r.result.trace)}</article>`;
   }
   const s = r.summary || {}, ex = r.counterexample;
   const exported = state.statefulExport?.job_id === job.id ? state.statefulExport : null;
-  return `<article class="record" id="job-${job.id}"><div class="job-head"><h2>Secuencias, ${escape(r.recipe?.name || "")}, ${new Date(job.created_at).toLocaleString("es")}</h2><span class="status">${statusLabels[job.state] || escape(job.state)}</span>${s.verdict ? `<span class="${s.verdict==="counterexample_found"?"fail":s.verdict==="inconclusive"?"warning":"pass"}">${escape(statefulVerdicts[s.verdict])}</span>` : ""}${running ? `<button data-action="cancel-job" data-id="${job.id}">Cancelar</button>` : ""}</div>
+  return `<article class="record" id="job-${job.id}"><div class="job-head"><h2>Secuencias, ${escape(r.recipe?.name || "")}, ${new Date(job.created_at).toLocaleString(document.documentElement.lang)}</h2><span class="status">${statusLabels[job.state] || escape(job.state)}</span>${s.verdict ? `<span class="${s.verdict==="counterexample_found"?"fail":s.verdict==="inconclusive"?"warning":"pass"}">${escape(statefulVerdicts[s.verdict])}</span>` : ""}${running ? `<button data-action="cancel-job" data-id="${job.id}">Cancelar</button>` : ""}</div>
   <p class="small">Semilla ${escape(r.options.seed)}, ${r.runs.length} de ${r.options.runs} corridas, longitud máxima ${r.options.max_length}${s.outcomes ? ", " + escape(Object.entries(s.outcomes).filter(([,v])=>v).map(([k,v])=>(statefulOutcomes[k]||k)+": "+v).join(", ")) : ""}</p>
   ${s.note ? `<p class="small">${escape(s.note)}</p>` : ""}${r.error ? `<p class="fail">${escape(r.error)}</p>` : ""}
   ${r.runs.filter(x=>x.outcome==="inconclusive").slice(0,3).map(x=>`<p class="warning small">Corrida ${x.run + 1} inconclusa: ${escape(x.reason || "")}</p>`).join("")}
@@ -996,12 +998,12 @@ function statefulView() {
 }
 
 function analysisJob(job) {
-  return `<article class="record" id="job-${job.id}"><div class="job-head"><h2>Análisis de ${escape(job.result.artifact_name)}</h2><span class="status">${statusLabels[job.state] || escape(job.state)}</span>${["queued", "running"].includes(job.state) ? `<button data-action="cancel-job" data-id="${job.id}">Cancelar análisis</button>` : ""}</div><p class="small">${new Date(job.created_at).toLocaleString("es")} ${job.result.analysis ? `· ${job.result.analysis.functions.length} funciones` : ""}</p>${job.result.error ? `<p class="error">${escape(job.result.kind === "binary_analysis" ? "El análisis local falló. Abre «Recibo y salida del motor» para revisar el diagnóstico y vuelve a analizar el artefacto." : "La comparación no pudo terminar. Abre «Recibo reproducible» para revisar el diagnóstico, corrige el escenario y vuelve a comparar.")}</p>` : ""}<button data-action="finding-artifact" data-id="${job.result.artifact_id}">Ver funciones del artefacto</button><details id="receipt-${job.id}"><summary>Recibo y salida del motor</summary><pre>${escape(json(job))}</pre></details></article>`;
+  return `<article class="record" id="job-${job.id}"><div class="job-head"><h2>Análisis de ${escape(job.result.artifact_name)}</h2><span class="status">${statusLabels[job.state] || escape(job.state)}</span>${["queued", "running"].includes(job.state) ? `<button data-action="cancel-job" data-id="${job.id}">Cancelar análisis</button>` : ""}</div><p class="small">${new Date(job.created_at).toLocaleString(document.documentElement.lang)} ${job.result.analysis ? `· ${job.result.analysis.functions.length} funciones` : ""}</p>${job.result.error ? `<p class="error">${escape(job.result.kind === "binary_analysis" ? "El análisis local falló. Abre «Recibo y salida del motor» para revisar el diagnóstico y vuelve a analizar el artefacto." : "La comparación no pudo terminar. Abre «Recibo reproducible» para revisar el diagnóstico, corrige el escenario y vuelve a comparar.")}</p>` : ""}<button data-action="finding-artifact" data-id="${job.result.artifact_id}">Ver funciones del artefacto</button><details id="receipt-${job.id}"><summary>Recibo y salida del motor</summary><pre>${escape(json(job))}</pre></details></article>`;
 }
 
 function comparisonJob(job) {
   const unknown=job.result.cases.filter(test=>test.valid===false).length;
-  return `<article class="record" id="job-${job.id}"><div class="job-head"><h2>${new Date(job.created_at).toLocaleString("es")}</h2><span class="status">${statusLabels[job.state] || escape(job.state)}</span><span class="pass">Casos iguales: ${job.result.passed}</span><span class="fail">Casos distintos: ${job.result.failed-unknown}</span>${unknown?`<span class="warning">Sin evidencia válida: ${unknown}</span>`:''}${["queued", "running"].includes(job.state) ? `<button data-action="cancel-job" data-id="${job.id}">Cancelar comparación</button>` : ""}</div>${job.result.running_scenario ? `<p class="small">${escape(job.result.running_scenario)}, ${job.result.phase === "reference" ? "referencia" : "reconstrucción"}</p>` : ""}${job.result.error ? `<p class="error">${escape(job.result.kind === "binary_analysis" ? "El análisis local falló. Abre «Recibo y salida del motor» para revisar el diagnóstico y vuelve a analizar el artefacto." : "La comparación no pudo terminar. Abre «Recibo reproducible» para revisar el diagnóstico, corrige el escenario y vuelve a comparar.")}</p>` : ""}${job.result.message ? `<p>${escape(job.result.message)}</p>` : ""}${reconstructionReceipt(job)}${job.result.cases.map(test=>comparisonCase(job,test)).join('')}<details id="receipt-${job.id}"><summary>Recibo reproducible</summary><pre>${escape(json(job))}</pre></details></article>`;
+  return `<article class="record" id="job-${job.id}"><div class="job-head"><h2>${new Date(job.created_at).toLocaleString(document.documentElement.lang)}</h2><span class="status">${statusLabels[job.state] || escape(job.state)}</span><span class="pass">Casos iguales: ${job.result.passed}</span><span class="fail">Casos distintos: ${job.result.failed-unknown}</span>${unknown?`<span class="warning">Sin evidencia válida: ${unknown}</span>`:''}${["queued", "running"].includes(job.state) ? `<button data-action="cancel-job" data-id="${job.id}">Cancelar comparación</button>` : ""}</div>${job.result.running_scenario ? `<p class="small">${escape(job.result.running_scenario)}, ${job.result.phase === "reference" ? "referencia" : "reconstrucción"}</p>` : ""}${job.result.error ? `<p class="error">${escape(job.result.kind === "binary_analysis" ? "El análisis local falló. Abre «Recibo y salida del motor» para revisar el diagnóstico y vuelve a analizar el artefacto." : "La comparación no pudo terminar. Abre «Recibo reproducible» para revisar el diagnóstico, corrige el escenario y vuelve a comparar.")}</p>` : ""}${job.result.message ? `<p>${escape(job.result.message)}</p>` : ""}${reconstructionReceipt(job)}${job.result.cases.map(test=>comparisonCase(job,test)).join('')}<details id="receipt-${job.id}"><summary>Recibo reproducible</summary><pre>${escape(json(job))}</pre></details></article>`;
 }
 
 function comparisonCase(job,test) {
@@ -1016,7 +1018,7 @@ function reconstructionReceipt(job) {
   const link=job.result.reconstruction;
   if(!link) return "";
   const handoff=state.data.workflow?.handoffs.find(row=>row.id===link.handoff_id);
-  return `<p class="small">Verificación de la entrega ${escape(handoff?new Date(handoff.created_at).toLocaleString("es"):link.handoff_id)}.</p>${link.specification_changed?'<p class="warning">La especificación actual es distinta de la que recibió el constructor. Esta ejecución conserva el contrato anterior.</p>':""}<button data-action="tab" data-view="reconstruction">Ver entrega y obligaciones</button>`;
+  return `<p class="small">Verificación de la entrega ${escape(handoff?new Date(handoff.created_at).toLocaleString(document.documentElement.lang):link.handoff_id)}.</p>${link.specification_changed?'<p class="warning">La especificación actual es distinta de la que recibió el constructor. Esta ejecución conserva el contrato anterior.</p>':""}<button data-action="tab" data-view="reconstruction">Ver entrega y obligaciones</button>`;
 }
 
 document.addEventListener("input", (event) => {
@@ -1122,17 +1124,17 @@ document.addEventListener("click", (event) => {
     keepDrafts(); render(); $("#stateful-form textarea").focus(); return;
   }
   if (action === "stateful-load") return act(async () => {
-    const saved = await api(`/projects/${projectId()}/stateful/recipes/${id}?lang=es`);
+    const saved = await api(`/projects/${projectId()}/stateful/recipes/${id}?lang=${document.documentElement.lang}`);
     state.drafts[projectId()] ||= {};
     Object.assign(state.drafts[projectId()], {"stateful-recipe": json(saved.recipe), "stateful-name": saved.name, "stateful-recipe-id": saved.id});
     keepDrafts(); notice("Receta cargada en el editor.");
   });
   if (action === "stateful-replay") return act(async () => {
-    await api(`/projects/${projectId()}/stateful/replay`, {job_id: id, lang: "es"});
+    await api(`/projects/${projectId()}/stateful/replay`, {job_id: id, lang: document.documentElement.lang});
     await refresh(); notice("Secuencia reducida reproducida en un proceso nuevo.");
   });
   if (action === "stateful-export") return act(async () => {
-    state.statefulExport = {...await api(`/projects/${projectId()}/stateful/export`, {job_id: id, lang: "es"}), job_id: id};
+    state.statefulExport = {...await api(`/projects/${projectId()}/stateful/export`, {job_id: id, lang: document.documentElement.lang}), job_id: id};
     notice("Regresión pytest exportada. No necesita Theseus, red ni modelo para ejecutarse.");
   });
   if (action === "new-project") return openNewProject();
@@ -1352,11 +1354,11 @@ document.addEventListener("submit", (event) => {
       let recipe;
       try { recipe = JSON.parse(fields.recipe || ""); } catch { throw new Error("La receta debe ser JSON válido."); }
       if (event.submitter?.value === "save") {
-        const saved = await api(`/projects/${projectId()}/stateful/recipes`, {recipe, lang: "es", name: fields.name || "", recipe_id: draft("stateful-recipe-id") === "" ? "" : (draft("stateful-name") === fields.name ? draft("stateful-recipe-id") : "")});
+        const saved = await api(`/projects/${projectId()}/stateful/recipes`, {recipe, lang: document.documentElement.lang, name: fields.name || "", recipe_id: draft("stateful-recipe-id") === "" ? "" : (draft("stateful-name") === fields.name ? draft("stateful-recipe-id") : "")});
         state.drafts[projectId()] ||= {}; state.drafts[projectId()]["stateful-recipe-id"] = saved.id; keepDrafts();
         await refresh(); notice(`Receta guardada (revisión ${saved.revision}).`);
       } else {
-        const options = {recipe, lang: "es", shrink_budget: Number(fields.shrink_budget || 200)};
+        const options = {recipe, lang: document.documentElement.lang, shrink_budget: Number(fields.shrink_budget || 200)};
         for (const key of ["runs", "seed", "max_length"]) if (fields[key] !== "") options[key] = Number(fields[key]);
         await api(`/projects/${projectId()}/stateful/runs`, options);
         await refresh(); notice("Ejecución de secuencias iniciada. El resultado aparece aquí al terminar.");
@@ -1365,7 +1367,7 @@ document.addEventListener("submit", (event) => {
     if (form.classList.contains("stateful-replay-form")) {
       let target;
       try { target = JSON.parse(fields.target || ""); } catch { throw new Error("El destino debe ser JSON válido."); }
-      await api(`/projects/${projectId()}/stateful/replay`, {job_id: form.dataset.job, target, lang: "es"});
+      await api(`/projects/${projectId()}/stateful/replay`, {job_id: form.dataset.job, target, lang: document.documentElement.lang});
       await refresh(); notice("Secuencia reproducida contra el destino indicado.");
     }
     if (form.id === "verify-form") {
@@ -1702,9 +1704,4 @@ async function start() {
 void start().catch((error) => {
   render();
   notice(error.message, true);
-});
-
-document.getElementById("side-toggle")?.addEventListener("click", (event) => {
-  const open = document.getElementById("side").toggleAttribute("data-open");
-  event.currentTarget.setAttribute("aria-expanded", String(open));
 });

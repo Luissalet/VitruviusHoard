@@ -88,6 +88,7 @@ Build an application or a page on the real thing. Choose a template, describe wh
 - Dependency upgrade rehearsal: indexes the current and target versions in an isolated folder, diffs the API surface and classifies every use in a project as broken, at risk or fine.
 
 ### Reverse engineering (Theseus)
+- Interface in Spanish and English, with the same side, language and theme as the rest of Vitruvius.
 - Projects, artifacts, findings, scenarios, comparisons, native sessions, recordings and portable evidence that stays readable after import, without the original files.
 - Binary analysis: read-only command queries and explicit command execution, GNU binary inspection, ELF layout, symbols and native context, Android packages and resources, .NET members, Electron sources, firmware, Flutter/Dart snapshots, WebAssembly, packet captures and live editor sessions.
 - Web captures: script bytes and source maps, process captures with declared services, and scenario-based reconstruction checks.

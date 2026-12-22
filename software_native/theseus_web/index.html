@@ -8,26 +8,13 @@
     <link rel="stylesheet" href="/theseus/static/app.css" />
     <link rel="stylesheet" href="/theseus/static/family.css" />
     <script>try{if(localStorage.getItem("vitruvius-theme")==="light")document.documentElement.dataset.theme="light"}catch{}</script>
+    <script type="module" src="/theseus/static/language.js"></script>
     <script type="module" src="/theseus/static/app.js"></script>
   </head>
   <body>
     <a class="skip" href="#workspace">Ir al proyecto</a>
     <div class="frame">
-      <aside class="side" id="side" aria-label="Secciones">
-        <div class="brand"><img src="/icon.png" alt="" width="20" height="20" /><i class="h-canal"></i><span>Vitruvius</span><button type="button" id="side-toggle" aria-expanded="false" aria-controls="side" aria-label="Secciones"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button></div>
-        <nav>
-          <h2>Crear</h2>
-          <a href="/design/#/projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13h4M7 16h7" /></svg><span>Aplicaciones</span></a>
-          <a href="/design/#/canvas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4l6 16 2.3-6.7L19 11z" /></svg><span>Lienzo</span></a>
-          <a href="/design/#/motion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4h16v16H4zM9 8l7 4-7 4z" /></svg><span>Movimiento</span></a>
-          <a href="/design/#/diagrams"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 4h6v5H3zM15 4h6v5h-6zM9 15h6v5H9zM6 9v3h12V9M12 12v3" /></svg><span>Diagramas</span></a>
-          <h2>Taller</h2>
-          <a href="/babel/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6" /></svg><span>Documentación</span></a>
-          <a href="/theseus/" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M3 12h18M6 6l12 12M18 6L6 18" /></svg><span>Ingeniería inversa</span></a>
-          <a href="/modules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg><span>Módulos</span></a>
-          <a href="/design/#/settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6" /></svg><span>Ajustes</span></a>
-        </nav>
-      </aside>
+      <aside class="side" id="side"></aside>
     <div class="layout">
       <aside aria-label="Proyectos">
         <div class="rail-heading">

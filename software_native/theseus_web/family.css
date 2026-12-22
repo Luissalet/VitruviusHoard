@@ -6,7 +6,9 @@ a { color: var(--hoard-tinta); }
 .side { position: sticky; top: 0; height: 100dvh; padding: 0; display: flex; flex-direction: column; background: var(--hoard-grano), var(--hoard-alza); border-right: 1px solid var(--hoard-linea); }
 .side .brand { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; font: inherit; font-weight: 600; color: var(--hoard-tinta); }
 .side .brand img { border-radius: 4px; }
-.side .brand button { display: none; margin-left: auto; min-width: 40px; background: none; box-shadow: none; }
+#menu { display: none; margin-left: auto; }
+.foot { display: flex; align-items: center; gap: 6px; padding: 8px; }
+:is(#menu, .foot) svg { width: 16px; height: 16px; }
 .side nav { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 1px; padding: 4px 6px; }
 .side h2 { margin: 0; padding: 12px 8px 3px; color: var(--hoard-tinta-3); font-size: var(--hoard-f0); line-height: 16px; font-weight: 500; }
 .side h2:first-child { padding-top: 4px; }
@@ -51,6 +53,7 @@ summary { padding: 7px 0; }
 #project-list button[aria-current="true"], .artifact-list button[aria-current="true"] { background: var(--hoard-elegido); color: var(--hoard-tinta); border-color: transparent; }
 .tabs { gap: 2px; margin: 12px 0 14px; border-color: var(--hoard-linea); }
 .tabs button { padding: 0 9px; min-height: 32px; box-shadow: none; background: none; color: var(--hoard-tinta-2); }
+.tabs span { font-size: var(--hoard-f0); }
 .tabs button[aria-selected="true"] { color: var(--hoard-tinta); border-bottom-color: var(--hoard-tinta); }
 .empty { padding: 24px 0; }
 .inspection { gap: 16px; }
@@ -71,14 +74,14 @@ td, th { padding: 6px 8px; border-color: var(--hoard-linea-suave); }
 @media (max-width: 767px) {
   .frame, .layout { display: block; min-height: 0; }
   .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--hoard-linea); }
-  .side .brand button { display: inline-flex; }
-  .side:not([data-open]) nav { display: none; }
+  #menu { display: inline-flex; flex: none; }
+  .side:not([data-open]) :is(nav, .foot) { display: none; }
   .side nav a { min-height: 44px; }
   .layout > aside { border-right: 0; border-bottom: 1px solid var(--hoard-linea); padding: 0 12px 12px; }
   .rail-heading { margin-inline: -12px; padding-inline: 12px; }
   #project-list { overflow-x: auto; }
   summary { min-height: 36px; display: flex; align-items: center; }
-  button, .button, input, select { min-height: 40px; }
+  button, .button, input, select, .tabs button, #project-list button, .artifact-list button { min-height: 40px; }
   input[type="checkbox"] { min-height: 0; }
 }
 
