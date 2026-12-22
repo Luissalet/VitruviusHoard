@@ -18,7 +18,7 @@ Read the current `id`, `revision`, `uri` and shape IDs with `diagram_document_ge
 
 `design_look_check` measures a screen without a model: pass `url`, `path`, `html`, `render_id` or `project_id`. Read `faults`: each one names the rule, the selector, the text, the box, the measured value and the fix. `profile: "hoard"` compares with the family theme. Use `press: true` to find buttons that do nothing.
 
-For an application made here, `design_look_fix` finds the stylesheet line that writes each measured value and proposes one change per fault. They wait on the canvas for the person. `by_hand` lists what needs judgement. `mode: "apply"` writes them now, one revision each.
+For an application made here, `design_look_fix` finds the stylesheet line that writes each measured value and changes it, one undoable revision per fault. `by_hand` lists what needs judgement. With `mode: "propose"` each change waits until it is kept or discarded with `proposal_decide`.
 
 For the whole family, `design_look_family` with `action: start` checks every open application (and up to `sections` pages of each menu) in the background; read it until `running` is false. `repeated` lists the faults that two applications or more have on the same piece: mend those in the shared package first.
 
@@ -26,7 +26,7 @@ For the whole family, `design_look_family` with `action: start` checks every ope
 
 ## Changes that wait for the person
 
-In an application project the editing tools (`app_project_patch`, `app_project_canvas_operate`, `app_project_canvas_edit`, `app_project_update`, the `app_site` tools and the others listed in [Canvas](docs/APP_CANVAS.md#changes-to-keep-or-discard)) write to a branch while the person has **Is proposed** selected. The receipt carries `proposal` with its identifier and `applied: false`: do not repeat the edit, and do not say that it is done. `discarded_before`, there and in `app_project_get`, lists what the person did not want in this project and why: do not propose it again. Later edits see the earlier ones. The person keeps or discards each change on the canvas; read what they decided with `proposal_get` before going on.
+In an application project the editing tools (`app_project_patch`, `app_project_canvas_operate`, `app_project_canvas_edit`, `app_project_update`, the `app_site` tools and the others listed in [Canvas](docs/APP_CANVAS.md#changes-to-keep-or-discard)) save their change in the project, where it can be undone. In a project set to `propose` they write to a branch instead. The receipt carries `proposal` with its identifier and `applied: false`: do not repeat the edit, and do not say that it is done. `discarded_before`, there and in `app_project_get`, lists what the person did not want in this project and why: do not propose it again. Later edits see the earlier ones. Tell the person what waits and keep or discard it for them with `proposal_decide`; read the result with `proposal_get` before going on.
 
 ## App project canvas
 

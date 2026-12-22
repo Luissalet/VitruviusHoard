@@ -1997,7 +1997,7 @@ class LookFixArgs(BaseModel):
     rules: list[str] = Field(default_factory=list, max_length=40, description="Only these kinds of fault, such as pill, contrast or gradient. Empty = all that a line can fix.")
     widths: Optional[list[int]] = Field(None, max_length=4)
     schemes: Optional[list[Literal["dark", "light"]]] = None
-    mode: Literal["propose", "apply"] = Field("propose", description="propose = every fix waits on the canvas to be kept or discarded; apply = write them now, one undoable revision each.")
+    mode: Literal["propose", "apply"] = Field("apply", description="apply = write them now, one undoable revision each; propose = every fix waits to be kept or discarded with proposal_decide.")
     lang: Optional[Literal["es", "en"]] = None
 
 
@@ -2166,8 +2166,8 @@ TOOLS.extend([
     Tool("design_look_fix",
         "Fix the measured faults of an application's look, one change each. Arreglar el aspecto con medidas.\n"
         "No model. Checks the page, finds the stylesheet line that writes each measured value and changes only that: flat colour for a gradient, the system radius for a pill, "
-        "ink dark enough to read, no glow, no lift on hover, normal case, still motion, targets a finger can hit. Each change waits on the canvas over its element with the "
-        "measure that asks for it. What needs judgement (equal cards, brochure phrases) comes back in by_hand.\n"
+        "ink dark enough to read, no glow, no lift on hover, normal case, still motion, targets a finger can hit. Each change is a revision of its own with the "
+        "measure that asks for it, and can be undone. What needs judgement (equal cards, brochure phrases) comes back in by_hand.\n"
         "Sinónimos: corregir aspecto, quitar lo generado, arreglar contraste, quitar degradados, pulir interfaz.",
         LookFixArgs, ann(False, False, False), run_design_look_fix, timeout_s=300),
     Tool("design_house_system",

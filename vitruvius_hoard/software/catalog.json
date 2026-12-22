@@ -9949,7 +9949,7 @@
   },
   {
     "name": "design_look_fix",
-    "description": "Fix the measured faults of an application's look, one change each. Arreglar el aspecto con medidas.\nNo model. Checks the page, finds the stylesheet line that writes each measured value and changes only that: flat colour for a gradient, the system radius for a pill, ink dark enough to read, no glow, no lift on hover, normal case, still motion, targets a finger can hit. Each change waits on the canvas over its element with the measure that asks for it. What needs judgement (equal cards, brochure phrases) comes back in by_hand.\nSinónimos: corregir aspecto, quitar lo generado, arreglar contraste, quitar degradados, pulir interfaz.",
+    "description": "Fix the measured faults of an application's look, one change each. Arreglar el aspecto con medidas.\nNo model. Checks the page, finds the stylesheet line that writes each measured value and changes only that: flat colour for a gradient, the system radius for a pill, ink dark enough to read, no glow, no lift on hover, normal case, still motion, targets a finger can hit. Each change is a revision of its own with the measure that asks for it, and can be undone. What needs judgement (equal cards, brochure phrases) comes back in by_hand.\nSinónimos: corregir aspecto, quitar lo generado, arreglar contraste, quitar degradados, pulir interfaz.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -10029,8 +10029,8 @@
           "title": "Schemes"
         },
         "mode": {
-          "default": "propose",
-          "description": "propose = every fix waits on the canvas to be kept or discarded; apply = write them now, one undoable revision each.",
+          "default": "apply",
+          "description": "apply = write them now, one undoable revision each; propose = every fix waits to be kept or discarded with proposal_decide.",
           "enum": [
             "propose",
             "apply"

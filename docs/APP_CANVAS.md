@@ -295,9 +295,9 @@ endpoints (one configured, one placed by a simulated Hub) that serve a minimal p
 
 ## Changes to keep or discard
 
-While **What the agent changes** is set to **Is proposed**, the edits of an agent do not reach the project. The ordinary tools run on a branch of the current source with the waiting changes already in place, and the result is cut into changes by element: text, attribute, block, style declaration, file.
+The edits of an agent are saved in the project and can be undone from its history. In a project set to `propose` they do not reach it at once. The ordinary tools run on a branch of the current source with the waiting changes already in place, and the result is cut into changes by element: text, attribute, block, style declaration, file.
 
-On the canvas each change is painted on its element with its number. Select it to see the previous state, then keep it (`A`) or discard it (`X`); `J` and `K` go to the next and the previous. **Keep all** and **Discard all** work on the whole set or on one element. A kept change is a revision of the project with its author and can be undone. When the source has changed underneath, the change is marked as outdated instead of being applied to something else.
+A kept change is a revision of the project with its author and can be undone. When the source has changed underneath, the change is marked as outdated instead of being applied to something else.
 
 - `POST /design/api/app-projects/{id}/agent-edits` with `{"mode": "propose"}` or `{"mode": "direct"}` sets what happens with an agent's edits in that project.
 - `GET /design/api/app-projects/{id}/proposals` includes the mode, and the tools that edit answer with `proposal` (its identifier and `applied: false`).

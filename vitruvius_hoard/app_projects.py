@@ -1629,9 +1629,10 @@ class AppProjects:
             return {"state": "stopped"}
 
     def agent_edits(self, id):
-        """How the canvas agent works on this project: ``propose`` (each change waits for the person) or ``direct``."""
+        """How the canvas agent works on this project: ``direct`` (its changes are saved, and can be undone) or, when somebody asks for it,
+        ``propose`` (each change waits for the person)."""
         with self.lock:
-            return "direct" if self._load_index(id)[1].get("agent_edits") == "direct" else "propose"
+            return "propose" if self._load_index(id)[1].get("agent_edits") == "propose" else "direct"
 
     def set_agent_edits(self, id, mode):
         if mode not in ("propose", "direct"):

@@ -113,8 +113,10 @@ def test_a_new_style_goes_with_the_element_that_uses_it(client, project):
     assert svc.app_projects.get(pid)["revision"] == revision
 
 
-def test_the_canvas_turn_proposes_unless_the_project_is_set_to_direct(client, project):
+def test_the_canvas_turn_saves_what_it_changes_and_proposes_when_the_project_asks_for_it(client, project):
     svc, pid, revision = project
+    assert svc.app_projects.agent_edits(pid) == "direct"                    # no screen decides proposals: nothing may wait unseen
+    client.post(f"/api/app-projects/{pid}/agent-edits", json={"mode": "propose"})
     args = {"id": pid, "expected_revision": revision, "file": "pages/index.html", "old": "Reservar", "new": "Reserva"}
     client.post(f"/api/app-projects/{pid}/edit-turn", json={"turn": "00000000-0000-4000-8000-000000000001", "lang": "es", "active": True})
     assert call(client, "app_project_patch", args)["proposal"]["applied"] is False
