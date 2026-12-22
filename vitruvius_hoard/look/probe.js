@@ -355,6 +355,8 @@
       const hs = rows.map((k) => k.h).sort((a, b) => a - b), mid = hs[hs.length >> 1]; if (hs[Math.floor(hs.length * 0.8)] - mid > 6) continue;
       const seenRows = rows.filter((k) => k.vis[1] < vh && k.vis[1] + k.vis[3] > 0).length; const room = Math.min(vh, rec.vis[1] + rec.vis[3]) - Math.max(0, rec.vis[1]);
       const pics = rows.filter((k) => mediaShare(k) > 0.02 || k.el.querySelector("img,canvas,video")).length > rows.length / 2;
+      const prose = rows.filter((k) => leaves(k).some((t) => t.tb && t.tb[3] > t.fs * 2.2)).length > rows.length / 2;   // sentences that wrap are not loose rows
+      if (prose) continue;
       if (!pics && mid > L.row_height) hit("loose-rows", rec, { height: Math.round(mid), max: L.row_height, seen: seenRows, n: rows.length });
       else if (!pics && room > vh * 0.75 && rows.length > seenRows && seenRows < L.rows && mid > 32) hit("loose-rows", rec, { height: Math.round(mid), seen: seenRows, wants: L.rows, n: rows.length });
     }

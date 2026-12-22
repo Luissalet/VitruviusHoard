@@ -23,6 +23,9 @@ body { font-size: var(--hoard-f2); }
 .nav-item:hover, :root[data-theme="light"] .nav-item:hover { background: var(--hoard-pasar); color: var(--hoard-tinta); }
 .nav-item.active, :root[data-theme="light"] .nav-item.active { background: var(--hoard-elegido); color: var(--hoard-tinta); font-weight: 500; }
 .nav-item.active svg { color: var(--hoard-acento-tinta); }
+.sidebar button, .h-seg > button { font: inherit; }
+.small, .tag { font-size: var(--hoard-f1); }
+.tag { font-size: var(--hoard-f0); }
 .sidebar-footer, :root[data-theme="light"] .sidebar-footer { gap: 6px; padding: 8px; color: var(--hoard-tinta-2); }
 .header { min-height: 45px; padding: 6px 16px; background: var(--hoard-base); border-color: var(--hoard-linea); }
 .header-title { font-size: var(--hoard-f3); line-height: 20px; }
@@ -67,5 +70,15 @@ table.table td { border-color: var(--hoard-linea-suave); }
   .header { padding: 6px 12px; }
   .content { padding: 12px 12px 80px; }
   .btn, .input, .select { min-height: 40px; }
+  .sidebar-brand-more .h-btn { min-width: 40px; }
+  .linklike { min-height: 36px; }
 }
 @media (min-width: 761px) { .sidebar-brand-more { display: none; } }
+
+.sidebar-footer { font-size: var(--hoard-f2); }
+.linklike, .tag-accent { color: var(--hoard-acento-tinta); }
+.field span, .field-label { font-size: var(--hoard-f1); }
+.code-editor { border-radius: var(--hoard-r2); }
+
+.models-row { border-radius: var(--hoard-r2); }
+table.table td .mono, table.table td.text-dim, .activity-table td { font-size: var(--hoard-f1); }

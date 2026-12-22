@@ -228,7 +228,7 @@ export default function CanvasPalette({ project, frameRef, es, notify, onSaved }
     </button>
     {project.typeface_file && <button ref={typeTrigger} className="btn btn-sm palette-toggle" type="button" disabled={saving}
       aria-expanded={type} aria-controls={type ? "canvas-typefaces" : undefined} onClick={() => toggle("type")}>
-      <span className="typeface-mark" aria-hidden="true">Aa</span>{es ? "Tipografía" : "Typefaces"}
+      <span className="typeface-mark" data-look="content" aria-hidden="true">Aa</span>{es ? "Tipografía" : "Typefaces"}
     </button>}
     {open && <section id={type ? "canvas-typefaces" : "canvas-palette"} className="canvas-palette"
       aria-label={type ? (es ? "Tipografía del proyecto" : "Project typefaces") : es ? "Paleta del proyecto" : "Project palette"}

@@ -7,7 +7,7 @@
 .bench-earlier { margin-top: 22px; }
 .bench-row { display: flex; align-items: center; margin-inline: -8px; }
 .bench-row .h-fila { flex: 1; min-width: 0; }
-.bench-row img { width: 20px; height: 20px; object-fit: contain; border-radius: 2px; background: #fff; }
+.bench-row img { width: 20px; height: 20px; object-fit: contain; border-radius: var(--hoard-r1); background: #fff; }
 .bench-score { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding-bottom: 12px; border-bottom: 1px solid var(--hoard-linea); }
 .bench-score > b { font-size: var(--hoard-f4); line-height: 26px; font-weight: 600; }
 .bench-lines { margin: 0; padding: 0; list-style: none; }
@@ -16,3 +16,5 @@
 .bench-lines p { grid-column: 2; color: var(--hoard-tinta-2); }
 .bench .column-main > * + * { margin-top: 16px; }
 @media (max-width: 767px) { .bench { display: flex; flex-direction: column; } .bench.is-request { flex-direction: column-reverse; } }
+
+@media (max-width: 767px) { .bench summary { min-height: 36px; display: flex; align-items: center; } }

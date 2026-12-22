@@ -275,7 +275,7 @@ function EnvCard({ env, lang, onChanged, reloadKey }: { env: Environment; lang: 
           {env.python_path && <option value="python">python</option>}
           {env.node_modules_path && <option value="js">npm</option>}
         </select>
-        <button className="btn btn-primary" onClick={indexOne} disabled={busy || !newImport.trim()}>
+        <button className="btn" onClick={indexOne} disabled={busy || !newImport.trim()}>
           {t(lang, "libraries_index_now")}
         </button>
       </div>

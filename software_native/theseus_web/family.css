@@ -35,6 +35,7 @@ button:hover, .button:hover { background: var(--hoard-tecla-alta); }
 .rail-heading button { min-height: var(--hoard-alto); padding: 0 11px; font-size: inherit; }
 input, textarea, select { min-height: var(--hoard-alto); padding: 4px 9px; border: 0; border-radius: var(--hoard-r2); background: var(--hoard-campo); box-shadow: inset 0 0 0 1px var(--hoard-linea); }
 input:focus, textarea:focus, select:focus { outline: none; box-shadow: inset 0 0 0 1px var(--hoard-acento), 0 0 0 1px var(--hoard-acento); }
+input[type="checkbox"]:focus-visible { outline: 2px solid var(--hoard-acento); outline-offset: 2px; }
 input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; box-shadow: none; }
 .source-form input { min-height: var(--hoard-alto); }
 .mono, code, pre { font-family: var(--hoard-mono); font-size: var(--hoard-f1); }
@@ -76,6 +77,9 @@ td, th { padding: 6px 8px; border-color: var(--hoard-linea-suave); }
   .layout > aside { border-right: 0; border-bottom: 1px solid var(--hoard-linea); padding: 0 12px 12px; }
   .rail-heading { margin-inline: -12px; padding-inline: 12px; }
   #project-list { overflow-x: auto; }
+  summary { min-height: 36px; display: flex; align-items: center; }
   button, .button, input, select { min-height: 40px; }
   input[type="checkbox"] { min-height: 0; }
 }
+
+.skip { min-height: 40px; display: flex; align-items: center; }

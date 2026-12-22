@@ -2,12 +2,12 @@
 .motion-picker { gap: .75rem; }
 .motion-picker .btn svg { fill: currentColor; }
 .motion-picker .material-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.motion-choice { padding-inline: .15rem; font-size: .72rem; }
+.motion-choice { padding-inline: .15rem; font-size: var(--hoard-f0); }
 .motion-choice:disabled { opacity: .42; cursor: not-allowed; }
 /* Each sample is a small page with one piece, drawn halfway through its effect; pointing at the tile plays it. The
    dashed outline is the place where the piece belongs. */
 .motion-sample { height: 36px; overflow: hidden; background: color-mix(in srgb, var(--ink) 9%, var(--surface)); }
-.motion-sample > i { position: absolute; inset: 10px 24%; border-radius: 4px; display: none; }
+.motion-sample > i { position: absolute; inset: 10px 24%; border-radius: var(--hoard-r1); display: none; }
 .motion-sample > i:first-child { display: block; background: var(--accent); z-index: 1; }
 .motion-sample > i:nth-child(2) { box-sizing: border-box; border: 1px dashed color-mix(in srgb, var(--ink) 50%, transparent); }
 :is(.motion-rise, .motion-from-left, .motion-from-right, .motion-zoom, .motion-wipe, .motion-press, .motion-float, .motion-pulse, .motion-grow) > i:nth-child(2) { display: block; }
@@ -30,7 +30,7 @@
   background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .85) 50%, transparent 70%) 0 0 / 34px 100% no-repeat;
 }
 .motion-press > i:first-child { transform: scale(.78); }
-.motion-underline > i:first-child { inset: 13px 22% auto; height: 5px; border-radius: 3px; background: var(--muted); }
+.motion-underline > i:first-child { inset: 13px 22% auto; height: 5px; border-radius: var(--hoard-r1); background: var(--muted); }
 .motion-underline > i:nth-child(2) { display: block; inset: 22px 22% auto; height: 2px; border: 0; background: var(--accent); transform: scaleX(.55); transform-origin: 0 50%; }
 .motion-float > i:first-child { transform: translateY(-5px); }
 .motion-pulse > i:first-child { transform: scale(1.22); opacity: .8; }

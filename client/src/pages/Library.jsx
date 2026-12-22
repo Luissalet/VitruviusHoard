@@ -109,7 +109,7 @@ function SearchPanel({ t, lang, s, sources }) {
           <CopyButton value={item.cite} t={t} small={false} label={es ? "Copiar cita" : "Copy citation"} /></header>
         <p>{item.text}</p>
         <footer className="help">{item.source}, {item.license || (es ? "sin licencia" : "no licence")}{item.match && item.match !== "bm25" ? `, ${t(`match_${item.match}`)}` : ""}</footer>
-      </article> : <div className="h-vacio"><b>{es ? "Busca una regla, un estilo o una receta" : "Find a rule, a style or a recipe"}</b>
+      </article> : <div className="h-vacio library-start"><b>{es ? "Busca una regla, un estilo o una receta" : "Find a rule, a style or a recipe"}</b>
         <div className="flex flex-wrap gap-2">{(es ? ["contraste", "formularios", "brutalista", "easing drawer"] : ["contrast", "forms", "brutalist", "drawer easing"]).map((word) => <button key={word} type="button" className="h-btn" onClick={() => s.setQuery(word)}>{word}</button>)}</div></div>}
     </div>
   </div>;

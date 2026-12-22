@@ -10,7 +10,7 @@
 .library-reading h2 { flex: 1; font-size: var(--hoard-f3); }
 .library-reading p { font: 400 15.5px/26px var(--hoard-serif); white-space: pre-wrap; overflow-wrap: anywhere; }
 .library-reading footer { margin-top: 16px; }
-.catalog-strip { display: flex; height: 56px; overflow: hidden; border-radius: 2px; box-shadow: 0 0 0 1px var(--hoard-borde); }
+.catalog-strip { display: flex; height: 56px; overflow: hidden; border-radius: var(--hoard-r1); box-shadow: 0 0 0 1px var(--hoard-borde); }
 .catalog-strip i { flex: 1; }
 .catalog-strip.is-small { width: 108px; height: 18px; }
 .catalog-strip.is-tall { height: 84px; }
@@ -42,3 +42,8 @@
 .library-item { max-width: 860px; }
 .library-chunk { padding: 10px 0; border-top: 1px solid var(--hoard-linea-suave); }
 .library-chunk[aria-current] { box-shadow: -10px 0 0 -8px var(--hoard-acento); }
+
+.h-vacio > .flex { max-width: 100%; }
+.h-vacio { min-width: 0; }
+
+@media (max-width: 767px) { .columns.library-search { display: block; } }

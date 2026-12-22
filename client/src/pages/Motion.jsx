@@ -117,7 +117,7 @@ export default function Motion() {
     </section>
     <section className="motion-part" data-testid="sound-panel">
       <h3 className="section-title">{label('Sonido', 'Sound')}</h3>
-      {soundInfo && soundInfo.available === false && <p className="help" role="note">{label('El motor de sonido no está instalado en esta copia; el vídeo se exporta sin audio.', 'The sound engine is not installed in this copy; the video is exported silent.')}</p>}
+      {soundInfo && soundInfo.available === false && <p className="help" role="note">{label('Motor de sonido sin instalar', 'Sound engine not installed')}</p>}
       <label className="motion-check"><input type="checkbox" checked={!!sound.enabled} onChange={e => soundEdit({ enabled: e.target.checked })} />{label('Vídeo con sonido', 'Video with sound')}</label>
       {sound.enabled && <>
         <label>{label('Estilo', 'Style')}<select className="field" value={sound.preset} onChange={e => soundEdit({ preset: e.target.value })}>{options(PRESETS)}</select></label>
@@ -161,7 +161,7 @@ export default function Motion() {
     <div className="motion-acts"><button type="button" className="btn btn-sm" disabled={draft.scenes.length >= 30} onClick={() => { edit({ ...draft, scenes: [...draft.scenes, { name: label('Nueva escena', 'New scene'), duration: 3, background: scene.background || '#0b1130', layers: [{ text: label('Tu mensaje', 'Your message'), font: 'sans' }] }] }); setCurrent(draft.scenes.length); }}>{label('Añadir escena', 'Add scene')}</button></div>
     {checks && <section data-testid="motion-rules">
       <div className="motion-rules"><h3 className="section-title">{label('Ritmo', 'Pace')}</h3><a href="/craft/motion/index.html" target="_blank" rel="noopener">{label('Curvas y duraciones', 'Curves and durations')}</a></div>
-      {checks.ok ? <p className="help" role="status">{label('Entradas, tiempo de lectura, final y zona segura, bien.', 'Entrances, reading time, ending and safe zone are fine.')}</p>
+      {checks.ok ? <p className="help" role="status">{label('Sin avisos', 'No notices')}</p>
         : <ul className="bench-lines">{checks.findings.map((f, i) => <li key={i}><span className={`h-ins ${f.severity === 'error' ? 'h-ins-x' : ''}`}>{f.severity === 'error' ? label('Fallo', 'Fault') : label('Aviso', 'Notice')}</span><span title={f.rule}>{f.message}</span><p className="help">{f.where}</p></li>)}</ul>}
     </section>}
   </Bench>;

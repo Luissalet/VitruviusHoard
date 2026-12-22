@@ -569,10 +569,11 @@ def browse(root, q="", group=None, limit=40, offset=0):
         found = list(cards.values())
     from .house import piece_cards
     pieces = piece_cards(q)
-    if q.strip() or group == "hoard":  # the family's pieces have their own group; they do not push the library down
+    ahead = bool(q.strip()) or group == "hoard" or not found  # the family's pieces have their own group; they do not push the library down
+    if ahead:
         found = [*pieces, *found]
     counts = {"hoard": len(pieces)}
-    for card in found if not (q.strip() or group == "hoard") else found[len(pieces):]:
+    for card in found[len(pieces):] if ahead else found:
         counts[card["group"]] = counts.get(card["group"], 0) + 1
     groups = [{"id": id, "name": es, "name_en": en, "count": counts[id]} for id, es, en in (("hoard", "Familia Hoard", "Hoard family"), *GROUPS) if counts.get(id)]
     if group:

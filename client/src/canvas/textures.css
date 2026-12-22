@@ -1,7 +1,7 @@
 .canvas-textures { display: grid; gap: .4rem; margin-block: .2rem; }
 .canvas-textures .material-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .texture-heading { display: flex; justify-content: space-between; align-items: center; gap: .25rem; }
-.texture-heading button { background: none; border: 0; color: var(--accent); font-size: .8rem; cursor: pointer; }
+.texture-heading button { background: none; border: 0; color: var(--accent); font-size: var(--hoard-f1); cursor: pointer; }
 .texture-heading button:hover { text-decoration: underline; }
 .canvas-textures .material-sample { background-color: #28465c; }
 .canvas-textures .texture-blueprint {

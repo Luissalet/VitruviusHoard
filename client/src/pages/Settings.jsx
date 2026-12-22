@@ -52,14 +52,14 @@ function FigmaTokenPanel({ lang, notify, settings, onSaved }) {
   };
   return (
     <div className="panel" data-testid="figma-token-panel">
-      <h2 className="text-[14px] font-semibold mb-2">{L("Token de Figma", "Figma token")}</h2>
-      <p className="help mb-2">{L("Para «Importar de Figma» (Design systems). En Figma: Settings > Security > Personal access tokens, con permiso de lectura de contenido. Se guarda solo en la carpeta de datos de la app.",
-        "For Import from Figma (Design systems). In Figma: Settings > Security > Personal access tokens, with file content read access. It is kept only in the app's data folder.")}</p>
+      <h2 className="section-title mb-2">{L("Token de Figma", "Figma token")}</h2>
       <div className="flex gap-2 flex-wrap items-center">
         <input type="password" className="field flex-1" style={{ minWidth: 220 }} value={value} onChange={(e) => setValue(e.target.value)} placeholder="figd_…" aria-label={L("Token de Figma", "Figma token")} autoComplete="off" />
         <button type="button" className="btn btn-primary" disabled={busy || !value.trim()} onClick={() => save(value.trim())}>{L("Guardar token", "Save token")}</button>
         {settings?.figma_token_set && <button type="button" className="btn" disabled={busy} onClick={() => save("")}>{L("Quitar", "Remove")}</button>}
       </div>
+      <p className="help mt-2">{L("En Figma: Settings, Security, Personal access tokens",
+        "In Figma: Settings, Security, Personal access tokens")}</p>
       <div className="help mt-2" data-testid="figma-token-state">{settings?.figma_token_set ? `${L("Guardado", "Saved")} ${settings.figma_token_hint || ""}` : L("Sin token.", "No token saved.")}</div>
     </div>
   );
@@ -138,7 +138,7 @@ export default function Settings() {
     <div className="page settings-page">
 
       <div className="panel">
-        <h2 className="text-[14px] font-semibold mb-3">{t("settings_status")}</h2>
+        <h2 className="section-title mb-3">{t("settings_status")}</h2>
         <div className="flex flex-col gap-1">
           <StatusRow label={t("settings_browser")} ok={!!status?.browser?.ok} detail={status?.browser?.error} />
           <StatusRow label={t("settings_ffmpeg")} ok={!!status?.ffmpeg} />
@@ -148,7 +148,7 @@ export default function Settings() {
       </div>
 
       <div className="panel">
-        <h2 className="text-[14px] font-semibold mb-3">{t("settings_models")}</h2>
+        <h2 className="section-title mb-3">{t("settings_models")}</h2>
         <div className="flex flex-col gap-1">
           <ModelRow label={t("settings_model_llm")} resolution={status?.models?.llm} />
           <ModelRow label={t("settings_model_vision")} resolution={status?.models?.vision} />
@@ -190,13 +190,12 @@ export default function Settings() {
       <FigmaTokenPanel lang={lang} notify={notify} settings={settings} onSaved={(cfg) => setSettings(cfg)} />
 
       <div className="panel">
-        <h2 className="text-[14px] font-semibold mb-2">{t("settings_mcp_token")}</h2>
-        <p className="help mb-1">{t("settings_mcp_token_hint")}</p>
-        <div className="mono">data/mcp-token</div>
+        <h2 className="section-title mb-2">{t("settings_mcp_token")}</h2>
+        <code className="mono">data/mcp-token</code>
       </div>
 
       <div className="panel">
-        <h2 className="text-[14px] font-semibold mb-2">{t("settings_links")}</h2>
+        <h2 className="section-title mb-2">{t("settings_links")}</h2>
         <div className="flex flex-col gap-1 text-[13px]">
           <a href="/README.md" target="_blank" rel="noreferrer">README.md</a>
           <a href="/README.es.md" target="_blank" rel="noreferrer">README.es.md</a>

@@ -97,7 +97,7 @@ export default function Protocols() {
         </div>
         <label className="label" htmlFor="pr-spec">{t("pr_spec")}</label>
         <textarea id="pr-spec" className="field mono" style={{ minHeight: 320, fontSize: 12 }} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} data-testid="protocol-spec" />
-        <p className="help">{t("pr_spec_help")}</p>
+        <details><summary>{t("pr_spec_format")}</summary><p className="help">{t("pr_spec_help")}</p></details>
         <button type="submit" className="btn btn-primary" data-testid="protocol-run" disabled={busy}>{busy ? t("pr_running") : t("pr_run")}</button>
       </form>
     </>}>

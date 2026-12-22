@@ -593,7 +593,7 @@ export default function Canvas({ param }) {
         title={folded ? tr("Desplegar las secciones", "Expand sections") : tr("Plegar las secciones", "Fold sections")}>
         <Icon size={16} d="M4 5h16v14H4zM9 5v14"/>
       </button>}
-      <h1 className="text-[20px] font-semibold">{tr("Lienzo", "Canvas")}</h1>
+      <h1 className="font-semibold">{tr("Lienzo", "Canvas")}</h1>
       {(projects.length > 0 || param) && <label className="label flex-row items-center gap-2"><span className="canvas-application-label">{tr("Aplicación", "Application")}</span>
         <select aria-label={tr("Aplicación", "Application")} className="field" value={param || ""} onChange={(event) => {
           const id = event.target.value;

@@ -3,7 +3,7 @@
 .look-screens { margin-bottom: 12px; }
 .look-shot { position: relative; margin: 0 auto; box-shadow: 0 0 0 1px var(--hoard-borde), var(--hoard-s2); }
 .look-shot img { display: block; width: 100%; height: auto; }
-.look-mark { position: absolute; padding: 0; border: 0; background: none; box-shadow: 0 0 0 2px var(--hoard-acento); border-radius: 2px; cursor: pointer; }
+.look-mark { position: absolute; padding: 0; border: 0; background: none; box-shadow: 0 0 0 2px var(--hoard-acento); border-radius: var(--hoard-r1); cursor: pointer; }
 .look-mark[data-level="fail"] { box-shadow: 0 0 0 2px var(--hoard-peligro); }
 .look-mark:hover { background: rgba(236, 184, 79, .16); }
 .look-mark i { position: absolute; left: -2px; top: -16px; min-width: 16px; height: 16px; padding: 0 4px; font: 600 10.5px/16px var(--hoard-sans); color: #1d1503; background: var(--hoard-acento); border-radius: 2px 2px 0 0; }
@@ -28,3 +28,8 @@
 .look-fix > div span { color: var(--hoard-tinta-3); }
 .look-fix del { color: var(--hoard-quitado); }
 .look-fix ins { text-decoration: none; }
+
+@media (max-width: 767px) { .look-fault > button { min-height: 36px; } }
+@media (max-width: 767px) { .look-main > form { margin-inline: -12px; } }
+
+@media (max-width: 767px) { .look-tabs { margin-inline: -12px; } }

@@ -180,3 +180,10 @@ def test_library_blocks_are_named_in_the_language_of_the_canvas(canvas, tmp_path
     saved = apply_operations(store, project["id"], OperationsBody(
         operations=[{"op": "insert", "block": "kit-planes", "placement": "section"}], targets=["#one"], lang="en"))
     assert 'data-canvas-name="Plans and pricing"' in store.get(project["id"], saved["revision"])["files"]["pages/index.html"]
+
+
+def test_an_empty_library_opens_on_the_pieces_of_the_family(tmp_path):
+    from vitruvius_hoard.canvas_blocks import browse
+
+    listed = browse(tmp_path)
+    assert listed["total"] == len(listed["blocks"]) == listed["groups"][0]["count"] > 0

@@ -19,7 +19,7 @@
 .proposal-detail > span { color: var(--hoard-tinta-3); grid-row: span 2; }
 .proposal-detail del { color: var(--hoard-quitado); }
 .proposal-detail ins { text-decoration: none; grid-column: 2; }
-.proposal-colour { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .5); }
+.proposal-colour { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: var(--hoard-r1); vertical-align: -1px; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .5); }
 .proposal-actions { display: flex; gap: 6px; margin: 8px 0 0 18px; }
 .proposal-panel footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; color: var(--hoard-tinta-3); border-bottom: 1px solid var(--hoard-linea); }
 .agent-edits { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--hoard-linea-suave); color: var(--hoard-tinta-2); }
