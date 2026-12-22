@@ -18,20 +18,21 @@ const offline = import('./offline.js').then(() => window.hoardOffline).catch(() 
 // The worker of a page without a connection keeps what the modules import, and this one runs in the audio thread: import './voice-mic.js'
 const RATE = 16000; const PIECE = RATE * 0.4; const QUIET_MS = 950; const TAP_MS = 260; const KEEP_MIC_MS = 8000;
 const FAMILY = new URL('.', import.meta.url).pathname;
+// «sí,» ends in a letter that \b does not count as one.
 const TEXT = {
   es: {
-    talk: 'Hablar', hold: 'Mantén pulsado y habla', listening: 'Escuchando', opening: 'Abriendo el micrófono', thinking: 'Entendiendo', doing: 'Haciendo', letGo: 'Suelta para verlo', letGoCancel: 'Suelta para cancelar',
+    talk: 'Hablar', hold: 'Mantén pulsado y habla', listening: 'Escuchando', opening: 'Abriendo el micrófono', thinking: 'Entendiendo', doing: 'Haciendo', letGo: 'Suelta para verlo', orType: 'O escríbelo aquí', yesOrNo: '¿Sí o no?', letGoCancel: 'Suelta para cancelar',
     said: 'Lo que has dicho', cancel: 'Cancelar', close: 'Cerrar', doIt: 'Hacerlo', doAll: (n) => `Hacer las ${n}`, undo: 'Deshacer', undone: 'Deshecho', free: 'Manos libres', aloud: 'Responder en voz alta', or: 'o', again: 'Reintentar',
     denied: 'El navegador no deja usar el micrófono. Se cambia en el candado de la dirección', none: 'No hay ningún micrófono conectado', insecure: 'El micrófono solo funciona en la dirección segura (https) o en este equipo',
-    busy: 'Otro programa está usando el micrófono', off: 'No puedo escuchar ahora', yes: /^(?:s[ií]|vale|hazlo|adelante|venga|ok(?:ay)?|claro|de acuerdo|perfecto|conf[ií]rmalo|eso es)\b/i, no: /^(?:no|cancela|d[ée]jalo|para|olv[ií]dalo|nada)\b/i,
-    stop: /^(?:termina(?:r)?|para de escuchar|deja de escuchar|adi[óo]s|cierra)\b/i, dropped: 'Cancelado', alone: 'Sin conexión: se guarda', kept: 'Guardado. Se mira al volver la conexión', saying: 'Respondiendo', ended: 'Fin de manos libres',
+    busy: 'Otro programa está usando el micrófono', off: 'No puedo escuchar ahora', yes: /^(?:s[iíì]|see|sim|vale|valeu|dale|hazlo|adelante|venga|ok(?:ay)?|claro|de acuerdo|perfecto|conf[ií]rmalo|eso es)(?![\p{L}\p{N}])/iu, no: /^(?:no|cancela|d[ée]jalo|para|olv[ií]dalo|nada)(?![\p{L}\p{N}])/iu,
+    stop: /^(?:termina(?:r)?|para de escuchar|deja de escuchar|adi[óo]s|cierra)(?![\p{L}\p{N}])/iu, dropped: 'Cancelado', alone: 'Sin conexión: se guarda', kept: 'Guardado. Se mira al volver la conexión', saying: 'Respondiendo', ended: 'Fin de manos libres',
   },
   en: {
-    talk: 'Talk', hold: 'Hold and talk', listening: 'Listening', opening: 'Opening the microphone', thinking: 'Understanding', doing: 'Doing it', letGo: 'Let go to see it', letGoCancel: 'Let go to cancel',
+    talk: 'Talk', hold: 'Hold and talk', listening: 'Listening', opening: 'Opening the microphone', thinking: 'Understanding', doing: 'Doing it', letGo: 'Let go to see it', orType: 'Or type it here', yesOrNo: 'Yes or no?', letGoCancel: 'Let go to cancel',
     said: 'What you said', cancel: 'Cancel', close: 'Close', doIt: 'Do it', doAll: (n) => `Do all ${n}`, undo: 'Undo', undone: 'Undone', free: 'Hands free', aloud: 'Answer aloud', or: 'or', again: 'Try again',
     denied: 'The browser does not allow the microphone. Change it at the padlock of the address', none: 'No microphone is connected', insecure: 'The microphone only works at the secure address (https) or on this computer',
-    busy: 'Another program is using the microphone', off: 'I cannot listen now', yes: /^(?:yes|yeah|yep|do it|go ahead|ok(?:ay)?|sure|fine|please do|confirm)\b/i, no: /^(?:no|cancel|leave it|stop|forget it|nothing)\b/i,
-    stop: /^(?:stop listening|that is all|that's all|goodbye|close)\b/i, dropped: 'Cancelled', alone: 'No connection: it is being kept', kept: 'Kept. It will be looked at when the connection is back', saying: 'Answering', ended: 'Hands free is over',
+    busy: 'Another program is using the microphone', off: 'I cannot listen now', yes: /^(?:yes|yeah|yep|do it|go ahead|ok(?:ay)?|sure|fine|please do|confirm)(?![\p{L}\p{N}])/iu, no: /^(?:no|cancel|leave it|stop|forget it|nothing)(?![\p{L}\p{N}])/iu,
+    stop: /^(?:stop listening|that is all|that's all|goodbye|close)(?![\p{L}\p{N}])/iu, dropped: 'Cancelled', alone: 'No connection: it is being kept', kept: 'Kept. It will be looked at when the connection is back', saying: 'Answering', ended: 'Hands free is over',
   },
 };
 const t = (key, ...args) => { const v = TEXT[lang()][key]; return typeof v === 'function' ? v(...args) : v; };
@@ -103,8 +104,8 @@ function base64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x80
 // ------------------------------------------------------------------------------------------------------------ one spoken turn
 
 class Turn {
-  constructor({ context = {}, dictate: only = false, onText = null, onLevel = null, onAlone = null } = {}) {
-    Object.assign(this, { context, only, onText, onLevel, onAlone, whole: [], alone: false, at: Date.now(), parts: [], total: 0, sent: 0, seq: 0, id: null, over: false, dead: false, busy: false, state: { value: 0, index: 0 }, text: '', loud: 0, quiet: 0, floor: 0.004, began: 0 });
+  constructor({ context = {}, dictate: only = false, auto = false, onText = null, onLevel = null, onAlone = null } = {}) {
+    Object.assign(this, { context, only, auto, heard: false, lived: 0, onText, onLevel, onAlone, whole: [], alone: false, at: Date.now(), parts: [], total: 0, sent: 0, seq: 0, id: null, over: false, dead: false, busy: false, state: { value: 0, index: 0 }, text: '', loud: 0, quiet: 0, floor: 0.004, began: 0 });
     this.done = new Promise((resolve, reject) => { this.resolve = resolve; this.reject = reject; }); this.done.catch(() => {});
   }
   async start() {
@@ -116,10 +117,17 @@ class Turn {
     return this;
   }
   feed(pcm, level) {
-    if (this.over || this.dead) return; this.parts.push(pcm); this.total += pcm.length; if (!this.only && this.whole.length < 9000) this.whole.push(pcm); this.onLevel?.(level);
+    if (this.over || this.dead) return; this.parts.push(pcm); this.total += pcm.length; this.lived += pcm.length; if (!this.only && this.whole.length < 9000) this.whole.push(pcm); this.onLevel?.(level);
     // Speech is what stands out from the room: the floor follows the quiet slowly.
     this.floor = level < this.floor ? level * 0.3 + this.floor * 0.7 : Math.min(0.03, this.floor * 1.004); const speaking = level > Math.max(0.008, this.floor * 3.2);
     if (speaking) { this.loud += 20; this.quiet = 0; } else this.quiet += 20;
+    if (this.ending && this.quiet >= 160) { this.finish(true); return; }
+    // Nobody has said anything yet: only the last moment is kept, so a word after a long silence is heard as soon and as well as any other.
+    if (this.auto && !this.heard) {
+      if (this.quiet >= 600) this.loud = 0;
+      if (this.loud >= 60) this.heard = true;
+      else { while (this.total - this.parts[0].length > RATE * 0.4) this.total -= this.parts.shift().length; this.whole = this.parts.slice(); if (!this.id && this.lived >= PIECE) this.pump(); return; }
+    }
     if (this.total - this.sent >= PIECE) this.pump();
   }
   take() {
@@ -137,10 +145,10 @@ class Turn {
     try {
       if (!this.id) this.id = (await this.post('/turn', { ...this.context, encoding: 'adpcm', lang: lang(), ...(this.only ? { dictate: true } : {}) })).turn;
       while (!this.dead) {
-        const last = this.over; if (!last && this.total - this.sent < PIECE) break;
+        const last = this.over; if (!last && ((this.auto && !this.heard) || this.total - this.sent < PIECE)) break;
         const samples = this.take(); const data = base64(pack(samples, this.state)); this.sent += samples.length;
         const got = await this.post(`/turn/${this.id}/audio`, { seq: this.seq, data_base64: samples.length ? data : '', final: last }); this.seq += 1;
-        if (this.dead) return; if (got.text || last) { this.text = got.text; this.onText?.(got.text, last); }
+        if (this.dead) return; if (got.text) dispatchEvent(new Event('hoard-heard')); if (got.text || last) { this.text = got.text; this.onText?.(got.text, last); }
         if (last) { this.settled = true; this.resolve(got); return; }
       }
     } catch (error) { if (this.only || !away(error)) this.fail(error); else if (!this.dead) { this.alone = true; this.onAlone?.(); } } finally { this.busy = false; if (this.over && !this.dead && !this.settled) this.pump(); }
@@ -153,16 +161,21 @@ class Turn {
       const pieces = []; const state = { value: 0, index: 0 }; for (let i = 0; i < all.length; i += RATE * 20) pieces.push(base64(pack(all.subarray(i, i + RATE * 20), state)));
       const off = await offline; if (!off || this.loud < 240) throw new Error(t('off'));
       const got = await off.send(kit.hub() + '/api/talk/later', { title: t('said'), body: { pieces, encoding: 'adpcm', lang: lang(), app: this.context.app, selected: this.context.selected, said_at: new Date(this.at).toISOString() } });
-      if (got.ok && got.data?.plan) { this.onText?.(got.data.text, true); this.resolve(got.data); } else if (got.ok) this.resolve({ kept: true, text: '' }); else throw new Error(both(got.data?.error) || t('off'));
+      if (got.ok && got.data?.plan) { dispatchEvent(new Event('hoard-heard')); this.onText?.(got.data.text, true); this.resolve(got.data); } else if (got.ok) this.resolve({ kept: true, text: '' }); else throw new Error(both(got.data?.error) || t('off'));
     } catch (error) { this.reject(error); }
   }
-  finish() { if (this.over || this.dead) return this.done; this.over = true; this.stopped = performance.now(); closeMic(); this.pump(); return this.done; }
+  /** People let go with the last syllable still in the air: it listens until it is quiet, a third of a second at most. */
+  finish(now = false) {
+    if (this.over || this.dead) return this.done; this.stopped ||= performance.now();
+    if (!now && this.total && this.quiet < 160) { this.ending ||= setTimeout(() => this.finish(true), 340); return this.done; }
+    clearTimeout(this.ending); this.over = true; closeMic(); this.pump(); return this.done;
+  }
   fail(error) { if (this.dead) return; this.dead = true; this.settled = true; closeMic(); this.reject(error); }
-  cancel() { if (this.dead || this.settled) return; const id = this.id; this.dead = true; this.settled = true; closeMic(); if (id) hub(`/turn/${id}/cancel`, {}).catch(() => {}); this.reject(Object.assign(new Error('cancelled'), { name: 'AbortError' })); }
+  cancel() { clearTimeout(this.ending); if (this.dead || this.settled) return; const id = this.id; this.dead = true; this.settled = true; closeMic(); if (id) hub(`/turn/${id}/cancel`, {}).catch(() => {}); this.reject(Object.assign(new Error('cancelled'), { name: 'AbortError' })); }
 }
 
 /** No answer at all, or an app that could not reach the Hub. */
-const away = (error) => !error.status || error.status >= 502 && !error.data?.code;
+const away = (error) => !error.status || error.data?.reason === 'hub_unavailable' || error.status >= 502 && !error.data?.code;
 
 /** Whether a microphone button would work here. */
 export const canDictate = () => kit.canListen();
@@ -217,7 +230,7 @@ look.replaceSync(`
 .voz .otras{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:5px;color:var(--hoard-tinta-3);font-size:var(--hoard-f1)}
 .voz .resp{padding:8px 8px 4px;font-size:var(--hoard-f3,15px);line-height:22px;color:var(--hoard-tinta)}.voz .cosas-v .h-fila{height:auto;min-height:32px}.voz .cosas-v .h-fila b{font-weight:500;color:var(--hoard-tinta);white-space:normal;text-align:left}.voz .cosas-v .h-fila small{white-space:nowrap;color:var(--hoard-tinta-3)}
 .voz .pie-v{display:flex;align-items:center;gap:6px;padding:8px 10px;border-top:1px solid var(--hoard-linea);flex:none}.voz .dice{color:var(--hoard-tinta-3);font-size:var(--hoard-f1)}.voz .h-btn[aria-pressed=true]{color:var(--hoard-acento-tinta)}
-.asa-voz{position:fixed;z-index:70;left:12px;height:38px;padding:0 14px;border:0;border-radius:9px 9px 0 0;display:flex;align-items:center;gap:7px;color:var(--hoard-tinta-2);font:500 var(--hoard-f0)/1 var(--hoard-sans);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.asa-voz{position:fixed;z-index:70;left:12px;bottom:var(--hoard-tray-bottom,0px);height:38px;padding:0 14px;border:0;border-radius:9px 9px 0 0;display:flex;align-items:center;gap:7px;color:var(--hoard-tinta-2);font:500 var(--hoard-f0)/1 var(--hoard-sans);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .asa-voz .h-ic{width:16px;height:16px}.asa-voz[data-pulsada]{color:var(--hoard-acento-tinta)}
 @media (max-width:760px),(pointer:coarse){.voz .h-btn{min-height:40px}.voz .paso{padding:9px 8px}.voz .cosas-v .h-fila{min-height:44px}.voz .h-cas{width:20px;height:20px}.voz .h-tecl{display:none}}
 `);
@@ -253,31 +266,41 @@ export function talk({ hold = true, things = null, free = false, text = '' } = {
   const no = el('button.h-btn.h-btn-0', { type: 'button', onclick: () => box.close() }, t('cancel')); const yes = el('button.h-btn.h-btn-1', { type: 'button', hidden: true, onclick: () => run() }, t('doIt'));
   panel.append(canvas, words, list, el('div.pie-v', null, again, aloud, freeKey, el('span.crece', null, says), no, yes));
   const show = (name, line = '') => {
-    state = name; canvas.hidden = name !== 'listening' && name !== 'opening'; words.readOnly = !['plan', 'error', 'idle'].includes(name); says.textContent = line; yes.hidden = name !== 'plan' || !plan?.confirm;
+    state = name; canvas.hidden = name !== 'listening' && name !== 'opening'; words.readOnly = !['plan', 'error', 'idle'].includes(name); words.placeholder = words.readOnly ? (name === 'listening' ? t('listening') : '…') : t('orType'); says.textContent = line; yes.hidden = name !== 'plan' || !plan?.confirm;
     no.textContent = t(plan && !plan.confirm && name === 'plan' ? 'close' : 'cancel');
   };
-  const useful = () => (plan?.steps || []).filter((s) => s.ok && s.changes_data && !left.has(s.n));
+  const useful = () => (plan?.steps || []).filter((s) => s.ok && s.waits && !left.has(s.n));
 
   function listen({ hold: held = true } = {}) {
     if (state === 'doing') return; holding = held;
     if (!held && turn && !turn.over && !turn.dead) { if (state === 'listening') says.textContent = t('listening'); return; }        // the short press of a button that had begun as a long one
     hush(); turn?.cancel(); plan = null; list.replaceChildren(); words.value = ''; chosen = {}; left = new Set(); wave.levels = []; leaving = false; show('opening', t('opening'));
-    const mine = new Turn({ context, onAlone: () => { if (turn === mine && state === 'listening') says.textContent = t('alone'); }, onText: (heard) => { if (turn === mine) { words.value = heard; } }, onLevel: (level) => {
+    const mine = new Turn({ context: pending ? { ...context, answer: true } : context, auto: !held, onAlone: () => { if (turn === mine && state === 'listening') says.textContent = t('alone'); }, onText: (heard) => { if (turn === mine) { words.value = heard; } }, onLevel: (level) => {
       if (turn !== mine) return; if (state === 'opening') { show('listening', holding ? t('letGo') : t('listening')); navigator.vibrate?.(12); } wave.add(level);
       // A tap, or hands free: the person has finished when they have been quiet for a while after saying something.
-      if (!holding && mine.loud > 240 && mine.quiet > QUIET_MS) release(); else if (!holding && !free && mine.loud < 240 && mine.quiet > 7000) box.close(); else if (free && mine.loud < 240 && mine.total > RATE * 45) { mine.cancel(); idle += 1; if (idle > 5) endFree(true); else listen({ hold: false }); }
+      if (holding) return; const enough = mine.loud > (pending ? 100 : 240);         // a yes is very short
+      if (enough && mine.quiet > QUIET_MS) release(); else if (!free && !enough && mine.quiet > 7000) box.close();
+      else if (free && !enough && mine.heard && mine.quiet > 1500) { mine.cancel(); again_(); }                                              // a knock, a cough
+      else if (free && !mine.heard && mine.lived > RATE * 45) { mine.cancel(); idle += 1; if (idle > 5) endFree(true); else again_(); }
     } });
     turn = mine; mine.start(); mine.done.then((got) => { if (turn !== mine) return; idle = 0; if (got.kept) { kept(); return; } words.value = got.text; api.last = { waited_ms: Math.round(performance.now() - mine.stopped), heard_ms: got.heard_ms, read_ms: got.plan?.ms, text: got.text }; heard(got.plan, got.text); }, (error) => { if (turn === mine && error.name !== 'AbortError') wrong(error); });
   }
+  /** Goes on listening with what was asked still on the screen. */
+  function again_() { const asked = plan; listen({ hold: false }); if (asked) { plan = asked; draw(); } }
   /** No connection: it is on its way, and it will be seen among what waits. */
   async function kept() { toast(t('kept')); if (!free) { box.close(); return; } show('idle', t('kept')); await deviceVoice(t('kept')); if (open === api && free) listen({ hold: false }); }
   function release() { if (!turn || turn.over || turn.dead) return; if (leaving) { box.close(); return; } show('thinking', t('thinking')); turn.finish(); }
   function wrong(error) { show('error', ''); list.replaceChildren(el('div.paso', { 'data-mal': '' }, icon('x'), el('div', null, el('b', null, (error && error.message) || t('off'))))); if (free) endFree(true); }
 
+  /** One word alone is the hardest thing to hear: a yes in Spanish is often written as if it were another language. It only counts after a question.
+   *  A yes or a no is a word or two: «vale lo del seguro y la portada no» is another order. */
+  const short = (key, text) => t(key).test(text) && text.trim().split(/\s+/).length <= (key === 'stop' ? 4 : 3);
   async function heard(got, text) {
-    if (free && t('stop').test(text)) { endFree(); return; }
-    if (free && pending && t('yes').test(text)) { plan = pending; pending = null; await run(); return; }
-    if (free && pending && t('no').test(text)) { pending = null; show('idle', t('dropped')); listen({ hold: false }); return; }
+    if (free && !String(text || '').trim()) { if (pending) plan = pending; again_(); return; }
+    if (free && short('stop', text)) { endFree(); return; }
+    if (free && pending && short('yes', text)) { plan = pending; pending = null; await run(); return; }
+    if (free && pending && short('no', text)) { pending = null; show('idle', t('dropped')); listen({ hold: false }); return; }
+    if (free && pending && text.trim().split(/\s+/).length < 3 && !got.steps.some((s) => s.ok && s.do !== 'ask')) { plan = pending; draw(); show('plan', t('yesOrNo')); await speak(t('yesOrNo')).catch(() => {}); if (open === api && free) again_(); return; }
     pending = null; plan = got; draw(); show('plan'); const steps = plan.steps;
     if (!plan.confirm) {
       const page = steps.filter((s) => s.ok && ['open', 'look', 'row', 'ask'].includes(s.do)); const here = steps.filter((s) => ['answer', 'missing'].includes(s.do) || !s.ok);
@@ -285,19 +308,19 @@ export function talk({ hold = true, things = null, free = false, text = '' } = {
       if (page.length) await run({ stay: true });
     } else if (!free) yes.focus({ preventScroll: true });
     if (plan.say && (free || keep.get('aloud'))) { says.textContent = t('saying'); const mine = plan; await speak(plan.say).catch(() => {}); if (plan !== mine || open !== api) return; says.textContent = ''; }
-    if (free) { if (plan.confirm && plan.ready) pending = plan; const kept = plan; listen({ hold: false }); plan = kept; draw(); }
+    if (free) { if (plan.confirm && plan.ready) pending = plan; again_(); }
   }
   let pending = null;
 
   /** `at`: the step that was touched, to leave the keyboard where it was. */
   function draw(at = 0) {
-    const many = plan.steps.filter((s) => s.ok && s.changes_data).length > 1;
+    const many = plan.steps.filter((s) => s.ok && s.waits).length > 1;
     list.replaceChildren(...plan.steps.flatMap((s) => {
       if (s.do === 'answer') return [el('div.resp', null, both(s.title)), ...(s.lines || []).map((line) => el('button.h-fila', { type: 'button', onclick: () => { if (line.try) { const said = both(line.titles); words.value = said; read(said); } else if (line.uri || line.url) { box.close(); openThing(line.uri ? { uri: line.uri, title: line.title } : { url: line.url }); } } },
         el('b.h-crece', { ...(line.late ? { style: 'color:var(--hoard-peligro-tinta)' } : {}) }, line.titles ? both(line.titles) : line.title), el('small', null, both(line.detail))))];
       const pick = chosen[s.n]; const thing = pick === undefined ? s.with : s.others[pick]; const other = (s.others || []).map((x, i) => [x, i]).filter(([, i]) => i !== pick); const title = pick === undefined ? both(s.title) : both(s.title).replace(s.with?.title || '\u0000', thing.title);
       return [el('div.paso', { ...(s.ok ? {} : { 'data-mal': '' }), ...(left.has(s.n) ? { 'data-fuera': '' } : {}) },
-        many && s.ok && s.changes_data ? el('input.h-cas', { type: 'checkbox', checked: !left.has(s.n), 'aria-label': title, 'data-n': String(s.n), onchange: (e) => { e.target.checked ? left.delete(s.n) : left.add(s.n); draw(s.n); } }) : icon(s.icon),
+        many && s.ok && s.waits ? el('input.h-cas', { type: 'checkbox', checked: !left.has(s.n), 'aria-label': title, 'data-n': String(s.n), onchange: (e) => { e.target.checked ? left.delete(s.n) : left.add(s.n); draw(s.n); } }) : icon(s.icon),
         el('div', null, el('b', null, title), both(s.detail) ? el('p', null, both(s.detail)) : null, other.length && s.ok ? el('div.otras', null, t('or'), other.slice(0, 3).map(([x, i]) => el('button.h-btn.h-btn-s', { type: 'button', title: x.app_name || '', onclick: () => { chosen[s.n] = i; draw(s.n); } }, x.title)), pick !== undefined ? el('button.h-btn.h-btn-s', { type: 'button', onclick: () => { delete chosen[s.n]; draw(s.n); } }, s.with.title) : null) : null))];
     }));
     const n = useful().length; yes.textContent = n > 1 ? t('doAll', n) : t('doIt'); yes.disabled = !n; yes.append(' ', el('kbd.h-tecl', null, lang() === 'es' ? 'Intro' : 'Enter'));
@@ -308,22 +331,26 @@ export function talk({ hold = true, things = null, free = false, text = '' } = {
   async function read(said) { if (!said.trim()) return; show('thinking', t('thinking')); try { const got = await hub('/read', { text: said, ...context, lang: lang() }); await heard(got.plan, said); } catch (error) { wrong(error); } }
 
   async function run({ stay = false } = {}) {
-    const mine = plan; if (!mine) return; const changes = mine.steps.filter((s) => s.ok && !['open', 'look', 'row', 'ask', 'answer'].includes(s.do) && !left.has(s.n)); const page = mine.steps.filter((s) => s.ok && ['open', 'look', 'row', 'ask'].includes(s.do));
+    const mine = plan; if (!mine) return; const changes = mine.steps.filter((s) => s.ok && !['open', 'look', 'row', 'ask', 'answer'].includes(s.do) && !left.has(s.n)); const page = mine.steps.filter((s) => s.ok && !left.has(s.n) && ['open', 'look', 'row', 'ask'].includes(s.do));
     let done = null;
     if (changes.length) { show('doing', t('doing')); try { done = await hub('/do', { plan: mine.id, steps: changes.map((s) => s.n), choose: chosen }); } catch (error) { wrong(error); return; } }
     if (!stay && !free) box.close();
     if (done) {
-      for (const r of done.results) if (r.job) kit.follow(r.job, r.title || '');
+      for (const r of done.results) { if (r.job) kit.follow(r.job, r.title || ''); if (r.ask) toFaustus(context.selected, r.ask); }
       const said = both(done.said); if (said) toast(said, { bad: !done.ok, ms: 9000, actions: done.undo ? [{ title: t('undo'), run: () => hub('/undo', { plan: mine.id }).then((r) => { toast(both(r.said) || t('undone')); told(); }, (error) => toast(error.message, { bad: true })) }] : [] });
       told(); if (free) { show('idle', said); await speak(said).catch(() => {}); if (open === api) listen({ hold: false }); }
     }
     for (const s of page) {
+      if (free && s.do === 'ask') {                                      // nobody is going to look at a panel: Faustus gets it and its answer waits with the rest
+        const got = await hub('/ask', { text: s.text || mine.text, selected: context.selected }).catch((error) => ({ said: error.message })); const said = both(got.said); show('idle', said); await speak(said).catch(() => {}); continue;
+      }
       const pick = chosen[s.n]; const thing = pick === undefined ? s.with : s.others[pick];
       if (s.do === 'row') rows.find((r) => r.id === (s.row || thing?.id || s.id))?.run?.();
-      else if (s.do === 'ask') askFaustus((s.things || context.selected), s.text || mine.text);
+      else if (s.do === 'ask') toFaustus((s.things || context.selected), s.text || mine.text);
       else if (s.do === 'look' && thing?.uri) preview({ uri: thing.uri, title: thing.title, type: thing.type });
-      else if (thing?.uri) openThing(thing); else if (thing?.app || s.app) kit.openApp(thing?.app || s.app); else if (s.url || thing?.url) window.open(kit.hub() + (s.url || thing.url), '_blank', 'noopener');
+      else if (thing?.uri) openThing(thing); else if (thing?.app || s.app) kit.openApp(thing?.app || s.app); else if (s.url || thing?.url) kit.goTo(kit.hub() + (s.url || thing.url));
     }
+    if (free && !done && open === api) listen({ hold: false });
   }
   /** The pages that show what changed ask again. */
   function told() { window.hoardGestures?.tray?.refresh?.(); document.dispatchEvent(new CustomEvent('hoard-proposal-applied', { detail: { by: 'voice' } })); document.dispatchEvent(new CustomEvent('hoard-talk-done', { detail: { plan } })); }
@@ -342,6 +369,8 @@ export function talk({ hold = true, things = null, free = false, text = '' } = {
   const api = { listen, release, get holding() { return holding; }, cancel: () => box.close(), leaving: (v) => { leaving = v; if (state === 'listening') says.textContent = t(v ? 'letGoCancel' : 'letGo'); }, read, get state() { return state; }, get plan() { return plan; }, last: null };
   open = api; if (text) { words.value = text; read(text); } else if (free) startFree(); else listen({ hold }); return api;
 }
+/** A page that has its own way to Faustus says so with `hoardGestures.ask`. */
+const toFaustus = (things, text) => (window.hoardGestures?.ask || askFaustus)(things, text);
 /** The window that is open, if there is one. */
 export const talking = () => open;
 /** Hands free: in the car or cooking. Talk, hear the answer, say yes or no. */
@@ -366,7 +395,7 @@ export function wire(button) { if (wired.has(button)) return; wired.add(button);
 
 /** On a phone there is no Ctrl K: a key on the edge, beside the tray, unless the page has a place of its own for it. */
 export async function edge() {
-  await styled; if (!(await canDictate()) || document.querySelector('[data-hoard-talk]')) return null; kit.dress(look);
+  await styled; if (!(await canDictate()) || [...document.querySelectorAll('[data-hoard-talk]')].some((b) => b.offsetParent)) return null; kit.dress(look);
   const key = el('button.asa-voz.h-suelto', { type: 'button', 'aria-label': t('hold') }, icon(MIC), t('talk')); key.style.bottom = kit.above(); kit.layer().append(key); wire(key);
   kit.layer().style.setProperty('--voz', key.offsetWidth + 8 + 'px'); return key;
 }
