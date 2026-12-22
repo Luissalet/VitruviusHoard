@@ -25,7 +25,7 @@ _NUMBER = re.compile(r"(-?\d*\.?\d+)(px|rem|em|pt|%|vw|vh|vmin|vmax|ch)?(?![\w%]
 BUTTON = re.compile(r"(^|[\s>+~,(])button(?![\w-])|\bbtn|[.#_-]button|\bcta\b|[.-]cta\b|\[type=[\"']?(submit|button)|\[role=[\"']?button|\.(chip|pill|tag)(?![\w-])", re.I)
 FIELD = re.compile(r"(^|[\s>+~,(])(input|select|textarea)(?![\w-])|[.-](input|field|control)(?![\w-])", re.I)
 MAIN = re.compile(r"primary|principal|[.-]main(?![\w-])|\bcta\b|[.-]cta\b|submit|accent|buy|checkout", re.I)
-ON = re.compile(r"(?<!in)active|selected|current|checked|pressed|is-on\b|\.on\b|aria-(current|selected|pressed)|progress|meter|::selection|\bdot\b|marker", re.I)
+ON = re.compile(r"(?<!in)active|selected|current|checked|pressed|is-on\b|\.on\b|aria-(current|selected|pressed)|progress|meter|::selection|\bdot\b|marker|legend|swatch", re.I)
 DANGER = re.compile(r"danger|error|invalid|delete|remove|destroy|overdue|critical", re.I)
 GOOD = re.compile(r"success|\bok\b|done|good|positive|valid(?!ate)|paid|available", re.I)
 LOOSE = re.compile(r"dialog|modal|menu|popover|popup|toast|dropdown|tooltip|drawer|sheet|palette", re.I)
