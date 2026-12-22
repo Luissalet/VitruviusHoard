@@ -157,3 +157,16 @@ def test_the_family_theme_comes_as_one_change_per_sheet(client):
     assert "--hoard-base" in shown["files"]["assets/hoard-theme.css"] and "@font-face" not in shown["files"]["assets/hoard-theme.css"]
     english = client.get(f"/api/app-projects/{made['id']}/proposals?lang=en").json()["proposals"][0]["changes"]
     assert "Dress style.css in the family theme" in [c["label"] for c in english]
+
+
+def test_the_person_asks_for_the_theme_and_it_waits_on_the_canvas(client):
+    made = client.post("/api/app-projects", json={"name": "Taller", "template": "custom", "lang": "es", "files": {
+        "layout.html": "<!doctype html><html><head><title>{{name}}</title><link rel=\"stylesheet\" href=\"/assets/style.css\"></head><body>{{content}}</body></html>",
+        "pages/index.html": "<main><h1>Taller</h1></main>", "assets/style.css": "body{background:#fff}h1{font:40px serif}p{color:#777}a{color:#355c9d}"}}).json()
+    ask = {"project_id": made["id"], "lang": "es", "mode": "propose"}
+    first = client.post("/api/house/apply", json=ask).json()
+    assert first["changed"] and first["proposal"] and client.get(f"/api/app-projects/{made['id']}").json()["revision"] == made["revision"]
+    assert client.post("/api/house/apply", json=ask).json()["proposal"] == first["proposal"]                    # asked twice, one proposal
+    done = client.post(f"/api/family/proposals/{first['proposal']}/decide", json={"keep": "all"}).json()
+    assert done["failed"] == [] and "--hoard-base" in client.get(f"/api/app-projects/{made['id']}").json()["files"]["assets/style.css"]
+    assert client.post("/api/house/apply", json=ask).json()["changed"] is False

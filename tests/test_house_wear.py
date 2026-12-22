@@ -60,7 +60,17 @@ def test_pictures_data_and_circles_stay():
 @pytest.mark.parametrize("scheme", ["dark", "light"])
 def test_wearing_it_twice_changes_nothing(scheme):
     once = worn(CSS, scheme)
-    assert worn(once, scheme) == once and f"color-scheme:{scheme}" in once
+    assert worn(once, scheme) == once
+
+
+def test_drawings_and_the_ink_on_a_picture_stay():
+    kept = """.poster::after{content:"";background:linear-gradient(90deg,#101c29 2%,rgba(16,28,41,.85) 28%,transparent 58%)}
+.landscape{background:linear-gradient(155deg,#d9e2d4 45%,#839788 45% 59%,#496b60 59% 71%,#263d37 71%)}
+.scope{background:linear-gradient(90deg,var(--rule) 1px,transparent 1px) 0 0/25% 100%}
+.bars{background:repeating-linear-gradient(90deg,#222 0 5px,transparent 5px 9px)}"""
+    css = worn(":root{--cream:#f8efd8;--rule:#ccc}body{background:#fff}\n" + kept + "\n.poster h2{color:var(--cream)}.hero{background:radial-gradient(circle at 20% 0,#7c3aed,#1e3a8a)}.hero::before{background:radial-gradient(circle,rgba(124,58,237,.4),transparent)}")
+    assert kept in css and rule(css, ".poster h2") == "color:#f8efd8"
+    assert rule(css, ".hero") == "background:var(--hoard-alza)" and "gradient" not in rule(css, ".hero::before")
 
 
 def test_a_dark_page_keeps_its_order():

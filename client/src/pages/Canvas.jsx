@@ -538,6 +538,16 @@ export default function Canvas({ param }) {
         ? (es ? "Esta vista previa solo admite navegar." : "This preview only supports navigating.")
         : MODE_TEXT[mode][es ? 2 : 3];
 
+  // The proposal reaches the canvas like the ones of the conversation: seen on the page, not saved yet.
+  const dress = async () => {
+    setBusy("dress");
+    try {
+      const made = await api.houseApply({ project_id: project.id, lang: es ? "es" : "en", mode: "propose" });
+      if (!made.changed) notify(tr("Esta aplicación ya lleva el tema", "This application already wears the theme"));
+      else if (!running) await run("start");
+    } catch (error) { notify(error.message); }
+    finally { setBusy(""); }
+  };
   const run = async (operation) => {
     const id = project.id; setBusy(operation);
     try { const result = await api.appProjectPreview(id, { operation, revision: project.revision }); if (currentId.current === id) setPreview(result); }
@@ -625,6 +635,7 @@ export default function Canvas({ param }) {
             <a className="btn btn-sm" href="#/canvas?new=1">{tr("Nueva aplicación", "New application")}</a>
             {project && <>
               <a className="btn" href={`#/projects/${project.id}`}>{tr("Editar archivos", "Edit files")}</a>
+              <button className="btn" type="button" disabled={!!busy} onClick={dress}>{tr("Vestir con el tema Hoard", "Dress in the Hoard theme")}</button>
               {running && <button className="btn" type="button" disabled={!!busy} onClick={() => run("stop")}>{tr("Detener vista previa", "Stop preview")}</button>}
             </>}
           </div>

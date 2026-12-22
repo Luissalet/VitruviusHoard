@@ -51,8 +51,9 @@ export default function HouseSystem({ lang, notify }) {
   const wear = async () => {
     setBusy("wear");
     try {
-      const done = await api.houseApply({ project_id: target, app, scheme, lang });
-      notify(done.changed ? L("Tema puesto", "Theme applied") : L("Esa aplicación ya lo lleva", "That application already wears it"));
+      const done = await api.houseApply({ project_id: target, app, scheme, lang, mode: "propose" });
+      if (done.proposal) window.location.hash = "#/canvas/" + target;
+      else notify(L("Esa aplicación ya lo lleva", "That application already wears it"));
     } catch (e) { notify(e.message); } finally { setBusy(""); }
   };
   const copy = async (piece) => {
@@ -102,7 +103,7 @@ export default function HouseSystem({ lang, notify }) {
       {projects.length > 0 && <div className="grid gap-2 mt-6">
         <h3 className="section-title">{L("Aplicación que ya existe", "Existing application")}</h3>
         <div className="flex gap-2"><select className="h-sel" aria-label={L("Aplicación", "Application")} value={target} onChange={(e) => setTarget(e.target.value)}><option value="">{L("Elegir", "Choose")}</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-          <button type="button" className="h-btn" disabled={!target || !!busy} onClick={wear}>{L("Poner el tema", "Put the theme on")}</button></div>
+          <button type="button" className="h-btn" disabled={!target || !!busy} onClick={wear}>{busy === "wear" ? L("Vistiendo…", "Dressing…") : L("Proponer en el lienzo", "Propose on the canvas")}</button></div>
       </div>}
       <h3 className="section-title mt-6">{L("Reglas", "Rules")}</h3>
       <ol className="house-rules">{system.rules.map((rule) => <li key={rule}>{rule}</li>)}</ol>

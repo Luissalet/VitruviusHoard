@@ -135,6 +135,7 @@ THEME_FILE, SCREEN_CSS, SCREEN_JS, BRIDGE_FILE = "assets/hoard-theme.css", "asse
 _BRIDGE = """/* The names this application already uses, answered by the family theme. */
 :root:root:root,body{--vt-bg:var(--hoard-base);--vt-fg:var(--hoard-tinta);--vt-panel:var(--hoard-alza);--vt-soft:var(--hoard-elegido);--vt-muted:var(--hoard-tinta-2);--vt-line:var(--hoard-border);--vt-primary:var(--hoard-acento);--vt-on-primary:var(--hoard-sobre-acento);--vt-radius:5px;--vt-heading:var(--hoard-sans);--vt-body:var(--hoard-sans);--vt-mono:var(--hoard-mono);
 --surface:var(--hoard-base);--panel:var(--hoard-alza);--ink:var(--hoard-tinta);--accent:var(--hoard-acento);--bg:var(--hoard-base);--fg:var(--hoard-tinta);--muted:var(--hoard-tinta-2);--line:var(--hoard-border)}
+:root:root:root{color-scheme:dark}:root:root:root[data-theme=light]{color-scheme:light}
 body{background:var(--hoard-base);color:var(--hoard-tinta)}
 :where(body){font:400 var(--hoard-f2)/20px var(--hoard-sans)}
 :where(h1,h2,h3,h4,h5,h6){font-family:var(--hoard-sans);font-size:var(--hoard-f2);font-weight:600;line-height:1.3}
@@ -235,6 +236,25 @@ def apply(svc: Any, project_id: str, expected_revision: Optional[str] = None, *,
         return {"id": project_id, "revision": project["revision"], "changed": False, "files": []}
     saved = svc.app_projects.update(project_id, changed, expected_revision or project["revision"], author=author, lang=lang)
     return {"id": project_id, "revision": saved["revision"], "changed": True, "files": sorted(changed), **({"undo": saved["undo"]} if saved.get("undo") else {})}
+
+
+def propose(svc: Any, proposals: Any, project_id: str, *, app: str = "", scheme: str = "dark", lang: str = "es") -> dict[str, Any]:
+    """The same, waiting on the canvas: the person sees the application dressed and decides."""
+    from .app_proposals import project_uri
+    from .look.mend import AGENT
+    project = svc.app_projects.get(project_id)
+    out = {"id": project_id, "revision": project["revision"], "changed": False, "files": [], "ui": f"/design/#/canvas/{project_id}"}
+    changed = dress(project["files"], app=app, scheme=scheme)
+    if not changed:
+        return out
+    title = "Tema de la familia" if lang == "es" else "Family theme"
+    waiting = next((p for p in proposals.list(uri=project_uri(project_id))["proposals"] if p["agent"] == AGENT and p["title"] == title and p["counts"]["pending"]), None)
+    if waiting:                                                                  # asked twice: the one that waits is the answer
+        return {**out, "changed": True, "files": sorted(changed), "proposal": waiting["id"]}
+    pid = proposals.open(project_uri(project_id), title, title=title, agent=AGENT, bind=False)["id"]
+    proposals.plan("design_house_apply", {"id": project_id, "expected_revision": project["revision"], "app": app, "scheme": scheme, "lang": lang}, write=True, agent=AGENT, mode="propose", proposal=pid)()
+    proposals.ready(pid, "")
+    return {**out, "changed": True, "files": sorted(changed), "proposal": pid}
 
 
 def piece(identifier: str) -> dict[str, Any]:

@@ -69,8 +69,12 @@ class Dress(BaseModel):
     app: str = Field("", max_length=40)
     scheme: Scheme = "dark"
     lang: Lang = "es"
+    mode: Literal["apply", "propose"] = "apply"
 
 
 @router.post("/apply")
 def apply(request: Request, body: Dress):
+    """``propose`` leaves it on the canvas, seen on the page and not saved yet."""
+    if body.mode == "propose":
+        return _answer(lambda: house.propose(services(request), request.app.state.proposals, body.project_id, app=body.app, scheme=body.scheme, lang=body.lang))
     return _answer(lambda: house.apply(services(request), body.project_id, body.expected_revision, app=body.app, scheme=body.scheme, lang=body.lang, author={"kind": "person"}))

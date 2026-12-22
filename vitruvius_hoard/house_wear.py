@@ -33,6 +33,7 @@ SCRIM = re.compile(r"overlay|backdrop|scrim|veil", re.I)
 FRAME = re.compile(r"(^|[\s>+~,(.#])(header|footer|aside|nav|main|topbar|sidebar|toolbar)", re.I)
 TITLE = re.compile(r"(^|[\s>+~,(])h[1-6](?![\w-])|title|heading|brand|logo|display", re.I)
 PROSE = re.compile(r"article|prose|story|reading|excerpt|blockquote|chapter", re.I)
+BROAD = re.compile(r"hero|banner|landing|(^|[\s>+~,(.])(section|header|footer|main|aside|nav|card|panel|tile|box|wrap|container|content)(?![\w-])", re.I)
 PAGE = re.compile(r"^(:root|html|body)([\[.:][^\s>+~]*)*$", re.I)
 CELL = re.compile(r"(^|[\s>+~,(])t[hd](?![\w-])", re.I)
 CODE = re.compile(r"(^|[\s>+~,(])(code|pre|kbd|samp|output)(?![\w-])|code|mono|terminal|console|editor|hash|json|log(?![a-z])", re.I)
@@ -106,6 +107,8 @@ class Wardrobe:
         self.vars: dict[str, str] = {}
         self.uses: dict[str, set[str]] = {}
         self.has_main = False
+        sheets = list(sheets)
+        self.art: set[str] = set()
         paper = size = root = ""
         for selector, prop, value in (d for s in sheets for d in self._all(s)):
             if prop.startswith("--"):
@@ -125,6 +128,9 @@ class Wardrobe:
                         size = value
                     else:
                         root = value
+        #: the names of what carries a picture or a drawing: the ink on it was chosen for it
+        self.art = {name for s in sheets for selector, prop, value in self._all(s) if prop in ("background", "background-image") and (re.search(r"url\((?![\"']?data:image/svg)", value) or self.drawn(value, selector))
+                    for part in selector.split(",") for name in re.findall(r"[.#][\w-]+", re.split(r"[\s>+~]+", part.strip())[-1])}
         first = _COLOUR.search(paper)
         self.paper = (self.known(first.group(0)) if first else None) or (1.0, 1.0, 1.0, 1.0)
         self.light = _lab(self.paper[:3])[0]
@@ -197,6 +203,18 @@ class Wardrobe:
         found = _FONT.match(value) if " " in value.strip() else None
         text = found.group(2) if found else value
         return self.pixels(text) if re.search(r"\d", self.text(text)) else None
+
+    def drawn(self, value: str, selector: str) -> bool:
+        """Whether a gradient is a drawing (stripes, a grid of a plot, a landscape) or the shade that lets a text be read on a picture."""
+        if "gradient(" not in value or "url(" in value or PAGE.match(selector) or BUTTON.search(selector):
+            return False
+        colours = [c for m in _COLOUR.finditer(value) if (c := colour(m.group(0)))]
+        if re.search(r"::?(before|after)", selector):
+            return "transparent" in value and any(c[3] > 0.4 and math.hypot(*_lab(c[:3])[1:]) < 0.055 for c in colours)
+        return not BROAD.search(selector) and ("repeating-" in value or re.search(r"[\d.]px\s*,\s*transparent\s+[\d.]+px", value) is not None or len({c[:3] for c in colours}) > 2)
+
+    def on_art(self, selector: str) -> bool:
+        return bool(self.art) and any(name in self.art for name in re.findall(r"[.#][\w-]+", selector))
 
     # ---- what each colour is for
 
@@ -373,13 +391,11 @@ class Wardrobe:
         clipped = "text" in (body.get("background-clip", ""), body.get("-webkit-background-clip", ""))
         if prop.startswith("--"):
             return self.definition(prop, value)
-        if prop == "color-scheme":
-            return self.scheme
         if prop in ("background", "background-color", "background-image"):
             if clipped:
                 return "none" if prop != "background-color" else "transparent"
             if "gradient(" in value or (value.startswith("var(") and "gradient(" in self.text(value)):
-                if "url(" in value or "mask" in prop:
+                if "url(" in value or "mask" in prop or self.drawn(value, selector):
                     return value
                 inside = [c for m in _COLOUR.finditer(self.text(value)) if (c := self.known(m.group(0))) and c[3] > 0.1]
                 if prop == "background-image" or not inside or re.search(r"\b1px\b", value):
@@ -390,6 +406,8 @@ class Wardrobe:
         if prop in ("color", "-webkit-text-fill-color", "caret-color"):
             if clipped:
                 return token("tinta") if prop == "color" else "currentcolor"
+            if self.on_art(selector) and "--hoard-" not in value and self.known(value) and not self.on(selector, "button"):
+                return self.text(value)                                          # its own ink, whatever the theme makes of the variable
             return self.paint(value, lambda c: self.ink(c, selector, self.lit(selector, body)))
         if prop == "accent-color":
             return token("acento")
