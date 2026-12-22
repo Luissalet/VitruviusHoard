@@ -55,7 +55,7 @@ export default function LookFamily({ lang, notify }) {
         <tbody>{rows.map((a) => { const first = a.looks?.find((r) => r.id), bad = worst(a); return <tr key={a.id}>
           <td><button type="button" className="look-app" disabled={!first} onClick={() => open(first.id)}>{a.shot ? <img src={a.shot} alt="" loading="lazy" /> : <i />}<span>{a.name}</span></button></td>
           <td className="num">{a.score ?? ""} {change(a)}</td><td className="num">{a.faults ?? ""}</td>
-          <td>{bad && <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => open(bad.id)}>{bad.title} {bad.score}</button>}</td>
+          <td>{bad?.score > 0 && <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => open(bad.id)}>{bad.title} {bad.score}</button>}</td>
           <td title={a.error || undefined}>{a.error ? L("No se pudo abrir", "Could not open") : a.created_ts ? clock(a.created_ts, lang) : ""}</td>
           <td className="num">{(a.open || state.hub) && <button type="button" className={a.open ? "h-btn h-btn-s" : "h-btn h-btn-0 h-btn-s"} disabled={state.running} onClick={() => start([a.id])}>{a.open ? L("Revisar", "Check") : L("Abrir y revisar", "Open and check")}</button>}</td></tr>; })}</tbody></table>}
       {view === "wall" && <div className="look-wall">{rows.filter((a) => a.shot).map((a) => <button key={a.id} type="button" onClick={() => open(a.looks.find((r) => r.id).id)}><img src={a.shot} alt="" loading="lazy" /><span><b>{a.name}</b><small>{a.score}</small></span></button>)}

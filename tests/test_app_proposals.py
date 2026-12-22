@@ -125,3 +125,16 @@ def test_the_canvas_turn_proposes_unless_the_project_is_set_to_direct(client, pr
     client.post(f"/api/app-projects/{pid}/edit-turn", json={"turn": "00000000-0000-4000-8000-000000000002", "lang": "es", "active": True})
     assert "proposal" not in call(client, "app_project_patch", args)
     assert "Reserva<" in svc.app_projects.get(pid)["files"]["pages/index.html"]
+
+
+def test_the_reason_of_a_discarded_change_reaches_the_next_agent(client, project):
+    svc, pid, revision = project
+    patch = {"id": pid, "expected_revision": revision, "file": "pages/index.html", "old": "Cursos de tarde.", "new": "¡Los mejores cursos!"}
+    first = call(client, "app_project_patch", patch, mode="propose")
+    assert "discarded_before" not in first and "discarded_before" not in call(client, "app_project_get", {"id": pid})
+    made = first["proposal"]["id"]
+    client.post(f"/api/family/proposals/{made}/decide", json={"discard": "all", "why": "Sin exclamaciones"})
+    said = call(client, "app_project_get", {"id": pid})["discarded_before"]
+    assert [row["why"] for row in said] == ["Sin exclamaciones"] and "Cursos de tarde" in said[0]["change"]
+    again = call(client, "app_project_patch", {**patch, "new": "Cursos de tarde y de mañana."}, mode="propose")
+    assert again["discarded_before"] == said

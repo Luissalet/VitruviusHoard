@@ -224,8 +224,7 @@ class ProjectProposals(fp.Proposals):
         ident = arguments.get("id") or arguments.get("project_id")
         return [project_uri(ident)] if isinstance(ident, str) and re.fullmatch(r"[a-f0-9]{16}", ident) else []
 
-    @staticmethod
-    def _run(svc: Any, name: str, arguments: dict[str, Any]) -> Any:
+    def _run(self, svc: Any, name: str, arguments: dict[str, Any]) -> Any:
         """Run a tool. On the branch the revision asked for is the branch's own: nobody else writes there."""
         from .agent_tools import call_tool
         projects = svc.app_projects
@@ -240,7 +239,27 @@ class ProjectProposals(fp.Proposals):
             result = {k: v for k, v in result.items() if k not in ("undo", "preview", "preview_warning", "history", "revisions")}
             if "verified" in result:
                 result["verified"] = {"measured": False, "note": "Está propuesto: la persona lo ve sobre la pieza, antes y después, y decide."}
+            said = self.discarded_before(str(arguments.get("id") or ""))
+            if said:
+                result["discarded_before"] = said
         return result
+
+    def discarded_before(self, ident: str, limit: int = 4) -> list[dict[str, str]]:
+        """What the person did not want in this project and why, newest first, for whoever is about to propose again."""
+        out: list[dict[str, str]] = []
+        whole: dict[str, list[Any]] = {}             # a reason given for a whole decision is kept with the decision
+        for row in self.db.query("SELECT id, proposal_id, label, why FROM changes WHERE uri = ? AND status = ? ORDER BY decided_ts DESC LIMIT 40", (project_uri(ident), fp.DISCARDED)):
+            why = row["why"]
+            if not why:
+                pid = row["proposal_id"]
+                if pid not in whole:
+                    whole[pid] = self.db.query("SELECT why, discarded FROM decisions WHERE proposal_id = ? AND undone = 0 AND why != '' ORDER BY id DESC", (pid,))
+                why = next((d["why"] for d in whole[pid] if row["id"] in json.loads(d["discarded"])), "")
+            if why:
+                out.append({"change": row["label"], "why": why})
+            if len(out) == limit:
+                break
+        return out
 
     # ---- who proposes without saying so
     def plan(self, name: str, arguments: dict[str, Any], *, write: bool, mode: str = "", proposal: str = "", **rest: Any) -> Any:

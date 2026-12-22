@@ -26,7 +26,7 @@ For the whole family, `design_look_family` with `action: start` checks every ope
 
 ## Changes that wait for the person
 
-In an application project the editing tools (`app_project_patch`, `app_project_canvas_operate`, `app_project_canvas_edit`, `app_project_update`, the `app_site` tools and the others listed in [Canvas](docs/APP_CANVAS.md#changes-to-keep-or-discard)) write to a branch while the person has **Is proposed** selected. The receipt says `proposed` with the identifier: do not repeat the edit, and do not say that it is done. Later edits see the earlier ones. The person keeps or discards each change on the canvas; read what they decided with `proposal_get` before going on.
+In an application project the editing tools (`app_project_patch`, `app_project_canvas_operate`, `app_project_canvas_edit`, `app_project_update`, the `app_site` tools and the others listed in [Canvas](docs/APP_CANVAS.md#changes-to-keep-or-discard)) write to a branch while the person has **Is proposed** selected. The receipt carries `proposal` with its identifier and `applied: false`: do not repeat the edit, and do not say that it is done. `discarded_before`, there and in `app_project_get`, lists what the person did not want in this project and why: do not propose it again. Later edits see the earlier ones. The person keeps or discards each change on the canvas; read what they decided with `proposal_get` before going on.
 
 ## App project canvas
 

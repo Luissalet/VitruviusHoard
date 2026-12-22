@@ -1017,7 +1017,9 @@ def run_app_project_get(services: Services, args: AppProjectGetArgs) -> dict:
     project = projects.get(args.id, args.revision)
     result = project_source(project, include_files=args.include_files, include_all_files=args.include_all_files,
                             file_paths=args.file_paths)
-    return {**result, "preview_open": projects.canvas.has_preview(args.id)}
+    proposals = getattr(services, "proposals", None)
+    said = proposals.discarded_before(args.id) if proposals is not None else []
+    return {**result, "preview_open": projects.canvas.has_preview(args.id), **({"discarded_before": said} if said else {})}
 
 
 def run_app_project_workspace(services: Services, args: AppProjectLinkWorkspaceArgs) -> dict:

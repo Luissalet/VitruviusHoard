@@ -300,7 +300,8 @@ While **What the agent changes** is set to **Is proposed**, the edits of an agen
 On the canvas each change is painted on its element with its number. Select it to see the previous state, then keep it (`A`) or discard it (`X`); `J` and `K` go to the next and the previous. **Keep all** and **Discard all** work on the whole set or on one element. A kept change is a revision of the project with its author and can be undone. When the source has changed underneath, the change is marked as outdated instead of being applied to something else.
 
 - `POST /design/api/app-projects/{id}/agent-edits` with `{"mode": "propose"}` or `{"mode": "direct"}` sets what happens with an agent's edits in that project.
-- `GET /design/api/app-projects/{id}` includes the mode, and the tools that edit answer with `proposed` and the identifier of the set.
+- `GET /design/api/app-projects/{id}/proposals` includes the mode, and the tools that edit answer with `proposal` (its identifier and `applied: false`).
+- When the person says why a change was discarded, the next edits and `app_project_get` carry it in `discarded_before`.
 - The shared tools of the family (`proposal_list`, `proposal_get`, `proposal_decide`, `proposal_undo`) read and decide the same changes.
 
 The preview opens with the canvas. **Stop preview** keeps it closed until it is opened again.
