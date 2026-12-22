@@ -14,6 +14,7 @@ router = APIRouter(prefix="/api/app-template-catalog")
 
 @router.get("")
 def browse(request: Request, query: Annotated[tools.Browse, Query()]):
+    render.hurry()
     return execute(lambda: tools.browse(services(request), query))
 
 

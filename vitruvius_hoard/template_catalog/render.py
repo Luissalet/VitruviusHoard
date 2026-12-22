@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import logging
 import os
 import threading
+import time
 
 from PIL import Image, ImageChops
 
@@ -21,6 +22,12 @@ log = logging.getLogger("vitruvius.templates")
 _guard = threading.Lock()
 _busy = {}
 _warmed = set()
+# At start-up the pictures are made in the background's own time: nothing while the app opens, then a rest nine times
+# as long as each picture took. Opening the catalogue, or asking for the warm-up by hand, ends the rests.
+FIRST_REST = 15
+LONGEST_REST = 20
+RESTS_PER_PICTURE = 9
+_hurry = threading.Event()
 
 
 def thumbnail_path(root, html, kind, width):
@@ -112,9 +119,17 @@ def thumbnail(services, root, id, style, width=DEFAULT_THUMBNAIL_WIDTH, page="/"
         return _thumbnail(services, root, id, style, width, page)
 
 
-def warm_originals(services):
+def hurry():
+    """Somebody is looking at the catalogue: what is left of the warm-up goes on without rests."""
+    _hurry.set()
+
+
+def warm_originals(services, gentle=False):
     """Render the original templates' thumbnails in the background, once per process and catalogue.
-    The stored pictures belong to an edition; after a new one nothing is cached until somebody renders it."""
+    The stored pictures belong to an edition; after a new one nothing is cached until somebody renders it.
+    ``gentle`` leaves the machine to whoever is using it, until a call without it asks for the pictures now."""
+    if not gentle:
+        hurry()
     root = catalog_dir(services.config.data_dir)
     with _guard:
         if str(root) in _warmed:
@@ -122,14 +137,19 @@ def warm_originals(services):
         _warmed.add(str(root))
 
     def work():
+        if gentle:
+            _hurry.wait(FIRST_REST)
         for width in (DEFAULT_THUMBNAIL_WIDTH, 390):
             for id in sorted(ORIGINALS):
                 if getattr(services.browser, "stopping", False):
                     return
+                began = time.monotonic()
                 try:
                     thumbnail(services, root, id, "original", width)
                 except Exception:  # noqa: BLE001 - warming never matters more than the request that follows
                     log.info("could not warm the thumbnail of %s", id, exc_info=True)
+                if gentle:
+                    _hurry.wait(min(LONGEST_REST, (time.monotonic() - began) * RESTS_PER_PICTURE))
     threading.Thread(target=work, name="template-thumbnails", daemon=True).start()
     return True
 
