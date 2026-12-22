@@ -233,7 +233,8 @@ export default function DiagramEditor() {
     {error && <p className="de-error" role="alert">{error}</p>}
     {!row ? <div className="de-start">
       <section><h2 className="section-title">{l.documents}<span className="h-crece"/><button className="btn" disabled={pending} onClick={() => create(null)}>{l.blank}</button><label className="btn de-import">{l.import}<input aria-label={l.import} type="file" accept=".json,.vfigure,.xml,.drawio,.txt,.mmd,.excalidraw" onChange={e => { importFile(e.target.files?.[0]); e.target.value = ""; }}/></label></h2>
-        {items.map(item => <button key={item.id} type="button" className="h-fila" onClick={() => open(item.id)}><span className="h-crece">{item.name || item.title || item.id}</span><small>{l.revision} {item.revision}</small></button>)}
+        {items.map(item => <button key={item.id} type="button" className="h-fila" onClick={() => open(item.id)}
+          data-hoard-thing={"hoard://vitruvius/diagram/" + item.id} data-hoard-type="image" data-hoard-title={item.name || item.title}><span className="h-crece">{item.name || item.title || item.id}</span><small>{l.revision} {item.revision}</small></button>)}
         {!items.length && <p className="help">{l.none}</p>}</section>
       <section><h2 className="section-title">{l.templates}</h2>
         {templateKeys.map(key => <button key={key} type="button" className="h-fila" disabled={pending} onClick={() => create(key)}><span className="h-crece">{templateName(key)}</span></button>)}</section>

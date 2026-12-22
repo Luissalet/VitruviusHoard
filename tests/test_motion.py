@@ -45,3 +45,17 @@ def test_motion_contract_in_agent_and_http(client):
     invalid = client.post('/api/motions', json={"id": row['id'], "expected_revision": 99, "composition": row['composition']})
     assert invalid.status_code == 400
     assert client.get('/api/motions/' + row['id']).json()['revision'] == 1
+
+
+def test_every_scene_has_a_still_with_all_its_layers():
+    from xml.etree import ElementTree
+    from vitruvius_hoard.motion import Composition, stills
+
+    pictures = stills(Composition.model_validate({"title": "Dos", "scenes": [
+        {"name": "Uno", "background": "#ffffff", "layers": [{"text": "A < B\nC & D", "font": "mono", "delay": 2.5}, {"kind": "circle", "color": "#ff0000"}]},
+        {"name": "Dos", "layers": [{"kind": "line"}, {"kind": "rect"}]}]}))
+    assert len(pictures) == 2
+    first, second = (ElementTree.fromstring(p) for p in pictures)
+    assert ["".join(t.itertext()) for t in first.iter("{http://www.w3.org/2000/svg}tspan")] == ["A < B", "C & D"]
+    assert "monospace" in pictures[0] and first.find("{http://www.w3.org/2000/svg}ellipse") is not None
+    assert second.find("{http://www.w3.org/2000/svg}line") is not None

@@ -35,13 +35,14 @@ export default function Motion() {
   stateRef.current = { record, draft, dirty };
   const timeRef = useRef(0);
   timeRef.current = time;
-  const [checks, setChecks] = useState(null);
+  const [checks, setChecks] = useState(null), [stills, setStills] = useState([]);
   // The picture and the motion rules (durations, time to read, safe zone) follow every edit a moment later, at the same second.
   useEffect(() => {
     if (!draft) return undefined;
     let live = true;
     const timer = setTimeout(() => {
       request(`/preview?lang=${es ? 'es' : 'en'}&at=${timeRef.current}`, draft).then(page => { if (live) { setHtml(page); setError(''); } }).catch(e => live && setError(e.message));
+      request('/stills', draft).then(r => live && setStills(r.scenes)).catch(() => {});
       fetch('/api/craft/motion-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ composition: draft }) })
         .then(r => (r.ok ? r.json() : null)).then(r => live && setChecks(r)).catch(() => live && setChecks(null));
     }, 350);
@@ -137,7 +138,7 @@ export default function Motion() {
         </div>)}
       </>}
     </section>
-    <Earlier title={label('Guardados', 'Saved')} es={es} disabled={busy || dirty} current={record?.id} rows={saved.map(r => ({ id: r.id, title: r.title, detail: `v${r.revision}` }))} onOpen={id => work(async () => { const r = await request('/' + id); load(r.composition, r); })} />
+    <Earlier title={label('Guardados', 'Saved')} thing={['motion', 'design']} es={es} disabled={busy || dirty} current={record?.id} rows={saved.map(r => ({ id: r.id, title: r.title, detail: `v${r.revision}` }))} onOpen={id => work(async () => { const r = await request('/' + id); load(r.composition, r); })} />
     <Earlier title={label('Empezar desde', 'Start from')} es={es} disabled={busy || dirty} rows={Object.keys(recipes).map(k => ({ id: k, title: recipes[k].title }))} onOpen={k => load(normalise(recipes[k]))} />
   </>;
 
@@ -153,7 +154,7 @@ export default function Motion() {
     {error && <p role="alert" className="error">{error}</p>}
     <iframe ref={frame} title={label('Composición animada', 'Motion composition')} sandbox="allow-scripts allow-downloads" srcDoc={html} className="motion-stage" data-shape={shape} />
     <div className="motion-line" role="group" aria-label={label('Escenas', 'Scenes')}>
-      {draft.scenes.map((s, i) => <button key={i} type="button" className="motion-scene" aria-pressed={i === index} style={{ flexGrow: Math.max(0.2, s.duration || 0.2), '--escena': s.background || '#0b1130' }} onClick={() => pick(i)}><i aria-hidden="true" /><span>{s.name}</span><small>{seconds(s.duration || 0)}</small></button>)}
+      {draft.scenes.map((s, i) => <button key={i} type="button" className="motion-scene" aria-pressed={i === index} style={{ flexGrow: Math.max(0.2, s.duration || 0.2), '--escena': s.background || '#0b1130' }} onClick={() => pick(i)}>{stills[i] ? <img alt="" src={`data:image/svg+xml;utf8,${encodeURIComponent(stills[i])}`} /> : <i aria-hidden="true" />}<span>{s.name}</span><small>{seconds(s.duration || 0)}</small></button>)}
       {sound.enabled && sound.events.map((e, i) => <i key={'e' + i} className="motion-beat" title={`${roleName(e.rol)} ${e.t} s`} style={{ left: `${(100 * e.t) / (total || 1)}%` }} />)}
       <i className="motion-head" aria-hidden="true" style={{ left: `${(100 * time) / (total || 1)}%` }} />
     </div>

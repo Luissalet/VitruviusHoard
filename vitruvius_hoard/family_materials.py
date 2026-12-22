@@ -165,10 +165,19 @@ def install(app: Any, services: Callable[[], Any]) -> Any:
             type_ = row["tokens"].get("typography") or {}
             return [fm.colors(swatches[:40]), fm.facts([({"es": "Titulares", "en": "Headings"}, str(type_.get("heading") or "")), ({"es": "Cuerpo", "en": "Body"}, str(type_.get("body") or ""))])]
         if ref.kind == "motion":
-            from .motion import MotionStore
-            composition = MotionStore(svc.config.data_dir).get(ref.id)["composition"]
+            from .motion import Composition, MotionStore, stills
+            kept = MotionStore(svc.config.data_dir).get(ref.id)
+            composition = kept["composition"]
+            folder = Path(svc.config.data_dir) / "motion-pictures"
+            folder.mkdir(parents=True, exist_ok=True)
+            pictures = []
+            for i, (scene, drawing) in enumerate(zip(composition["scenes"], stills(Composition.model_validate(composition)))):
+                path = folder / f"{ref.id}-{kept['revision']}-{i}.svg"
+                if not path.is_file():
+                    path.write_text(drawing, encoding="utf-8")
+                pictures.append(fm.image(path, alt=scene.get("name") or "", width=composition.get("width"), height=composition.get("height")))
             rows = [[s.get("name") or "", f"{float(s.get('duration') or 0):g} s", " / ".join(str(layer.get("text")) for layer in s.get("layers") or [] if layer.get("text"))] for s in composition.get("scenes") or []]
-            return [fm.table(["Escena", "Dura", "Texto"], rows, total=len(rows))]
+            return [fm.gallery(pictures), fm.table(["Escena", "Dura", "Texto"], rows, total=len(rows))]
         if ref.kind == "reference":
             row = svc.reference_get(ref.id)
             if not row:

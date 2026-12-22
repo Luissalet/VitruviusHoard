@@ -1,7 +1,9 @@
 .motion-stage { display: block; width: 100%; border: 0; border-radius: var(--hoard-r2); background: var(--hoard-pozo); aspect-ratio: 16 / 10; max-height: calc(100dvh - 230px); min-height: 260px; }
 .motion-stage[data-shape="portrait"], .motion-stage[data-shape="square"] { aspect-ratio: auto; height: calc(100dvh - 230px); }
-.motion-line { position: relative; display: flex; gap: 2px; height: 46px; margin-top: 8px !important; }
+.motion-line { position: relative; display: flex; gap: 2px; height: 48px; margin-top: 8px !important; }
 .motion-scene { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 4px 8px 0; overflow: hidden; text-align: left; font: inherit; font-size: var(--hoard-f1); color: var(--hoard-tinta-2); background: var(--hoard-tecla); border: 1px solid var(--hoard-linea); border-radius: 3px; cursor: pointer; }
+.motion-scene > img { height: 100%; width: auto; max-width: 50%; flex: none; object-fit: cover; background: var(--escena); }
+.motion-scene:has(> img) { padding: 0 8px 0 0; }
 .motion-scene > i { position: absolute; inset: 0 0 auto; height: 5px; background: var(--escena); }
 .motion-scene > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .motion-scene > small { font-variant-numeric: tabular-nums; }

@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from ..agent_tools import MotionSaveArgs, MotionRenderArgs, MotionSoundArgs, run_motion_save, run_motion_render, run_motion_sound_plan, run_motion_sound_render
-from ..motion import Composition, MotionStore, templates, page
+from ..motion import Composition, MotionStore, templates, page, stills
 from .deps import services
 
 router = APIRouter(prefix="/api/motions")
@@ -21,6 +21,11 @@ def list_motions(request: Request):
 @router.post("/preview")
 def preview(body: Composition, at: float = Query(0, ge=0, le=60), lang: str = Query("es", pattern="^(es|en)$")):
     return HTMLResponse(page(body, at=at or min(0.8, body.scenes[0].duration / 2), lang=lang))
+
+
+@router.post("/stills")
+def scene_stills(body: Composition):
+    return {"scenes": stills(body)}
 
 
 @router.post("")

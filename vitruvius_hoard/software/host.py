@@ -205,13 +205,9 @@ def create_app(runtime=None):
     @app.get('/icon-192.png')
     async def icon(): return FileResponse(ROOT/'vitruvius_hoard/static/icon-192.png')
     # The shared conversation panel uses root-relative family routes on a mounted module.
-    app.add_route('/api/family/uri-links.js', runtime.modules['design'], methods=['GET'])
-    app.add_route('/api/family/open', runtime.modules['design'], methods=['GET', 'POST'])
-    app.add_route('/api/family/open/describe', runtime.modules['design'], methods=['GET'])
-    # Proposals, materials and gestures: the Hub and the other apps ask the root for them.
-    for path in ('proposals', 'proposals.js', 'proposals/{rest:path}', 'things', 'things/{rest:path}', 'material', 'gestures.js',
-                 'gestures/{rest:path}', 'theme.css', 'fonts/{rest:path}', 'hub/{rest:path}'):
-        app.add_route('/api/family/' + path, runtime.modules['design'], methods=['GET', 'POST'])
+    # So do the gestures of every page, and the Hub and the other apps ask the root for proposals and materials: what the
+    # design module installs from the shared package answers here too, without a list to keep up to date.
+    app.add_route('/api/family/{rest:path}', runtime.modules['design'], methods=['GET', 'POST'])
     app.add_route('/api/app-projects/{id}/preview/open', runtime.modules['design'], methods=['GET'])
     for name,module in runtime.modules.items(): app.mount('/'+name,module)
     return app

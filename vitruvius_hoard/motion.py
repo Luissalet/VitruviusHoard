@@ -152,6 +152,33 @@ def templates() -> dict:
     }
 
 
+_FAMILIES = {"sans": "Inter, system-ui, 'Segoe UI', sans-serif", "serif": "Georgia, serif", "mono": "ui-monospace, Consolas, monospace"}
+
+
+def stills(composition: Composition) -> list[str]:
+    """Every scene as it ends, with all its layers in place: one SVG each, drawn as the player draws them."""
+    from html import escape
+    width, height, out = composition.width, composition.height, []
+    for scene in composition.scenes:
+        parts = [f'<rect width="{width}" height="{height}" fill="{scene.background}"/>']
+        for layer in scene.layers:
+            x, y, w, h = layer.x * width, layer.y * height, layer.width * width, layer.height * height
+            if layer.kind == "text":
+                lines = layer.text.split("\n")
+                spans = "".join(f'<tspan x="{x:g}" dy="{-(len(lines) - 1) * layer.size * 0.6 if i == 0 else layer.size * 1.2:g}">{escape(line)}</tspan>' for i, line in enumerate(lines))
+                weight = 600 if layer.font == "sans" else 400
+                parts.append(f'<text x="{x:g}" y="{y:g}" fill="{layer.color}" font-size="{layer.size}" font-weight="{weight}" '
+                             f'font-family="{escape(_FAMILIES[layer.font])}" text-anchor="middle" dominant-baseline="middle">{spans}</text>')
+            elif layer.kind == "circle":
+                parts.append(f'<ellipse cx="{x:g}" cy="{y:g}" rx="{w / 2:g}" ry="{h / 2:g}" fill="{layer.color}"/>')
+            elif layer.kind == "line":
+                parts.append(f'<line x1="{x - w / 2:g}" x2="{x + w / 2:g}" y1="{y:g}" y2="{y:g}" stroke="{layer.color}" stroke-width="4"/>')
+            else:
+                parts.append(f'<rect x="{x - w / 2:g}" y="{y - h / 2:g}" width="{w:g}" height="{h:g}" rx="12" fill="{layer.color}"/>')
+        out.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}">{"".join(parts)}</svg>')
+    return out
+
+
 def page(composition: Composition, *, at: float = 0, lang: str = "es") -> str:
     body = composition.model_dump_json().replace("<", "\\u003c").replace("&", "\\u0026")
     words = _WORDS["en" if lang == "en" else "es"]
