@@ -18,7 +18,7 @@ from .app_proposals import ProjectProposals
 from .api.health import health_extra
 from .config import Config
 from .copilot_host import install_app_copilot
-from .hoard_link import fam_open, fam_proposals, family
+from .hoard_link import fam_known, fam_open, fam_proposals, family
 from .hoard_link.guard import install_guard
 from .hoard_link.service import health_router, install_error_handlers, install_pwa, install_spa
 from .ingest.runner import IngestRunner  # noqa: F401 (imported for side effects/typing clarity)
@@ -68,6 +68,7 @@ def create_app(config: Config | None = None, services: Services | None = None) -
     # Family links: hoard:// addresses in project briefs and library notes become «app · title» links. Mounted in the
     # design module, so the page reaches them at /design/api/family/open and /design/api/family/uri-links.js.
     fam_open.install_fastapi(app)
+    fam_known.install_fastapi(app, scope={"sphere": "personal"})      # what the memory already knows, on top of «Related across the family»
     install_pwa(app, name="Vitruvius's Hoard", short_name="Vitruvius", theme="#1b2f9e", background="#0b1130",
                 cache="vitruvius-hoard-assets", lang="en", static_dir=STATIC_DIR, version=__version__)
     # The relay with the live canvas's options; install_spa then finds it and adds no plain one.

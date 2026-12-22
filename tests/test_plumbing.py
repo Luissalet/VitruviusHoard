@@ -210,3 +210,9 @@ def test_backend_json_is_written_atomically_and_readable(tmp_path):
         assert not list(svc.config.data_dir.glob("*.tmp"))
     finally:
         svc.stop()
+
+
+def test_what_the_memory_knows_is_served_next_to_the_related_things(client):
+    """The panel of a project loads it from there; without it every project page asked for a file that was not."""
+    assert client.get("/api/family/known.js").status_code == 200
+    assert client.post("/api/family/known", json={"uri": "hoard://vitruvius/project/0", "title": "Taller"}).status_code == 200
