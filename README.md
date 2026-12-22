@@ -65,7 +65,7 @@ Build an application or a page on the real thing. Choose a template, describe wh
 - **Look:** shapes, fills, gradients, project colours, five kinds of glass, metal, paper, neon, relief, aurora, textures, images with framing, typeface pairs and a style brush.
 - **Motion:** entrances, pointer responses, continuous movement and scroll effects for each piece, with cascades for groups.
 - **Sites:** several pages made and ordered from the Canvas, all in view at once. Link a button by dragging it to its page. Headers, footers and cards are linked pieces: change one copy and all change, while each can keep its own words or picture. A table fills a list of cards and gives every record its own page. See [Sites](docs/SITES.md).
-- **Desk:** zoom, phone view beside the canvas, and a size check at four widths with fixes you can try first.
+- **Desk:** zoom, also with two fingers on a touch screen, phone view beside the canvas, and a size check at four widths with fixes you can try first.
 - **Agent:** common orders (“frosted glass”, “add a pricing section below”, “pin this here”, “lift on hover”) apply at once without a model. Other requests go to the agent with your selection, and its named cursor shows where it is working. Pinned comments become tasks it can resolve.
 - **Export:** a [standalone ZIP](docs/APP_PROJECTS.md#standalone-output) with its styles, scripts, licences and data.
 

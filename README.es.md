@@ -65,7 +65,7 @@ Monta una aplicación o una página sobre la propia página. Elige una plantilla
 - **Aspecto:** formas, rellenos, degradados, colores del proyecto, cinco tipos de cristal, metal, papel, neón, relieve, aurora, texturas, imágenes con encuadre, parejas tipográficas y pincel de estilo.
 - **Movimiento:** entradas, respuesta al puntero, movimiento continuo y efectos con el scroll para cada pieza, con cascadas para los grupos.
 - **Webs:** varias páginas creadas y ordenadas desde el Lienzo, todas a la vista a la vez. Un botón se enlaza arrastrándolo hasta su página. Cabeceras, pies y tarjetas son piezas enlazadas: cambias una copia y cambian todas, y cada una puede quedarse con su texto o su foto. Una tabla llena una lista de tarjetas y da a cada ficha su página. Más en [Webs](docs/SITES.es.md).
-- **Mesa de trabajo:** zoom, vista de móvil al lado del lienzo y revisión de tamaños en cuatro anchos, con arreglos que puedes probar antes.
+- **Mesa de trabajo:** zoom, también con dos dedos en pantalla táctil, vista de móvil al lado del lienzo y revisión de tamaños en cuatro anchos, con arreglos que puedes probar antes.
 - **Agente:** las órdenes frecuentes («de cristal esmerilado», «añade una sección de precios debajo», «fija esto aquí», «que se levante al pasar el ratón») se aplican al momento y sin modelo. El resto va al agente con tu selección, y su cursor con nombre enseña dónde trabaja. Los comentarios anclados son tareas que puede resolver.
 - **Exportación:** un [ZIP autónomo](docs/APP_PROJECTS.md#standalone-output) con sus estilos, scripts, licencias y datos.
 

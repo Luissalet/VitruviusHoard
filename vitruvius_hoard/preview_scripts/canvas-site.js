@@ -119,13 +119,13 @@
     }, true);
 
     // ---- two fingers: zoom and move the desk. Screen coordinates do not change when the canvas scales this frame.
-    let pinch = null, sent = 0, hold = 0, touched = null;
+    let fingers = false, pinch = null, sent = 0, hold = 0, touched = null;
     const between = ({ 0: a, 1: b }) => ({ sx: (a.screenX + b.screenX) / 2, sy: (a.screenY + b.screenY) / 2,
       x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.screenX - b.screenX, a.screenY - b.screenY) || 1 });
     addEventListener("touchstart", (event) => {
       if (!host()) return;
       clearTimeout(hold);
-      if (event.touches.length === 2) {
+      if (event.touches.length === 2 && fingers) {
         event.preventDefault();
         event.stopImmediatePropagation();
         cancelGesture();
@@ -181,6 +181,7 @@
         if (data.type === "inspect/site") {
           if (data.pieces && typeof data.pieces === "object") pieces = data.pieces;
           showAll = data.show === true;
+          fingers = data.fingers === true;
           repaint();
         }
         if (data.type === "inspect/pan" && Number.isFinite(data.y)) scrollBy({ top: data.y, behavior: "instant" });

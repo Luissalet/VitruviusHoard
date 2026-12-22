@@ -277,7 +277,7 @@ export default function Canvas({ param }) {
   const proposed = useCanvasProposals({ projectId: project?.id === param ? param : null, revision: visibleRevision, frameRef, frameKey, send, lang, notify,
     onRevision: syncRevision, onArrive: () => { setPanelOpen(true); setRail("proposals"); } });
   const site = useSite({ projectId: project?.id === param ? param : null, revision: project?.revision, visibleRevision, frameRef, frameKey, url: visible?.url,
-    page: pagePath, selection, send, lang, notify, onRevision: syncRevision });
+    page: pagePath, desk, selection, send, lang, notify, onRevision: syncRevision });
   const [linkFocus, setLinkFocus] = useState(0);
   const askLink = () => { showTools("design"); setLinkFocus((turn) => turn + 1); };
   const board = hasFrame && site.site && site.view !== "page" ? site.view : null;

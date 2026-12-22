@@ -18,7 +18,7 @@ An empty Canvas offers three ways in:
 
 - **Modes.** **Select** (V) to work on the page, **Navigate** (N) to use it as a visitor and **Comment** to pin notes.
 - **Pieces drawer** at the left and **panel** at the right, with Design, Elements, Conversation and history. Both open and close from the toolbar.
-- **Zoom.** Ctrl + wheel, Ctrl with +, − and 0, or the percentage menu. **Fit** shows the whole width. Zoom keeps the CSS width, so breakpoints stay where they are.
+- **Zoom.** Ctrl + wheel, Ctrl with +, − and 0, or the percentage menu. On a touch screen, two fingers zoom and move the page (from 768 px wide). **Fit** shows the whole width. Zoom keeps the CSS width, so breakpoints stay where they are.
 - **Phone beside** opens the same page at 390 px next to the canvas. Changes appear in both views and a click in either selects the same piece.
 - **Check sizes** measures the saved home page at 320, 390, 768 and 1440 px and locates clipped text, overlaps and overflow.
 

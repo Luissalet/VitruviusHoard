@@ -13,7 +13,7 @@ export function pathOf(route) {
  * The site of the open project: what it has, how to change it and which page is on screen. A change that ends on another
  * page opens it once the preview serves the new revision.
  */
-export function useSite({ projectId, revision, visibleRevision, frameRef, frameKey, url, page, selection, send, lang, notify, onRevision }) {
+export function useSite({ projectId, revision, visibleRevision, frameRef, frameKey, url, page, desk, selection, send, lang, notify, onRevision }) {
   const [site, setSite] = useState(null);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState("page");
@@ -51,8 +51,8 @@ export function useSite({ projectId, revision, visibleRevision, frameRef, frameK
     if (!site) return;
     const pieces = Object.fromEntries(site.pieces.map((piece) => [piece.key, {
       name: piece.name, copies: piece.copies.length + (piece.records || 0), pages: new Set(piece.copies.map((copy) => copy.page)).size }]));
-    send({ type: "inspect/site", pieces, show: showCopies });
-  }, [site, frameKey, page, visibleRevision, showCopies]);
+    send({ type: "inspect/site", pieces, show: showCopies, fingers: Boolean(desk) });
+  }, [site, frameKey, page, visibleRevision, showCopies, desk]);
 
   /** kind: pages, link, pieces or content. `targets: "selection"` sends the selected elements. Resolves to null when it fails. */
   const change = useCallback((kind, body, { stay = false } = {}) => {

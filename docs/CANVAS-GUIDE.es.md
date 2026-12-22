@@ -18,7 +18,7 @@ Al abrir un Lienzo vacío hay tres caminos:
 
 - **Modos.** **Seleccionar** (V) para tocar la página, **Navegar** (N) para usarla como un visitante y **Comentar** para anclar notas.
 - **Cajón de piezas** a la izquierda y **panel** a la derecha, con Diseño, Elementos, Conversación e historial. Se abren y cierran desde la barra.
-- **Zoom.** Ctrl + rueda, Ctrl con +, − y 0, o el menú del porcentaje. **Ajustar** encaja la página. El zoom no cambia el ancho CSS, así que los puntos de ruptura no se mueven.
+- **Zoom.** Ctrl + rueda, Ctrl con +, − y 0, o el menú del porcentaje. En una pantalla táctil, dos dedos acercan y mueven la página (desde 768 px de ancho). **Ajustar** encaja la página. El zoom no cambia el ancho CSS, así que los puntos de ruptura no se mueven.
 - **Móvil al lado** abre la misma página a 390 px junto al lienzo. Los cambios aparecen en las dos vistas y un clic en cualquiera selecciona la misma pieza.
 - **Revisar tamaños** mide la portada guardada a 320, 390, 768 y 1440 px y localiza textos cortados, solapes y desbordamientos.
 

@@ -20,7 +20,4 @@ export const siteApi = {
   keepPicture: (id, file, lang) => upload(at(id, "/media"), { file, lang }),
   /** A picture of the project outside its preview: tables and lists show it from here. */
   picture: (id, src) => src?.startsWith("/assets/media/") ? at(id, "/media/" + encodeURIComponent(src.slice(14))) : src,
-  output: (id) => request("GET", at(id, "/output")),
-  write: (id, body) => request("POST", at(id, "/output"), { body }),
-  deliver: (id, body) => request("POST", at(id, "/deliver"), { body }),
 };

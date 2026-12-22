@@ -126,9 +126,10 @@ export default function PagesBoard({ state, es, url, visibleRevision }) {
   const move = (page, before) => change("pages", { action: "move", page: page.path, before }, { stay: true });
 
   // A page is dragged by its picture to another place in the order.
-  const nearest = (x, y) => {
+  const nearest = (x, y, held) => {
     let best = null;
     own.forEach((page, index) => {
+      if (page.path === held.path) return;          // it moves with the pointer
       const rect = sheets.current.get(page.path)?.getBoundingClientRect();
       if (!rect) return;
       const distance = Math.hypot(x - rect.left - rect.width / 2, (y - rect.top - rect.height / 2) * 1.4);
@@ -146,14 +147,14 @@ export default function PagesBoard({ state, es, url, visibleRevision }) {
       if (!held || held.id !== event.pointerId) return;
       if (!held.moving && Math.hypot(event.clientX - held.x, event.clientY - held.y) < 6) return;
       if (!held.moving) { held.moving = true; held.element.setPointerCapture(event.pointerId); }
-      setDrag({ path: held.page.path, x: event.clientX - held.x, y: event.clientY - held.y, at: nearest(event.clientX, event.clientY) });
+      setDrag({ path: held.page.path, x: event.clientX - held.x, y: event.clientY - held.y, at: nearest(event.clientX, event.clientY, held.page) });
     },
     onPointerUp(event) {
       const held = press.current;
       press.current = null;
       setDrag(null);
       if (!held?.moving) return;
-      const at = nearest(event.clientX, event.clientY);
+      const at = nearest(event.clientX, event.clientY, held.page);
       held.element.dataset.dragged = "1";
       setTimeout(() => delete held.element.dataset.dragged, 50);
       if (at !== null && at !== held.index && at !== held.index + 1) void move(held.page, own[at]?.path);

@@ -110,7 +110,7 @@ export default function ContentBoard({ state, id, revision, es, notify, selectio
     let live = true;
     siteApi.records(id, collection.key, { limit: 2000, q: find, lang: es ? "es" : "en" }).then((found) => { if (live) setData(found); }, (error) => notify(error.message));
     return () => { live = false; };
-  }, [id, key, revision, find]);
+  }, [id, key, revision, find, Boolean(collection)]);
   const run = (body) => change("content", { collection: key, ...body }, { stay: true });
   const put = (record, field, value) => {
     setData((held) => held && { ...held, records: held.records.map((row) => row.id === record.id ? { ...row, [field.name]: value } : row) });
