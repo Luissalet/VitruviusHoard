@@ -132,6 +132,7 @@ table.grid td { border-bottom-color: var(--hoard-linea-suave); }
 .app-navigation { position: sticky; top: 0; z-index: 30; background: var(--hoard-grano), var(--hoard-alza); }
 .app-brand { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; font-weight: 600; color: var(--hoard-tinta); text-decoration: none; }
 .app-brand img { width: 20px; height: 20px; border-radius: var(--hoard-r1); }
+:root:not([data-canvas-focus]) .app-brand img { display: none; }   /* the name goes with the mark of the family; the icon, when there is no name */
 .app-menu-toggle { margin-left: auto; }
 .app-navigation nav { display: flex; flex-direction: column; gap: 1px; padding: 4px 6px; }
 .app-navigation h2 { padding: 12px 8px 3px; color: var(--hoard-tinta-3); font-size: var(--hoard-f0); line-height: 16px; font-weight: 500; }
@@ -198,6 +199,11 @@ table.grid td { border-bottom-color: var(--hoard-linea-suave); }
   .page-bar .h-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .page-bar .h-seg > button { flex: none; }
   .page-bar h1 { display: none; }
+  /* A selector and two actions do not fit in one line: the selector takes one and the actions share the next */
+  .page-bar:has(> .btn ~ .btn) > .h-seg { flex: 1 0 100%; }
+  .page-bar:has(> .btn ~ .btn) > .h-seg > button { flex: 1 0 auto; }
+  .page-bar:has(> .btn ~ .btn) > .h-crece { display: none; }
+  .page-bar:has(> .h-seg):has(> .btn ~ .btn) > .btn { flex: 1 1 auto; }
   .page-bar:not(:has(> :not(h1, .h-crece))) { display: none; }
   .columns > * { padding: 10px 12px; }
   .columns > .column-list { max-height: 34dvh; overflow: auto; border-bottom: 1px solid var(--hoard-linea); }
