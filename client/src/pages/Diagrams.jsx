@@ -235,7 +235,7 @@ export default function Diagrams() {
             <h2 className="text-[14px] font-semibold">{t("dg_recent")}</h2>
             {recent.length === 0 && <Empty>{t("dg_none")}</Empty>}
             {recent.map((r) => (
-              <div key={r.id} className="flex items-center justify-between gap-2 text-[12px]">
+              <div key={r.id} data-hoard-thing={`hoard://vitruvius/diagram/${r.id}`} data-hoard-type="image" data-hoard-title={r.title || r.type} className="flex items-center justify-between gap-2 text-[12px]">
                 <button type="button" className="btn-link truncate text-left" onClick={() => open(r.id)}>{r.title || r.type}</button>
                 <span className="help shrink-0">{r.title ? `${r.type} · ` : ""}{clock(r.created_ts)}</span>
                 <ConfirmButton t={t}

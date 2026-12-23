@@ -394,7 +394,7 @@ export default function Projects({ param }) {
           <button type="button" className={showArchived ? "btn btn-active" : "btn"} aria-pressed={showArchived} onClick={() => { setShowArchived(true); loadList(); }}>{es ? "Archivados" : "Archived"}</button>
         </div>
         {showArchived ? (archived.length ? <ul className="flex flex-col gap-3">
-          {archived.map((item) => <li key={item.id} className="flex flex-col gap-1 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+          {archived.map((item) => <li key={item.id} data-hoard-thing={`hoard://vitruvius/project/${item.id}`} data-hoard-type="design" data-hoard-title={item.name} className="flex flex-col gap-1 border-t pt-3" style={{ borderColor: "var(--line)" }}>
             <strong className="break-words">{item.name}</strong>
             <span className="help">{es ? "Versiones guardadas" : "Saved revisions"} · {item.revisions.length}</span>
             <div className="flex flex-wrap gap-2 mt-1">
@@ -408,7 +408,7 @@ export default function Projects({ param }) {
           </li>)}
         </ul> : <p className="help">{es ? "No hay proyectos archivados." : "There are no archived projects."}</p>) : <>
           {!projects.length && <p className="help">{es ? "Crea una aplicación para empezar." : "Create an application to begin."}</p>}
-          <div className="flex flex-col gap-2">{projects.map((item) => <a key={item.id} className={`btn block whitespace-normal text-left break-words ${item.id === param ? "btn-active" : ""}`} href={`#/projects/${item.id}`} aria-current={item.id === param ? "page" : undefined}>{item.name}{waiting[item.id] ? <span className="chip ml-2" style={{ background: "var(--surface)" }} title={es ? "Cambios por decidir" : "Changes to decide"}>{waiting[item.id]}</span> : null}</a>)}</div>
+          <div className="flex flex-col gap-2">{projects.map((item) => <a key={item.id} data-hoard-thing={`hoard://vitruvius/project/${item.id}`} data-hoard-type="design" data-hoard-title={item.name} className={`btn block whitespace-normal text-left break-words ${item.id === param ? "btn-active" : ""}`} href={`#/projects/${item.id}`} aria-current={item.id === param ? "page" : undefined}>{item.name}{waiting[item.id] ? <span className="chip ml-2" style={{ background: "var(--surface)" }} title={es ? "Cambios por decidir" : "Changes to decide"}>{waiting[item.id]}</span> : null}</a>)}</div>
         </>}
       </aside>
       {!project && param && missingProject === param ? (
@@ -420,7 +420,7 @@ export default function Projects({ param }) {
         ? (es ? "Restaura un proyecto para volver a editarlo." : "Restore a project to edit it again.")
         : (es ? "Selecciona un proyecto para editarlo y probarlo." : "Select a project to edit and test it.")}</Empty> : <div className="min-w-0 flex flex-col gap-4">
         <div className="panel">
-          <h2 ref={heading} className="text-[16px] font-semibold break-words">{project.name}</h2>
+          <h2 ref={heading} data-hoard-thing={`hoard://vitruvius/project/${project.id}`} data-hoard-type="design" data-hoard-title={project.name} data-hoard-drag="off" className="text-[16px] font-semibold break-words">{project.name}</h2>
           <LinkedText as="p" className="help mt-1 whitespace-pre-wrap break-words" data-testid="project-description" text={projectDescription(project)} lang={lang} />
           <div className="flex gap-2 items-center flex-wrap mt-3">
             <label className="label">{es ? "Versión" : "Revision"}<select aria-label={es ? "Versión" : "Revision"} className="field" value={project.selected_revision} onChange={(event) => loadProject(project.id, event.target.value)}>{project.revisions.map((revision, index) => <option key={revision} value={revision}>{index + 1}{revision === project.revision ? (es ? " · actual" : " · current") : ""}</option>)}</select></label>

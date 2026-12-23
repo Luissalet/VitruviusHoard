@@ -342,7 +342,7 @@ export default function Tokens() {
             {!saved?.length && <div className="help">{t("tokens_saved_empty")}</div>}
             <div className="flex flex-col gap-2">
               {saved?.map((s) => (
-                <div key={s.id} className="flex items-center justify-between gap-2 border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: "var(--line)" }}>
+                <div key={s.id} data-hoard-thing={`hoard://vitruvius/design-system/${s.id}`} data-hoard-type="style" data-hoard-title={s.name} className="flex items-center justify-between gap-2 border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: "var(--line)" }}>
                   <div>
                     <div className="font-semibold text-[13px]">{s.name}</div>
                     <div className="help">{clock(s.created_ts, lang)}</div>

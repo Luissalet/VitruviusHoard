@@ -23,7 +23,7 @@ function ReferenceCard({ ref, t, onOpen, es }) {
   return (
     <button
       type="button"
-      className="card text-left p-0 overflow-hidden"
+      className="card text-left p-0 overflow-hidden" data-hoard-thing={`hoard://vitruvius/reference/${ref.id}`} data-hoard-type="image" data-hoard-title={ref.title || ref.url}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onClick={() => onOpen(ref.id)}
@@ -92,7 +92,7 @@ function Drawer({ id, t, onClose, onDeleted, es }) {
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} />
-      <div className="drawer" role="dialog" aria-label={ref.title || ref.url}>
+      <div className="drawer" role="dialog" aria-label={ref.title || ref.url} data-hoard-thing={`hoard://vitruvius/reference/${ref.id}`} data-hoard-type="image" data-hoard-title={ref.title || ref.url} data-hoard-drag="off">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-[15px] font-semibold truncate">{ref.title || ref.url}</h2>
           <button type="button" className="btn btn-sm" onClick={onClose} aria-label={t("close")}>{t("close")}</button>
