@@ -2177,7 +2177,7 @@ TOOLS.extend([
         "Sinónimos: tema hoard, clases h-.",
         HouseSystemArgs, ann(True), run_design_house_system, capped=False),
     Tool("design_house_apply",
-        "Put the Hoard family theme on an application or start one with it, only when the user asks for that theme by name. Poner el tema Hoard.\n"
+        "Put the Hoard family theme on an application, only when asked for it by name. Poner el tema Hoard.\n"
         "Never for a new application or a restyle in general: use app_project_create and the design systems for those. "
         "With id: adds the theme with its fonts inside; pages, texts and layout stay. Without id: a new application on a list, editor, board or viewer screen.\n"
         "Sinónimos: aplicar tema hoard, vestir con el tema hoard.",

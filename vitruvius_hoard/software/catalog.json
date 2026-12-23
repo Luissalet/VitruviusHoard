@@ -10144,7 +10144,7 @@
   },
   {
     "name": "design_house_apply",
-    "description": "Put the Hoard family theme on an application or start one with it, only when the user asks for that theme by name. Poner el tema Hoard.\nNever for a new application or a restyle in general: use app_project_create and the design systems for those. With id: adds the theme with its fonts inside; pages, texts and layout stay. Without id: a new application on a list, editor, board or viewer screen.\nSinónimos: aplicar tema hoard, vestir con el tema hoard.",
+    "description": "Put the Hoard family theme on an application, only when asked for it by name. Poner el tema Hoard.\nNever for a new application or a restyle in general: use app_project_create and the design systems for those. With id: adds the theme with its fonts inside; pages, texts and layout stay. Without id: a new application on a list, editor, board or viewer screen.\nSinónimos: aplicar tema hoard, vestir con el tema hoard.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
