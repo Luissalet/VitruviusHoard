@@ -114,10 +114,57 @@ export function ModeChoice({ state, es }) {
   </div>;
 }
 
+const TYPING = "input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],[role=menu],dialog,[aria-modal=true],.hoard-copilot";
+
+/** With the list on show: J and K walk the waiting changes, A keeps the one being looked at, X discards it, Z undoes. */
+function useProposalKeys(state, paint) {
+  const list = useRef(null);
+  const next = useRef("");
+  const look = (id) => {
+    const card = id && list.current?.querySelector(`[data-change="${CSS.escape(id)}"]`);
+    if (!card) return false;
+    card.focus();
+    card.scrollIntoView({ block: "nearest" });
+    paint?.setSelected(id);
+    return true;
+  };
+  useEffect(() => { if (next.current && !state.busy && look(next.current)) next.current = ""; }, [state.data, state.busy]);
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || !list.current?.offsetParent) return;
+      if (event.composedPath().some((node) => node.matches?.(TYPING))) return;
+      const key = event.key.toLowerCase();
+      if (!["j", "k", "a", "x", "z"].includes(key)) return;
+      event.preventDefault();
+      if (state.busy || event.repeat) return;
+      if (key === "z") {
+        const last = state.proposals.findLast((p) => p.counts.kept || p.counts.discarded);
+        if (last) void state.undo(last.id);
+        return;
+      }
+      const cards = [...list.current.querySelectorAll('[data-change][data-status="pending"]')];
+      const ids = cards.map((card) => card.dataset.change);
+      const at = ids.indexOf(document.activeElement?.closest?.("[data-change]")?.dataset.change || paint?.selected);
+      if (key === "j" || key === "k") {
+        if (ids.length) look(ids[at < 0 ? 0 : (at + (key === "j" ? 1 : ids.length - 1)) % ids.length]);
+        return;
+      }
+      const change = state.walk.find((c) => c.id === ids[at]);
+      if (!change) return;
+      next.current = ids[at + 1] || ids[at - 1] || "";
+      void state.decide(change, key === "a" ? "keep" : "discard");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  return list;
+}
+
 export function ProposalList({ state, es, paint }) {
+  const list = useProposalKeys(state, paint);
   if (!state.data) return <p className="help">{es ? "Cargando…" : "Loading…"}</p>;
   if (!state.proposals.length) return <p className="help">{es ? "Nada por decidir." : "Nothing to decide."}</p>;
-  return <div className="flex flex-col gap-4" data-testid="proposal-list">
+  return <div ref={list} className="flex flex-col gap-4" data-testid="proposal-list">
     {paint && state.pending.length > 0 && <div className="flex gap-2 items-center flex-wrap" role="group" aria-label={es ? "Ver la página" : "See the page"}>
       <span className="help">{es ? "En la página" : "On the page"}</span>
       {[["before", es ? "Antes" : "Before"], ["after", es ? "Después" : "After"]].map(([id, label]) =>
@@ -134,7 +181,7 @@ export function ProposalList({ state, es, paint }) {
           <button type="button" className="btn btn-sm btn-primary" disabled={state.busy} onClick={() => state.decideAll(p.id, "keep")}>{es ? "Conservar todo" : "Keep all"}</button>
           <button type="button" className="btn btn-sm" disabled={state.busy} onClick={() => state.decideAll(p.id, "discard")}>{es ? "Descartar todo" : "Discard all"}</button>
         </div>}
-        {rows.map((c) => <div key={c.id} className="card min-w-0" data-status={c.status}>
+        {rows.map((c) => <div key={c.id} className="card min-w-0" data-status={c.status} data-change={c.id} tabIndex={-1}>
           {paint && c.status === "pending"
             ? <button type="button" className="btn-link break-words text-left" aria-pressed={paint.selected === c.id} onClick={() => paint.setSelected(c.id)}>{c.n}. {c.label}</button>
             : <b className="break-words">{c.n}. {c.label}</b>}
