@@ -135,21 +135,12 @@ class MotionStore:
 
 def templates() -> dict:
     """Original scene recipes, usable by any Hoard through the same tool."""
-    paper, ink, blue = "#f3f3f1", "#17181a", "#2456c8"
-
-    def words(text: str, size: int = 64, color: str = ink, **more: object) -> dict:
-        return {"text": text, "size": size, "color": color, "font": "sans", **more}
-
-    return {
-        "launch": {"title": "Nuevo proyecto", "scenes": [
-            {"name": "Presentación", "duration": 3, "background": paper, "layers": [words("Una idea toma forma", 70)]},
-            {"name": "Propuesta", "duration": 4, "background": paper, "layers": [{"kind": "rect", "color": blue, "height": 0.4, "width": 0.7, "effect": "scale"}, words("Diseña. Revisa. Crea.", 60, "#ffffff", delay=0.5)]},
-            {"name": "Cierre", "duration": 3, "background": ink, "layers": [words("Hazlo tuyo", color="#ffffff", effect="reveal")]}]},
-        "caption": {"title": "Una frase", "width": 720, "height": 1280, "scenes": [
-            {"name": "Texto", "duration": 4, "background": ink, "layers": [words("Escribe tu mensaje", 56, "#ffffff")]}]},
-        "comparison": {"title": "Antes y después", "scenes": [
-            {"name": "Comparación", "duration": 5, "background": paper, "layers": [words("Antes", x=0.25, width=0.4, effect="fade"), words("Después", color=blue, x=0.75, width=0.4, delay=1, effect="reveal")]}]},
-    }
+    return {"launch": {"title": "Nuevo proyecto", "scenes": [
+        {"name": "Presentación", "duration": 3, "layers": [{"text": "Una idea toma forma", "size": 70}]},
+        {"name": "Propuesta", "duration": 4, "layers": [{"kind": "rect", "color": "#6d8dff", "height": 0.4, "width": 0.5, "effect": "scale"}, {"text": "Diseña. Revisa. Crea.", "size": 60, "delay": 0.5}]},
+        {"name": "Cierre", "duration": 3, "layers": [{"text": "Hazlo tuyo", "effect": "reveal", "color": "#f8d88c"}]}]},
+        "caption": {"title": "Una frase", "width": 720, "height": 1280, "scenes": [{"name": "Texto", "duration": 4, "layers": [{"text": "Escribe tu mensaje", "size": 56, "effect": "rise"}]}]},
+        "comparison": {"title": "Antes y después", "scenes": [{"name": "Comparación", "duration": 5, "layers": [{"text": "Antes", "x": 0.25, "width": 0.4, "effect": "fade"}, {"text": "Después", "x": 0.75, "width": 0.4, "delay": 1, "effect": "reveal", "color": "#f8d88c"}]}]}}
 
 
 _FAMILIES = {"sans": "Inter, system-ui, 'Segoe UI', sans-serif", "serif": "Georgia, serif", "mono": "ui-monospace, Consolas, monospace"}
@@ -232,7 +223,7 @@ _WORDS = {
 
 _PAGE = '''<!doctype html><html lang="__W_LANG__"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Motion</title>
-<style>:root{color-scheme:dark}*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:#101113;color:#e8e8e6;font:13px/1.4 system-ui,sans-serif}main{height:100%;display:flex;flex-direction:column;gap:10px;padding:12px}h1{font-size:16px;font-weight:600;margin:0}.inside h1{display:none}svg#stage{display:block;flex:1;min-height:0;width:100%}nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}button{font:inherit;height:28px;padding:0 10px;border:1px solid #34373c;background:#1d1f22;color:inherit;border-radius:4px;cursor:pointer}button:hover{background:#282b2f}:focus-visible{outline:2px solid #ecb84f;outline-offset:2px}#play{min-width:88px}input{accent-color:#ecb84f;flex:1;min-width:120px}output{font-variant-numeric:tabular-nums}p{margin:0;color:#a9abb0;min-width:0}@media(pointer:coarse){button{height:36px}}@media(max-width:480px){.inside p{display:none}#seek{min-width:60px}#download,#json{flex:1}}</style>
+<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1130;color:#f5f0df;font:16px system-ui}main{max-width:1280px;margin:auto;padding:24px}h1{font:32px Georgia;margin:0 0 24px}svg{display:block;width:100%;max-height:70vh;background:#0b1130}nav{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:24px 0}button{font:inherit;min-height:44px;padding:8px 16px;border:1px solid #6d8dff;background:#141b3f;color:#f5f0df;border-radius:6px;cursor:pointer}button:hover{background:#1b2f9e}:focus-visible{outline:3px solid #f8d88c;outline-offset:3px}input{accent-color:#f8d88c;flex:1;min-width:150px}output{font-variant-numeric:tabular-nums}::selection{background:#6d8dff;color:#0b1130}a{color:#9ab1ff}@media(max-width:600px){main{padding:16px}h1{font-size:26px}}html,body{min-height:100%}p{margin:8px 0}.inside h1{display:none}.inside main{padding:12px}@media(max-width:480px){.inside p{display:none}}</style>
 <main><h1 id="title"></h1><svg id="stage" role="img" aria-label="__W_STAGE__"></svg>
 <nav><button id="play">__W_PLAY__</button><input id="seek" type="range" min="0" step="0.01" aria-label="__W_TIME__"><output id="clock"></output><p id="scene" aria-live="polite"></p><button id="download">__W_HTML__</button><button id="json">__W_JSON__</button></nav></main>
 <script>

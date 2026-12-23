@@ -61,3 +61,12 @@ def test_pieces_reach_the_canvas_drawer(tmp_path):
     import xml.dom.minidom
     for card in house.piece_cards():
         xml.dom.minidom.parseString(house.piece_picture(card["id"]))
+
+
+def test_the_family_look_is_never_a_default():
+    from vitruvius_hoard import motion, presets
+    from vitruvius_hoard.look.check import limits
+
+    assert limits(None) == limits({"profile": "app"})
+    assert presets.get("hoard") is None
+    assert "#ecb84f" not in motion.page(motion.Composition.model_validate(motion.templates()["launch"]))

@@ -17,7 +17,7 @@ It looks at gradients, glows, pills, rows of equal cards, figures in boxes, boxe
 | `render_id` | A capture already made, when there is no page to open |
 | `click`, `root`, `ignore` | Reach a screen, measure only a part, leave parts out |
 | `press` | Press every button and report the ones that do nothing; requests that write are cut |
-| `profile` | `hoard` for an app of the family, `app` for any application, `page` for a web page |
+| `profile` | `app` for any application (the usual one), `page` for a web page, `hoard` only when asked to measure against the Hoard theme |
 
 Mark a person's own content with `data-look="content"` and colours that are data with `data-look="data"`. Reports are kept: `design_look_reports` with `source` compares the same screen before and after.
 
@@ -35,10 +35,6 @@ Each application keeps its picture, its score, the one it had before and its wor
 
 `design_look_fix` works on an application made here. For each fault that one line can correct it finds the declaration that writes the measured value (through custom properties too) and proposes a change of that line: a flat colour for a gradient, the system radius for a pill, ink dark enough to read, no glow, no lift on hover, normal case, still motion, larger targets. The changes wait on the canvas, each over its element with its measure. What needs judgement comes back in `by_hand`.
 
-## The family's design system
+## The Hoard family theme
 
-**Design systems → Hoard**, or `design_house_system`. It is read from the theme file every app of the family uses, so it cannot drift from it: surfaces, inks, signals and type in dark and light, radii, heights, motion, glass, the tone of each app, the rules, 18 pieces in HTML and four starting screens (list and detail, editor with proposals, board of things, viewer).
-
-`design_house_apply` creates an application from one of the screens, or dresses an existing application with the theme; also from the canvas, in **Project → Dress in the Hoard theme**. The theme goes in with its fonts and the application's stylesheets are said with it: each surface, ink, line, size, corner, shadow and control takes the variable that does the same job. Texts, layout, photographs, drawings (stripes, grids, a landscape made of gradients) and colours that are data stay, with the ink they carry. Dressing it twice changes nothing, and one undo takes it off. When an agent does it in a conversation, the canvas shows the page already dressed and each stylesheet is one change to keep or discard.
-
-Four of the five starters (all but the booking one) and the 31 original templates, measured in dark with `design_look_check` before and after, go from 7-51 points to 0-23. The only low-contrast text is one drawn on a poster. The rest needs judgement: equal cards, a subtitle that explains, several main actions, or is the drawing of the application itself.
+Only when asked for by name; it is the default of nothing and has no screen. `design_house_system` reads its values, rules, pieces and starting screens, and `design_house_apply` creates an application with it or dresses an existing one.

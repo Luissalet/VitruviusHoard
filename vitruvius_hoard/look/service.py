@@ -81,7 +81,7 @@ def run(svc, *, url: Optional[str] = None, html: Optional[str] = None, path: Opt
     opened = bool(project_id) and svc.app_projects.status(project_id)["state"] != "running"
     target, source, name = _target(svc, url, html, path, render_id, project_id, page)
     if not profile:  # the family's apps answer to the family theme; what is made here, or found outside, to its own
-        profile = "hoard" if target and not project_id and urlparse(target).hostname in LOOPBACK else "app" if project_id else "page"
+        profile = "app" if project_id or (target and urlparse(target).hostname in LOOPBACK) else "page"
     look_id = uuid.uuid4().hex[:12]
     folder = _root(svc) / look_id
     folder.mkdir()

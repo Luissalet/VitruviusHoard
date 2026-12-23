@@ -1942,7 +1942,7 @@ class LookCheckArgs(BaseModel):
     ignore: str = Field("", max_length=600, description="Leave these selectors out.")
     skip: Optional[list[str]] = Field(None, max_length=60, description="Rule ids to leave out.")
     press: bool = Field(False, description="Also press every button and report the ones that do nothing. Requests that write are cut.")
-    profile: Optional[Literal["hoard", "app", "page"]] = Field(None, description="hoard = a family app against the family theme (default for local addresses); app = any application; page = a web page.")
+    profile: Optional[Literal["hoard", "app", "page"]] = Field(None, description="app = any application (default for projects and local addresses); page = a web page; hoard = measured against the Hoard family theme, only when the user names that theme.")
     wait_ms: int = Field(900, ge=0, le=15000)
     lang: Optional[Literal["es", "en"]] = None
 
@@ -2171,17 +2171,16 @@ TOOLS.extend([
         "Sinónimos: corregir aspecto, quitar lo generado, arreglar contraste, quitar degradados, pulir interfaz.",
         LookFixArgs, ann(False, False, False), run_design_look_fix, timeout_s=300),
     Tool("design_house_system",
-        "Read the family's design system: values, rules, pieces, screens. Sistema de diseño de la familia.\n"
-        "The look every app of the family shares, taken from its own theme file: surfaces, inks, signals and type in dark and light, radii, heights, motion, glass, "
-        "the tone of each app, the rules, 18 ready pieces (HTML with h-* classes) and four starting screens. Read it before building or restyling an interface for the family, "
-        "then check the result with design_look_check.\n"
-        "Sinónimos: tema hoard, estilo de la familia, guía de estilo, tokens de la casa, componentes, clases h-, plantilla de pantalla.",
+        "Read the Hoard family theme, only when the user asks for it by name. Leer el tema Hoard.\n"
+        "Never use it as a default for a design, a new application or a restyle. It holds, taken from the theme file: surfaces, inks, signals and type in dark and light, radii, heights, motion, glass, "
+        "the tone of each app, the rules, 18 ready pieces (HTML with h-* classes) and four starting screens.\n"
+        "Sinónimos: tema hoard, clases h-.",
         HouseSystemArgs, ann(True), run_design_house_system, capped=False),
     Tool("design_house_apply",
-        "Put the family's look on an application, or start one from a screen. Poner el tema de la familia.\n"
-        "With id: adds the theme with its fonts inside and says its stylesheets with it: surfaces, ink, lines, type, corners, shadows and controls, each by its job. Pages, texts and layout stay. "
-        "Without id: a new application that opens on a working list and detail, editor, board or viewer.\n"
-        "Sinónimos: aplicar estilo hoard, vestir aplicación, tema de la casa, nueva aplicación con el estilo de la familia.",
+        "Put the Hoard family theme on an application or start one with it, only when the user asks for that theme by name. Poner el tema Hoard.\n"
+        "Never for a new application or a restyle in general: use app_project_create and the design systems for those. "
+        "With id: adds the theme with its fonts inside; pages, texts and layout stay. Without id: a new application on a list, editor, board or viewer screen.\n"
+        "Sinónimos: aplicar tema hoard, vestir con el tema hoard.",
         HouseApplyArgs, ann(False, False, True), run_design_house_apply),
     Tool("design_direction_brief",
         "Write the five-line design direction of a page from its own text. Dirección de diseño.\n"

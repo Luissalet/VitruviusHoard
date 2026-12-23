@@ -71,7 +71,7 @@ export function LookCheck({ lang, notify, lookId }) {
         {kind === "html" && <textarea className="field" rows={6} spellCheck="false" aria-label="HTML" value={html} onChange={(e) => setHtml(e.target.value)} />}
         <div className="flex gap-2 flex-wrap items-center">
           <select className="field" style={{ width: "auto" }} aria-label={L("Tema", "Scheme")} value={scheme} onChange={(e) => setScheme(e.target.value)}><option value="dark">{L("Oscuro", "Dark")}</option><option value="light">{L("Claro", "Light")}</option><option value="both">{L("Los dos", "Both")}</option></select>
-          <select className="field" style={{ width: "auto" }} aria-label={L("Medida", "Yardstick")} value={profile} onChange={(e) => setProfile(e.target.value)}><option value="">{L("Medida automática", "Automatic")}</option><option value="hoard">{L("Tema Hoard", "Hoard theme")}</option><option value="app">{L("Aplicación", "Application")}</option><option value="page">{L("Página web", "Web page")}</option></select>
+          <select className="field" style={{ width: "auto" }} aria-label={L("Medida", "Yardstick")} value={profile} onChange={(e) => setProfile(e.target.value)}><option value="">{L("Medida automática", "Automatic")}</option><option value="app">{L("Aplicación", "Application")}</option><option value="page">{L("Página web", "Web page")}</option></select>
           <label className="help flex items-center gap-1"><input type="checkbox" checked={press} onChange={(e) => setPress(e.target.checked)} />{L("Pulsar botones", "Press buttons")}</label>
           <button type="submit" className="btn btn-primary" disabled={!target || !!busy}>{busy === "run" ? L("Midiendo…", "Measuring…") : L("Revisar aspecto", "Check the look")}</button>
         </div>

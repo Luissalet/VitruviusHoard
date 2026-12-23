@@ -140,8 +140,7 @@
   "x-family": {
     "news": [
       {"id": "canvas-proposals", "since": "2026-12-22", "says": {"es": "Lo que un agente cambia en tu página se ve marcado encima, antes y después, y te quedas con lo que quieras", "en": "What an agent changes on your page is marked on it, before and after, and you keep what you like"}, "try": {"open": "/design/#/projects"}, "words": "lienzo cambios conservar descartar propuesta pagina web"},
-      {"id": "look-fix", "since": "2026-12-22", "says": {"es": "Una página que parece hecha por una máquina se arregla cambio a cambio, cada uno con su medida", "en": "A page that looks machine-made is fixed change by change, each one with its measure"}, "try": {"open": "/design/#/critique/look"}, "words": "aspecto contraste degradado pildora critica diseño"},
-      {"id": "house-look", "since": "2026-12-22", "says": {"es": "Una aplicación nueva puede nacer ya con el aspecto de tus apps: lista, editor, tablero o visor", "en": "A new application can start with the look of your own apps: list, editor, board or viewer"}, "try": {"open": "/design/#/tokens/house"}, "words": "tema estilo hoard plantilla crear"}
+      {"id": "look-fix", "since": "2026-12-22", "says": {"es": "Una página que parece hecha por una máquina se arregla cambio a cambio, cada uno con su medida", "en": "A page that looks machine-made is fixed change by change, each one with its measure"}, "try": {"open": "/design/#/critique/look"}, "words": "aspecto contraste degradado pildora critica diseño"}
     ],
     "materials": {
       "v": 1,

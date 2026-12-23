@@ -1,9 +1,8 @@
-import HouseStyle from "../components/HouseStyle.jsx";
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from "../copilot-hooks.js";
-import { Empty, ContrastSwatch, ConfirmButton, Tabs } from "../components/ui.jsx";
+import { Empty, ContrastSwatch, ConfirmButton } from "../components/ui.jsx";
 import { clock } from "../format.js";
 import PresetPicker from "../components/PresetPicker.jsx";
 import FigmaImport from "../components/FigmaImport.jsx";
@@ -188,7 +187,7 @@ function TokensResult({ ds, t, notify, onDeleted }) {
   );
 }
 
-export default function Tokens({ param }) {
+export default function Tokens() {
   const { t, notify, lang } = useApp();
   const [name, setName] = useState("");
   const [baseColor, setBaseColor] = useState("#1b2f9e");
@@ -277,10 +276,7 @@ export default function Tokens({ param }) {
         <h1 className="text-[20px] font-semibold">{t("nav_tokens")}</h1>
         <FigmaImport lang={lang} notify={notify} onOpenTokens={(id) => { loadSaved(); openSaved(id); }} />
       </div>
-      <Tabs active={param === "house" ? "house" : "systems"} onChange={(key) => { window.location.hash = key === "house" ? "#/tokens/house" : "#/tokens"; }}
-        tabs={[{ key: "systems", label: lang === "es" ? "Sistemas" : "Systems" }, { key: "house", label: lang === "es" ? "Estilo de la casa" : "House style" }]} />
-      {param === "house" && <HouseStyle lang={lang} notify={notify} />}
-      <div hidden={param === "house"} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="flex flex-col gap-6">
           <div className="panel">
             <h2 className="text-[14px] font-semibold mb-3">{t("tokens_form_title")}</h2>

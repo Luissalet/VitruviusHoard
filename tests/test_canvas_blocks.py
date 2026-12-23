@@ -182,8 +182,10 @@ def test_library_blocks_are_named_in_the_language_of_the_canvas(canvas, tmp_path
     assert 'data-canvas-name="Plans and pricing"' in store.get(project["id"], saved["revision"])["files"]["pages/index.html"]
 
 
-def test_an_empty_library_opens_on_the_pieces_of_the_family(tmp_path):
+def test_the_family_pieces_appear_only_when_asked_for_by_name(tmp_path):
     from vitruvius_hoard.canvas_blocks import browse
 
-    listed = browse(tmp_path)
-    assert listed["total"] == len(listed["blocks"]) == listed["groups"][0]["count"] > 0
+    assert browse(tmp_path)["total"] == 0 and browse(tmp_path, q="button")["total"] == 0
+    for asked in ({"q": "hoard"}, {"q": "familia boton"}, {"group": "hoard"}):
+        listed = browse(tmp_path, **asked)
+        assert listed["total"] > 0 and all(card["group"] == "hoard" for card in listed["blocks"])

@@ -20,7 +20,7 @@ def test_reports_are_kept_and_read_in_the_language_asked(client):
     svc.app_browser.look = _fake(calls)
     body = client.post("/api/look", json={"url": "http://127.0.0.1:9/", "widths": [1440], "lang": "es"}).json()
     assert body["findings"][0]["title"] == "Píldora" and body["source"] == "http://127.0.0.1:9/"
-    assert calls[0]["schemes"] == ["dark"] and calls[0]["limits_"] == {"profile": "hoard"} and body["profile"] == "hoard"
+    assert calls[0]["schemes"] == ["dark"] and calls[0]["limits_"] == {"profile": "app"} and body["profile"] == "app"
     again = client.get(f"/api/look/{body['id']}", params={"lang": "en"}).json()
     assert again["findings"][0]["title"] == "Pill" and "radius 11" in again["findings"][0]["sites"][0]["measured"]
     assert client.get(f"/api/look/{body['id']}/1440-dark.jpg").content == b"jpg"

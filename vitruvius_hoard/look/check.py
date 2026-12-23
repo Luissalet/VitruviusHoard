@@ -49,9 +49,9 @@ RULES: dict[str, tuple[str, int, str, str, str, str]] = {
     "all-centred": ("fail", 5, "Todo centrado", "A la izquierda; las cifras, a la derecha.", "Everything centred", "Left-aligned; figures to the right."),
     "figures-left": ("warn", 3, "Cifras sin alinear a la derecha", "Clase h-num en la columna.", "Figures not right-aligned", "Class h-num on the column."),
     "colour-dots": ("fail", 5, "Puntos de color delante de las líneas", "Una insignia con palabra, solo si cambia lo que harías.", "Coloured dots before each line", "A badge with a word, only if it changes what you would do."),
-    "prose-on-glass": ("warn", 4, "Texto largo sobre cristal", "Lo que se lee, sobre --hoard-base.", "Long text on glass", "What is read goes on --hoard-base."),
+    "prose-on-glass": ("warn", 4, "Texto largo sobre cristal", "Lo que se lee, sobre una superficie opaca.", "Long text on glass", "What is read goes on an opaque surface."),
     "unnamed-icon": ("fail", 6, "Icono sin nombre", "aria-label o title.", "Icon without a name", "aria-label or title."),
-    "invisible-focus": ("fail", 5, "Foco que no se ve", "outline: 2px solid var(--hoard-acento) en :focus-visible.", "Focus that cannot be seen", "outline: 2px solid var(--hoard-acento) on :focus-visible."),
+    "invisible-focus": ("fail", 5, "Foco que no se ve", "Un contorno de 2px con el color de acento en :focus-visible.", "Focus that cannot be seen", "A 2px outline in the accent colour on :focus-visible."),
     "dead-button": ("fail", 9, "Botón que no hace nada", "Dale su acción o quítalo.", "Button that does nothing", "Give it its action or remove it."),
     "glow": ("fail", 9, "Halo de color", "Quita la sombra de color; marca el estado con el tono o el borde.", "Coloured glow", "Drop the coloured shadow; show state with tone or edge."),
     "blob": ("fail", 9, "Mancha difuminada de fondo", "Quítala.", "Blurred blob in the background", "Remove it."),
@@ -111,7 +111,7 @@ WORDS = {
 def limits(over: Optional[dict] = None) -> dict[str, Any]:
     """The limits of a profile (``{"profile": "hoard" | "app" | "page", …}``) with whatever else is given on top."""
     over = dict(over or {})
-    return {**PROFILES[over.pop("profile", None) or "hoard"], **over}
+    return {**PROFILES[over.pop("profile", None) or "app"], **over}
 
 
 # ------------------------------------------------------------------------------------------------ what was measured, in words
@@ -712,7 +712,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--fix", action="store_true", help="say which line of which stylesheet to change for every fault a declaration fixes")
     p.add_argument("--press", action="store_true", help="also press every button and report the ones that do nothing (writes are cut)")
     p.add_argument("--sections", type=int, default=0, metavar="N", help="also check up to N of the pages the menu of each target leads to")
-    p.add_argument("--profile", default="hoard", choices=sorted(PROFILES), help="hoard: a family app; app: any application; page: a web page")
+    p.add_argument("--profile", default="app", choices=sorted(PROFILES), help="hoard: a family app; app: any application; page: a web page")
     p.add_argument("--rules", action="store_true", help="list the rules and stop")
     if "--rules" in (argv if argv is not None else sys.argv[1:]):
         for r, v in RULES.items():
