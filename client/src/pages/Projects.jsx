@@ -12,6 +12,8 @@ import FamilyRelated, { relatedEndpoint } from "../components/FamilyRelated.jsx"
 import { markFamilyArrival } from "../familyArrival.js";
 import { useHashQuery } from "./OpenItem.jsx";
 import LinkedText from "../components/LinkedText.jsx";
+import { ModeChoice, ProposalList, useProposals, useWaiting } from "../components/Proposals.jsx";
+import SitePanel from "../components/SitePanel.jsx";
 
 /** The brief written when the project was created (the `description` of its project.json), shown with family links. */
 export function projectDescription(project) {
@@ -67,6 +69,8 @@ export default function Projects({ param }) {
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState("");
   const [render, setRender] = useState(null);
+  const waiting = useWaiting();
+  const proposals = useProposals({ projectId: project?.id === param ? param : null, revision: project?.revision, lang, notify, onRevision: () => syncRevision() });
   const loadSequence = useRef(0);
   const listSequence = useRef(0);
   const currentId = useRef(param);
@@ -404,7 +408,7 @@ export default function Projects({ param }) {
           </li>)}
         </ul> : <p className="help">{es ? "No hay proyectos archivados." : "There are no archived projects."}</p>) : <>
           {!projects.length && <p className="help">{es ? "Crea una aplicación para empezar." : "Create an application to begin."}</p>}
-          <div className="flex flex-col gap-2">{projects.map((item) => <a key={item.id} className={`btn block whitespace-normal text-left break-words ${item.id === param ? "btn-active" : ""}`} href={`#/projects/${item.id}`} aria-current={item.id === param ? "page" : undefined}>{item.name}</a>)}</div>
+          <div className="flex flex-col gap-2">{projects.map((item) => <a key={item.id} className={`btn block whitespace-normal text-left break-words ${item.id === param ? "btn-active" : ""}`} href={`#/projects/${item.id}`} aria-current={item.id === param ? "page" : undefined}>{item.name}{waiting[item.id] ? <span className="chip ml-2" style={{ background: "var(--surface)" }} title={es ? "Cambios por decidir" : "Changes to decide"}>{waiting[item.id]}</span> : null}</a>)}</div>
         </>}
       </aside>
       {!project && param && missingProject === param ? (
@@ -449,6 +453,12 @@ export default function Projects({ param }) {
           </div>}
           {preview?.state === "running" && visiblePreview && <p className="help mt-3">{visiblePreview.revision === project.selected_revision ? (es ? "Vista previa de esta versión" : "Preview of this revision") : (es ? "La vista previa muestra otra versión" : "Preview shows another revision")}</p>}
         </div>
+        <div className="panel">
+          <h3 className="font-semibold mb-2">{es ? "Cambios del asistente" : "Assistant changes"}</h3>
+          <div className="flex flex-col gap-3"><ModeChoice state={proposals} es={es} /><ProposalList state={proposals} es={es} /></div>
+        </div>
+        <SitePanel key={project.id} projectId={project.id} revision={project.revision} es={es} notify={notify}
+          onRevision={syncRevision} />
         {preview?.state === "running" && <PreviewFrames frames={previewFrames} frameRef={attachFrame} allow={previewAllow(project)} title={es ? "Vista previa de aplicación" : "Application preview"} />}
         <PreviewSelection project={project} preview={preview} frameRef={previewFrame} frameKey={previewFrames[0]?.key} es={es} notify={notify} />
         <div className="panel">

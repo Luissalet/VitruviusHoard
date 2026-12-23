@@ -4,7 +4,8 @@ import CaptureWarning from "../components/CaptureWarning.jsx";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { useCopilotForm, useCopilotObjects, useCopilotRefresh } from "../copilot-hooks.js";
-import { Empty, SeverityChip, ScoreDial } from "../components/ui.jsx";
+import { Empty, SeverityChip, ScoreDial, Tabs } from "../components/ui.jsx";
+import { LookCheck, LookFamily } from "../components/LookCheck.jsx";
 import GatePanel from "../components/GatePanel.jsx";
 import RulesPanel, { TierChip } from "../components/RulesPanel.jsx";
 import ThemeDealer from "../components/ThemeDealer.jsx";
@@ -232,6 +233,7 @@ function AssayView({ assay, t }) {
 
 export default function Critique({ param }) {
   const { t, notify, lang } = useApp();
+  const section = param === "family" ? "family" : /^look(-|$)/.test(param || "") ? "look" : "review";
   const [draft, setDraft] = useState({ html: "", previous: [] });
   const html = draft.html;
   const setHtml = (value) => setDraft((current) => ({ ...current, html: value }));
@@ -374,6 +376,11 @@ export default function Critique({ param }) {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-[20px] font-semibold">{t("nav_critique")}</h1>
+      <Tabs active={section} onChange={(key) => { window.location.hash = key === "review" ? "#/critique" : `#/critique/${key}`; }}
+        tabs={[{ key: "review", label: lang === "es" ? "Crítica de una captura" : "Capture review" }, { key: "look", label: lang === "es" ? "Aspecto" : "Look" }, { key: "family", label: lang === "es" ? "Familia" : "Family" }]} />
+      {section === "look" && <LookCheck lang={lang} notify={notify} lookId={/^look-([0-9a-f]+)$/.exec(param || "")?.[1]} />}
+      {section === "family" && <LookFamily lang={lang} notify={notify} />}
+      <div hidden={section !== "review"} className="flex flex-col gap-6">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div>
           <PatternPicker onApply={applyPattern}
@@ -499,7 +506,8 @@ export default function Critique({ param }) {
         </div>
       </div>
       <ThemeDealer t={t} notify={notify} />
-      <RulesPanel t={t} notify={notify} lang={lang} />
+      </div>
+      {section === "review" && <RulesPanel t={t} notify={notify} lang={lang} />}
     </div>
   );
 }

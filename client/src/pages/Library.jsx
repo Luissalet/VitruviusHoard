@@ -5,6 +5,7 @@ import { useCopilotForm, useCopilotRefresh } from "../copilot-hooks.js";
 import { Empty, StatusPill, LicenseBadge, CopyButton, Tabs, ColorSwatch } from "../components/ui.jsx";
 import { LibraryItem } from "./OpenItem.jsx";
 import MemorySearch from "../components/MemorySearch.jsx";
+import Recipes from "../components/Recipes.jsx";
 
 const KINDS = ["skill", "guide", "rule", "catalog", "reference", "readme", "other"];
 const AREAS = ["typography", "color", "layout", "motion", "a11y", "forms", "performance", "content"];
@@ -487,12 +488,16 @@ function BriefPanel({ t }) {
 }
 
 export default function Library({ param }) {
-  const { t, notify } = useApp();
+  const { t, notify, lang } = useApp();
+  const section = param === "recipes" ? "recipes" : "library";
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-[20px] font-semibold">{t("nav_library")}</h1>
+      <Tabs active={section} onChange={(key) => { window.location.hash = key === "recipes" ? "#/library/recipes" : "#/library"; }}
+        tabs={[{ key: "library", label: t("nav_library") }, { key: "recipes", label: lang === "es" ? "Recetas" : "Recipes" }]} />
+      {section === "recipes" && <Recipes t={t} lang={lang} notify={notify} />}
       {param === "item" && <LibraryItem />}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div hidden={section !== "library"} className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           <SearchPanel t={t} />
           <BriefPanel t={t} />

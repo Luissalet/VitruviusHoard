@@ -1,5 +1,5 @@
 // Thin fetch wrapper: JSON in/out, `{ error }` bodies become exceptions.
-async function request(method, path, { params, body } = {}) {
+export async function request(method, path, { params, body } = {}) {
   const url = new URL(path.startsWith("/api/") ? "/design" + path : path, window.location.origin);
   for (const [key, value] of Object.entries(params || {})) {
     if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, value);
@@ -25,7 +25,34 @@ async function request(method, path, { params, body } = {}) {
   return data;
 }
 
+// The recipe library is served at the root, not under /design.
+async function atRoot(path) {
+  const response = await fetch(path);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || data.error || `Error ${response.status}`);
+  return data;
+}
+
 export const api = {
+  appProjectProposals: (id, lang) => request("GET", `/design/api/app-projects/${encodeURIComponent(id)}/proposals`, { params: { lang } }),
+  appProjectAgentEdits: (id, mode) => request("POST", `/design/api/app-projects/${encodeURIComponent(id)}/agent-edits`, { body: { mode } }),
+  proposals: (params) => request("GET", "/design/api/family/proposals", { params }),
+  proposalDecide: (id, body) => request("POST", `/design/api/family/proposals/${encodeURIComponent(id)}/decide`, { body }),
+  proposalWhy: (id, body) => request("POST", `/design/api/family/proposals/${encodeURIComponent(id)}/why`, { body }),
+  proposalUndo: (id) => request("POST", `/design/api/family/proposals/${encodeURIComponent(id)}/undo`, { body: {} }),
+  house: (lang) => request("GET", "/design/api/house", { params: { lang } }),
+  houseSheetUrl: (screen, lang, scheme, app) => `/design/api/house/sheet?screen=${screen}&lang=${lang}&scheme=${scheme}&app=${encodeURIComponent(app || "")}`,
+  houseCreate: (body) => request("POST", "/design/api/house/projects", { body }),
+  houseApply: (body) => request("POST", "/design/api/house/apply", { body }),
+  look: (body) => request("POST", "/design/api/look", { body }),
+  lookFix: (body) => request("POST", "/design/api/look/fix", { body }),
+  lookFamily: (params) => request("GET", "/design/api/look/family", { params }),
+  lookFamilyStart: (body) => request("POST", "/design/api/look/family", { body }),
+  lookFamilyStop: (params) => request("POST", "/design/api/look/family/stop", { params }),
+  looks: (params) => request("GET", "/design/api/look", { params }),
+  lookGet: (id, lang) => request("GET", `/design/api/look/${encodeURIComponent(id)}`, { params: { lang } }),
+  craft: (params) => atRoot("/api/craft?" + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== ""))),
+  craftItem: (kind, id) => atRoot(`/api/craft/${kind}/${id}`),
   canvasBreakpoints: id => request("GET", "/design/api/app-projects/" + encodeURIComponent(id) + "/canvas/breakpoints"),
   canvasOperations: (id,body) => request("POST","/design/api/app-projects/"+encodeURIComponent(id)+"/canvas/operations",{body}),
   canvasBlocks: params => request("GET","/design/api/canvas-blocks",{params}),

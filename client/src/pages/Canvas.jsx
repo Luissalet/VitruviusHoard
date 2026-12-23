@@ -9,6 +9,8 @@ import { CanvasResponsive, CanvasWidth } from "../canvas/CanvasResponsive.jsx";
 import CanvasDefaults from "../canvas/CanvasDefaults.jsx";
 import CanvasProgramme from "../canvas/CanvasProgramme.jsx";
 import CanvasStart from "../canvas/CanvasStart.jsx";
+import { ModeChoice, ProposalList, useProposalPaint, useProposals } from "../components/Proposals.jsx";
+import SitePanel from "../components/SitePanel.jsx";
 import { MaterialAppearanceStatus, PieceMenu, useCanvasOperations, useCanvasViewport } from "../canvas/canvasOperations.jsx";
 import "../canvas/builder.css";
 import "../canvas/stage.css";
@@ -27,7 +29,7 @@ import { recentProjectId, rememberProject } from "../canvas/recentProject.js";
 import CanvasSelectionArea, { AreaSelectionButton } from "../canvas/CanvasSelectionArea.jsx";
 import { canvasContext, canvasRevisionLabel, insertEdit, isCanvasMessage, modeFromPage, modeMessages, previewPick, supportedModes } from "../canvas/canvasPanel.js";
 
-const RAIL_TABS = ["activity", "design", "elements", "responsive"];
+const RAIL_TABS = ["activity", "design", "elements", "responsive", "changes", "site"];
 const MODE_TEXT = {
   navigate: ["Navegar", "Navigate", "Usa la aplicación como siempre.", "Use the application as usual."],
   select: ["Seleccionar", "Select", "Haz clic o elige un elemento en el panel. Mayús+clic añade o quita. Arrastra un tirador o pulsa Alt+Intro. Doble clic edita texto. Esc sale.", "Click or choose an element in the panel. Shift+click adds or removes. Drag a handle or press Alt+Enter. Double-click edits text. Esc leaves."],
@@ -265,6 +267,8 @@ export default function Canvas({ param }) {
 
   const builder=useCanvasOperations({project,frameRef,visibleRevision,selection,send,lang,notify,
     onRevision:syncRevision,show:showTools});
+  const proposals = useProposals({ projectId: project?.id === param ? param : null, revision: project?.revision, lang, notify, onRevision: syncRevision });
+  const proposalPaint = useProposalPaint({ state: proposals, frameRef, frameKey, revision: visibleRevision, send, lang });
   function clearModeChange() {
     clearTimeout(modeChange.current?.timer);
     modeChange.current = null;
@@ -632,6 +636,8 @@ export default function Canvas({ param }) {
               es={es} notify={notify} onSaved={syncRevision} />}
           </>}
           <span className="canvas-bar-gap"/>
+          {proposals.walk.length > 0 && <button type="button" className="btn btn-sm btn-primary" onClick={() => showTools("changes")}>
+            {tr(`Cambios por decidir: ${proposals.walk.length}`, `Changes to decide: ${proposals.walk.length}`)}</button>}
           {hasFrame && desk && <ZoomControl zoom={zoom} es={es}/>}
           {hasFrame && wide && <button type="button" className="btn btn-sm canvas-companion-toggle" aria-pressed={companion} onClick={toggleCompanion}
             title={tr("Ver la misma página a 390 px junto al lienzo", "See the same page at 390 px beside the canvas")}>
@@ -701,7 +707,8 @@ export default function Canvas({ param }) {
                 {RAIL_TABS.map((tab) => <button key={tab} id={`canvas-tab-${tab}`} type="button" role="tab"
                   aria-selected={rail === tab} aria-controls={`canvas-pane-${tab}`} tabIndex={rail === tab ? 0 : -1}
                   onClick={() => showTools(tab)}>
-                  {tab === "activity" ? (es ? "Conversación" : "Conversation") : tab==="design" ? (es ? "Diseño" : "Design") : tab === "elements" ? (es ? "Elementos" : "Elements") : (es ? "Tamaños" : "Sizes")}
+                  {tab === "activity" ? (es ? "Conversación" : "Conversation") : tab==="design" ? (es ? "Diseño" : "Design") : tab === "elements" ? (es ? "Elementos" : "Elements") : tab === "responsive" ? (es ? "Tamaños" : "Sizes")
+                    : tab === "changes" ? <>{es ? "Cambios" : "Changes"}{proposals.walk.length > 0 && <span className="chip chip-amber ml-1">{proposals.walk.length}</span>}</> : (es ? "Sitio" : "Site")}
                 </button>)}
               </div>
               <MaterialAppearanceStatus projectId={project.id} selection={selection} es={es} />
@@ -732,6 +739,14 @@ export default function Canvas({ param }) {
                   width={canvasWidth} setWidth={setCanvasWidth} send={send} operate={builder.operate}
                   startSelecting={() => queueMode("select")} selecting={mode === "select"} />
                   : <p className="canvas-inspector-section">{es ? "Abre la vista previa para revisar los tamaños." : "Open the preview to check sizes."}</p>}
+              </div>
+              <div id="canvas-pane-changes" role="tabpanel" aria-labelledby="canvas-tab-changes" hidden={rail !== "changes"}>
+                <div className="flex flex-col gap-3 p-3"><ModeChoice state={proposals} es={es} />
+                  <ProposalList state={proposals} es={es} paint={running ? proposalPaint : null} /></div>
+              </div>
+              <div id="canvas-pane-site" role="tabpanel" aria-labelledby="canvas-tab-site" hidden={rail !== "site"}>
+                {rail === "site" && <SitePanel key={project.id} projectId={project.id} revision={project.revision} es={es} notify={notify}
+                  onRevision={syncRevision} selection={selection} inCanvas />}
               </div>
               <PreviewSelection key={project.id} project={project} preview={preview} frameRef={frameRef} frameKey={frameKey}
                 es={es} notify={notify} canvas selectionActive={mode !== "navigate"} onComments={setComments} />
