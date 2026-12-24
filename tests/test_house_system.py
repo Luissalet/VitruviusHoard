@@ -5,6 +5,7 @@ import pytest
 
 from vitruvius_hoard import house, house_screens
 from vitruvius_hoard.agent_tools import TOOLS
+from vitruvius_hoard.tokens import contrast_ratio
 
 BY_NAME = {t.name: t for t in TOOLS}
 
@@ -17,9 +18,26 @@ def run(services, name, **arguments):
 def test_values_come_from_the_theme_file():
     out = house.summary("es")
     css = house.THEME.read_text(encoding="utf-8")
-    assert out["signals"][0]["dark"] == "#ecb84f" and "--hoard-acento:#ecb84f" in css
-    assert out["type"]["interface"] == "Radio Canada" and [r["size"] for r in out["radius"]] == ["3px", "5px", "7px", "11px"]
+    assert out["signals"][0]["dark"] == "#d5b575" and "--hoard-accent: #d5b575;" in css
+    assert out["type"]["titles"] == "Cinzel" and [r["size"] for r in out["radius"]] == ["6px", "8px", "10px"]
     assert len(out["tones"]) > 40 and out["tones"]["vitruvius"]
+
+
+def test_every_palette_is_read_in_light():
+    css = house.read()["css"]
+    root = house.read()["light"]
+    rows = [root] + [dict(re.findall(r"(--hoard-[\w-]+):([^;}]+)", body)) for body in re.findall(r"html\[data-hoard-app=\"[\w-]+\"\]:is\([^)]*\)\{([^}]*)\}", css)]
+    assert len(rows) == len(house.tones()) + 1
+    for row in rows:
+        for ink in ("text", "text-muted", "text-dim", "accent"):
+            assert contrast_ratio(row[f"--hoard-{ink}"], row["--hoard-deep"]) >= 4.5, row
+        assert contrast_ratio(row["--hoard-accent-ink"], row["--hoard-accent"]) >= 4.5, row
+
+
+def test_the_look_that_was_turned_down_is_not_offered():
+    offered = house.sheet_css() + house._BRIDGE + house_screens.CSS + str(house.summary("es"))
+    for gone in ("Radio Canada", "#ecb84f", "backdrop-filter", "linear-gradient", "--hoard-tono", "--hoard-cristal"):
+        assert gone not in offered, gone
 
 
 @pytest.mark.parametrize("screen", list(house_screens.BODIES))
@@ -42,11 +60,11 @@ def test_dressing_a_project_leaves_its_pages_alone_and_is_idempotent():
     layout = changed["layout.html"]
     assert set(changed) == {"layout.html", house.THEME_FILE, house.BRIDGE_FILE}
     assert layout.index(house.THEME_FILE) < layout.index("style.css") < layout.index(house.BRIDGE_FILE)
-    assert 'class="h ancho"' in layout and "--mio:1;--hoard-tono:" in layout and 'data-theme="light"' in layout
-    assert "data:font/woff2;base64," in changed[house.THEME_FILE] and "/api/family/fonts/" not in changed[house.THEME_FILE]
+    assert 'class="h ancho"' in layout and "--mio:1" in layout and 'data-hoard-app="kafka"' in layout and 'data-theme="light"' in layout
+    assert "h-tabla" in changed[house.THEME_FILE] and "url(" not in changed[house.THEME_FILE]
     assert house.dress({**files, **changed}, app="kafka", scheme="light") == {}
     plain = house.dress({**files, **changed})["layout.html"]
-    assert "--hoard-tono" not in plain and "data-theme" not in plain and "--mio:1" in plain
+    assert "data-hoard-app" not in plain and "data-theme" not in plain and "--mio:1" in plain
 
 
 def test_pieces_reach_the_canvas_drawer(tmp_path):
@@ -69,4 +87,4 @@ def test_the_family_look_is_never_a_default():
 
     assert limits(None) == limits({"profile": "app"})
     assert presets.get("hoard") is None
-    assert "#ecb84f" not in motion.page(motion.Composition.model_validate(motion.templates()["launch"]))
+    assert "#d5b575" not in motion.page(motion.Composition.model_validate(motion.templates()["launch"]))

@@ -472,7 +472,7 @@ def house_piece(identifier, project, *, lang="es"):
     name = found["es" if lang == "es" else "en"]
     link = "" if worn else f'<link rel="stylesheet" href="/{house.THEME_FILE}">'
     markup = f'<div class="h" data-vid="block" data-block="hoard" data-canvas-name="{escape(name, quote=True)}">\n{link}{found["html"]}</div>'
-    files = {} if house.THEME_FILE in project["files"] else {house.THEME_FILE: house.fonts_inside()}
+    files = {} if house.THEME_FILE in project["files"] else {house.THEME_FILE: house.sheet_css()}
     return Prepared("hoard", name, markup, "", files)
 
 

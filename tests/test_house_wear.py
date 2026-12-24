@@ -39,9 +39,9 @@ def rule(css, selector):
 def test_each_value_goes_to_the_variable_with_its_job():
     css = worn(CSS)
     assert rule(css, "body") == "margin:0;background:var(--hoard-base);color:var(--hoard-tinta);font:var(--hoard-f2)/1.6 var(--hoard-sans)"
-    assert rule(css, "h1") == "font:600 var(--hoard-f4)/1.3 var(--hoard-sans);letter-spacing:normal;margin:24px 0"
+    assert rule(css, "h1") == "font:700 var(--hoard-f4)/1.3 var(--hoard-display);letter-spacing:normal;margin:24px 0"
     assert rule(css, ".hero") == "background:var(--hoard-alza);color:var(--hoard-tinta);padding:24px 24px"
-    assert rule(css, ".btn") == "background:var(--hoard-tecla);color:var(--hoard-tinta);border-radius:var(--hoard-r2);padding:4px 11px;box-shadow:none"
+    assert rule(css, ".btn") == "background:var(--hoard-tecla);color:var(--hoard-tinta);border-radius:var(--hoard-r2);padding:4px 14px;box-shadow:none"
     assert rule(css, ".btn:hover") == "background:var(--hoard-tecla-alta)"
     assert rule(css, ".btn-primary") == "background:var(--brand);color:var(--hoard-sobre-acento)" and "--brand:var(--hoard-acento)" in css
     assert rule(css, ".muted") == "color:var(--hoard-tinta-2);font-size:var(--hoard-f1);text-transform:none"
@@ -103,4 +103,4 @@ def test_a_name_is_a_button_when_the_pages_put_it_on_buttons():
     files = {"pages/index.html": '<h2 class="lead">Hoy</h2><button id="save" class="big">Guardar</button><div class="big">x</div><input class="who">',
              "assets/a.css": "#save{background:#355c9d;color:#fff}.big{background:#355c9d}.lead{font:300 40px Georgia,serif}.who{background:#fff}"}
     css = wear(files, BRIDGED)["assets/a.css"]
-    assert css == "#save{background:var(--hoard-acento);color:var(--hoard-sobre-acento)}.big{background:var(--hoard-alza)}.lead{font:600 var(--hoard-f4) var(--hoard-sans)}.who{background:var(--hoard-campo)}"
+    assert css == "#save{background:var(--hoard-acento);color:var(--hoard-sobre-acento)}.big{background:var(--hoard-alza)}.lead{font:700 var(--hoard-f4) var(--hoard-display)}.who{background:var(--hoard-campo)}"

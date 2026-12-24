@@ -33,9 +33,8 @@ def system(lang: Lang = "es"):
 
 @router.get("/theme.css")
 def theme(inside: bool = False):
-    """``inside`` writes the fonts in the file, for a page that travels alone."""
-    css = house.fonts_inside() if inside else house.THEME.read_text(encoding="utf-8")
-    return Response(css, media_type="text/css", headers={"Cache-Control": "no-cache", **({"Content-Disposition": 'attachment; filename="hoard-theme.css"'} if inside else {})})
+    """The theme with its light scheme and its ready pieces. ``inside`` gives it as a file to keep."""
+    return Response(house.sheet_css(), media_type="text/css", headers={"Cache-Control": "no-cache", **({"Content-Disposition": 'attachment; filename="hoard-theme.css"'} if inside else {})})
 
 
 @router.get("/sheet")

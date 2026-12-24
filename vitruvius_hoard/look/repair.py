@@ -132,22 +132,22 @@ def _wants(rule: str, got: dict[str, Any], at: dict[str, Any], limits: dict[str,
     if rule in ("pill", "big-radius", "off-radius"):
         r, h = float(got.get("radius") or 0), float(got.get("height") or 28)
         if house:
-            scale = [(3, "r1"), (5, "r2"), (7, "r3"), (11, "r4")]
-            return {"border-radius": f"var(--hoard-{('r1' if h <= 20 else 'r2') if rule == 'pill' else min(scale, key=lambda s: abs(s[0] - r))[1]})"}
+            scale = [(6, "radius-sm"), (8, "radius"), (10, "radius-lg")]
+            return {"border-radius": f"var(--hoard-{('radius-sm' if h <= 24 else 'radius') if rule == 'pill' else min(scale, key=lambda s: abs(s[0] - r))[1]})"}
         return {"border-radius": f"{4 if h <= 20 else 6}px" if rule == "pill" else f"{limits.get('radius') or 12:g}px"}
     if rule == "side-stripe":
         return {f"border-{got.get('side') or 'left'}-width": "0"}
     if rule in ("huge-type", "off-scale"):
         if house:
-            size = float(got.get("size") or 13)
-            return {"font-size": f"var(--hoard-{min([(11.5, 'f0'), (12.5, 'f1'), (13, 'f2'), (15, 'f3'), (19, 'f4')], key=lambda s: abs(s[0] - size))[1]})"}
+            size = float(got.get("size") or 14)
+            return {"font-size": f"var(--hoard-{min([(12, 'f0'), (13, 'f1'), (14, 'f2'), (16, 'f3'), (22, 'f4')], key=lambda s: abs(s[0] - size))[1]})"}
         return {"font-size": f"{limits.get('type') or 32:g}px"} if rule == "huge-type" else None
     if rule == "caps":
         return {"text-transform": "none", "letter-spacing": "normal"} if got.get("via") == "css" else None
     if rule == "wide-tracking":
         return {"letter-spacing": "normal"}
     if rule in ("serif-title", "mono-ornament", "off-font"):
-        return {"font-family": "var(--hoard-sans)" if house else "inherit"}
+        return {"font-family": "var(--hoard-font-sans)" if house else "inherit"}
     if rule == "contrast":
         ink = readable(got.get("ink") or "", got.get("ground") or "", float(got.get("need") or 4.5))
         return {"color": ink} if ink else None
@@ -172,7 +172,7 @@ def _new_rule(rule: str, site: dict[str, Any], limits: dict[str, Any]) -> Option
         inline = str((site.get("at") or {}).get("display") or "").startswith("inline") and "flex" not in str((site.get("at") or {}).get("display"))
         return ["@media (max-width:760px)"], sel, {**({"display": "inline-flex", "align-items": "center", "justify-content": "center"} if inline else {}), **({"min-height": tap} if h < 40 else {}), **({"min-width": tap} if w < 40 else {})}
     if rule == "invisible-focus":
-        return [], ", ".join(f"{s.strip()}:focus-visible" for s in sel.split(",")), {"outline": "2px solid " + ("var(--hoard-acento)" if (limits.get("system") or {}).get("prefix") == "--hoard-" else "currentcolor"), "outline-offset": "2px"}
+        return [], ", ".join(f"{s.strip()}:focus-visible" for s in sel.split(",")), {"outline": "2px solid " + ("var(--hoard-accent)" if (limits.get("system") or {}).get("prefix") == "--hoard-" else "currentcolor"), "outline-offset": "2px"}
     if rule == "raw-control":
         return [], sel, {"font": "inherit", "color": "inherit"}
     if rule == "figures-left" and got.get("table") and got.get("cols"):

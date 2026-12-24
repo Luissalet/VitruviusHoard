@@ -335,7 +335,9 @@ class Wardrobe:
             return token("mono" if not selector or CODE.search(selector) else "sans")
         plain = re.sub(r"sans-serif", "", whole, flags=re.I)
         serif = re.search(r"serif|georgia|times|garamond|palatino|baskerville|charter|playfair|fraunces|lora|didot", plain, re.I)
-        return token("serif" if serif and PROSE.search(selector) and not self.on(selector, "title") else "sans")
+        if self.on(selector, "title"):
+            return token("display")
+        return token("serif" if serif and PROSE.search(selector) else "sans")
 
     def radius(self, value: str, selector: str, body: dict[str, str]) -> str:
         same = body.get("width") and body.get("width") in (body.get("height"), body.get("min-height"))
@@ -355,7 +357,7 @@ class Wardrobe:
         if "--hoard-" in value:
             return value
         if prop == "padding" and self.on(selector, "button") and re.search(r"\d", value) and not re.fullmatch(r"0(px)?", value):
-            return "4px 11px"
+            return "4px 14px"
         if prop == "padding" and self.on(selector, "cell") and "0" != value:
             return "6px 8px"
 
@@ -431,8 +433,8 @@ class Wardrobe:
                 return value
             title = self.on(selector, "title")
             before = re.sub(r"\b(\d{3}|bold|bolder|lighter|normal)\b", lambda m: _weight(m.group(0)), found.group(1))
-            if title:                                                            # a title is told apart by its weight
-                before = "600 "
+            if title:                                                            # titles share one weight, that of the display serif
+                before = "700 "
             high = _high(found.group(3) or "", title)
             return f"{before}{self.size(found.group(2), selector)}{'/' + high if high else ''} {self.family(found.group(4), selector)}"
         if prop == "font-size":
@@ -440,7 +442,7 @@ class Wardrobe:
         if prop == "font-family":
             return self.family(value, selector)
         if prop == "font-weight":
-            return "600" if re.search(r"(^|[\s>+~,(])h[1-6](?![\w-])", selector) and re.fullmatch(r"\d{3}|normal|lighter|bold(er)?", value) else _weight(value)
+            return "700" if re.search(r"(^|[\s>+~,(])h[1-6](?![\w-])", selector) and re.fullmatch(r"\d{3}|normal|lighter|bold(er)?", value) else _weight(value)
         if prop == "font-style" and self.on(selector, "title"):
             return "normal"
         if prop == "line-height":

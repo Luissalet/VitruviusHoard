@@ -2023,7 +2023,7 @@ def run_design_house_system(services: Services, args: HouseSystemArgs) -> dict:
         p = house.piece(args.piece)
         return {"id": p["id"], "name": p[lang], "html": p["html"]}
     if args.part == "css":
-        return {"path": str(house.THEME), "css": house.THEME.read_text(encoding="utf-8")}
+        return {"path": str(house.THEME), "css": house.sheet_css()}
     out = house.summary(lang)
     if args.part == "pieces":
         return {"pieces": out["pieces"]}
@@ -2038,7 +2038,7 @@ class HouseApplyArgs(BaseModel):
     expected_revision: Optional[str] = Field(None, max_length=80)
     name: Optional[str] = Field(None, max_length=120, description="Name of the new application.")
     screen: Literal["list", "editor", "board", "viewer"] = Field("list", description="First screen of the new application: list and detail, editor with proposals, board of things or viewer.")
-    app: str = Field("", max_length=40, description="Family app whose tone goes on the mark (kafka, vulcan…). Empty = none.")
+    app: str = Field("", max_length=40, description="Family app whose palette it wears (kafka, vulcan…). Empty = the common one.")
     scheme: Literal["dark", "light"] = "dark"
     description: str = Field("", max_length=2000)
     lang: Optional[Literal["es", "en"]] = None
@@ -2172,14 +2172,14 @@ TOOLS.extend([
         LookFixArgs, ann(False, False, False), run_design_look_fix, timeout_s=300),
     Tool("design_house_system",
         "Read the Hoard family theme, only when the user asks for it by name. Leer el tema Hoard.\n"
-        "Never use it as a default for a design, a new application or a restyle. It holds, taken from the theme file: surfaces, inks, signals and type in dark and light, radii, heights, motion, glass, "
-        "the tone of each app, the rules, 18 ready pieces (HTML with h-* classes) and four starting screens.\n"
+        "Never use it as a default for a design, a new application or a restyle. It holds, taken from the theme file: surfaces, inks, signals and type in dark and light, radii, heights, motion, "
+        "the accent of each app, the rules, 18 ready pieces (HTML with h-* classes) and four starting screens.\n"
         "Sinónimos: tema hoard, clases h-.",
         HouseSystemArgs, ann(True), run_design_house_system, capped=False),
     Tool("design_house_apply",
         "Put the Hoard family theme on an application, only when asked for it by name. Poner el tema Hoard.\n"
         "Never for a new application or a restyle in general: use app_project_create and the design systems for those. "
-        "With id: adds the theme with its fonts inside; pages, texts and layout stay. Without id: a new application on a list, editor, board or viewer screen.\n"
+        "With id: adds the theme and says its colours and type with it; pages, texts and layout stay. Without id: a new application on a list, editor, board or viewer screen.\n"
         "Sinónimos: aplicar tema hoard, vestir con el tema hoard.",
         HouseApplyArgs, ann(False, False, True), run_design_house_apply),
     Tool("design_direction_brief",

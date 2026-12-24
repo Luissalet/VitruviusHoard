@@ -36,7 +36,7 @@ RULES: dict[str, tuple[str, int, str, str, str, str]] = {
     "no-system": ("warn", 6, "La pantalla no carga el tema", "Carga hoard-theme.css y pon class=\"h\" en <body>.", "The screen does not load the theme", "Load hoard-theme.css and put class=\"h\" on <body>."),
     "off-token": ("warn", 5, "Color fuera del tema", "Usa la variable --hoard-* que toque; si el color es un dato, data-look=\"data\".", "Colour outside the theme", "Use the right --hoard-* variable; if the colour is data, data-look=\"data\"."),
     "off-scale": ("warn", 5, "Tamaño de letra fuera de la escala", "Usa --hoard-f0 a --hoard-f4.", "Type size outside the scale", "Use --hoard-f0 to --hoard-f4."),
-    "off-font": ("warn", 5, "Tipografía que no es la del tema", "font-family: var(--hoard-sans).", "Typeface that is not the theme's", "font-family: var(--hoard-sans)."),
+    "off-font": ("warn", 5, "Tipografía que no es la del tema", "font-family: var(--hoard-font-sans); los títulos, var(--hoard-font-serif).", "Typeface that is not the theme's", "font-family: var(--hoard-font-sans); titles, var(--hoard-font-serif)."),
     "off-radius": ("warn", 3, "Radio fuera de la escala", "3 insignia, 5 control, 7 menú, 11 ventana suelta.", "Radius outside the scale", "3 badge, 5 control, 7 menu, 11 loose window."),
     "accent-area": ("fail", 6, "Demasiado acento", "El acento solo en la acción principal y lo elegido.", "Too much accent", "Accent only on the main action and what is selected."),
     "middot": ("fail", 4, "Datos unidos con « · »", "Columnas, comas o dos líneas.", "Facts joined with “ · ”", "Columns, commas or two lines."),

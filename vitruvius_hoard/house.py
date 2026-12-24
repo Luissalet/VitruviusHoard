@@ -1,20 +1,21 @@
 """The look of the Hoard family as a design system that can be read, applied and checked.
 
-Its only source is the shared theme (``hoard_link/ui/hoard-theme.css``), so what is said here is what every app shows. It gives
-the values in both schemes, the tone of each app, the presets of the catalogue, and the files an application project needs to
-wear it: the theme with its fonts inside, ready for a standalone export."""
+Its only source is the shared theme (``hoard_link/ui/hoard-theme.css``), so what is said here is what every app shows: charcoal
+surfaces, serif titles and one accent per app. :mod:`house_look` adds what the theme leaves to each app (the ready pieces, the
+light scheme). It gives the values in both schemes, the accent of each app, the presets of the catalogue, and the files an
+application project needs to wear it, ready for a standalone export."""
 
 from __future__ import annotations
 
-import base64
 import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
 
+from . import house_look
+
 ROOT = Path(__file__).resolve().parent / "hoard_link" / "ui"
 THEME = ROOT / "hoard-theme.css"
-FONT_FILES = {"radio-canada.woff2": "Radio Canada", "literata.woff2": "Literata", "literata-italic.woff2": "Literata"}
 _BLOCK = re.compile(r"([^{}]+)\{([^{}]*)\}")
 _VALUE = re.compile(r"(--hoard-[\w-]+)\s*:\s*([^;]+);?")
 
@@ -25,20 +26,21 @@ def _strip(css: str) -> str:
 
 @lru_cache(maxsize=1)
 def _read(stamp: float = 0.0) -> dict[str, Any]:
-    css = _strip(THEME.read_text(encoding="utf-8"))
+    theme = _strip(THEME.read_text(encoding="utf-8"))
+    css = theme + "\n" + house_look.layer(theme)
     dark: dict[str, str] = {}
     light: dict[str, str] = {}
     tones: dict[str, str] = {}
-    depth_free = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", css)      # what depends on the window is not the base value
+    depth_free = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", _strip(css))      # what depends on the window is not the base value
     for selector, body in _BLOCK.findall(depth_free):
         selector = selector.strip()
         values = {k: v.strip() for k, v in _VALUE.findall(body)}
         app = re.fullmatch(r'html\[data-hoard-app="([\w-]+)"\]', selector)
-        if app and "--hoard-tono" in values:
-            tones[app.group(1)] = values["--hoard-tono"]
+        if app and "--hoard-accent" in values:
+            tones[app.group(1)] = values["--hoard-accent"]
         elif selector == ":root":
             dark.update(values)
-        elif re.fullmatch(r"(:root)?\[data-theme=\"?light\"?\](,\s*:root\[data-hub-theme=\"?light\"?\])?", selector):
+        elif re.fullmatch(r":root\[data-theme=\"?light\"?\](,\s*:root\[data-hub-theme=\"?light\"?\])?", selector):
             light.update(values)
     return {"dark": dark, "light": {**dark, **light}, "tones": tones, "css": css}
 
@@ -48,7 +50,7 @@ def read() -> dict[str, Any]:
 
 
 def value(name: str, scheme: str = "dark") -> str:
-    """A variable with its references followed: ``value("acento")`` -> ``#ecb84f``."""
+    """A variable with its references followed: ``value("acento")`` -> ``#d5b575``."""
     table = read()[scheme]
     out = table.get(name if name.startswith("--") else f"--hoard-{name}", "")
     for _ in range(8):
@@ -63,19 +65,21 @@ def tones() -> dict[str, str]:
     return dict(read()["tones"])
 
 
-SURFACES = (("pozo", "Pozo", "Well"), ("campo", "Campo", "Field"), ("base", "Contenido", "Content"), ("alza", "Realce", "Raised"), ("tecla", "Tecla", "Key"), ("papel-2", "Papel", "Paper"))
-INKS = (("tinta", "Nombres y valores", "Names and values"), ("tinta-2", "Texto secundario", "Secondary text"), ("tinta-3", "Etiquetas y horas", "Labels and times"), ("tinta-off", "Desactivado", "Disabled"))
-SIGNALS = (("acento", "Acción y elegido", "Action and selection"), ("acento-tinta", "Texto encendido", "Lit text"), ("peligro", "Peligro", "Danger"), ("bien", "Hecho", "Done"), ("quitado", "Quitado", "Removed"))
-MEASURES = (("f0", "Dato menor", "Minor data"), ("f1", "Dato y tabla densa", "Data and dense tables"), ("f2", "Cuerpo", "Body"), ("f3", "Título de panel", "Panel title"), ("f4", "Máximo de interfaz", "Interface maximum"))
-RADII = (("r1", "Insignia", "Badge"), ("r2", "Botón, campo, fila", "Button, field, row"), ("r3", "Menú y aviso", "Menu and notice"), ("r4", "Ventana suelta", "Loose window"))
+SURFACES = (("sunken", "Campo y pista", "Field and track"), ("deep", "Fondo", "Ground"), ("surface", "Tarjeta, barra y panel", "Card, bar and panel"), ("elevated", "Fila bajo el puntero", "Row under the pointer"), ("hover", "Realce", "Raised"), ("border", "Borde", "Border"))
+INKS = (("text", "Nombres y valores", "Names and values"), ("text-muted", "Texto secundario", "Secondary text"), ("text-dim", "Etiquetas y horas", "Labels and times"))
+SIGNALS = (("accent", "Marca, acción y elegido", "Mark, action and selection"), ("accent-ink", "Texto sobre el acento", "Text on the accent"), ("danger", "Peligro", "Danger"), ("success", "Hecho", "Done"), ("warning", "Aviso", "Warning"))
+MEASURES = (("f0", "Dato menor", "Minor data"), ("f1", "Dato y tabla densa", "Data and dense tables"), ("f2", "Cuerpo", "Body"), ("f3", "Título de panel", "Panel title"), ("f4", "Título de página", "Page title"))
+RADII = (("r1", "Insignia", "Badge"), ("r2", "Botón, campo, fila", "Button, field, row"), ("r3", "Tarjeta, menú y ventana", "Card, menu and window"))
 
 RULES = {
-    "es": ["El contenido manda: si hay más marco que contenido, sobra marco.", "Luz solo en lo elegido, lo que trabaja y la acción principal.", "Un acento, el mismo en todas las apps; el tono de cada una, solo en su marca.",
-           "Cristal solo en lo que flota sobre algo; lo que se lee, sobre superficie opaca.", "Jerarquía por peso y tono: un título casi nunca es más grande.", "Una línea de 1 px separa; las cajas, no.",
-           "Filas de 30 px, 36 con miniatura, 44 en el móvil.", "Mayúscula solo inicial, sin punto en etiquetas y botones, sin subtítulos que expliquen la pantalla.", "Se mueve lo que se ha tocado o ha cambiado, y nada pasa de 220 ms."],
-    "en": ["Content rules: if there is more frame than content, there is too much frame.", "Light only on what is selected, what is working and the main action.", "One accent, the same in every app; each app's tone, only on its mark.",
-           "Glass only on what floats over something; what is read sits on an opaque surface.", "Hierarchy by weight and tone: a title is almost never bigger.", "A 1 px line separates; boxes do not.",
-           "Rows of 30 px, 36 with a thumbnail, 44 on a phone.", "Sentence case, no full stop on labels and buttons, no subtitles that explain the screen.", "What was touched or has changed moves, and nothing takes over 220 ms."],
+    "es": ["Superficies de carbón teñidas hacia el tono de la app: fondo, tarjeta y realce, planas y sin degradados.", "Un solo acento por app: su marca, la acción principal y lo elegido.",
+           "Los títulos y la marca, en serif de rotular; lo demás, en la letra de texto.", "Cada tarjeta, campo y botón se separa con un borde de 1 px; la sombra, solo en lo que flota.",
+           "Botones y campos de 36 px con esquinas de 8 px; tarjetas de 10 px; 44 px en el móvil.", "Un botón lleno por pantalla; los demás, con borde y sin relleno.",
+           "Mayúscula solo inicial, sin punto en etiquetas y botones, sin subtítulos que expliquen la pantalla.", "Al pasar cambia el borde o el fondo; nada salta ni pasa de 200 ms."],
+    "en": ["Charcoal surfaces tinted towards the hue of the app: ground, card and raised, flat and without gradients.", "One accent per app: its mark, the main action and what is selected.",
+           "Titles and the brand in the display serif; everything else in the text face.", "Every card, field and button is set apart by a 1 px border; shadow only on what floats.",
+           "Buttons and fields 36 px high with 8 px corners; cards 10 px; 44 px on a phone.", "One filled button per screen; the others have a border and no fill.",
+           "Sentence case, no full stop on labels and buttons, no subtitles that explain the screen.", "Hovering changes the border or the ground; nothing jumps or takes over 200 ms."],
 }
 
 #: ready pieces, with the names an agent or a person would look for
@@ -101,16 +105,10 @@ PIECES: list[dict[str, Any]] = [
 ]
 
 
-def fonts_inside(css: Optional[str] = None) -> str:
-    """The theme with its fonts written in it, for a page that travels alone."""
-    css = THEME.read_text(encoding="utf-8") if css is None else css
-
-    def data(match: re.Match[str]) -> str:
-        name = match.group(1).rsplit("/", 1)[-1]
-        path = ROOT / "fonts" / name
-        return f'url("data:font/woff2;base64,{base64.b64encode(path.read_bytes()).decode()}")' if name in FONT_FILES and path.is_file() else match.group(0)
-
-    return re.sub(r"""url\(["']?((?:fonts/|/api/family/fonts/|\./fonts/)[\w-]+\.woff2)["']?\)""", data, css)
+def sheet_css() -> str:
+    """The theme and what goes with it, as one file for a page that travels alone."""
+    theme = THEME.read_text(encoding="utf-8")
+    return theme.rstrip() + "\n\n" + house_look.layer(theme)
 
 
 def summary(lang: str = "es") -> dict[str, Any]:
@@ -119,10 +117,9 @@ def summary(lang: str = "es") -> dict[str, Any]:
     rows = lambda table: [{"name": f"--hoard-{r[0]}", "use": r[at], "dark": value(r[0]), "light": value(r[0], "light")} for r in table]  # noqa: E731
     return {
         "name": "Hoard", "source": "hoard_link/ui/hoard-theme.css", "surfaces": rows(SURFACES), "ink": rows(INKS), "signals": rows(SIGNALS),
-        "type": {"interface": "Radio Canada", "reading": "Literata", "scale": [{"name": f"--hoard-{n}", "use": (es if lang == "es" else en), "size": value(n)} for n, es, en in MEASURES]},
+        "type": {"titles": "Cinzel", "interface": "Source Sans 3", "code": "JetBrains Mono", "scale": [{"name": f"--hoard-{n}", "use": (es if lang == "es" else en), "size": value(n)} for n, es, en in MEASURES]},
         "radius": [{"name": f"--hoard-{n}", "use": (es if lang == "es" else en), "size": value(n)} for n, es, en in RADII],
         "heights": {"control": value("alto"), "row": value("fila")}, "motion": {"row": value("t1"), "colour": value("t2"), "move": value("t3"), "curve": value("curva")},
-        "glass": {"use": ("Solo lo que flota: .h-panel, .h-barra, .h-suelto" if lang == "es" else "Only what floats: .h-panel, .h-barra, .h-suelto"), "panel": value("cristal"), "loose": value("cristal-denso"), "blur": value("desenfoque")},
         "tones": tones(), "rules": RULES["es" if lang == "es" else "en"], "pieces": [{"id": p["id"], "name": p["es" if lang == "es" else "en"], "html": p["html"]} for p in PIECES],
         "check": "design_look_check",
     }
@@ -133,18 +130,19 @@ def summary(lang: str = "es") -> dict[str, Any]:
 THEME_FILE, SCREEN_CSS, SCREEN_JS, BRIDGE_FILE = "assets/hoard-theme.css", "assets/hoard-screens.css", "assets/hoard-screens.js", "assets/hoard-bridge.css"
 #: the names the starters and most hand-written pages use for their colours, answered with the family's
 _BRIDGE = """/* The names this application already uses, answered by the family theme. */
-:root:root:root,body{--vt-bg:var(--hoard-base);--vt-fg:var(--hoard-tinta);--vt-panel:var(--hoard-alza);--vt-soft:var(--hoard-elegido);--vt-muted:var(--hoard-tinta-2);--vt-line:var(--hoard-border);--vt-primary:var(--hoard-acento);--vt-on-primary:var(--hoard-sobre-acento);--vt-radius:5px;--vt-heading:var(--hoard-sans);--vt-body:var(--hoard-sans);--vt-mono:var(--hoard-mono);
+:root:root:root,body{--vt-bg:var(--hoard-base);--vt-fg:var(--hoard-tinta);--vt-panel:var(--hoard-alza);--vt-soft:var(--hoard-elegido);--vt-muted:var(--hoard-tinta-2);--vt-line:var(--hoard-border);--vt-primary:var(--hoard-acento);--vt-on-primary:var(--hoard-sobre-acento);--vt-radius:8px;--vt-heading:var(--hoard-display);--vt-body:var(--hoard-sans);--vt-mono:var(--hoard-mono);
 --surface:var(--hoard-base);--panel:var(--hoard-alza);--ink:var(--hoard-tinta);--accent:var(--hoard-acento);--bg:var(--hoard-base);--fg:var(--hoard-tinta);--muted:var(--hoard-tinta-2);--line:var(--hoard-border)}
 :root:root:root{color-scheme:dark}:root:root:root[data-theme=light]{color-scheme:light}
 body{background:var(--hoard-base);color:var(--hoard-tinta)}
-:where(body){font:400 var(--hoard-f2)/20px var(--hoard-sans)}
-:where(h1,h2,h3,h4,h5,h6){font-family:var(--hoard-sans);font-size:var(--hoard-f2);font-weight:600;line-height:1.3}
+:where(body){font:400 var(--hoard-f2)/1.45 var(--hoard-sans)}
+:where(h1,h2,h3,h4,h5,h6){font-family:var(--hoard-display);font-size:var(--hoard-f2);font-weight:700;line-height:1.3}
 :where(h1){font-size:var(--hoard-f4)}:where(h2){font-size:var(--hoard-f3)}
 :where(a){color:var(--hoard-tinta)}
 :where(button,input,select,textarea){font:inherit;color:inherit}
 :where(button,input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select){min-height:var(--hoard-alto);border-radius:var(--hoard-r2)}
-:where(button){padding:4px 11px;border:1px solid var(--hoard-borde);background:var(--hoard-tecla)}
-:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){padding:4px 9px;border:1px solid var(--hoard-linea);background:var(--hoard-campo)}
+:where(button){padding:4px 14px;border:1px solid var(--hoard-borde);background:transparent}
+:where(button:hover){border-color:var(--hoard-border-hover);background:var(--hoard-tecla)}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){padding:4px 12px;border:1px solid var(--hoard-linea);background:var(--hoard-campo)}
 :where(input[type=checkbox],input[type=radio],input[type=range],progress){accent-color:var(--hoard-acento)}
 @media (max-width:767px){body.h :is(button,input:not([type=checkbox],[type=radio]),select,summary,[role=button]){min-height:40px}body.h :is(header,nav,footer) a{padding-block:10px}}
 """
@@ -155,19 +153,19 @@ def tone_of(app: str) -> str:
         return ""
     found = tones().get(app)
     if not found:
-        raise LookupError(f"'{app}' has no tone in the theme. Known: {', '.join(sorted(tones()))}.")
+        raise LookupError(f"'{app}' has no palette in the theme. Known: {', '.join(sorted(tones()))}.")
     return found
 
 
 def _marks(attributes: str, app: str, scheme: str) -> str:
-    """The <html> attributes that put the tone and the scheme on, without touching the rest."""
+    """The <html> attributes that put the palette of an app and the scheme on, without touching the rest."""
     out = re.sub(r"""\s+data-(?:hoard-app|theme)\s*=\s*(?:"[^"]*"|'[^']*'|\S+)""", "", attributes)
     style = re.search(r"""\s+style\s*=\s*"([^"]*)\"""", out)
     kept = [d for d in (style.group(1).split(";") if style else []) if d.strip() and "--hoard-tono" not in d]
     if style:
         out = out.replace(style.group(0), "")
     if app:
-        kept.append(f"--hoard-tono:{tone_of(app)}")
+        tone_of(app)
         out += f' data-hoard-app="{app}"'
     if scheme == "light":
         out += ' data-theme="light"'
@@ -178,7 +176,7 @@ def dress(files: dict[str, str], *, app: str = "", scheme: str = "dark") -> dict
     """The files that change when a project puts the family theme on: the theme itself, a bridge for its own colour names, the head of
     every document, and its stylesheets with each value said by the theme. Its pages, texts and layout stay as they are."""
     from .house_wear import wear
-    changed = {THEME_FILE: fonts_inside(), BRIDGE_FILE: _BRIDGE}
+    changed = {THEME_FILE: sheet_css(), BRIDGE_FILE: _BRIDGE}
     worn = wear(files, dict(re.findall(r"(--(?!hoard-)[\w-]+):(var\(--hoard-[\w-]+\))", _BRIDGE)), scheme)
     changed.update(worn)
     for name, source in {**files, **worn}.items():
@@ -212,7 +210,7 @@ def screen_files(screen: str, lang: str = "es", app: str = "", scheme: str = "da
     from . import house_screens as hs
     return {
         "layout.html": layout(lang, app, scheme, sheets=("/" + THEME_FILE, "/" + SCREEN_CSS), foot=f'\n<script defer src="/{SCREEN_JS}"></script>'),
-        "pages/index.html": hs.body(screen, lang) + "\n", THEME_FILE: fonts_inside(), SCREEN_CSS: hs.CSS, SCREEN_JS: hs.JS,
+        "pages/index.html": hs.body(screen, lang) + "\n", THEME_FILE: sheet_css(), SCREEN_CSS: hs.CSS, SCREEN_JS: hs.JS,
     }
 
 

@@ -33,7 +33,7 @@ MENU, CLOSE, BACK, THEME = "M2 4h12M2 8h12M2 12h12", "M4 4l8 8M12 4l-8 8", "M10 
 
 def _top(extra: str = "", side: str = "") -> str:
     menu = f'<button type="button" class="h-btn h-btn-0 h-btn-i s-phone" data-show="lateral" aria-label="{side}">{_icon(MENU)}</button>' if side else ""
-    return (f'<header class="h-barra h-arriba">{menu}<i class="h-canal"></i><b>{{{{name}}}}</b><span class="h-crece"></span>{extra}'
+    return (f'<header class="h-barra h-arriba">{menu}<b>{{{{name}}}}</b><span class="h-crece"></span>{extra}'
             f'<button type="button" class="h-btn h-btn-0 h-btn-i" data-scheme aria-label="[[Tema claro u oscuro||Light or dark theme]]">{_icon(THEME)}</button></header>')
 
 
@@ -97,7 +97,7 @@ def _list(lang: str) -> str:
 </div>
 <div class="h-rueda s-pad" data-panel="log" hidden><div class="h-dato"><span data-field="due"></span><span>[[Plazo||Due]]</span></div><div class="h-dato"><span>[[2 dic||2 Dec]]</span><span>[[Llegó por correo||Arrived by mail]]</span></div></div>
 </aside>
-<footer class="h-estado h-barra h-abajo"><span data-count></span><span data-sum></span></footer>
+<footer class="h-estado h-barra"><span data-count></span><span data-sum></span></footer>
 </div>"""
 
 
@@ -131,7 +131,7 @@ def _editor(lang: str) -> str:
 <p>[[Las muestras rotas en el horno se repiten sin coste. Los esmaltes pueden variar de tono entre hornadas.||Samples broken in the kiln are repeated at no cost. Glazes may vary in tone between firings.]]</p>
 </article></div></main>
 <aside class="h-inspector h-panel" aria-label="[[Cambios propuestos||Proposed changes]]"><div class="h-panel-cab"><button type="button" class="h-btn h-btn-0 h-btn-i s-phone" data-show="" aria-label="[[Volver||Back]]">{_icon(BACK)}</button>[[Cambios||Changes]]</div><div class="h-rueda s-notes">{notes}</div></aside>
-<footer class="h-estado h-barra h-abajo"><span data-words></span><span class="h-crece"></span><span>[[J y K pasan de uno a otro||J and K move between them]]</span></footer>
+<footer class="h-estado h-barra"><span data-words></span><span class="h-crece"></span><span>[[J y K pasan de uno a otro||J and K move between them]]</span></footer>
 </div>"""
 
 
@@ -173,7 +173,7 @@ def _board(lang: str) -> str:
 <div class="h-seg" role="group" aria-label="[[Vista||View]]"><button type="button" aria-pressed="true" data-view="shelf">[[Balda||Shelf]]</button><button type="button" aria-pressed="false" data-view="rows">[[Lista||List]]</button></div></div>
 <div class="h-rueda s-shelves" data-of="shelf">{shelves}</div><div class="h-rueda s-pad" data-of="rows" hidden>{rows}</div>
 <div class="h-flot h-suelto s-float" role="toolbar" aria-label="[[Acciones||Actions]]"><b></b><button type="button" class="h-btn h-btn-0" data-open>[[Abrir||Open]] <kbd class="h-tecl">[[Intro||Enter]]</kbd></button><button type="button" class="h-btn h-btn-0" data-pin>[[Fijar||Pin]]</button><button type="button" class="h-btn h-btn-0 h-btn-i" data-close aria-label="[[Cerrar||Close]]">{_icon(CLOSE)}</button></div>
-</main><footer class="h-estado h-barra h-abajo"><span data-count></span></footer></div>"""
+</main><footer class="h-estado h-barra"><span data-count></span></footer></div>"""
 
 
 def _viewer(lang: str) -> str:
@@ -189,7 +189,7 @@ def _viewer(lang: str) -> str:
 {"".join(f'<div class="h-dato"><span>{a}</span><span>{b}</span></div>' for a, b in data)}
 <label class="h-dato"><span>[[Relleno||Infill]]</span><input type="range" class="h-des" min="10" max="100" step="5" value="35" data-infill aria-label="[[Relleno||Infill]]"></label>
 <div class="h-dato"><span></span><span data-infill-value>35 %</span></div></div></aside>
-<footer class="h-estado h-barra h-abajo"><span>[[Cama 256 × 256 mm||256 × 256 mm bed]]</span><span>[[Cabe sin soportes||Fits without supports]]</span></footer></div>"""
+<footer class="h-estado h-barra"><span>[[Cama 256 × 256 mm||256 × 256 mm bed]]</span><span>[[Cabe sin soportes||Fits without supports]]</span></footer></div>"""
 
 
 BODIES = {"list": _list, "editor": _editor, "board": _board, "viewer": _viewer}
@@ -198,22 +198,22 @@ CSS = """/* What the four starting screens add to the theme. */
 body{margin:0}
 [hidden]{display:none!important}
 .s-search{max-width:300px}
-.s-group{padding:12px 8px 3px;color:var(--hoard-tinta-3);font-size:var(--hoard-f0)}
-.s-pad{padding:10px 12px 20px}
+.s-group{padding:16px 12px 6px;color:var(--hoard-tinta-3);font-size:var(--hoard-f0)}
+.s-pad{padding:14px 16px 24px}
 .s-phone{display:none}
 .s-actions{display:flex;gap:8px;margin-top:14px}
-.s-paper{display:grid;gap:7px;width:150px;height:196px;margin:4px auto 16px;padding:14px 13px;align-content:start;border-radius:2px;background:var(--hoard-papel-2);color:var(--hoard-papel-tinta);box-shadow:var(--hoard-s2);font-size:11.5px;line-height:14px}
+.s-paper{display:grid;gap:7px;width:150px;height:196px;margin:4px auto 16px;padding:14px 13px;align-content:start;border-radius:4px;background:var(--hoard-papel-2);color:var(--hoard-papel-tinta);box-shadow:var(--hoard-s2);font-size:11.5px;line-height:14px}
 .s-paper span{color:#55554f}.s-paper i,.s-page i{height:3px;border-radius:1px;background:rgba(0,0,0,.16)}.s-paper strong{margin-top:8px;justify-self:end;font-size:13px}
 .h-tabla td:first-child{max-width:0;width:44%}
-.s-desk{padding:26px 24px 60px;background:var(--hoard-pozo)}
-.s-sheet{max-width:600px;margin:0 auto;padding:44px 52px 60px;border-radius:2px;background:var(--hoard-papel-2);color:var(--hoard-papel-tinta);box-shadow:var(--hoard-s2);font:400 15.5px/26px var(--hoard-serif)}
+.s-desk{padding:26px 24px 60px}
+.s-sheet{max-width:600px;margin:0 auto;padding:44px 52px 60px;border-radius:4px;background:var(--hoard-papel-2);color:var(--hoard-papel-tinta);box-shadow:var(--hoard-s2);font:400 15.5px/26px var(--hoard-serif)}
 .s-sheet h1{margin:0 0 20px;font-size:22px;line-height:28px;font-weight:600}.s-sheet h2{margin:20px 0 4px;font-size:15.5px;line-height:26px;font-weight:600}.s-sheet p{margin:0 0 10px}
-.s-edit{border-radius:2px;cursor:pointer}.s-edit del{color:#8a4437;text-decoration-thickness:1px}.s-edit ins{margin-left:4px;text-decoration:none;background:rgba(214,146,14,.24);box-shadow:0 0 0 2px rgba(214,146,14,.24)}
-.s-edit[aria-current=true] ins{background:rgba(214,146,14,.45);box-shadow:0 0 0 2px rgba(214,146,14,.45)}.s-edit[data-done] del{display:none}.s-edit[data-done] ins{margin:0;background:none;box-shadow:none;transition:background-color .5s}
+.s-edit{border-radius:2px;cursor:pointer}.s-edit del{color:#8a4437;text-decoration-thickness:1px}.s-edit ins{margin-left:4px;text-decoration:none;background:rgba(var(--hoard-accent-rgb),.3);border-radius:2px}
+.s-edit[aria-current=true] ins{background:rgba(var(--hoard-accent-rgb),.55)}.s-edit[data-done] del{display:none}.s-edit[data-done] ins{margin:0;background:none;box-shadow:none;transition:background-color .5s}
 .s-edit[data-done=drop] del{display:inline;color:inherit;text-decoration:none}.s-edit[data-done=drop] ins{display:none}
 .s-note{display:grid;grid-template-columns:18px 1fr;gap:2px 6px;padding:10px 12px;border-bottom:1px solid var(--hoard-linea-suave)}.s-note>b{font-weight:500;color:var(--hoard-tinta-3)}.s-note p{margin:0}.s-note div{grid-column:2;display:flex;gap:6px;margin-top:4px}
-.s-note[aria-current=true]{background:var(--hoard-elegido);box-shadow:inset 2px 0 0 var(--hoard-acento)}
-.s-shelves{padding:6px 20px 80px}.s-shelf h2{margin:14px 0 0;font-size:var(--hoard-f1);font-weight:500;color:var(--hoard-tinta-3)}
+.s-note[aria-current=true]{background:var(--hoard-elegido)}
+.s-shelves{padding:6px 20px 80px}.s-shelf h2{margin:18px 0 6px;font:700 var(--hoard-f3)/1.3 var(--hoard-display)}
 .s-shelf>div{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 26px}
 .s-page{display:grid;gap:8px;align-content:start;min-height:170px;padding:16px 15px;background:var(--hoard-papel-2);color:var(--hoard-papel-tinta);line-height:16px}.s-page b{font:600 13px/17px var(--hoard-serif);margin-bottom:4px}.s-page strong{justify-self:end}
 .s-part{background:var(--hoard-pozo);height:180px;display:grid;place-items:center}.s-part svg{height:160px}
@@ -222,7 +222,7 @@ body{margin:0}
 .s-mini td{background:var(--hoard-alza)}
 .s-float{position:absolute;left:50%;bottom:16px;transform:translateX(-50%)}
 .h-fila>.s-day{min-width:64px;text-align:right}
-.s-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;background:radial-gradient(90% 80% at 50% 40%,var(--hoard-alza),var(--hoard-pozo))}
+.s-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;background:var(--hoard-pozo)}
 .s-stage>svg{height:min(68vh,100%);max-width:92%;transition:transform var(--hoard-t3) var(--hoard-curva)}.s-stage[data-view=top]>svg{transform:scaleY(.72) rotate(27deg)}.s-stage[data-view=front]>svg{transform:skewY(-27deg) scale(.92)}
 .s-dims{color:var(--hoard-acento-tinta);font:500 9px var(--hoard-sans)}.s-stage[data-plain] .s-dims,.s-stage:not([data-view=iso]) .s-dims{display:none}
 .s-views{position:absolute;right:14px;bottom:14px}
