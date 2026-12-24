@@ -6,21 +6,20 @@ The Canvas is the desk where an application or a page is put together: you see t
 
 ## Start
 
-An empty Canvas offers three ways in:
+The Canvas reopens the last application. With none, or from **Project → New application**, there are three ways in:
 
 - **Choose a template.** The gallery sorts applications, pages and blocks into categories with their counts (Dashboards and data, Shop, Account and sign-in, Forms…). Search, filter and scroll: more load on their own. The detail panel shows the desktop and phone views, the styles, the brand colour, the name and the language. **Create and open in Canvas** stays in sight, and a double click on a template creates it directly.
 - **Describe what you want.** “A drum machine in light mode with brand colour #69fbd3, without tables” returns three proposals with their reasons, the controls they cover and the ones you ruled out.
 - **Start blank.** **Add first piece** opens the pieces drawer.
 
-**New application** returns to this start from an open project.
-
 ## The desk
 
 - **Modes.** **Select** (V) to work on the page, **Navigate** (N) to use it as a visitor and **Comment** to pin notes.
-- **Pieces drawer** at the left and **panel** at the right, with Design, Elements, Conversation and history. Both open and close from the toolbar.
+- **Pieces drawer** at the left and **panel** at the right, with Conversation (and history), Design, Elements, Sizes, Changes and Site. Both open and close from the toolbar.
+- **Talk** (the microphone in the toolbar): press and speak, or hold it. What was understood shows as steps, and whatever changes something waits for your yes. It is only offered when a speech engine is reachable through the Hub.
 - **Zoom.** Ctrl + wheel, Ctrl with +, − and 0, or the percentage menu. On a touch screen, two fingers zoom and move the page (from 768 px wide). **Fit** shows the whole width. Zoom keeps the CSS width, so breakpoints stay where they are.
 - **Phone beside** opens the same page at 390 px next to the canvas. Changes appear in both views and a click in either selects the same piece.
-- **Check sizes** measures the saved home page at 320, 390, 768 and 1440 px and locates clipped text, overlaps and overflow.
+- **Check sizes** (the **Sizes** tab) measures the saved home page at 320, 390, 768 and 1440 px and locates clipped text, overlaps and overflow.
 
 On a phone the panels are bottom sheets.
 
@@ -38,7 +37,7 @@ Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste the selection, between projects to
 
 ## Select and move
 
-- Click to pick a piece, Shift + click to add others, and **Rectangular selection** to surround several.
+- Click to pick a piece, Shift + click to add others, and **Rectangle select** to surround several.
 - The dotted handle nests and reorders: the outline marks the container and the line marks the position. The four-way arrow moves a piece with guides.
 - **Elements** shows the page tree. You can drag there too, and **Move to another layer…** does the same from the keyboard.
 - Arrow keys move one pixel and Shift + arrow moves ten. Delete removes, Ctrl+D duplicates, Ctrl+Z undoes and Ctrl+Shift+Z redoes.
@@ -74,13 +73,12 @@ The reply says what changed, for example “width 365 px → 754 px”. If the s
 
 ## Changes that wait for you
 
-What an agent changes in an open application waits on the page. A bar says how many changes there are and lets you see the page before and after; each one is numbered on its element, and the **Changes** tab lists them with their reason.
+By default what an agent changes is applied directly. In the **Changes** tab, **The assistant's changes → Wait for your yes** makes each change wait instead: **Changes to decide** in the toolbar says how many there are, each one is numbered on its element, and the tab lists them with their reason and shows the page before and after.
 
-- **Keep** (A) or **Discard** (X) one at a time, or all of them from the bar. J and K go from one to the next, and Z undoes the last decision.
+- **Keep** (A) or **Discard** (X) one at a time, or use **Keep all** and **Discard all**. J and K go from one to the next, and Z undoes the last decision.
 - A change on another page of the site says which one, and choosing it opens that page.
 - When you discard one you can say why; the agent reads it the next time.
 - Kept changes are saved as a new revision, so they can be undone like any other.
-- In **Conversation**, **What the agent changes** decides whether its edits are proposed or go straight in.
 
 **Critique → Look** can send its measured fixes here too, one change per fault. See [Look](LOOK.md).
 
