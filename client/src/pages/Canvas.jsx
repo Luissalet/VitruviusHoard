@@ -29,6 +29,20 @@ import { recentProjectId, rememberProject } from "../canvas/recentProject.js";
 import CanvasSelectionArea, { AreaSelectionButton } from "../canvas/CanvasSelectionArea.jsx";
 import { canvasContext, canvasRevisionLabel, insertEdit, isCanvasMessage, modeFromPage, modeMessages, previewPick, supportedModes } from "../canvas/canvasPanel.js";
 
+// The family's "hold and talk" button (hoard_link/ui/gestures.js wires any [data-hoard-talk]). It is offered only when
+// something here can listen.
+function useCanTalk() {
+  const [can, setCan] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const look = () => window.hoardGestures?.canDictate?.().then((yes) => { if (alive) setCan(yes); });
+    look();
+    document.addEventListener("hoard-gestures", look);
+    return () => { alive = false; document.removeEventListener("hoard-gestures", look); };
+  }, []);
+  return can;
+}
+
 const RAIL_TABS = ["activity", "design", "elements", "responsive", "changes", "site"];
 const MODE_TEXT = {
   navigate: ["Navegar", "Navigate", "Usa la aplicación como siempre.", "Use the application as usual."],
@@ -92,6 +106,7 @@ export default function Canvas({ param }) {
   };
   const [panelOpen, setPanelOpen] = useState(true);
   const desk = useMedia(DESK), wide = useMedia(WIDE), roomy = useMedia(ROOMY);
+  const canTalk = useCanTalk();
   const [zoom] = useState(createZoom);
   useEffect(() => zoom.set({ choice: "fit" }), [zoom, param]);
   const [drawer, setDrawer] = useState(false);
@@ -638,6 +653,9 @@ export default function Canvas({ param }) {
           <span className="canvas-bar-gap"/>
           {proposals.walk.length > 0 && <button type="button" className="btn btn-sm btn-primary" onClick={() => showTools("changes")}>
             {tr(`Cambios por decidir: ${proposals.walk.length}`, `Changes to decide: ${proposals.walk.length}`)}</button>}
+          {canTalk && <button type="button" className="btn btn-sm canvas-talk" data-hoard-talk="" title={tr("Hablar (mantén pulsado)", "Talk (press and hold)")}
+            onClick={(event) => { if (event.detail === 0) window.hoardGestures?.talk(); }}>
+            <Icon size={16} d="M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM5 11a7 7 0 0014 0M12 18v3"/><span className="canvas-label">{tr("Hablar", "Talk")}</span></button>}
           {hasFrame && desk && <ZoomControl zoom={zoom} es={es}/>}
           {hasFrame && wide && <button type="button" className="btn btn-sm canvas-companion-toggle" aria-pressed={companion} onClick={toggleCompanion}
             title={tr("Ver la misma página a 390 px junto al lienzo", "See the same page at 390 px beside the canvas")}>

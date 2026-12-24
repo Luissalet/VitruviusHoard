@@ -122,7 +122,7 @@
 }
 /* The tools lose their text, never their place: names stay for assistive technology and in the tooltips. */
 @container canvas-bar (max-width: 1290px) {
-  .canvas-width .canvas-label, .canvas-companion-toggle .canvas-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .canvas-width .canvas-label, .canvas-companion-toggle .canvas-label, .canvas-talk .canvas-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @container canvas-bar (max-width: 1120px) {
   .canvas-mode-bar .palette-toggle { font-size: 0 !important; gap: 0 !important; }
