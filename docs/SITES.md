@@ -4,13 +4,13 @@ A site is made on the Canvas, on its real pages. [Español](SITES.es.md) · [Can
 
 ## Pages
 
-The button with the name of the open page lists the others and adds a new one. **Pages** shows them all at once, small:
+**Site → Pages**, in the side panel of the Canvas, lists them. The same list is under **Applications → Site**.
 
-- A click picks a page and shows the threads that leave it. Double-click or Enter opens it.
-- Drag a page to change the order. From the keyboard, Alt + arrow.
-- The “…” menu has the name, address, description for search engines, duplicate, the site menu and remove. Changing an address corrects the links that led to it.
-- When the menu names pages that do not exist, **Create** makes them all in one go.
-- Under each page is what it lacks: links that lead nowhere, or no page linking to it.
+- **Open** shows the page on the Canvas.
+- **Edit** has the name, address and description for search engines. Changing an address corrects the links that led to it.
+- Each page can be duplicated, moved up, put in or out of the menu, or removed.
+- When the menu names pages that do not exist, a button creates them all in one go.
+- Each page says what it lacks: links that lead nowhere, or no page linking to it.
 
 A new page takes the header and footer of the home page, which become linked pieces from then on, and joins the menu.
 
@@ -18,27 +18,27 @@ A new page takes the header and footer of the home page, which become linked pie
 
 ## Links
 
-Select a button, a text, a picture or a card and drag the chain link of its bar. As it leaves the page the others come up below: let go over the one you want, or over **New page** to create it and link it. **Design → Link** does the same, and also takes a web address, an email or a section (`#hours`).
+Select a button, a text, a picture or a card and drag the chain link of its bar. As it leaves the page the others come up below: let go over the one you want, or over **New page** to create it and link it. A press on it opens **Site → Link**, which also takes a web address, an email or a section (`#hours`).
 
 A linked `button` becomes a real link with the same look.
 
 ## Linked pieces
 
-**Make a linked piece**, in Design or in the context menu, turns a header, a footer or a card into a shared design. It looks for elements made the same way on every page and links them too, keeping what each one said differently.
+**Site → Make a linked piece** turns a header, a footer or a card into a shared design. It looks for elements made the same way on every page and links them too, keeping what each one said differently.
 
 - Change any copy, with any tool, and all of them change.
-- **Only here** lets this copy keep its text or picture, or its look. **In all** gives it back to the design.
+- **Only here** lets this copy keep its text or picture, or its look. Clearing it gives it back to the design.
 - **Every copy with its own text and picture** is the usual choice for a card: only the look is shared.
-- The panel lists the pages it is on and which copies have something of their own. **Linked**, in the drawer, gathers them, outlines the copies on the page and adds the missing ones.
+- **Site → Linked pieces** gathers them and says which pages each is on. It outlines the copies on the page, adds another beside the selection and puts a header or footer on the pages that lack it.
 - **Unlink** frees a copy and **Link again** joins it back, with its own words when they fit.
 
 ## Content
 
-**Content** keeps products, posts or people in a table. Bring it from a CSV or XLSX file, from cells copied from a sheet, or from another app, such as a Nightingale dataset. Edit it in place and drop pictures on their cells.
+**Content** keeps products, posts or people in a table. Bring it from a CSV or XLSX file, from cells copied from a sheet, or from another app, such as a Nightingale dataset. Edit it in place; a picture is chosen in its cell.
 
 - **Fill the selected card** repeats the card you have selected, one per record, with each field in its place. Without a card it makes a new list.
 - **A page for each record** creates one for each, all with the same design. The cards lead to it.
-- On the page, sort, filter or limit a list from **Design**. What you type on a card changes its record everywhere. Deleting a card takes it out of that list, not out of the table. Duplicating it adds a record.
+- On the page, sort, filter or limit a list from **Site**. What you type on a card changes its record everywhere. Deleting a card takes it out of that list, not out of the table. Duplicating it adds a record.
 - **Refresh** reads the source table again. Records are matched by their title, and what you added in fields of your own stays.
 
 ## In the project

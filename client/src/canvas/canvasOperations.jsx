@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { autoPlacement, canvasHistoryEntries, latestUndoableEdit, pieceFields } from "./canvasPanel.js";
 
-const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired, computed, label }) => ({
+export const compactRef = ({ selector, vsrc, tag, revision, box, vgen, expired, computed, label }) => ({
   selector,
   vsrc,
   tag,

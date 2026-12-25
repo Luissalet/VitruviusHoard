@@ -20,7 +20,8 @@ const ref = ({ selector, vsrc, tag, revision, box, vgen, expired, computed, labe
 const TYPES = [["text", "Texto", "Text"], ["long", "Texto largo", "Long text"], ["price", "Precio", "Price"], ["number", "Número", "Number"], ["date", "Fecha", "Date"],
   ["image", "Foto", "Picture"], ["link", "Enlace", "Link"], ["yesno", "Sí o no", "Yes or no"]];
 
-export default function SitePanel({ projectId, revision, es, notify, onRevision, selection = [], inCanvas = false }) {
+/** `go` opens a page of the site in the canvas, `add` puts another copy of a linked piece on the page and `send` talks to the page. */
+export default function SitePanel({ projectId, revision, es, notify, onRevision, selection = [], inCanvas = false, go, add, send, copies }) {
   const tr = (spanish, english) => (es ? spanish : english);
   const [site, setSite] = useState(null);
   const [view, setView] = useState("pages");
@@ -41,7 +42,7 @@ export default function SitePanel({ projectId, revision, es, notify, onRevision,
   };
 
   const tabs = [{ key: "pages", label: tr("Páginas", "Pages") }, { key: "content", label: tr("Contenido", "Content") }, { key: "pieces", label: tr("Piezas enlazadas", "Linked pieces") }];
-  const shared = { projectId, site, es, tr, notify, change, busy, selection };
+  const shared = { projectId, site, es, tr, notify, change, busy, selection, go, add, send, copies };
   return <div className={inCanvas ? "p-3 min-w-0" : "panel min-w-0"} data-testid="site-panel">
     {!inCanvas && <h3 className="font-semibold mb-2">{tr("Sitio", "Site")}</h3>}
     {!site ? <p className="help">{tr("Cargando…", "Loading…")}</p> : <div className="flex flex-col gap-3 min-w-0">
@@ -56,7 +57,7 @@ export default function SitePanel({ projectId, revision, es, notify, onRevision,
   </div>;
 }
 
-function Pages({ site, es, tr, change, busy }) {
+function Pages({ site, es, tr, change, busy, go }) {
   const [title, setTitle] = useState("");
   const [from, setFrom] = useState("");
   const [menu, setMenu] = useState(true);
@@ -78,8 +79,11 @@ function Pages({ site, es, tr, change, busy }) {
       <div className="flex justify-between gap-2 flex-wrap items-center">
         <div className="min-w-0"><b className="break-words">{page.title}</b> <span className="help mono">{page.path}</span>
           {page.in_menu && <span className="chip ml-2">{tr("En el menú", "In menu")}</span>}
-          {page.broken?.length > 0 && <span className="chip chip-amber ml-2">{tr(`Enlaces rotos: ${page.broken.length}`, `Broken links: ${page.broken.length}`)}</span>}</div>
+          {page.reached === false && <span className="chip ml-2">{tr("Ninguna página enlaza aquí", "No page links here")}</span>}
+          {page.broken?.length > 0 && <details className="mt-1"><summary className="chip chip-amber">{tr(`Enlaces rotos: ${page.broken.length}`, `Broken links: ${page.broken.length}`)}</summary>
+            <ul className="help">{page.broken.slice(0, 12).map((link, index) => <li key={index}>{link.text} <span className="mono">{link.href}</span></li>)}</ul></details>}</div>
         <div className="flex gap-1 flex-wrap">
+          {go && <button type="button" className="btn btn-sm" onClick={() => go(page.path)}>{tr("Abrir", "Open")}</button>}
           <button type="button" className="btn btn-sm" onClick={() => setEditing(editing?.page.path === page.path ? null : { page, form: { title: page.title, path: page.path, description: page.description || "" } })}>{tr("Editar", "Edit")}</button>
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => change("pages", { action: "menu", page: page.path, in_menu: !page.in_menu })}>{page.in_menu ? tr("Quitar del menú", "Out of menu") : tr("Al menú", "To menu")}</button>
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => change("pages", { action: "copy", page: page.path, title: `${page.title} 2`, in_menu: false })}>{tr("Duplicar", "Duplicate")}</button>
@@ -234,13 +238,15 @@ function Content({ projectId, revision, site, es, tr, notify, change, busy, sele
   </div>;
 }
 
-function Pieces({ site, tr, change, busy, selection }) {
+function Pieces({ site, tr, change, busy, go, add, copies }) {
   const [naming, setNaming] = useState(null);
   const [removing, setRemoving] = useState("");
   const pieces = site.pieces.filter((p) => !p.records);
   const pages = site.pages.filter((p) => !p.collection);
   if (!pieces.length) return <p className="help">{tr("Ninguna pieza enlazada. Se crean al elegir un elemento en el Lienzo.", "No linked pieces. Make one by choosing an element in the Canvas.")}</p>;
-  return <div className="flex flex-col gap-2 min-w-0">{pieces.map((piece) => {
+  return <div className="flex flex-col gap-2 min-w-0">
+    {copies && <label className="help flex items-center gap-1"><input type="checkbox" checked={copies.shown} onChange={(e) => copies.show(e.target.checked)} />{tr("Marcar las copias en la página", "Outline the copies on the page")}</label>}
+    {pieces.map((piece) => {
     const places = [...new Map(piece.copies.map((c) => [c.page, c])).values()];
     const missing = pages.filter((p) => !places.some((c) => c.page === p.path));
     return <div key={piece.key} className="card min-w-0">
@@ -249,8 +255,10 @@ function Pieces({ site, tr, change, busy, selection }) {
           <input className="field flex-1 min-w-0" autoFocus maxLength={60} value={naming.name} aria-label={tr("Nombre de la pieza", "Piece name")} onChange={(e) => setNaming({ key: piece.key, name: e.target.value })} />
           <button type="submit" className="btn btn-sm btn-primary" disabled={!naming.name.trim()}>{tr("Guardar", "Save")}</button></form>
         : <b>{piece.name}</b>}
-      <p className="help">{tr(`Copias: ${piece.copies.length}`, `Copies: ${piece.copies.length}`)}{places.length > 0 && ` · ${places.map((c) => c.title || c.page).join(", ")}`}</p>
+      <p className="help">{tr(`Copias: ${piece.copies.length}`, `Copies: ${piece.copies.length}`)}{places.length > 0 && <> · {places.map((c, index) => <React.Fragment key={c.page}>{index > 0 && ", "}{go
+        ? <button type="button" className="btn-link" onClick={() => go(c.page)}>{c.title || c.page}</button> : c.title || c.page}</React.Fragment>)}</>}</p>
       <div className="flex gap-2 flex-wrap mt-2">
+        {add && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => add(piece.key)}>{tr("Otra copia aquí", "Another copy here")}</button>}
         <button type="button" className="btn btn-sm" onClick={() => setNaming({ key: piece.key, name: piece.name })}>{tr("Cambiar nombre", "Rename")}</button>
         {["header", "footer", "nav"].includes(piece.tag) && missing.length > 0 && <button type="button" className="btn btn-sm" disabled={busy}
           onClick={() => change("pieces", { action: "insert", piece: piece.key, pages: missing.map((p) => p.path), placement: piece.tag === "footer" ? "end" : "start" })}>{tr(`Ponerla en las otras páginas (${missing.length})`, `Add to the other pages (${missing.length})`)}</button>}
@@ -265,7 +273,7 @@ function Pieces({ site, tr, change, busy, selection }) {
 }
 
 /** What the element selected in the canvas is in the site: its link, the piece it copies and the list that holds it. */
-function Element({ site, es, tr, change, busy, selection }) {
+function Element({ site, es, tr, change, busy, selection, send }) {
   const live = selection.filter((item) => !item.expired);
   const item = live.length === 1 ? live[0] : null;
   const [other, setOther] = useState(null);
@@ -289,6 +297,8 @@ function Element({ site, es, tr, change, busy, selection }) {
         onChange={(e) => { if (e.target.value === "other") setOther(outside ? href : ""); else { setOther(null); void link(e.target.value || null); } }}>
         <option value="">{tr("Sin enlace", "No link")}</option>
         {site.pages.filter((p) => !p.collection).map((p) => <option key={p.path} value={p.path}>{p.title}</option>)}
+        {site.collections.filter((c) => c.detail).map((c) => <optgroup key={c.key} label={c.name}>
+          {site.pages.filter((p) => p.collection === c.key).slice(0, 60).map((p) => <option key={p.path} value={p.path}>{p.title}</option>)}</optgroup>)}
         {outside && <option value="current">{href}</option>}
         <option value="other">{tr("Otra dirección…", "Another address…")}</option>
       </select></label>
@@ -301,6 +311,10 @@ function Element({ site, es, tr, change, busy, selection }) {
       {!item.linked.root && !item.linked.record && [["content", item.tag === "img" ? tr("Foto", "Picture") : tr("Texto", "Text")], ["style", tr("Aspecto", "Look")]].map(([kind, label]) =>
         <label key={kind} className="help flex items-center gap-1"><input type="checkbox" checked={own(kind)} disabled={busy}
           onChange={(e) => change("pieces", { action: e.target.checked ? "own" : "share", keeps: [kind], targets: "selection" })} />{label}: {tr("solo aquí", "only here")}</label>)}
+      {item.linked.root && !item.linked.record && <label className="help flex items-center gap-1"><input type="checkbox" checked={Boolean(piece.each)} disabled={busy}
+        onChange={(e) => change("pieces", { action: "each", piece: piece.key, on: e.target.checked })} />{tr("Cada copia con su texto y su foto", "Every copy with its own text and picture")}</label>}
+      {send && !item.linked.root && <button type="button" className="btn btn-sm self-start" onClick={() => send({ type: "inspect/recall", revision: item.revision, selectors: [item.linked.holder.selector] })}>
+        {tr("Elegir la pieza entera", "Select the whole piece")}</button>}
       {!item.linked.record && <button type="button" className="btn btn-sm self-start" disabled={busy} onClick={() => change("pieces", { action: "unlink", targets: [{ ...item.linked.holder, revision: item.revision }] })}>{tr("Desenlazar", "Unlink")}</button>}
     </>}
     {!item.linked && (was

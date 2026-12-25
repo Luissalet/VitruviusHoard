@@ -10,6 +10,8 @@ import CanvasDefaults from "../canvas/CanvasDefaults.jsx";
 import CanvasProgramme from "../canvas/CanvasProgramme.jsx";
 import CanvasStart from "../canvas/CanvasStart.jsx";
 import { ModeChoice, ProposalList, useProposalPaint, useProposals } from "../components/Proposals.jsx";
+import { previewNavigationUrl } from "./projectLivePreview.js";
+import CanvasSite from "../canvas/CanvasSite.jsx";
 import SitePanel from "../components/SitePanel.jsx";
 import { MaterialAppearanceStatus, PieceMenu, useCanvasOperations, useCanvasViewport } from "../canvas/canvasOperations.jsx";
 import "../canvas/builder.css";
@@ -114,6 +116,7 @@ export default function Canvas({ param }) {
   drawerOpen.current = drawer;
   const [companion, setCompanion] = useState(false);
   const [pagePath, setPagePath] = useState(null);
+  const [showCopies, setShowCopies] = useState(false);
   const [projectActions, setProjectActions] = useState(false);
   const projectMenu = useRef(null);
   useEffect(() => setProjectActions(false), [param]);
@@ -567,6 +570,7 @@ export default function Canvas({ param }) {
     editMode();
     showTools("design");
   };
+  const openPage = (path) => { const frame = frameRef.current; if (frame && visible?.url) frame.src = previewNavigationUrl(visible.url, path); };
   const mirror = companion && wide && hasFrame;
   const pickFromMirror = (data) => send({ type: "inspect/choose", selector: data.selector, page: data.page,
     revision: data.revision, additive: data.additive === true });
@@ -704,6 +708,8 @@ export default function Canvas({ param }) {
                 <button type="button" className="btn btn-primary canvas-preview-start" disabled={!!busy} onClick={() => run("start")}>
                   {busy === "start" ? tr("Abriendo…", "Opening…") : tr("Abrir vista previa", "Open preview")}</button>
               </Empty></div>}
+          {running && <CanvasSite key={"site-" + project.id} projectId={project.id} revision={project.revision} visibleRevision={visibleRevision} url={visible.url} page={pagePath}
+            es={es} notify={notify} frameRef={frameRef} frameKey={frameKey} send={send} showCopies={showCopies} onRevision={syncRevision} onOpen={() => showTools("site")} />}
           {mirror && <CanvasCompanion key={project.id} es={es} url={visible.url} revision={visibleRevision} change={visible.change} page={pagePath}
             mainRef={frameRef} mainKey={frameKey} picking={mode === "select" && !requestedMode} selection={selection}
             onPick={pickFromMirror} onZoom={(direction) => zoom.step(direction)} onClose={() => setCompanion(false)}/>}
@@ -764,7 +770,8 @@ export default function Canvas({ param }) {
               </div>
               <div id="canvas-pane-site" role="tabpanel" aria-labelledby="canvas-tab-site" hidden={rail !== "site"}>
                 {rail === "site" && <SitePanel key={project.id} projectId={project.id} revision={project.revision} es={es} notify={notify}
-                  onRevision={syncRevision} selection={selection} inCanvas />}
+                  onRevision={syncRevision} selection={selection} inCanvas send={running ? send : null} copies={running ? { shown: showCopies, show: setShowCopies } : null}
+                  go={running ? openPage : null} add={running ? (key) => { editMode(); builder.insert("block:linked:" + key); } : null} />}
               </div>
               <PreviewSelection key={project.id} project={project} preview={preview} frameRef={frameRef} frameKey={frameKey}
                 es={es} notify={notify} canvas selectionActive={mode !== "navigate"} onComments={setComments} />
